@@ -15,6 +15,7 @@ if (process.argv.includes("--screenshots")) await mkdir(captures, { recursive: t
 const q = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const palette = '[aria-label="Generated palette"]';
 const dialog = "[data-roadmap-dialog]";
+const typeSelector = `${dialog} [role="group"][aria-label="Type"]`;
 const legacyKey = "bambiui.design-system.v1";
 const legacyRaw = "untouched legacy bytes";
 let passes = 0;
@@ -195,6 +196,47 @@ try {
       assert.deepEqual(await roleValues(), blue);
       assert.equal(await evaluate("JSON.stringify({...localStorage})"), storageBefore, "demo interactions must not persist anything");
     });
+    await check("roadmap type selector separates choices and shows selection independently of keyboard focus", async () => {
+      await openDialog("Suggest a feature", true);
+      const feature = q(`${typeSelector} button:first-child`);
+      const gap = q(`${typeSelector} button:last-child`);
+      const choices = () => evaluate(`[${feature}, ${gap}].map(button => {
+        const { color, borderBottomColor, borderBottomStyle, borderBottomWidth } = getComputedStyle(button);
+        return { label: button.textContent, pressed: button.getAttribute('aria-pressed'), color, borderBottomColor, borderBottomStyle, borderBottomWidth };
+      })`);
+      const spacing = await evaluate(`(() => {
+        const first = ${feature}.getBoundingClientRect(), second = ${gap}.getBoundingClientRect();
+        return { distance: second.left - first.right, aligned: Math.abs(first.top - second.top) < 1 };
+      })()`);
+      assert.ok(spacing.aligned && spacing.distance >= 16, `Type choices need a visible horizontal gap: ${JSON.stringify(spacing)}`);
+      const [selected, unselected] = await choices();
+      assert.deepEqual([selected.label, unselected.label], ["Feature", "Gap or bug"]);
+      assert.deepEqual([selected.pressed, unselected.pressed], ["true", "false"]);
+      assert.notEqual(selected.color, unselected.color, "Selection changes the visible text color");
+      assert.equal(selected.borderBottomColor, selected.color, "Selection has a visible underline");
+      assert.equal(selected.borderBottomStyle, "solid");
+      assert.ok(parseFloat(selected.borderBottomWidth) >= 1);
+      assert.equal(unselected.borderBottomColor, "rgba(0, 0, 0, 0)", "Unselected option is not underlined");
+
+      await key("Tab", 8); // Shift+Tab from the title input to the second option.
+      await wait(`document.activeElement===${gap} && ${gap}.matches(':focus-visible')`);
+      const focusOutline = () => evaluate(`(() => {
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(${gap});
+        return [outlineStyle, outlineWidth, outlineOffset];
+      })()`);
+      assert.deepEqual(await focusOutline(), ["solid", "2px", "3px"], "Unselected option has a visible focus outline");
+      await key("Enter");
+      await wait(`${gap}.getAttribute('aria-pressed')==='true' && getComputedStyle(${gap}).color===${JSON.stringify(selected.color)} && getComputedStyle(${feature}).color===${JSON.stringify(unselected.color)}`);
+      const [afterFeature, afterGap] = await choices();
+      assert.deepEqual(afterFeature, { ...unselected, label: "Feature" });
+      assert.deepEqual(afterGap, { ...selected, label: "Gap or bug" });
+      assert.deepEqual(await focusOutline(), ["solid", "2px", "3px"], "Selection leaves a distinct keyboard focus outline");
+      await key("Tab");
+      await wait(`document.activeElement===${q(dialog+' input')}`);
+      assert.notDeepEqual(await focusOutline(), ["solid", "2px", "3px"], "Focus outline moves off, while selection stays");
+      assert.deepEqual(await choices(), [afterFeature, afterGap]);
+      await closeDialog("Escape", "Suggest a feature");
+    });
     await check("mobile dialog: focus trap, Escape/Cancel return focus, validation and local-only save", async () => {
       await openDialog("Suggest a feature", true);
       await capture("landing-390-dialog", dialog);
@@ -218,6 +260,7 @@ try {
       await click(`${dialog} button[type="submit"]`);
       await wait(`${q(dialog+' [role="alert"]')}.textContent==='Add a short title.'`);
       assert.equal(await evaluate(`${q(dialog+' input')}.getAttribute('aria-invalid')`), "true");
+      await clickText(`${typeSelector} button`, "Gap or bug");
       await setValue(`${dialog} input`, "x".repeat(120));
       await setValue(`${dialog} textarea`, "https://example.test/" + "long-path".repeat(90));
       await click(`${dialog} button[type="submit"]`);
@@ -226,6 +269,7 @@ try {
       const saved = await evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(SUBMISSIONS_KEY)}))`);
       assert.equal(saved[0].title, "x".repeat(120));
       assert.equal(saved[0].column, "new");
+      assert.equal(saved[0].kind, "bug");
       assert.equal(saved[0].local, true);
       assert.deepEqual(await evaluate(`Object.keys(localStorage).sort()`), [SUBMISSIONS_KEY, legacyKey].sort());
       await reload();
@@ -271,6 +315,7 @@ try {
       await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
       await openDialog();
       assert.ok(await evaluate(`(()=>{const e=${q(dialog)},r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=480&&r.left>=0&&r.right<=320&&e.scrollWidth<=e.clientWidth&&e.scrollHeight>e.clientHeight&&getComputedStyle(e).transitionDuration==='0s'})()`));
+      assert.deepEqual(await evaluate(`[...document.querySelectorAll(${JSON.stringify(typeSelector + " button")})].map(button => getComputedStyle(button).transitionDuration)`), ["0s", "0s"]);
       await closeDialog("Cancel", "Suggest a feature");
       await assertWidth("short screen after dialog close");
     });
