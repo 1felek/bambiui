@@ -1,3 +1,5 @@
+> **Legacy / transitional reference (2026-12-04):** The [headless styling studio product contract](product-contract.md) and [active roadmap](roadmap.md) supersede this document as product direction. This file describes the previous implementation or acceptance protocol; use it only to understand retained code and retirement obligations until #2–#4 reconcile it. Historical results are not acceptance evidence for the new adapters.
+
 # Project-local saved components
 
 Saved components in bambiui composer are **snapshots/templates**, not linked master definitions. **Copies stay independently editable.** Saving captures the selected subtree's content, props, layout, appearance and parts. Inserting makes a detached copy with fresh node IDs; editing or deleting the source, template or another copy never synchronizes existing copies.

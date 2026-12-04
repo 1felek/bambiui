@@ -1,3 +1,5 @@
+> **Legacy / transitional reference (2026-12-04):** The [headless styling studio product contract](product-contract.md) and [active roadmap](roadmap.md) supersede this document as product direction. This file describes the previous implementation or acceptance protocol; use it only to understand retained code and retirement obligations until #2–#4 reconcile it. Historical results are not acceptance evidence for the new adapters.
+
 # bambiui page-document design-safe contract
 
 PageDocument remains version 1; design-system tokens remain schema v3. The registry is an exact-key, primitive-value allowlist, not the complete React component API. All seven built-in components render through the real components and share attributes with deterministic TSX export.

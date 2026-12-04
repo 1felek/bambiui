@@ -8,36 +8,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Naming
+## Active product scope
 
-- The product name is always written `bambiui`: one word, all lowercase, in UI copy, metadata, docs, comments and commit messages. Never write `Bambi UI`, `BambiUI` or `Bambi`.
-- In code identifiers, follow the language's conventions (`BrandMark`, `bambiui.design-system.v1`).
-
-## Base UI
-
-- Read `docs/base-ui.md` before implementing or modifying Base UI components.
-- Treat that project-local reference and its linked official documentation as authoritative over prior knowledge.
-- Use only the current `@base-ui/react` package name and documented subpath imports.
-
-## Component API
-
-- Read `docs/component-api.md` before creating or modifying a component in `app/studio/components/`.
-- Every component implements the full prop set for its category (`variant`, `size`, `tone`, states, content props) with the shared names and defaults defined there.
-
-## Theme and component token invariants
-
-- Schema v3 retains Light and Dark theme records. Global colors and component variant/state color overrides may differ by theme; shape, spacing, sizing, typography, component geometry, variant border widths and shadow presets are shared. Keep edits, undo/redo, reset, import normalization, previews, contrast checks and CSS/JSON export consistent with this invariant.
-- Every public component `variant` and `tone` combination that paints a distinct surface must have an explicit documented inheritance path and, where appropriate, an editable component-level color override. Global semantic roles are defaults, not hardwired limitations: Button secondary/destructive, Badge semantic tone/variant, and Card surface variants must resolve through component CSS variables so local overrides can differ from globals. Input `default/hover/invalid/readonly` and Switch/Checkbox `checked/unchecked/invalidChecked/invalidUnchecked` styles must likewise resolve through explicit state entries.
-- A token may be exposed in the inspector, CSS/JSON reference, or Develop view only if the rendered component consumes it. Conversely, every design-relevant variant/state color, border width, outline or shadow that users are expected to customize must have a typed token, inspector control, CSS consumer, reset/import/export behavior, contrast coverage where applicable, and test.
-- `radius` is the legacy medium value and compatibility alias. `radiusSm`, `radius`/`radiusMd`, and `radiusLg` form one shared global scale. Shape-bearing components may accept `radius="sm" | "md" | "lg"`; the prop resolves to those shared values. Preserve old numeric component radius overrides when the prop is omitted.
-- Keep accessible focus outlines separate from decorative variant borders. Focus geometry and focus contrast remain globally accessible; component variant borders and shadows may be customized without suppressing focus indicators.
-- When extending schema v3, accept older records, apply deterministic defaults without recoloring or changing existing values, reject unknown keys and invalid values, and normalize shared non-color data from Light. Avoid silent rounding/migration of historical component overrides.
-- Update `docs/component-api.md`, `tokens.test.mjs`, `color-audit.test.mjs`, component specimens, inspector metadata and Develop token references together whenever a component axis or token changes. Develop must distinguish theme-specific colors from shared effects and list only CSS-consumed variant/state variables.
-
-## Commit conventions
-
-- All commit messages must follow the Conventional Commits format enforced by commitlint: `<type>(<optional-scope>): <description>`.
-- Use an appropriate lowercase type such as `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `style`, `perf`, `build`, `ci`, or `revert`.
-- Keep the description concise, imperative, and lowercase, without a trailing period.
-- Use `!` or a `BREAKING CHANGE:` footer for breaking changes.
-- Examples: `feat: add button component`, `fix(theme): correct dark mode colors`, `chore: update dependencies`.
+- Product name: `bambiui` (lowercase).
+- Read `docs/product-contract.md`, `docs/roadmap.md` and the assigned issue before edits. These supersede legacy component/CLI/System-first implementation directives for new product work; existing code may still rely on them until retirement.
+- Initial targets: Base UI and Radix Primitives. Read pinned-version official documentation for the relevant primitive; use documented native APIs, parts, states and selectors. `docs/base-ui.md` remains a version-sensitive reference for existing Base UI code, not a mandate to use legacy styling or wrappers.
+- No new bambiui-owned public component API, CLI, active registry or page builder. Internal Studio UI is not a distributed library. No unsupported universal prop API.
+- Keep foundations independent of adapters, adapter styles explicit and preview/export on one resolver. Preserve native accessibility, scope including portals, and independent temporary playground state.
+- Do not clear browser data, silently discard legacy records, unpublish old packages, break published immutable registry pins or revoke existing license grants. Follow #2 inventory before removal.
+- Only expose fields consumed by rendered styles/export; test inheritance, reset, round-trip, state/part scope and focus behavior. Keep contrast claims bounded to tested pairs.
+- One issue per scoped PR; record exact head SHA, test commands/results, unresolved blockers and independent review. Avoid shared-file conflicts; coordinator owns integration. No automatic publish/deploy.
+- Preserve unrelated changes; use Conventional Commits (lowercase imperative). Update active docs when behavior changes; historical evidence must not be rewritten as current results.

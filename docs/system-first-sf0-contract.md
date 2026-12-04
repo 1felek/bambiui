@@ -1,3 +1,5 @@
+> **Legacy / transitional reference (2026-12-04):** The [headless styling studio product contract](product-contract.md) and [active roadmap](roadmap.md) supersede this document as product direction. This file describes the previous implementation or acceptance protocol; use it only to understand retained code and retirement obligations until #2–#4 reconcile it. Historical results are not acceptance evidence for the new adapters.
+
 # bambiui · SF0 implementation contract
 
 Date: 2026-10-16. Status: **frozen for implementation** after Agent D read-only QA baseline review and coordinator approval (2026-10-16). Coordinator owns later interface changes. This is a UI-only contract: no schema/public component/resolver/CLI change.

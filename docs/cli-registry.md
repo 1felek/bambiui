@@ -1,3 +1,5 @@
+> **Legacy / transitional reference (2026-12-04):** The [headless styling studio product contract](product-contract.md) and [active roadmap](roadmap.md) supersede this document as product direction. This file describes the previous implementation or acceptance protocol; use it only to understand retained code and retirement obligations until #2–#4 reconcile it. Historical results are not acceptance evidence for the new adapters.
+
 # bambiui · CLI ve statik registry
 
 Tarih: 2026-10-15 · Yayımlanan CLI: `bambiui@0.2.1` (latest) · Registry/config formatı: v1.
