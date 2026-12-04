@@ -1,0 +1,242 @@
+{
+  "format": "bambiui.page-bundle",
+  "version": 1,
+  "page": {
+    "version": 1,
+    "id": "saved-page",
+    "name": "Saved Page",
+    "root": {
+      "id": "root",
+      "kind": "container",
+      "children": []
+    }
+  },
+  "designSystem": {
+    "version": 3,
+    "name": "Untitled system",
+    "themes": {
+      "light": {
+        "source": "#e8673c",
+        "fontFamily": "system",
+        "global": {
+          "background": "#fff8f6",
+          "foreground": "#201916",
+          "muted": "#fff4f1",
+          "mutedForeground": "#796f6c",
+          "border": "#8e8480",
+          "primary": "#e8673c",
+          "onPrimary": "#291b15",
+          "secondary": "#81711d",
+          "onSecondary": "#ffffff",
+          "success": "#1c822b",
+          "onSuccess": "#ffffff",
+          "warning": "#946900",
+          "onWarning": "#ffffff",
+          "danger": "#bb4441",
+          "onDanger": "#ffffff",
+          "info": "#2671c9",
+          "onInfo": "#ffffff",
+          "radius": 8,
+          "radiusSm": 4,
+          "radiusLg": 12,
+          "paddingX": 16,
+          "paddingY": 10,
+          "gap": 8,
+          "margin": 0,
+          "fontSize": 14,
+          "borderWidth": 1,
+          "controlHeightSm": 32,
+          "controlHeightMd": 36,
+          "controlHeightLg": 44,
+          "spacingSm": 4,
+          "spacingMd": 8,
+          "spacingLg": 16
+        },
+        "components": {
+          "button": {},
+          "input": {},
+          "card": {},
+          "badge": {},
+          "switch": {},
+          "checkbox": {},
+          "text": {}
+        },
+        "colorScales": {},
+        "typography": {
+          "heading": {
+            "fontSize": 32,
+            "lineHeight": 1.2,
+            "fontWeight": 700,
+            "letterSpacing": -0.5
+          },
+          "h1": {
+            "fontSize": 48,
+            "lineHeight": 1.1,
+            "fontWeight": 700,
+            "letterSpacing": -1
+          },
+          "h2": {
+            "fontSize": 40,
+            "lineHeight": 1.15,
+            "fontWeight": 700,
+            "letterSpacing": -0.75
+          },
+          "h3": {
+            "fontSize": 32,
+            "lineHeight": 1.2,
+            "fontWeight": 700,
+            "letterSpacing": -0.5
+          },
+          "h4": {
+            "fontSize": 28,
+            "lineHeight": 1.25,
+            "fontWeight": 600,
+            "letterSpacing": -0.35
+          },
+          "h5": {
+            "fontSize": 24,
+            "lineHeight": 1.3,
+            "fontWeight": 600,
+            "letterSpacing": -0.25
+          },
+          "h6": {
+            "fontSize": 20,
+            "lineHeight": 1.35,
+            "fontWeight": 600,
+            "letterSpacing": 0
+          },
+          "paragraph": {
+            "fontSize": 16,
+            "lineHeight": 1.5,
+            "fontWeight": 400,
+            "letterSpacing": 0
+          },
+          "label": {
+            "fontSize": 14,
+            "lineHeight": 1.4,
+            "fontWeight": 500,
+            "letterSpacing": 0
+          },
+          "caption": {
+            "fontSize": 12,
+            "lineHeight": 1.4,
+            "fontWeight": 400,
+            "letterSpacing": 0
+          }
+        },
+        "variantColors": {}
+      },
+      "dark": {
+        "source": "#e8673c",
+        "fontFamily": "system",
+        "global": {
+          "background": "#0e0706",
+          "foreground": "#ede2de",
+          "muted": "#201916",
+          "mutedForeground": "#a69c98",
+          "border": "#8e8480",
+          "primary": "#f47247",
+          "onPrimary": "#000000",
+          "secondary": "#af9f50",
+          "onSecondary": "#000000",
+          "success": "#58b75e",
+          "onSuccess": "#000000",
+          "warning": "#cd9200",
+          "onWarning": "#000000",
+          "danger": "#ef736c",
+          "onDanger": "#000000",
+          "info": "#56a0fc",
+          "onInfo": "#000000",
+          "radius": 8,
+          "radiusSm": 4,
+          "radiusLg": 12,
+          "paddingX": 16,
+          "paddingY": 10,
+          "gap": 8,
+          "margin": 0,
+          "fontSize": 14,
+          "borderWidth": 1,
+          "controlHeightSm": 32,
+          "controlHeightMd": 36,
+          "controlHeightLg": 44,
+          "spacingSm": 4,
+          "spacingMd": 8,
+          "spacingLg": 16
+        },
+        "components": {
+          "button": {},
+          "input": {},
+          "card": {},
+          "badge": {},
+          "switch": {},
+          "checkbox": {},
+          "text": {}
+        },
+        "colorScales": {},
+        "typography": {
+          "heading": {
+            "fontSize": 32,
+            "lineHeight": 1.2,
+            "fontWeight": 700,
+            "letterSpacing": -0.5
+          },
+          "h1": {
+            "fontSize": 48,
+            "lineHeight": 1.1,
+            "fontWeight": 700,
+            "letterSpacing": -1
+          },
+          "h2": {
+            "fontSize": 40,
+            "lineHeight": 1.15,
+            "fontWeight": 700,
+            "letterSpacing": -0.75
+          },
+          "h3": {
+            "fontSize": 32,
+            "lineHeight": 1.2,
+            "fontWeight": 700,
+            "letterSpacing": -0.5
+          },
+          "h4": {
+            "fontSize": 28,
+            "lineHeight": 1.25,
+            "fontWeight": 600,
+            "letterSpacing": -0.35
+          },
+          "h5": {
+            "fontSize": 24,
+            "lineHeight": 1.3,
+            "fontWeight": 600,
+            "letterSpacing": -0.25
+          },
+          "h6": {
+            "fontSize": 20,
+            "lineHeight": 1.35,
+            "fontWeight": 600,
+            "letterSpacing": 0
+          },
+          "paragraph": {
+            "fontSize": 16,
+            "lineHeight": 1.5,
+            "fontWeight": 400,
+            "letterSpacing": 0
+          },
+          "label": {
+            "fontSize": 14,
+            "lineHeight": 1.4,
+            "fontWeight": 500,
+            "letterSpacing": 0
+          },
+          "caption": {
+            "fontSize": 12,
+            "lineHeight": 1.4,
+            "fontWeight": 400,
+            "letterSpacing": 0
+          }
+        },
+        "variantColors": {}
+      }
+    }
+  }
+}
