@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { extname, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-/** Disposable static-host/browser session for source download and scope acceptance. */
+/** Disposable static-host/browser session for Studio and landing smoke checks. */
 export async function withSourceBrowser({ outDir, downloads, beforeRequest }, task) {
   let server, chrome, socket, profile, sequence = 0, stopped = false;
   const pending = new Map(), errors = [], abort = new AbortController();
@@ -71,7 +71,7 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
     });
     await new Promise((done, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", done); });
     const origin = `http://127.0.0.1:${server.address().port}`;
-    profile = await mkdtemp(resolve(tmpdir(), "bambiui-source-browser-"));
+    profile = await mkdtemp(resolve(tmpdir(), "bambiui-test-browser-"));
     chrome = spawn(process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "", spawnError, port;
     chrome.on("error", (error) => { spawnError = error; }); chrome.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-4000); });

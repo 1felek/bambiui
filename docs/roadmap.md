@@ -6,11 +6,11 @@ Updated 2026-12-04. This roadmap supersedes the System-first roadmap at [5a1c45f
 
 - #1 Freeze product contract and active docs.
 - #2 Legacy dependency/data/release inventory.
-- #3 Retire CLI, active registry and legacy source delivery (after #1/#2).
+- #3 Retire the CLI, all registry releases/endpoints, and legacy source delivery without a compatibility service (after #1/#2). Keep published npm packages and existing license grants.
 - #4 Retire owned component product and inactive authoring (after #1/#2).
 - #5 Integration, native CI and removal verification (after #1–#4).
 
-Exit: clean build, reusable foundations retained, no obsolete active owned-component/distribution surface, no silent loss of user data or release/license obligations. During migration clearly identify unavailable functionality.
+Exit: clean build, reusable foundations retained, no obsolete active owned-component/distribution surface, no loss of legacy user data or previously granted license rights. During migration clearly identify unavailable functionality.
 
 ## Sprint 2 — Foundation and adapter pilots
 

@@ -85,8 +85,10 @@ try {
     await check("landing routes, local fonts, palette semantics and no hidden Studio", async () => {
       assert.equal(await evaluate(`${q('h1')}.textContent`), "Design your system on the components you ship.");
       assert.equal(await evaluate("document.querySelectorAll('.studio-shell').length"), 0);
-      for (const id of ["color", "tokens", "export", "cli", "roadmap"]) assert.ok(await evaluate(`!!${q('#'+id+' h2')}`));
+      for (const id of ["color", "tokens", "export", "roadmap"]) assert.ok(await evaluate(`!!${q('#'+id+' h2')}`));
       assert.equal(await evaluate(`${q('header a[href="/colors"]')}.textContent`), "Open Studio");
+      assert.ok(await evaluate(`!${q('#cli, a[href="#cli"]')}`), "retired install section is not rendered or linked");
+      assert.ok(await evaluate("!document.body.textContent.includes('npx bambiui')"), "no CLI install command remains");
       assert.equal(await evaluate("document.querySelectorAll('#color tbody tr').length"), 7);
       assert.equal(await evaluate("document.querySelectorAll('#color tbody td').length"), 77);
       assert.ok(await evaluate(`[...document.querySelectorAll('#color tbody td')].every(e=>/^#[a-f0-9]{6}$/i.test(e.textContent))`));
@@ -107,7 +109,7 @@ try {
         if (width <= 1040) assert.ok(await evaluate(`(()=>{const panel=${q('[aria-label="Design tokens"]')},controls=[...panel.children].map(e=>e.getBoundingClientRect()),last=controls.at(-1),before=controls.at(-2);return Math.abs(last.right-panel.getBoundingClientRect().right)<1 && ${width <= 640 ? 'last.width>before.width*1.9' : 'Math.abs(last.top-before.top)<1 && last.width>controls[0].width*1.4'}})()`), "responsive token controls fill each row without an empty decorative cell");
         if ([390, 900, 1440].includes(width)) {
           await capture(`landing-${width}-hero`);
-          for (const section of ["color", "tokens", "export", "cli", "roadmap"]) await capture(`landing-${width}-${section}`, `#${section}`);
+          for (const section of ["color", "tokens", "export", "roadmap"]) await capture(`landing-${width}-${section}`, `#${section}`);
         }
       });
     }
@@ -159,7 +161,7 @@ try {
       assert.notEqual(ring.color, "rgb(11, 11, 11)");
       await capture("landing-390-dark-tokens", "#tokens [data-ds-theme]");
     });
-    await check("JSON and CSS downloads match the demo and both themes; CLI command is selectable and copyable", async () => {
+    await check("JSON and CSS downloads match the demo and both themes", async () => {
       await clickText("#export button", "Download System JSON");
       let completed = await waitForDownload();
       assert.equal(completed.suggestedFilename, "bambiui-tokens.json");
@@ -175,14 +177,6 @@ try {
       completed = await waitForDownload();
       assert.equal(completed.suggestedFilename, "bambiui-tokens.css");
       assert.equal(await readFile(join(downloads, completed.suggestedFilename), "utf8"), exportCSS({ themes: system.themes }));
-      for (const name of ["checkbox", "switch", "badge", "text"]) await clickText('#cli [aria-label="Components to add"] button', name);
-      await viewport(390);
-      await assertWidth("all CLI components selected");
-      assert.ok(await evaluate(`${q('#cli')}.textContent.includes('add button card input checkbox switch badge text')`));
-      await send("Browser.grantPermissions", { origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
-      await click("#cli li:nth-child(2) [class*='command'] button");
-      await wait(`${q('#cli li:nth-child(2) [class*="command"] button')}.textContent==='Copied'`);
-      assert.equal(await evaluate("navigator.clipboard.readText()"), await evaluate(`${q('#cli li:nth-child(2) code')}.textContent`));
       assert.equal(await evaluate("JSON.stringify({...localStorage})"), storageBefore, "demo interactions must not persist anything");
     });
     await check("mobile dialog: focus trap, Escape/Cancel return focus, validation and local-only save", async () => {

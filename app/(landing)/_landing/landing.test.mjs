@@ -28,7 +28,7 @@ test("shape controls are shared by both themes and derive the radius scale", () 
   }
 });
 
-test("the demo exports a System the Studio and CLI parser accept", () => {
+test("the demo exports a System the Studio parser accepts", () => {
   const system = applyShape(applyBrandColor(createDemoSystem(), "#0f766e"), { ...defaultShape(), radius: 0, density: 6 });
   assert.doesNotThrow(() => parseDesignSystem(JSON.stringify(system)));
 });

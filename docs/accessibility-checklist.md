@@ -19,8 +19,8 @@ The detailed specimen checks below remain relevant, but the dated 20-route/125-t
 ## Pre-transition automated evidence and its limits
 
 - Workspace: 23 checks cover Project/page/frame creation, exact Card/Input layer recipes, instance versus insertion-default isolation, history, themes, snapshots and export/reload. Browser process cleanup has five regression tests; three full runs exited cleanly after the cleanup fix. This is not evidence of human discoverability or screen-reader acceptance.
-- `npm run check:cli:clean` uses public npm `bambiui@0.2.1` and the production registry in an isolated host with fresh npm dependencies. React/Vite and then Next builds/browser checks cover Light/Dark, layer typography, fractional edges/corners, Input errors, choice controls and narrow reflow. This is not a full accessibility audit.
-- Current results and exact command scope are recorded in [the roadmap](roadmap.md) and [CLI evidence](cli-registry.md). Do not substitute a historical run or another fixture for the environment under review.
+- The retired `npm run check:cli:clean` used public npm `bambiui@0.2.1` and the production registry in an isolated host with fresh npm dependencies. React/Vite and then Next builds/browser checks covered Light/Dark, layer typography, fractional edges/corners, Input errors, choice controls and narrow reflow. This is not a full accessibility audit.
+- The pre-transition CLI results and command scope are recorded in the [historical CLI evidence](https://github.com/1felek/bambiui/blob/1860c13c1ff0d3567829a51fc6dc62a43fc86656/docs/cli-registry.md). This is not a current command or current product result. Do not substitute a historical run or another fixture for the environment under review.
 
 ### Specimen coverage and historical baseline
 

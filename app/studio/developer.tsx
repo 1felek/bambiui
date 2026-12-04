@@ -23,7 +23,6 @@ import {
   type DesignSystem,
 } from "./tokens";
 import styles from "./developer.module.css";
-import { SourceDownloadPanel } from "./source-download-panel";
 import { foundationTokenLabels, isFoundation, type FoundationId } from "./foundations";
 import { componentRadiusVariable, isRadiusComponent, radiusCorners, radiusPresets, radiusSizes, type RadiusComponentId } from "./component-radii";
 import { developerCopy, type NoteKey } from "./developer-copy";
@@ -378,8 +377,7 @@ function InsertionParameters({ selected, system }: { selected: ComponentId; syst
   const authored = system.componentDefaults?.[selected];
   return <details className={styles.reference} data-insertion-parameters-reference>
     <summary>Saved sample defaults — export reference</summary>
-    <p>These are saved System sample defaults, not React API defaults or shared styles. The matrix uses these unless you change temporary Preview options. Preview options are session-only: they never enter System CSS/JSON, the manual ZIP or CLI output. Project editing and insertion-default authoring are paused; existing saved values are preserved.</p>
-    {selected === "card" && <p>The populated Card ZIP example includes Header with Title and Description, Content with Text, and Footer with Button. Slot copy comes from saved Card defaults; nested Text and Button use their own saved defaults. Layout primitives remain empty.</p>}
+    <p>These are saved System sample defaults, not React API defaults or shared styles. The matrix uses these unless you change temporary Preview options. Preview options are session-only: they never enter System CSS/JSON. Project editing and insertion-default authoring are paused; existing saved values are preserved.</p>
     <ScrollRegion label={`${reference[selected].name} insertion parameters`}>
       <table className={styles.table}>
         <caption>{reference[selected].name} saved sample defaults</caption>
@@ -391,7 +389,6 @@ function InsertionParameters({ selected, system }: { selected: ComponentId; syst
         })}</tbody>
       </table>
     </ScrollRegion>
-    <p>The manual ZIP populated example uses this saved snapshot. The CLI copies component sources with their unchanged React API defaults; it does not rewrite those defaults. Optional omitted props retain their component behavior.</p>
   </details>;
 }
 
@@ -489,6 +486,15 @@ function RecipeStyles({ selected, theme, mode, variables }: {
   </details>;
 }
 
+function downloadSystemJSON(system: DesignSystem) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(system, null, 2)], { type: "application/json" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "bambiui-tokens.json";
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function DeveloperView({ selected, system, mode, cssOutput, ready }: DeveloperViewProps) {
   const copy = developerCopy;
   const component = isFoundation(selected) ? null : reference[selected];
@@ -519,9 +525,8 @@ export function DeveloperView({ selected, system, mode, cssOutput, ready }: Deve
     <div className={styles.root}>
       <header className={styles.header}>
         <p className={styles.systemName}>{copy.system}: {system.name} · {copy.modeName[mode]} {copy.theme} · {copy.source} {system.themes[mode].source}</p>
+        <Button disabled={!ready} onClick={() => downloadSystemJSON(system)}>Download System JSON</Button>
       </header>
-
-      <SourceDownloadPanel selected={selected} system={system} ready={ready} />
 
       {!isFoundation(selected) && component && (
         <>

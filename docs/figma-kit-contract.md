@@ -30,7 +30,7 @@ Snapshot yeniden üretimi dosya yazmadan yapılabilir: `defaultSystem`, `parseDe
 - Exact katalog/anatomy/target: `components/recipes.ts`; doğrulama, normalize ve değişken adları: `app/studio/component-recipes.ts`. `recipe` bir React prop'u değildir.
 - Shared part allowlist: `app/studio/component-styles.ts`; exact ile aynı alan listesi değildir. Örneğin shared Button/Badge yalnız `root`, exact ise `root,text` içerir.
 - Gerçek tüketim/cascade: `components/components.module.css`, `components/recipe-runtime.ts`; token schema, varyant/state kayıtları, tipografi/font ve sabitler: `app/studio/tokens.ts`.
-- Kaynak teslimat kimliği: `scripts/generate-source-catalog.mjs`, `scripts/source-collector.mjs`, `app/studio/source-catalog-meta.json`, `registry/releases.json` ve yukarıdaki exact registry byte'ları; bağlam: [cli-registry.md](cli-registry.md).
+- Kaynak teslimat kimliği: `scripts/generate-source-catalog.mjs`, `scripts/source-collector.mjs`, `app/studio/source-catalog-meta.json`, `registry/releases.json` ve yukarıdaki exact registry byte'ları; bağlam: [historical cli-registry.md](https://github.com/1felek/bambiui/blob/1860c13c1ff0d3567829a51fc6dc62a43fc86656/docs/cli-registry.md).
 - Haklar: [licensing.md](licensing.md), `distribution-license.json` kapsamına ilişkin belge. Tüm Studio'nun MIT olduğu sonucu çıkarılmaz.
 
 **Revalidation kapısı:** SF4 sonrası A/koordinatör kabul edilecek kod revizyonunu sabitler; E/kit sahibi API kataloğunu, tüketilen part/field listesini, CSS cascade'ini, catalog/registry hash'lerini ve seçilen System snapshot'ını tekrar eşler. Fark varsa bu belge revize edilmeden pilot parity kabul edilmez. 294 sayısının aynı olması tek başına API veya görsel parity kanıtı değildir.

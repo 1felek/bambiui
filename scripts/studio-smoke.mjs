@@ -3231,7 +3231,7 @@ try {
     await wait(`performance.timeOrigin!==${origin} && !!${q('#roadmap')}`);
     assert.equal(await evaluate(`document.querySelectorAll('.studio-shell').length`),0,'no hidden Studio shell');
     assert.equal(await evaluate(`${q('h1')}.textContent`),'Design your system on the components you ship.');
-    for(const id of ['color','tokens','export','cli','roadmap']) assert.ok(await evaluate(`!!${q('#'+id+' h2')}`),`${id} section`);
+    for(const id of ['color','tokens','export','roadmap']) assert.ok(await evaluate(`!!${q('#'+id+' h2')}`),`${id} section`);
     // The hero redlines a real Button; its values are the 1× component pixels.
     await wait(`${q('[data-spec-probe]')} && [...document.querySelectorAll('dl dd')].some(dd=>dd.textContent==='8px')`);
     // Brand color → real components.
@@ -3242,10 +3242,6 @@ try {
     await evaluate(`(()=>{const r=${q('#tokens input[type="range"]')};Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(r,'20');r.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
     await wait(`getComputedStyle(${q('#tokens [data-ds-theme] [data-ds-component="button"]')}).borderTopLeftRadius==='20px'`);
     await wait(`${q('#export code')}.textContent.includes('--ds-radius-md: 20px;')`);
-    // CLI demo reflects component choice.
-    await wait(`${q('#cli')}.textContent.includes('add button card input')`);
-    await evaluate(`[...document.querySelectorAll('#cli [aria-label="Components to add"] button')].find(b=>b.textContent==='checkbox').click();true`);
-    await wait(`${q('#cli')}.textContent.includes('add button card input checkbox') && ${q('#cli')}.textContent.includes('ui/checkbox')`);
     // Roadmap submission opens in a dialog, stays local, is validated and removable.
     const dialog='[data-roadmap-dialog]';
     await evaluate(`${q('[data-roadmap-suggest]')}.click();true`);

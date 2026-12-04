@@ -2,7 +2,8 @@
   "format": "bambiui.license-scope",
   "version": 1,
   "license": "MIT",
-  "licenseFile": "packages/cli/LICENSE",
+  "licenseFile": "licenses/legacy-distribution/LICENSE",
+  "scopeBaseline": "1860c13c1ff0d3567829a51fc6dc62a43fc86656",
   "sources": [
     "app/studio/brand.ts",
     "app/studio/color-engine.ts",
