@@ -1,3 +1,5 @@
+> **Legacy / transitional reference (2026-12-04):** The [headless styling studio product contract](product-contract.md) and [active roadmap](roadmap.md) supersede this document as product direction. This file describes the previous implementation or acceptance protocol; use it only to understand retained code and retirement obligations until #2–#4 reconcile it. Historical results are not acceptance evidence for the new adapters.
+
 # bambiui Studio UI/UX incelemesi ve iyileştirme planı
 
 Bu belge mevcut Studio'nun **tarihsel** UX denetimi ve doğrulama kayıtlarıdır. Güncel öncelikler [roadmap.md](roadmap.md), sayfa oluşturucunun teknik kapsamı [interface composer planında](interface-composer-plan.md) izlenir. Buradaki Faz 1–4 eski UX çalışmasının fazlarıdır; composer fazlarıyla aynı değildir. Eski bulgular açık görev veya teslim edilmiş yeni ürün özelliği olarak okunmamalıdır. Backend'in paralel uygulanması onaylanmış karar değildir.

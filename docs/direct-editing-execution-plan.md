@@ -1,3 +1,5 @@
+> **Legacy / transitional reference (2026-12-04):** The [headless styling studio product contract](product-contract.md) and [active roadmap](roadmap.md) supersede this document as product direction. This file describes the previous implementation or acceptance protocol; use it only to understand retained code and retirement obligations until #2–#4 reconcile it. Historical results are not acceptance evidence for the new adapters.
+
 # bambiui · Doğrudan komponent düzenleme planı
 
 Tarih: 2026-10-17. Aktif ürün sırası `roadmap.md`; bu belge doğrudan düzenleme iş paketlerini, agent sınırlarını ve kabul kapılarını tanımlar. Project authoring kapsam dışıdır. İnsan/Figma kullanıcı oturumu şu an mümkün değil; açık araştırma kapısıdır, uygulamanın önkoşulu değildir.

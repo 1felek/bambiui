@@ -1,3 +1,5 @@
+> **Legacy / transitional reference (2026-12-04):** The [headless styling studio product contract](product-contract.md) and [active roadmap](roadmap.md) supersede this document as product direction. This file describes the previous implementation or acceptance protocol; use it only to understand retained code and retirement obligations until #2–#4 reconcile it. Historical results are not acceptance evidence for the new adapters.
+
 # bambiui · System-first agent uygulama planı
 
 Tarih: 2026-10-16. Ürün kapsamı için [roadmap](roadmap.md) önceliklidir. Bu belge agent görev dağılımıdır. A/B/C/D/E ilk uygulama dalgasında çalıştı; SF0 sözleşmesi donduruldu, SF1/SF2 ve generic matrix/inspector entegrasyonu doğrulandı. Kalan kabul/performance/storage işleri için [roadmap'in güncel kanıtı](roadmap.md#8-güncel-uygulama-kanıtı-ve-açık-kapılar) esas alınır; rol tanımları tüm manuel kapıların kapandığı anlamına gelmez.
