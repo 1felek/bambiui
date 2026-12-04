@@ -77,8 +77,8 @@ function preview(args) {
 }
 
 async function check(base, hosted) {
-  async function get(path, expected) {
-    const url = base + path;
+  async function get(path, expected, origin = base) {
+    const url = origin + path;
     let response;
     try { response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) }); }
     catch (error) { throw new Error(`GET ${url}: no HTTP response (${error.cause?.message || error.message}; 10s limit)`, { cause: error }); }
@@ -105,20 +105,27 @@ async function check(base, hosted) {
   const errors = results.flatMap(result => result.status === 'rejected' ? [result.reason.message] : []);
   const html = results.find(result => result.status === 'fulfilled' && result.value?.[0] === '/')?.value[1];
   if (html) {
-      const assetChecks = await Promise.allSettled([
-        ...[...images].map(async ([path, [width, height]]) => {
-          const response = await get(path, [200]);
-          assert.match(response.headers.get('content-type') || '', /^image\/png\b/, path);
-          const png = Buffer.from(await response.arrayBuffer());
-          assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', path);
-          assert.equal(png.toString('ascii', 12, 16), 'IHDR', path);
-          assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height], path);
-        }),
+    const socialOrigin = process.env.EXPECTED_SOCIAL_ORIGIN ?? (hosted ? base : 'http://localhost:3000');
+    async function pngCheck(path, width, height, url = new URL(path, base)) {
+      const response = await get(url.pathname + url.search, [200], hosted ? url.origin : base);
+      assert.match(response.headers.get('content-type') || '', /^image\/png\b/, path);
+      const png = Buffer.from(await response.arrayBuffer());
+      assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', path);
+      assert.equal(png.toString('ascii', 12, 16), 'IHDR', path);
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height], path);
+    }
+    const assetChecks = await Promise.allSettled([
+        ...[...images].map(([path, [width, height]]) => pngCheck(path, width, height)),
         (async () => {
           assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest"/);
           for (const [attr, name, path] of [['property', 'og:image', '/opengraph-image'], ['name', 'twitter:image', '/twitter-image']]) {
             const content = html.match(new RegExp(`<meta ${attr}="${name}" content="([^"]+)"`))?.[1];
-            assert.equal(new URL(content).pathname, path);
+            assert.ok(content, `Landing declares ${name}`);
+            const image = new URL(content);
+            assert.equal(image.pathname, path);
+            assert.equal(image.origin, socialOrigin, `${name}: unexpected declared social image origin`);
+            assert.ok(!image.username && !image.password && !image.hash, `${name}: invalid social image URL`);
+            await pngCheck(path, ...images.get(path), image);
           }
           const response = await get('/manifest.webmanifest', [200]);
           assert.match(response.headers.get('content-type') || '', /^application\/manifest\+json\b/);
@@ -136,8 +143,8 @@ async function check(base, hosted) {
           else if (path === '/favicon.ico') assert.equal(contents.subarray(0, 4).toString('hex'), '00000100');
           else assert.ok(contents.length > 0 && !contents.toString().startsWith('<!DOCTYPE html>'), path);
         }),
-      ]);
-      errors.push(...assetChecks.flatMap(result => result.status === 'rejected' ? [result.reason.message] : []));
+    ]);
+    errors.push(...assetChecks.flatMap(result => result.status === 'rejected' ? [result.reason.message] : []));
   }
   if (errors.length) throw new Error(errors.join('\n'));
   console.log(`PASS ${retained.size} retained routes, ${retired.length} retired/unknown routes, ${distribution.length} retired distribution paths, and metadata/static assets`);

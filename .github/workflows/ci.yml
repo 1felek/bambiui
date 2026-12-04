@@ -21,8 +21,6 @@ jobs:
     name: Build and browser acceptance
     runs-on: ubuntu-22.04
     timeout-minutes: 15
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/bambiui-chromium
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -53,6 +51,8 @@ jobs:
       - name: Browser process tests
         run: pnpm test:browser-process
       - name: Install pinned Chromium and Linux runtime libraries
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/bambiui-chromium
         run: |
           pnpm dlx playwright@1.58.2 install --with-deps chromium
           chrome=("$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome)

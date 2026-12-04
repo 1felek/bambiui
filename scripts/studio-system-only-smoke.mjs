@@ -206,6 +206,16 @@ async function startLocalServer() {
   origin = `http://127.0.0.1:${server.address().port}`;
 }
 
+function hostedAsset({ pathname, search }) {
+  const rscQuery = !search || /^\?_rsc(?:=[\w-]{0,24})?$/.test(search);
+  const route = retained.includes(pathname) || retained.some(path => path !== '/' && pathname === `${path}.txt`);
+  const segment = /^__next\.(?:_(?:tree|full)|[!$\w.-]+\.__PAGE__)\.txt$/.test(pathname.split('/').at(-1));
+  const segmentParent = pathname.slice(0, pathname.lastIndexOf('/')) || '/';
+  return (route || segment && retained.includes(segmentParent)) && rscQuery
+    || !search && (/^\/_next\/static\/[\w./-]+\.(?:css|js|ttf|woff2?)$/.test(pathname) || pathname === '/manifest.webmanifest')
+    || /^\/(?:favicon\.ico|icon\.svg|apple-icon)$/.test(pathname) && (!search || /^\?[\w.-]{1,48}$/.test(search));
+}
+
 function hostedRequests(base) {
   let fixtureAvailable = true;
   return async (session, { requestId, request, resourceType, redirectedRequestId }) => {
@@ -220,8 +230,8 @@ function hostedRequests(base) {
           { name: 'Content-Security-Policy', value: "default-src 'none'" },
         ], body: Buffer.from(fixtureHtml).toString('base64'),
       });
-    } else if (url.origin === base && ['GET', 'HEAD'].includes(request.method)
-      && url.pathname !== fixturePath && !(resourceType === 'Document' && redirectedRequestId)) {
+    } else if (url.origin === base && ['GET', 'HEAD'].includes(request.method) && !request.hasPostData
+      && !redirectedRequestId && hostedAsset(url)) {
       await session.send('Fetch.continueRequest', { requestId });
     } else {
       errors.push(`Blocked hosted request: ${request.method} ${url.origin}${url.pathname}${redirectedRequestId ? ' (redirect)' : ''}`);
