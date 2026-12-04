@@ -13,7 +13,6 @@ export const curatedRoadmap: RoadmapItem[] = [
   { id: "direct-editing", column: "completed", kind: "feature", title: "Direct editing on the canvas", detail: "Padding, margin, corners, size, resize, gap and text tools on real components, with visible scope and one-step undo." },
   { id: "typography", column: "completed", kind: "feature", title: "Typography foundation", detail: "Font family, base size and the H1–H6, paragraph, label and caption scale on their own page." },
   { id: "radius-presets", column: "completed", kind: "feature", title: "Component radius presets", detail: "radius=\"sm | md | lg\" per component and size, without flattening presets after manual edits." },
-  { id: "cli", column: "completed", kind: "feature", title: "CLI and static registry", detail: "npx bambiui init / add / theme with pinned, immutable registry releases." },
   { id: "data-safety", column: "progress", kind: "feature", title: "Data safety", detail: "Two-tab editing, storage quota and retry, and safer imports of damaged files." },
   { id: "accessibility-review", column: "progress", kind: "feature", title: "Assisted accessibility review", detail: "VoiceOver, native 200% zoom and touch passes on the editing tools." },
   { id: "figma-kit", column: "planned", kind: "feature", title: "Figma kit pilot", detail: "A Card pilot mapped to the same token snapshot, then all seven components." },

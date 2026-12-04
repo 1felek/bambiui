@@ -220,15 +220,15 @@ async function nativeConfirm(session, action) {
     await actionTask;
   } finally { expectedDialog = false; dialog = null; }
 }
-async function download() {
+async function download(filename = recoveryName) {
   await waitUntil(() => downloads.length > 0, 'genuine browser download completion');
   const completed = downloads.shift();
   assert.equal(completed.state, 'completed');
-  assert.equal(completed.filename, recoveryName);
-  const bytes = await readFile(resolve(profile, recoveryName));
+  assert.equal(completed.filename, filename);
+  const bytes = await readFile(resolve(profile, filename));
   assert.equal(bytes.length, completed.totalBytes);
   assert.ok(bytes.length <= 64 * 1024 * 1024);
-  await rm(resolve(profile, recoveryName));
+  await rm(resolve(profile, filename));
   return JSON.parse(bytes.toString('utf8'));
 }
 async function check(name, run) {
@@ -600,6 +600,22 @@ try {
     assert.equal(await main.evaluate(`${q(previewTitle)}.value`), originalTitle);
     assert.deepEqual(await snapshot(main), before); assert.deepEqual(await audit(main), writes);
   });
+  await check('Develop downloads saved System JSON without Playground values or storage writes', async () => {
+    await seed(main, systemsFixture(), '/card'); await systemReady(main, 'Card');
+    const expected = await exportTokens(main, 'JSON');
+    const before = await snapshot(main), writes = await audit(main);
+    const previewTitle = '[data-playground-controls-for="card"] [aria-label="Playground Title"]';
+    await click(main, q('[data-workbench-mode="playground"]'));
+    await wait(main, `!!${q(previewTitle)}`);
+    await fill(main, previewTitle, 'Develop must not export this temporary title');
+    await wait(main, `${q('[data-component-playground="card"] [data-playground-preview] [data-component-part="title"]')}.textContent==='Develop must not export this temporary title'`);
+    await click(main, q('.view-switch a[href="/develop/card"]'));
+    await wait(main, `location.pathname==='/develop/card'`);
+    await systemReady(main, 'Card documentation', 'develop');
+    await click(main, named('button', 'Download System JSON'));
+    assert.deepEqual(await download('bambiui-tokens.json'), expected);
+    assert.deepEqual(await snapshot(main), before); assert.deepEqual(await audit(main), writes);
+  });
   await check('390px System panels and suspended recovery are keyboard reachable without overflow', async () => {
     await seed(main, systemsFixture()); await systemReady(main);
     await main.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
@@ -644,5 +660,5 @@ try {
     if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
   } catch (error) { process.exitCode = 1; console.error(`FAIL fixture cleanup: ${error.stack || error}`); }
   console.log(`RESULT ${checks} checks passed, ${failures.length} checks failed; ${process.exitCode ? 'FAILED (no skips)' : 'PASS'}`);
-  console.log('SCOPE Controlled Chromium fixtures, not human/VoiceOver/native zoom acceptance. Includes representative Card size-group/filter/pointer-draft/independent-playground CSS/JSON isolation, not full seven-component acceptance. ZIP isolation is in studio-source-smoke; adapter limit/error matrix belongs to A unit tests. No build/generator is run by this script.');
+  console.log('SCOPE Controlled Chromium fixtures, not human/VoiceOver/native zoom acceptance. Includes representative Card size-group/filter/pointer-draft/independent-playground CSS/JSON isolation, not full seven-component acceptance. No build/generator is run by this script.');
 }

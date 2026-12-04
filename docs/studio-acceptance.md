@@ -12,7 +12,7 @@ Status: **not run**. This is a session protocol, not evidence of user or accessi
 
 **Natural matrix amendment:** Component examples now use native scrolling at real rendered sizes, with sticky filters/selection context, not a zoomable/pannable camera or dotted canvas. Verify that sizes stack readably in a narrow pane; all combinations stay accessible. Matrix and Playground scroll independently. Selecting an offscreen recipe reveals only the matrix; theme/layer/token changes preserve its position. Colors/Shape & spacing retain their Foundation canvas. Include these observations in T01/T03 and A01/A03/A04; no manual pass is implied by automated tests.
 
-**Active task-first workbench amendment:** The central area now shows **Variants or Playground**, never both at once. Right panel is Styles for Variants and grouped temporary Props for Playground. Mode changes preserve matrix selection/filter/scroll and Playground args/actions, without storage/history writes; inactive controls stay outside Tab/AX reading order. Component navigation defaults to Variants. Theme/history/panel access lives in a common toolbar; mobile overlays do not obscure it. Layer selector and supported Frame/Text buttons precede editable styles; the full Layers list and source details are collapsed. Field scope is described accessibly, while accurate group scope remains visible. System import is in the System menu. Develop has Download System JSON next to the CLI commands. The [UX review](studio-ux-review-2026-10-17.md) records the rationale and automated checks; all human results below remain Not run.
+**Active task-first workbench amendment:** The central area now shows **Variants or Playground**, never both at once. Right panel is Styles for Variants and grouped temporary Props for Playground. Mode changes preserve matrix selection/filter/scroll and Playground args/actions, without storage/history writes; inactive controls stay outside Tab/AX reading order. Component navigation defaults to Variants. Theme/history/panel access lives in a common toolbar; mobile overlays do not obscure it. Layer selector and supported Frame/Text buttons precede editable styles; the full Layers list and source details are collapsed. Field scope is described accessibly, while accurate group scope remains visible. System import is in the System menu. Develop has a standalone Download System JSON action. The [UX review](studio-ux-review-2026-10-17.md) records the rationale and automated checks; all human results below remain Not run.
 
 ## Purpose and safety
 
@@ -56,7 +56,7 @@ Facilitator checks:
 - Selection identifies `outlined.md`, title and text styling; selecting the Card root exposes frame styling instead.
 - Title typography changes in outlined/elevated/filled md Card title/text entries in both themes; sm/lg, other fields/layers and standalone Text/Button do not. Controls measure the selected canonical example and label the broader write scope, not a fabricated normalized peer value.
 - Fields show effective numeric values, not an unhelpful inherited placeholder.
-- The participant predicts the selected-size non-color group correctly and distinguishes it from exact recipe/current-theme colors and the all-size All combinations section. They do not expect a temporary preview edit or the normal CLI `theme` command to live-sync remote applications.
+- The participant predicts the selected-size non-color group correctly and distinguishes it from exact recipe/current-theme colors and the all-size All combinations section. They do not expect a temporary preview edit to affect a saved System or sync to external applications.
 - Repeat on Text `paragraph.neutral.sm`: a typography edit reaches all six paragraph sm tones, not h1/caption or md/lg. On a divergent fixture, inspection alone leaves peers unchanged; only the specific edited/reset field fans out.
 
 ### T02 — Independent frame geometry and recovery
@@ -78,7 +78,7 @@ Facilitator checks:
 - The participant switches to Playground and finds Content in the Props panel, not a Project or insertion-default editor. Switching back to Variants confirms the canonical matrix title never changed.
 - Variants/Playground switches preserve the selected matrix layer and temporary sample. Playground axes/content/state are independent of matrix selection. Changing the selected recipe/layer/filter, theme or Design/Develop preserves args; changing component/System, importing, reloading or Reset playground restores saved defaults. Temporary text is clearly distinguished from saved styles.
 - T01/T02 typography and geometry remain unchanged; preview actions do not enter token Undo or persist after reload/system switch.
-- Exported System JSON and source example still use the saved System/defaults, not session text. The participant understands the distinction; perform exact data comparisons in automated fixtures, not by forcing a user to inspect raw hashes.
+- Exported System JSON uses the saved System and its defaults, not session text. The participant understands the distinction; perform exact data comparisons in automated fixtures, not by forcing a user to inspect raw hashes.
 
 ### T04 — Error message anatomy
 
@@ -102,14 +102,14 @@ Facilitator checks:
 
 ### T06 — Themes, persistence and developer handoff
 
-**Participant goal:** “Give your selected Card title a different color in Dark, keeping its size and padding the same in both themes. Save a System backup, import it as a separate system, reload, then find how to use it in an existing React project.”
+**Participant goal:** “Give your selected Card title a different color in Dark, keeping its size and padding the same in both themes. Save a System backup, import it as a separate system, reload, then find how to download that System directly from Develop.”
 
 Facilitator checks:
 - Light/Dark title colors are independent and only the selected exact recipe changes; other variants/tones/sizes keep their colors. Geometry/typography remain shared across themes with the selected-size non-color write group. `background`, `color` and `borderColor` all obey exact recipe/current-theme scope.
 - Saved System name/values and both themes survive reload. Import as a new System does not replace the original; temporary preview text is not in the backup.
 - Existing `componentDefaults` values in an imported fixture remain preserved even though their former insertion editor is not shown. A standalone API's default props are not silently rewritten.
-- Develop exposes Download System JSON beside the published CLI instructions and explicit stylesheet/ThemeScope setup, without needing to return to header export. The participant does not mistake the collapsed ZIP fallback for the primary path.
-- The participant understands that System JSON stays local and `theme` does not rewrite component code. Running npm commands is optional here and requires a disposable host; credentials never belong in this session record.
+- Develop exposes **Download System JSON** without needing to open the header export dialog. It downloads both saved themes without temporary Playground values and does not write to browser storage.
+- The participant understands that this local System snapshot is not a React integration, source ZIP, or full browser recovery backup. The former CLI and ZIP steps are historical and no longer run.
 
 ## Accessibility pass
 

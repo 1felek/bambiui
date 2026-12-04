@@ -9,7 +9,6 @@ import styles from "./landing.module.css";
 
 const brandPresets = ["#e8673c", "#2563eb", "#0f766e", "#7c3aed", "#db2777", "#ca8a04"];
 const localFonts: FontFamilyPreset[] = ["system", "sans", "humanist", "serif", "mono"];
-const cliComponents = ["button", "input", "card", "checkbox", "switch", "badge", "text"] as const;
 const roleLabel = (role: string) => role[0].toUpperCase() + role.slice(1);
 
 /** Real components rendered with a System's exported variables; the page chrome never inherits them. */
@@ -25,17 +24,6 @@ export function SectionHead({ index, name, title, id, children }: { index: strin
     <h2 id={id}>{title}</h2>
     <p className={styles.sectionLead}>{children}</p>
   </header>;
-}
-
-export function CopyCommand({ command }: { command: string }) {
-  const [copied, setCopied] = useState(false);
-  return <div className={styles.command}>
-    <code>{command}</code>
-    <button type="button" className={styles.textButton} onClick={async () => {
-      try { await navigator.clipboard.writeText(command); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { setCopied(false); }
-    }}>{copied ? "Copied" : "Copy"}</button>
-    <span className={styles.srOnly} role="status">{copied ? "Command copied" : ""}</span>
-  </div>;
 }
 
 /** Matches .specScope zoom in landing.module.css. */
@@ -227,57 +215,8 @@ function ExportDemo({ system, mode }: { system: DesignSystem; mode: PaletteMode 
   </div>;
 }
 
-function CliDemo({ version }: { version: string }) {
-  const [components, setComponents] = useState<string[]>(["button", "card", "input"]);
-  const cli = `npx bambiui@${version}`;
-  const init = `${cli} init --system ./bambiui-tokens.json`;
-  const add = `${cli} add ${components.join(" ")}`;
-  const initOutput = [
-    "Wrote 9 file(s).",
-    "  bambiui.json",
-    "  src/components/bambiui/ThemeScope.tsx",
-    "  src/components/bambiui/styles.css",
-    "  src/components/bambiui/theme.css",
-    "  …",
-    `Next: ${cli} add button`,
-    "Host setup (src/app/layout.tsx):",
-    '  import "../components/bambiui/styles.css";',
-    '  import { ThemeScope } from "../components/bambiui/ThemeScope";',
-  ].join("\n");
-  const addOutput = [
-    "  src/components/bambiui/ui/index.ts",
-    ...components.map(name => `  src/components/bambiui/ui/${name}…`),
-    `Installed public components: ${components.join(", ")}. Import from src/components/bambiui/ui.`,
-  ].join("\n");
-  const toggle = (name: string) => setComponents(list => list.includes(name) ? (list.length > 1 ? list.filter(entry => entry !== name) : list) : [...list, name]);
-  return <div className={`${styles.grid} ${styles.body}`}>
-    <ol className={`${styles.span4End} ${styles.steps}`}>
-      <li className={styles.step}>
-        <span className={styles.stepNo}>1</span>
-        <div>
-          <p className={styles.stepTitle}>Write your themes and the theme scope.</p>
-          <CopyCommand command={init} />
-          <pre className={styles.output}>{initOutput}</pre>
-        </div>
-      </li>
-      <li className={styles.step}>
-        <span className={styles.stepNo}>2</span>
-        <div>
-          <p className={styles.stepTitle}>Copy the components you use.</p>
-          <div className={styles.picker} role="group" aria-label="Components to add">
-            {cliComponents.map(name => <button key={name} type="button" aria-pressed={components.includes(name)} onClick={() => toggle(name)}>{name}</button>)}
-          </div>
-          <CopyCommand command={add} />
-          <pre className={styles.output}>{addOutput}</pre>
-        </div>
-      </li>
-    </ol>
-    <p className={`${styles.span4End} ${styles.footnote}`}>Abridged example output for a Next.js app with a src directory. Nothing is installed and no scripts run on their own.</p>
-  </div>;
-}
-
-/** One in-memory System: color → tokens → export → CLI tell a single story. Studio storage is never touched. */
-export function LandingDemos({ cliVersion }: { cliVersion: string }) {
+/** One in-memory System: color → tokens → export. Studio storage is never touched. */
+export function LandingDemos() {
   const [brand, setBrand] = useState("#e8673c");
   const [shape, setShape] = useState<ShapeControls>(defaultShape);
   const [mode, setMode] = useState<PaletteMode>("light");
@@ -290,11 +229,8 @@ export function LandingDemos({ cliVersion }: { cliVersion: string }) {
       lead: "These are the shipped components, not mockups. Shape, spacing and type are shared by both themes; colors are set per theme.",
       body: <TokenDemo shape={shape} onShape={setShape} system={system} mode={mode} onMode={setMode} /> },
     { id: "export", index: "03", name: "Export", title: "Export what changed.",
-      lead: "Your system is plain CSS custom properties and a JSON file the CLI reads. No runtime, no lock-in.",
+      lead: "Download CSS custom properties or a System JSON file the Studio can read.",
       body: <ExportDemo system={system} mode={mode} /> },
-    { id: "cli", index: "04", name: "CLI", title: "Copy the source into your app.",
-      lead: "Editable React, TypeScript and CSS Modules from a pinned, checksummed registry.",
-      body: <CliDemo version={cliVersion} /> },
   ];
   return <>{sections.map(section => <section key={section.id} id={section.id} className={styles.section} aria-labelledby={`${section.id}-title`}>
     <div className={styles.wrap}>

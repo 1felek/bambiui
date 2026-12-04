@@ -73,11 +73,6 @@
 .heroText p { margin: 0; max-width: 42ch; color: var(--ink-2); font-size: 18px; line-height: 1.5; text-wrap: pretty; }
 .heroActions { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
 .heroFigure { grid-column: 7 / -1; margin-top: 72px; }
-.command { position: relative; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 16px; max-inline-size: 100%; font: 14px/1.5 var(--mono); }
-.command code { color: var(--ink); overflow-wrap: anywhere; }
-.command code::before { content: "$ "; color: var(--ink-3); }
-.command .textButton { font-family: var(--sans); font-size: 13px; }
-
 /* Hero spec figure */
 .spec { margin: 0; border: 1px solid var(--rule); }
 .specCanvas { position: relative; display: grid; place-items: center; height: 280px; border-bottom: 1px solid var(--rule); }
@@ -194,18 +189,6 @@
 .diffLine { color: var(--ink); }
 .plus { color: var(--ink-3); user-select: none; }
 .diffEmpty { color: var(--ink-3); white-space: normal; }
-
-/* 04 CLI */
-.steps { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
-.step { display: grid; grid-template-columns: 48px minmax(0, 1fr); padding-block: 32px; border-bottom: 1px solid var(--rule); }
-.stepNo { font: 12px/1.9 var(--mono); color: var(--ink-3); }
-.stepTitle { margin: 0 0 14px; font-size: 16px; }
-.picker { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 14px; }
-.picker button { padding: 0 0 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--ink-3); font: 13px/1.5 var(--mono); cursor: pointer; }
-.picker button:hover { color: var(--ink); }
-.picker button[aria-pressed="true"] { border-bottom-color: var(--ink); color: var(--ink); }
-.output { margin: 16px 0 0; padding: 2px 0 2px 16px; border-left: 1px solid var(--rule-strong); color: var(--ink-3); font: 12.5px/1.75 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.footnote { margin: 0; color: var(--ink-3); font-size: 13px; }
 
 /* 05 Roadmap */
 .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); }

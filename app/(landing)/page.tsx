@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandMark } from "../studio/icons";
-import cli from "../../packages/cli/package.json";
-import { CopyCommand, HeroSpec, LandingDemos } from "./_landing/demos";
+import { HeroSpec, LandingDemos } from "./_landing/demos";
 import { RoadmapBoard } from "./_landing/roadmap-board";
 import { landingFont } from "./_landing/fonts";
 import styles from "./_landing/landing.module.css";
 
 export const metadata: Metadata = {
   title: "bambiui — design systems on the components you ship",
-  description: "Turn one brand color into Light and Dark themes, tune tokens on real React + Base UI components, then copy the source into your app with npx.",
+  description: "Turn one brand color into Light and Dark themes, tune tokens on real React + Base UI components, then export CSS and System JSON.",
 };
 
-const sections = [["color", "Color"], ["tokens", "Tokens"], ["export", "Export"], ["cli", "CLI"], ["roadmap", "Roadmap"]] as const;
+const sections = [["color", "Color"], ["tokens", "Tokens"], ["export", "Export"], ["roadmap", "Roadmap"]] as const;
 
 export default function LandingPage() {
   return <div className={`${styles.page} ${landingFont.variable}`}>
@@ -31,21 +30,19 @@ export default function LandingPage() {
       <section className={`${styles.wrap} ${styles.grid} ${styles.hero}`} aria-labelledby="hero-title">
         <h1 id="hero-title">Design your system on the components you ship.</h1>
         <div className={styles.heroText}>
-          <p>bambiui is a design-system studio for React and Base UI. Turn one brand color into Light and Dark themes, tune tokens on the real components, then copy the source into your app with npx.</p>
+          <p>bambiui is a design-system studio for React and Base UI. Turn one brand color into Light and Dark themes, tune tokens on the real components, then export CSS and System JSON.</p>
           <div className={styles.heroActions}>
             <Link href="/colors" className={styles.button}>Open Studio</Link>
-            <CopyCommand command={`npx bambiui@${cli.version} init`} />
           </div>
         </div>
         <div className={styles.heroFigure}><HeroSpec /></div>
       </section>
-      <LandingDemos cliVersion={cli.version} />
+      <LandingDemos />
       <RoadmapBoard fontClassName={landingFont.variable} />
     </main>
     <footer className={styles.footer}>
       <div className={`${styles.wrap} ${styles.footerInner}`}>
         <span className={styles.wordmark}><BrandMark size={16} />bambiui</span>
-        <span>Component sources and the CLI are MIT-licensed.</span>
         <span className={styles.footerLinks}>
           <a href="https://github.com/felek0/bambiui" rel="noreferrer" target="_blank">GitHub</a>
           <Link href="/colors">Open Studio</Link>

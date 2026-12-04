@@ -201,8 +201,8 @@ test("existing parser, CSS variables and JSON round-trip preserve sparse authore
   assert.deepEqual(parseComponentRecipes(JSON.parse(JSON.stringify(historical))), historical);
 });
 
-test("helper stays outside distributed component/runtime imports", () => {
-  for (const file of ["components/recipes.ts", "components/recipe-runtime.ts", "component-recipes.ts", "source-manifest.ts", "source-files.ts"]) {
+test("helper stays outside component/runtime imports", () => {
+  for (const file of ["components/recipes.ts", "components/recipe-runtime.ts", "component-recipes.ts"]) {
     assert.ok(!readFileSync(new URL(`./${file}`, import.meta.url), "utf8").includes("recipe-edit-scope"), file);
   }
 });

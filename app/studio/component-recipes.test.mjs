@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import test, { after } from "node:test";
@@ -260,29 +259,6 @@ test("Project renderer and generated TSX use the same real Card/field/label cons
   assert.match(exportedHTML, /--ds-recipe-text-color:var\(--card-scoped-footer-color\)/);
 });
 
-test("copied-source dependency graph is standalone React and type-checks without Studio/Next or TS-extension flags", async () => {
-  const { createPageSourceFiles } = await import("../../scripts/page-source-files.mjs");
-  const { createPageBundle } = await import("./page-document/bundle.ts");
-  const files = await createPageSourceFiles(createPageBundle(page, defaultSystem));
-  assert.ok(files.has("components/recipes.ts") && files.has("components/recipe-runtime.ts"));
-  assert.ok(!files.has("component-recipes.ts") && !files.has("tokens.ts"));
-  const directory = mkdtempSync(join(resolve(import.meta.dirname, "../../.next"), "recipe-types-"));
-  try {
-    for (const [name, content] of files) {
-      const path = join(directory, name); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, content);
-      if (name.endsWith(".ts") || name.endsWith(".tsx")) assert.doesNotMatch(content, /from ["'][^"']*(?:tokens|component-styles|component-recipes|page-document|composer|next\/)[^"']*["']/);
-    }
-    const declarations = join(directory, "types.d.ts");
-    writeFileSync(declarations, 'declare module "*.module.css" { const classes: Record<string, string>; export default classes; }');
-    const program = ts.createProgram([...files.keys()].filter((name) => /\.tsx?$/.test(name)).map((name) => join(directory, name)).concat(declarations), {
-      strict: true, noEmit: true, skipLibCheck: true, target: ts.ScriptTarget.ES2017,
-      module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
-      jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, types: ["react", "react-dom"],
-    });
-    assert.deepEqual(ts.getPreEmitDiagnostics(program).map((error) => `${error.file?.fileName}: ${ts.flattenDiagnosticMessageText(error.messageText, "\n")}`), []);
-  } finally { rmSync(directory, { recursive: true, force: true }); }
-});
-
 const chrome = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 test("browser: every field/recipe consumes values, exact hits/states, Card nested typography, local precedence and sparse reset", { skip: !existsSync(chrome), timeout: 120000 }, async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "bambiui-recipes-"));
@@ -451,117 +427,4 @@ function browserAssertions(data) {
     }
     document.querySelector("#result").textContent = btoa(JSON.stringify({ assertions }));
   } catch (error) { document.querySelector("#result").textContent = btoa(JSON.stringify({ assertions, error: error.stack })); }
-}
-
-test("production copied source: hydrated controlled/uncontrolled/cancelled/reset/mixed/invalid/readonly transitions select real recipes", { skip: !existsSync(chrome), timeout: 240000 }, async (t) => {
-  const root = resolve(import.meta.dirname, "../..");
-  const directory = mkdtempSync(join(root, ".next/recipe-consumer-"));
-  let server;
-  try {
-    const { createPageSourceFiles } = await import("../../scripts/page-source-files.mjs");
-    const { createPageBundle } = await import("./page-document/bundle.ts");
-    const files = await createPageSourceFiles(createPageBundle(page, defaultSystem));
-    const stateColors = { unchecked: "#112233", checked: "#445566", invalidUnchecked: "#778899", invalidChecked: "#aabbcc" };
-    const recipes = {
-      ...Object.fromEntries(["switch", "checkbox"].map((id) => [id, Object.fromEntries(Object.entries(stateColors).map(([state, color]) => [`${state}.md`, { control: { background: color }, label: { color }, ...(state.startsWith("invalid") ? { error: { color } } : {}) }]))])),
-      input: Object.fromEntries(["default", "invalid", "readonly"].map((state, index) => [`${state}.md`, { control: { background: ["#112233", "#445566", "#778899"][index] }, ...(state !== "default" ? { error: { color: ["#112233", "#445566", "#778899"][index] } } : {}) }])),
-      card: { "filled.lg": { content: { fontSize: 28, color: "#123abc" }, footer: { fontSize: 26, color: "#abcdef" } } },
-    };
-    for (const [name, content] of files) { const path = join(directory, "ui", name); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, content); }
-    writeFileSync(join(directory, "ui/recipes.css"), `.recipe-fixture {${Object.entries({ ...toCSSVariables(defaultSystem.themes.light), ...variables(recipes) }).map(([key, value]) => `${key}:${value};`).join("")}} .recipe-fixture *, .recipe-fixture *::before, .recipe-fixture *::after {transition:none!important;animation:none!important}`);
-    symlinkSync(join(root, "node_modules"), join(directory, "node_modules"), "dir");
-    writeFileSync(join(directory, "package.json"), '{"private":true,"type":"module"}');
-    writeFileSync(join(directory, "next.config.mjs"), 'export default { output: "export" };');
-    mkdirSync(join(directory, "app"));
-    writeFileSync(join(directory, "app/layout.jsx"), 'export default function Layout({children}) { return <html lang="en"><body>{children}</body></html>; }');
-    writeFileSync(join(directory, "app/page.jsx"), 'import Page from "../ui/Page"; import Probe from "./probe"; import "../ui/recipes.css"; export default function Example() { return <><Page/><Probe/></>; }');
-    writeFileSync(join(directory, "app/probe.jsx"), `"use client";
-import {useState,useEffect} from "react";
-import {Button,Card,Checkbox,Input,Switch,Text} from "../ui/components";
-import {componentRecipeSelectionFromElement} from "../ui/components/recipes";
-export default function Probe() {
-  const [checked,setChecked]=useState(false), [invalid,setInvalid]=useState(false), [readOnly,setReadOnly]=useState(false), [mixed,setMixed]=useState(true);
-  useEffect(() => { (${hydratedAssertions.toString()})({setInvalid,setReadOnly,setMixed}, componentRecipeSelectionFromElement).then(result => { document.getElementById("hydrated-result").textContent=btoa(JSON.stringify(result)); }); }, []);
-  return <main className="recipe-fixture">
-    <form id="recipe-form"><div id="uncontrolled"><Switch label="Switch" name="switch" defaultChecked={false} error={invalid ? "Invalid" : undefined}/></div></form>
-    <div id="controlled"><Checkbox label="Controlled" checked={checked} onCheckedChange={setChecked} error={invalid ? "Invalid" : undefined}/></div>
-    <div id="cancelled"><Checkbox label="Cancelled" onCheckedChange={(_,details)=>details.cancel()}/></div>
-    <div id="mixed"><Checkbox label="Mixed" indeterminate={mixed} error={invalid ? "Invalid" : undefined}/></div>
-    <div id="input"><Input label="Input" error={invalid ? "Invalid" : undefined} readOnly={readOnly}/></div>
-    <div id="scoped-card"><Card variant="filled" size="lg"><Card.Content><Text>Body</Text></Card.Content><Card.Footer><Button>Action</Button></Card.Footer></Card></div>
-    <pre id="hydrated-result">pending</pre>
-  </main>;
-}`);
-    await new Promise((done, reject) => execFile(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "build"], { cwd: directory, env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" }, timeout: 180000, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => error ? reject(new Error(`${error.message}\n${stdout}\n${stderr}`)) : done()));
-    const out = join(directory, "out");
-    server = createServer((request, response) => {
-      const pathname = new URL(request.url, "http://localhost").pathname;
-      const path = resolve(out, `.${pathname === "/" ? "/index.html" : pathname}`);
-      if (!path.startsWith(`${out}/`)) { response.writeHead(403).end(); return; }
-      try {
-        response.setHeader("Content-Type", path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html");
-        response.end(readFileSync(path));
-      } catch { response.writeHead(404).end(); }
-    });
-    await new Promise((done, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", done); });
-    const result = await chromeResult(`http://127.0.0.1:${server.address().port}/`, directory, "hydrated-result", ["--virtual-time-budget=15000"]);
-    assert.equal(result.error, undefined, result.error);
-    assert.ok(result.assertions >= 25);
-    t.diagnostic(`${result.assertions} hydrated assertions using minified exported component CSS; no Studio runtime`);
-  } finally {
-    if (server) { server.closeAllConnections(); await new Promise((done) => server.close(done)); }
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-async function hydratedAssertions(actions, selection) {
-  let assertions = 0;
-  const check = (ok, message) => { assertions++; if (!ok) throw new Error(message); };
-  const wait = () => new Promise((done) => setTimeout(done, 250));
-  const control = (id) => document.querySelector(`#${id} [data-component-part="control"]`);
-  const label = (id) => document.querySelector(`#${id} [data-component-part="label"]`);
-  const state = (id, key, color) => {
-    const field = control(id).closest('[data-component-part="root"]');
-    const kind = field.getAttribute("data-ds-component");
-    const switches = ["checked", "unchecked", "invalid-checked", "invalid-unchecked"].map((name) => `${name}=${JSON.stringify(getComputedStyle(field).getPropertyValue(`--${kind}-recipe-skip-${name}`))}`).join(",");
-    check(getComputedStyle(control(id)).backgroundColor === color, `${id} ${key} paint: ${getComputedStyle(control(id)).backgroundColor}; state=${selection(control(id)).recipe}; ${switches}; active=${getComputedStyle(field).getPropertyValue(`--${kind}-active-part-control-background`)}`);
-    check(selection(control(id)).recipe === `${key}.md`, `${id} ${key} hit`);
-    if (id !== "input") check(getComputedStyle(label(id)).color === color, `${id} ${key} sibling label`);
-    const error = field.querySelector('[data-component-part="error"]');
-    if (key.startsWith("invalid") || key === "readonly") {
-      check(!!error && selection(error)?.recipe === `${key}.md`, `${id} ${key} error scope`);
-      check(getComputedStyle(error).color === color, `${id} ${key} error paint`);
-    } else check(!error, `${id} ${key} has no error`);
-  };
-  try {
-    await wait();
-    state("uncontrolled", "unchecked", "rgb(17, 34, 51)");
-    control("uncontrolled").click(); await wait(); state("uncontrolled", "checked", "rgb(68, 85, 102)");
-    control("uncontrolled").click(); await wait(); state("uncontrolled", "unchecked", "rgb(17, 34, 51)");
-    control("controlled").click(); await wait(); state("controlled", "checked", "rgb(68, 85, 102)");
-    control("cancelled").click(); await wait(); state("cancelled", "unchecked", "rgb(17, 34, 51)");
-    state("mixed", "checked", "rgb(68, 85, 102)");
-    state("input", "default", "rgb(17, 34, 51)");
-    actions.setInvalid(true); await wait();
-    state("uncontrolled", "invalidUnchecked", "rgb(119, 136, 153)");
-    state("controlled", "invalidChecked", "rgb(170, 187, 204)");
-    state("mixed", "invalidChecked", "rgb(170, 187, 204)");
-    state("input", "invalid", "rgb(68, 85, 102)");
-    control("controlled").click(); await wait(); state("controlled", "invalidUnchecked", "rgb(119, 136, 153)");
-    actions.setMixed(false); actions.setReadOnly(true); await wait();
-    state("mixed", "invalidUnchecked", "rgb(119, 136, 153)");
-    state("input", "readonly", "rgb(119, 136, 153)");
-    actions.setInvalid(false); actions.setReadOnly(false); await wait(); state("input", "default", "rgb(17, 34, 51)");
-    const body = document.querySelector('#scoped-card [data-component-part="content"] [data-ds-component="text"]');
-    const action = document.querySelector('#scoped-card [data-ds-component="button"][data-component-part="text"]');
-    check(getComputedStyle(body).fontSize === "28px", "copied Card body font");
-    check(getComputedStyle(body).color === "rgb(18, 58, 188)", "copied Card body ink");
-    check(getComputedStyle(action).fontSize === "26px", "copied Card action font");
-    check(selection(action, "card").part === "footer", "copied Card action hit");
-    control("uncontrolled").click(); await wait(); state("uncontrolled", "checked", "rgb(68, 85, 102)");
-    // Base UI 1.8 does not reset this uncontrolled React state on native reset.
-    // Recipes follow the actual state, never independently reset the paint.
-    document.getElementById("recipe-form").reset(); await wait(); state("uncontrolled", "checked", "rgb(68, 85, 102)");
-    return { assertions };
-  } catch (error) { return { assertions, error: error.stack }; }
 }
