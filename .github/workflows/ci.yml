@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  acceptance:
+    name: Build and browser acceptance
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/bambiui-chromium
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0; reads packageManager
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Frozen install
+        run: |
+          git rev-parse HEAD
+          echo "Event SHA: $GITHUB_SHA"
+          node --version
+          pnpm --version
+          pnpm install --frozen-lockfile
+      - name: Production build
+        run: pnpm build
+      - name: ESLint
+        run: pnpm lint
+      - name: TypeScript
+        run: pnpm exec tsc --noEmit --incremental false
+      - name: Retained Node tests
+        run: pnpm exec node --test --test-reporter=spec
+      - name: Static routes, metadata and retired artifacts
+        run: pnpm test:static
+      - name: Browser process tests
+        run: pnpm test:browser-process
+      - name: Install pinned Chromium and Linux runtime libraries
+        run: |
+          pnpm dlx playwright@1.58.2 install --with-deps chromium
+          chrome=("$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome)
+          test "${#chrome[@]}" -eq 1 && test -x "${chrome[0]}"
+          "${chrome[0]}" --version
+          echo "CHROME_PATH=${chrome[0]}" >> "$GITHUB_ENV"
+      - name: Landing browser smoke
+        run: pnpm test:landing
+      - name: System-only browser smoke
+        run: pnpm test:system-only

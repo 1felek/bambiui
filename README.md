@@ -2,7 +2,7 @@
 
 A visual styling studio for headless React UI libraries.
 
-**Product migration in progress.** This repository is transitioning from an owned component library with CLI/registry distribution to a styling studio for **Base UI and Radix Primitives**. The #4 transition keeps foundation editing and raw legacy recovery while retiring the owned component and page-authoring surfaces. The native-library workflow below is a target, not a shipped feature.
+**Product migration in progress.** This repository is transitioning from an owned component library with CLI/registry distribution to a styling studio for **Base UI and Radix Primitives**. The #4 transition keeps foundation editing and raw legacy recovery while retiring the owned component and page-authoring surfaces. Neither the Base UI adapter nor the Radix Primitives adapter is implemented. The native-library workflow below is a target, not a shipped feature.
 
 ## Transitional Studio (#4)
 
@@ -27,11 +27,11 @@ No bambiui public component API, runtime package, CLI or active component regist
 - [Issue backlog](https://github.com/1felek/bambiui/issues)
 - [Agent instructions](AGENTS.md)
 
-The [legacy README and implementation baseline](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/README.md) describe the existing System-first application and historical acceptance results. Those results do not certify the transitional Studio or future adapters. See the [pinned historical references](docs/roadmap.md#documentation-lifecycle) and the [retirement plan](docs/legacy-retirement-execution-plan.md). [#5](https://github.com/1felek/bambiui/issues/5) tracks independent Sprint 1 integration and verification; no human accessibility acceptance is claimed.
+The [legacy README and implementation baseline](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/README.md) describe the existing System-first application and historical acceptance results. Those results do not certify the transitional Studio or future adapters. See the [pinned historical references](docs/roadmap.md#documentation-lifecycle) and the [historical retirement plan](docs/legacy-retirement-execution-plan.md). See the [Sprint 1 acceptance record](docs/sprint-1-acceptance.md) for integrated checks and open gates; no human accessibility acceptance is claimed.
 
 ## Development during transition
 
-Node.js 22.15+ and the repository's declared pnpm version. Install dependencies with the lockfile, then run:
+Use **pnpm 10.32.1** (the `packageManager` version) with `pnpm-lock.yaml`. pnpm is the only supported package manager; do not generate a second lockfile. The reference environment is Node.js **24.22.3**; Node.js **22.18+** is needed for the unflagged TypeScript imports in the tests and tools. Install from the lockfile, then run:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -40,7 +40,7 @@ pnpm build
 pnpm lint
 ```
 
-Next.js dev/build no longer runs legacy generators. The site still uses static export (`out/`). The old CLI, registry (including previously published release URLs), and component-source ZIP delivery are retired. Old CLI `init` and `add` operations are unsupported; published npm packages remain available without support.
+The site builds to `out/`, not a Next runtime server. Use `pnpm dev` for development, or serve the export with a static host configured for extensionless routes and actual 404s. Run `pnpm test:static` after a build. For the browser smoke commands, set `CHROME_PATH` to a Chrome/Chromium executable if not using the macOS default. See [CI and external hosting settings](docs/sprint-1-acceptance.md#package-manager-ci-and-host-settings). The old CLI, registry (including previously published release URLs), and component-source ZIP delivery are retired. Old CLI `init` and `add` operations are unsupported; published npm packages remain available without support.
 
 ## License and data
 

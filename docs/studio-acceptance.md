@@ -1,6 +1,6 @@
 # Transitional Studio acceptance (#4)
 
-**Protocol only — not run here.** This covers the foundation-only Studio, raw legacy recovery and the retained landing roadmap board. It does not establish human usability, accessibility conformance, production behavior or native-adapter acceptance. The [System-only acceptance record](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/studio-acceptance.md) and [earlier Project protocol](studio-acceptance-history-2026-10-16.md) are historical, not current results.
+**Protocol, not a result record.** See [Sprint 1 acceptance](sprint-1-acceptance.md) for exact-head evidence. This covers the foundation-only Studio, raw legacy recovery and the retained landing roadmap board. It does not establish human usability, accessibility conformance, production behavior or native-adapter acceptance. The [System-only acceptance record](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/studio-acceptance.md) and [earlier Project protocol](studio-acceptance-history-2026-10-16.md) are historical, not current results.
 
 ## Candidate scope
 

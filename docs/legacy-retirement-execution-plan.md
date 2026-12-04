@@ -1,5 +1,7 @@
 # Sprint 1 retirement execution plan — issue #2
 
+> **Historical handoff.** #3 and #4 have merged. The commands and expected interim surfaces below describe their implementation stages, not the retained application. For current checks see the [Sprint 1 acceptance record](sprint-1-acceptance.md).
+
 Baseline `4ccb7b1f0ef77598f3232262bc55b144a7640143`. Read the [inventory and exact file manifest](legacy-retirement-inventory.md) before editing. Scope is [#3](https://github.com/1felek/bambiui/issues/3) and [#4](https://github.com/1felek/bambiui/issues/4), with integrated acceptance in [#5](https://github.com/1felek/bambiui/issues/5). No Sprint 2 foundation/adapter design, new storage schema, npm publication/unpublication or production deploy in these PRs. The 2026-12-04 owner decision in #3 supersedes the #2 registry-retention plan. Normal branch push and PR preview are authorized; production cutover is not.
 
 ## Sequence and ownership

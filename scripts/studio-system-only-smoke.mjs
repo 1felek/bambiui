@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Run against a coordinator-built production out/. Never builds or generates sources.
-// Node 22.18+, Chrome (CHROME_PATH overrides macOS default), native CDP; synthetic data only.
+// Default: coordinator-built out/. --preview: HTTP-only. --hosted-recovery: direct keyboard recovery on authorized Pages/loopback.
+// Never builds or generates sources. Node 22.18+, Chrome (CHROME_PATH overrides macOS default), native CDP; synthetic data only.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtemp, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
@@ -13,6 +13,7 @@ import { keys, recoveryFixture, recoveryRecords, roadmapCanary } from './studio-
 
 const root = fileURLToPath(new URL('../out/', import.meta.url));
 const fixturePath = '/__system_only_fixture__.html';
+const fixtureHtml = '<!doctype html><title>Disposable QA storage setup</title>';
 const recoveryName = 'bambiui-local-recovery.json';
 const foundations = { '/colors': 'Colors', '/typography': 'Typography', '/spacing': 'Shape & spacing' };
 const recoveryPaths = ['/pages', '/examples/page-editor'];
@@ -109,7 +110,7 @@ async function bounded(promise, label, ms = 7000) {
   try { return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} timed out during ${stage}`)), ms); })]); }
   finally { clearTimeout(timer); }
 }
-async function connect(url) {
+async function connect(url, intercept) {
   const socket = new WebSocket(url), pending = new Map();
   let sequence = 0;
   const session = {
@@ -145,10 +146,14 @@ async function connect(url) {
     else if (message.method === 'Browser.downloadProgress' && message.params.state !== 'inProgress') downloads.push(message.params);
     else if (message.method === 'Network.responseReceived' && message.params.type === 'Document') session.documents.set(message.params.loaderId, message.params.response.status);
     else if (message.method === 'Network.requestWillBeSent') requests.push({ url: message.params.request.url, method: message.params.request.method, type: message.params.type });
+    else if (message.method === 'Fetch.requestPaused' && intercept) {
+      intercept(session, message.params).catch(error => errors.push(`Hosted request interception: ${error.message}`));
+    }
   });
   socket.addEventListener('close', () => { if (!stopping) session.fail(new Error(`CDP closed during ${stage}`)); });
   await bounded(new Promise((resolve, reject) => { socket.addEventListener('open', resolve, { once: true }); socket.addEventListener('error', reject, { once: true }); }), 'CDP connection');
   await session.send('Runtime.enable'); await session.send('Page.enable'); await session.send('Network.enable');
+  if (intercept) await session.send('Fetch.enable', { patterns: [{ urlPattern: 'http://*' }, { urlPattern: 'https://*' }] });
   return session;
 }
 async function wait(session, expression, label = expression) {
@@ -170,8 +175,7 @@ async function key(session, name, modifiers = 0, commands) {
   await session.send('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code: name === 'a' ? 'KeyA' : name, windowsVirtualKeyCode, modifiers, ...(name === 'Enter' ? { text: '\r' } : {}), ...(commands ? { commands } : {}) });
   await session.send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, windowsVirtualKeyCode, modifiers });
 }
-async function start() {
-  assert.equal(typeof WebSocket, 'function', 'Node 22.18+ with native WebSocket is required');
+async function startLocalServer() {
   for (const file of ['index.html', 'colors.html', 'typography.html', 'spacing.html', 'pages.html', 'examples/page-editor.html', '404.html']) await stat(resolve(root, file));
   const realRoot = await realpath(root);
   const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -179,7 +183,7 @@ async function start() {
     try {
       if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405).end(); return; }
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-      if (pathname === fixturePath) { res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }).end('<!doctype html><title>Disposable QA storage setup</title>'); return; }
+      if (pathname === fixturePath) { res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }).end(fixtureHtml); return; }
       const path = resolve(realRoot, '.' + pathname);
       if (path !== realRoot && !path.startsWith(realRoot + sep)) { res.writeHead(403).end(); return; }
       // Exact pathname only: /pages/nested never falls back to pages.html.
@@ -200,9 +204,39 @@ async function start() {
   });
   await bounded(new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); }), 'static host startup');
   origin = `http://127.0.0.1:${server.address().port}`;
+}
+
+function hostedRequests(base) {
+  let fixtureAvailable = true;
+  return async (session, { requestId, request, resourceType, redirectedRequestId }) => {
+    const url = new URL(request.url);
+    const fixture = fixtureAvailable && url.href === base + fixturePath && resourceType === 'Document' && request.method === 'GET' && !redirectedRequestId;
+    if (fixture) {
+      fixtureAvailable = false;
+      await session.send('Fetch.fulfillRequest', {
+        requestId, responseCode: 200, responseHeaders: [
+          { name: 'Content-Type', value: 'text/html; charset=utf-8' },
+          { name: 'Cache-Control', value: 'no-store' },
+          { name: 'Content-Security-Policy', value: "default-src 'none'" },
+        ], body: Buffer.from(fixtureHtml).toString('base64'),
+      });
+    } else if (url.origin === base && ['GET', 'HEAD'].includes(request.method)
+      && url.pathname !== fixturePath && !(resourceType === 'Document' && redirectedRequestId)) {
+      await session.send('Fetch.continueRequest', { requestId });
+    } else {
+      errors.push(`Blocked hosted request: ${request.method} ${url.origin}${url.pathname}${redirectedRequestId ? ' (redirect)' : ''}`);
+      await session.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
+    }
+  };
+}
+
+async function startBrowser(hosted) {
+  assert.equal(typeof WebSocket, 'function', 'Node 22.18+ with native WebSocket is required');
   profile = await mkdtemp(resolve(tmpdir(), 'bambiui-system-only-'));
   downloadPath = await mkdtemp(resolve(profile, 'downloads-'));
-  chrome = spawnDisposableBrowser(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--proxy-server=http://127.0.0.1:9', 'about:blank']);
+  // Keep the dead proxy for other origins, including implicit loopback bypasses in hosted mode.
+  const bypass = hosted ? [`--proxy-bypass-list=<-loopback>;${hosted}`] : [];
+  chrome = spawnDisposableBrowser(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--proxy-server=http://127.0.0.1:9', ...bypass, 'about:blank']);
   let stderr = '', spawnError;
   chrome.once('error', error => { spawnError = error; }); chrome.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-4000); });
   await waitUntil(async () => {
@@ -213,7 +247,7 @@ async function start() {
   }, 'Chrome debugging port');
   const targets = await (await fetch(`http://127.0.0.1:${debuggingPort}/json/list`, { signal: AbortSignal.timeout(5000) })).json();
   const target = targets.find(target => target.type === 'page'); assert.ok(target);
-  const main = await connect(target.webSocketDebuggerUrl);
+  const main = await connect(target.webSocketDebuggerUrl, hosted ? hostedRequests(hosted) : undefined);
   mainSession = main;
   await main.send('Page.addScriptToEvaluateOnNewDocument', { source: instrumentation });
   await main.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath, eventsEnabled: true });
@@ -234,13 +268,35 @@ async function httpRoutes(base) {
   console.log(`PASS direct HTTP GET: ${retained.length} retained routes return 200; ${missing.length} retired/unknown routes return 404`);
 }
 
-function previewOrigin(args) {
-  if (!args.length) return null;
-  assert.ok(args.length === 2 && args[0] === '--preview', 'Usage: studio-system-only-smoke.mjs [--preview ORIGIN]');
-  const url = new URL(args[1]);
+function options(args) {
+  if (!args.length) return {};
+  const [mode, value] = args;
+  assert.ok(args.length === 2 && ['--preview', '--hosted-recovery'].includes(mode),
+    'Usage: studio-system-only-smoke.mjs [--preview ORIGIN | --hosted-recovery ORIGIN]');
+  const url = new URL(value);
   assert.ok(['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && url.href === `${url.origin}/`,
-    '--preview takes an HTTP(S) origin only (no credentials, path, query or fragment)');
-  return url.origin;
+    `${mode} takes an HTTP(S) origin only (no credentials, path, query or fragment)`);
+  if (mode === '--hosted-recovery') {
+    assert.ok((url.protocol === 'https:' && !url.port && url.hostname.endsWith('.pages.dev'))
+      || ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname),
+    '--hosted-recovery requires an authorized HTTPS Cloudflare Pages deployment origin (*.pages.dev) or loopback for QA; no custom domains');
+  }
+  return { mode, base: url.origin };
+}
+
+async function hostedPreflight(base) {
+  await Promise.all(recoveryPaths.map(async path => {
+    const url = base + path;
+    let response;
+    try {
+      response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+    } catch (error) {
+      throw new Error(`GET ${url} failed (10s limit): ${error.cause?.message || error.message}. Check the exact authorized deployment's reachability; Chrome was not started.`, { cause: error });
+    }
+    await response.body?.cancel();
+    assert.equal(response.status, 200, `GET ${url} must return 200 directly (no redirects or fallback origin)`);
+    console.log(`PASS direct HTTP GET ${url}: 200`);
+  }));
 }
 
 const settle = session => session.evaluate(`document.visibilityState === 'hidden'
@@ -250,16 +306,16 @@ const settle = session => session.evaluate(`document.visibilityState === 'hidden
 async function navigate(session, path, status = 200) {
   const before = await session.evaluate('performance.timeOrigin');
   const result = await session.send('Page.navigate', { url: origin + path });
-  assert.equal(result.errorText, undefined, path);
+  assert.equal(result.errorText, undefined, `Navigate ${origin + path}: ${result.errorText || ''}`);
   await wait(session, `performance.timeOrigin !== ${before} && document.readyState === 'complete'`, `load ${path}`);
-  assert.equal(await session.evaluate('location.pathname'), path);
+  assert.equal(await session.evaluate('location.href'), origin + path, 'Exact direct document URL');
   assert.equal(session.documents.get(result.loaderId), status, `Main document HTTP status for ${path}`);
   await settle(session);
 }
 
 async function seed(session, entries) {
   await navigate(session, fixturePath);
-  // This is a freshly created loopback origin/profile. Seed only via the inert response.
+  // This is a freshly created profile. Seed only via the inert same-origin response.
   assert.equal(await session.evaluate('localStorage.length'), 0, 'Do not seed over existing storage');
   await session.evaluate(`for (const [key, raw] of Object.entries(${JSON.stringify(entries)})) localStorage.setItem(key, raw)`);
 }
@@ -520,6 +576,50 @@ async function check(name, run) {
   console.log(`PASS ${name}`);
 }
 
+async function blockedCapture(session, entries) {
+  // The collection sorts late, so this tests failure after earlier records have been read.
+  await session.evaluate(`qa.failKey = ${JSON.stringify(keys.systems)}`);
+  try {
+    await noDownload(session, async () => {
+      await activateCapture(session, entries, keys.systems);
+      await wait(session, `qa.failedReads > 0 && ${liveMessage(/fail|cannot|could not|unavailable|error|retry/i)}`, 'accessible recovery failure');
+    });
+  } finally {
+    await session.evaluate('delete qa.failKey');
+  }
+  await unchanged(session, entries);
+}
+
+async function directRecovery(main, path, entries, { testBlockedRead = false } = {}) {
+  await navigate(main, path);
+  await recovery(main, path);
+  await unchanged(main, entries);
+  if (testBlockedRead) await blockedCapture(main, entries);
+  await download(main, entries);
+  await activate(main, named('a', 'Open foundation studio'), 'Open foundation studio');
+  await studio(main, '/colors');
+  await unchanged(main, entries);
+}
+
+async function hostedRecovery(main) {
+  stage = 'hosted inert fixture setup';
+  const entries = recoveryFixture();
+  await seed(main, entries);
+  for (const path of recoveryPaths) {
+    await check(`hosted keyboard recovery ${path}: no partial file on read failure, exact raw download and Studio return`, async () => {
+      await directRecovery(main, path, entries, { testBlockedRead: true });
+      assert.deepEqual(await readdir(downloadPath), [], 'No remaining or partial downloads');
+    });
+  }
+  await check('hosted Studio recovery link is visible, keyboard-operable, and read-only before download', async () => {
+    await activate(main, named('a', 'Recover legacy local data'), 'Recover legacy local data');
+    await recovery(main, '/pages');
+    await unchanged(main, entries);
+  });
+  assert.equal(downloadStarts.length, recoveryPaths.length, 'No unsolicited downloads');
+  assert.equal(downloads.length, recoveryPaths.length, 'Only the two explicit completed downloads');
+}
+
 async function browserFlow(main) {
   const entries = recoveryFixture();
   await check('empty Studio hydration does not persist default values', async () => {
@@ -599,15 +699,7 @@ async function browserFlow(main) {
     await studio(main, '/spacing');
   });
   await check('both direct recovery bookmarks download exact raw records by keyboard and return to Studio', async () => {
-    for (const path of recoveryPaths) {
-      await navigate(main, path);
-      await recovery(main, path);
-      await unchanged(main, entries);
-      await download(main, entries);
-      await activate(main, named('a', 'Open foundation studio'), 'Open foundation studio');
-      await studio(main, '/colors');
-      await unchanged(main, entries);
-    }
+    for (const path of recoveryPaths) await directRecovery(main, path, entries);
   });
   await check('Studio recovery link, blocked read without a partial, and keyboard retry preserve damaged originals', async () => {
     // Replace only the synthetic values, with the browser on the inert same-origin document.
@@ -620,17 +712,7 @@ async function browserFlow(main) {
     await activate(main, named('a', 'Recover legacy local data'), 'Recover legacy local data');
     await recovery(main, '/pages');
     await unchanged(main, damaged);
-    // The collection sorts late, so this tests failure after earlier records have been read.
-    await main.evaluate(`qa.failKey = ${JSON.stringify(keys.systems)}`);
-    try {
-      await noDownload(main, async () => {
-        await activateCapture(main, damaged, keys.systems);
-        await wait(main, `qa.failedReads > 0 && ${liveMessage(/fail|cannot|could not|unavailable|error|retry/i)}`, 'accessible recovery failure');
-      });
-    } finally {
-      await main.evaluate('delete qa.failKey');
-    }
-    await unchanged(main, damaged);
+    await blockedCapture(main, damaged);
     await download(main, damaged);
     await activate(main, named('a', 'Open foundation studio'), 'Open foundation studio');
     await studio(main, '/colors');
@@ -652,14 +734,24 @@ async function browserFlow(main) {
   });
 }
 
+let mode;
 try {
-  const preview = previewOrigin(process.argv.slice(2));
-  if (preview) {
+  const args = options(process.argv.slice(2));
+  mode = args.mode;
+  if (mode === '--preview') {
     stage = 'preview HTTP route contract';
-    console.log(`HTTP-only preview probe: ${preview} (no browser, fixture writes or redirects)`);
-    await httpRoutes(preview);
+    console.log(`HTTP-only preview probe: ${args.base} (no browser, fixture writes or redirects)`);
+    await httpRoutes(args.base);
+  } else if (mode === '--hosted-recovery') {
+    stage = 'hosted direct HTTP recovery preflight';
+    console.log(`Hosted keyboard recovery probe: ${args.base} (disposable Chromium; synthetic data only)`);
+    await hostedPreflight(args.base);
+    origin = args.base;
+    stage = 'hosted Chrome startup';
+    await hostedRecovery(await startBrowser(origin));
   } else {
-    const main = await start();
+    await startLocalServer();
+    const main = await startBrowser();
     // Report stale/incorrect route artifacts without suppressing independent browser checks.
     try {
       await check('local static HTTP route contract', () => httpRoutes(origin));
@@ -688,5 +780,6 @@ try {
     if (server?.listening) await bounded(new Promise(resolve => server.close(resolve)), 'static host cleanup', 2000);
     if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
   } catch (error) { process.exitCode = 1; console.error(`FAIL fixture cleanup: ${error.stack || error}`); }
-  if (origin) console.log(`RESULT ${checks} local checks passed; ${process.exitCode ? 'FAILED' : 'PASS'} (synthetic Chromium data; no build, hosting or manual accessibility sign-off)`);
+  if (mode === '--hosted-recovery') console.log(`RESULT ${checks} hosted keyboard checks passed; ${process.exitCode ? 'FAILED' : 'PASS'} (synthetic Chromium data; no production or manual accessibility sign-off)`);
+  else if (origin) console.log(`RESULT ${checks} local checks passed; ${process.exitCode ? 'FAILED' : 'PASS'} (synthetic Chromium data; no build, hosting or manual accessibility sign-off)`);
 }
