@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { captureLocalRecovery, LocalRecoveryError } from "./legacy-project-recovery";
+import { captureLocalRecovery, LocalRecoveryError } from "./compatibility/raw-recovery";
 import styles from "./project-suspended.module.css";
 
 export function ProjectSuspended() {
@@ -31,14 +31,14 @@ export function ProjectSuspended() {
     }
   }
   return <main className={styles.screen}>
-    <section className={styles.panel} aria-labelledby="project-paused-title">
+    <section className={styles.panel} aria-labelledby="recovery-title">
       <p className={styles.brand}>bambiui</p>
-      <h1 id="project-paused-title">Project editing is paused</h1>
-      <p>Work on your design system in System and Develop. Existing local Project records have not been removed or migrated.</p>
-      <Link className={styles.link} href="/colors">Open design system</Link>
-      <h2>Local data recovery</h2>
+      <h1 id="recovery-title">Local data recovery</h1>
+      <p>Page authoring is retired. Existing local System, Project and Page records have not been removed or migrated.</p>
+      <Link className={styles.link} href="/colors">Open foundation studio</Link>
       <p>Download raw stored Project, legacy page-editor and System records from this browser only. Nothing is uploaded or written to storage. This recovery file is not a supported import or portable Project bundle.</p>
       <p>Unsaved work and history in other tabs cannot be read here. Export unsaved work in old authoring tabs before reloading them. Stored-record checks are best effort, not an atomic multi-tab backup.</p>
+      <p>Recovery is limited to 1,005 matching records, 8 MiB per key and value combined, and 64 MiB for the file. Roadmap suggestions, unrelated keys and the bare Project document prefix are excluded. If recovery fails, inspect stored values in your browser’s developer tools without editing or clearing them.</p>
       <button className={styles.download} type="button" onClick={downloadRecovery}>Download local recovery data</button>
       <p role={error ? "alert" : "status"} className={styles.status}>{message}</p>
     </section>

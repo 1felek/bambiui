@@ -2,7 +2,13 @@
 
 A visual styling studio for headless React UI libraries.
 
-**Product migration in progress.** This repository is transitioning from an owned component library with CLI/registry distribution to a styling studio for **Base UI and Radix Primitives**. The existing application at the migration baseline still contains legacy implementation; the new features below are targets, not shipped claims.
+**Product migration in progress.** This repository is transitioning from an owned component library with CLI/registry distribution to a styling studio for **Base UI and Radix Primitives**. The #4 transition keeps foundation editing and raw legacy recovery while retiring the owned component and page-authoring surfaces. The native-library workflow below is a target, not a shipped feature.
+
+## Transitional Studio (#4)
+
+Open `/colors`, `/typography`, or `/spacing` (which includes shape). Foundation edits are browser-only and in memory; reloading discards them. There is no saved-System picker or typed legacy reader, native adapter, design import/export, or Studio persistence. The landing roadmap board keeps its separate browser-local suggestions; they are not GitHub issues and are not part of the recovery file.
+
+Follow the legacy recovery link in Studio, or open `/pages` or `/examples/page-editor` on the original site origin and in the browser profile that holds the data. These are read-only recovery pages, not editors. The explicit download copies matching raw local storage records without parsing or changing them. It is not a restore or migration tool. See [recovery limits and exclusions](docs/studio-acceptance.md#raw-recovery-boundary) before relying on the download.
 
 ## Target workflow
 
@@ -21,7 +27,7 @@ No bambiui public component API, runtime package, CLI or active component regist
 - [Issue backlog](https://github.com/1felek/bambiui/issues)
 - [Agent instructions](AGENTS.md)
 
-The [legacy README and implementation baseline](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/README.md) describe the existing System-first application and historical acceptance results. Those results do not certify the new architecture. The [retirement plan](docs/legacy-retirement-execution-plan.md) governs data preservation and removal order.
+The [legacy README and implementation baseline](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/README.md) describe the existing System-first application and historical acceptance results. Those results do not certify the transitional Studio or future adapters. See the [pinned historical references](docs/roadmap.md#documentation-lifecycle) and the [retirement plan](docs/legacy-retirement-execution-plan.md). [#5](https://github.com/1felek/bambiui/issues/5) tracks independent Sprint 1 integration and verification; no human accessibility acceptance is claimed.
 
 ## Development during transition
 

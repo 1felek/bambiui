@@ -1,67 +1,52 @@
-import { defaultSystem, STORAGE_KEY } from '../app/studio/tokens.ts';
-import { createComposerDocument, createComposerFrame, createComposerPage } from '../app/studio/composer/model.ts';
-import { COMPOSER_INDEX_KEY, COMPOSER_DOCUMENT_PREFIX, composerDocumentKey, serializeComposerEnvelope, serializeComposerIndex } from '../app/studio/composer/storage.ts';
+import { readFileSync } from 'node:fs';
 
-export const keys = Object.freeze({ index: COMPOSER_INDEX_KEY, documents: COMPOSER_DOCUMENT_PREFIX, pageEditor: 'bambiui.examples.page-editor.bundle.v1', systems: 'bambiui.systems.v1', mirror: STORAGE_KEY });
-export const targetId = 'qa-target';
-export const otherId = 'qa-other';
+// Frozen browser keys and synthetic legacy bytes, not the retired models or recovery's selector.
+export const keys = Object.freeze({
+  systems: 'bambiui.systems.v1',
+  mirror: 'bambiui.design-system.v1',
+  index: 'bambiui.composer.projects.v1',
+  documents: 'bambiui.composer.document.v1.',
+  pageEditor: 'bambiui.examples.page-editor.bundle.v1',
+  roadmap: 'bambiui.roadmap-submissions.v1',
+});
 
-export function systemsFixture() {
-  const system = structuredClone(defaultSystem);
-  system.name = 'QA target system';
-  const other = structuredClone(defaultSystem);
-  other.name = 'QA unrelated system';
-  return { [keys.systems]: JSON.stringify({ version: 1, activeId: targetId, systems: [{ id: targetId, system }, { id: otherId, system: other }] }), [keys.mirror]: JSON.stringify(system) };
-}
+const savedPage = readFileSync(new URL('../app/studio/compatibility/saved-page.fixture.json', import.meta.url), 'utf8');
+const { designSystem } = JSON.parse(savedPage);
+const docKey = id => keys.documents + id;
+const system = name => ({ ...designSystem, name });
+const raw = value => ` \t${JSON.stringify(value, null, 2)}\n\t `;
+const project = (id, systemId) => raw({
+  version: 1, revision: 7, document: { version: 1, id, systemId, name: 'Synthetic project — İğne 🦌 " \\', pages: [] },
+});
+export const roadmapCanary = 'QA roadmap canary — keep out of recovery';
 
-export function projectFixture(systemId = targetId, id = 'qa-project') {
-  const document = createComposerDocument(id, systemId, 'QA legacy — İğne 🦌');
-  const page = createComposerPage('qa-page');
-  const frame = createComposerFrame('qa-frame', 'qa-root', 'mobile');
-  frame.root.children = [{ id: 'qa-text', kind: 'text', text: 'Preserve Unicode, whitespace and quotes: İğne 🦌 " \\ \n' }];
-  page.frames.push(frame);
-  document.pages.push(page);
+export function recoveryFixture({ damaged = false } = {}) {
   return {
-    [keys.index]: serializeComposerIndex({ version: 1, activeProjectId: id, projectIds: [id] }) + '\n ',
-    [composerDocumentKey(id)]: serializeComposerEnvelope({ version: 1, revision: 7, document }, id) + '\n\t ',
-  };
-}
-
-export function recoveryFixture() {
-  return {
-    ...systemsFixture(), ...projectFixture(),
-    [keys.documents + 'raw-orphan']: ' \n{"broken":"İğne 🦌", "unfinished":\t',
-    [keys.pageEditor]: '\t{ malformed legacy page: "雪 🦌" \n',
+    [keys.systems]: raw({ version: damaged ? 99 : 1, activeId: 'qa-active', systems: [
+      { id: 'qa-active', system: system('Synthetic active — 雪') },
+      { id: 'qa-inactive', system: system('Synthetic inactive — 🦌') },
+    ] }),
+    [keys.mirror]: damaged ? '\n{"invalid mirror": "雪 🦌",\t' : raw(system('Synthetic stale mirror — İğne')),
+    [keys.index]: damaged ? '\t{ malformed index 🦌\n' : raw({ version: 1, activeProjectId: 'active', projectIds: ['active', 'inactive', 'missing', 'future'] }),
+    [docKey('active')]: project('active', 'qa-active'),
+    [docKey('inactive')]: project('inactive', 'qa-inactive'),
+    [docKey('orphan')]: project('orphan', 'qa-missing-system'),
+    [docKey('broken-orphan')]: ' \n{"broken":"İğne 🦌", "unfinished":\t',
+    [docKey('empty-orphan')]: '',
+    [docKey('future')]: raw({ version: 99, revision: 17, document: { future: '雪' } }),
+    [keys.pageEditor]: savedPage,
+    [keys.roadmap]: raw([{ id: 'system-only-canary', title: roadmapCanary, detail: 'Synthetic local suggestion', kind: 'feature', column: 'new', local: true }]),
     'another-app.private': 'PRIVATE-CANARY-must-not-export',
-    [keys.index + '.private']: 'PRIVATE-NEAR-MATCH',
+    [keys.index + '.private']: 'PRIVATE-INDEX-NEAR-MATCH',
     [keys.documents]: 'PRIVATE-EMPTY-SUFFIX',
     [keys.systems + '.private']: 'PRIVATE-SYSTEM-NEAR-MATCH',
   };
 }
 
+// Enumerate the expected keys independently of any production allowlist or prefix test.
+const exportedKeys = [keys.systems, keys.mirror, keys.index, keys.pageEditor,
+  ...['active', 'inactive', 'orphan', 'broken-orphan', 'empty-orphan', 'future'].map(docKey)].sort();
+
 export function recoveryRecords(entries) {
-  const exact = new Set([keys.index, keys.pageEditor, keys.systems, keys.mirror]);
-  return Object.entries(entries).filter(([key]) => exact.has(key) || (key.startsWith(keys.documents) && key.length > keys.documents.length))
-    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, raw]) => ({ key, raw }));
-}
-
-export function projectRecords(entries) {
-  return Object.fromEntries(Object.entries(entries).filter(([key]) => key === keys.index || key.startsWith(keys.documents) || key === keys.pageEditor));
-}
-
-export function deletionFixtures() {
-  const linked = projectFixture();
-  const documentKey = composerDocumentKey('qa-project');
-  const inactive = { ...projectFixture(otherId), ...projectFixture(targetId, 'qa-inactive') };
-  inactive[keys.index] = serializeComposerIndex({ version: 1, activeProjectId: 'qa-project', projectIds: ['qa-project', 'qa-inactive'] });
-  return [
-    ['linked project', linked],
-    ['inactive linked project', inactive],
-    ['malformed index', { [keys.index]: '{ broken index 🦌' }],
-    ['missing registered document', { [keys.index]: linked[keys.index] }],
-    ['malformed document', { ...linked, [documentKey]: '{ broken document 雪' }],
-    ['future document', { ...linked, [documentKey]: JSON.stringify({ ...JSON.parse(linked[documentKey]), version: 99 }) }],
-    ['orphan without index', { [documentKey]: linked[documentKey] }],
-    ['partial document with empty index', { [keys.index]: serializeComposerIndex({ version: 1, activeProjectId: null, projectIds: [] }), [documentKey]: linked[documentKey] }],
-  ];
+  return exportedKeys.map(key => ({ key, raw: entries[key] }));
 }

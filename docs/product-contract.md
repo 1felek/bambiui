@@ -1,6 +1,6 @@
 # bambiui — Headless styling studio product contract
 
-Status: proposed implementation baseline for #1, based on the product decisions of 2026-12-04. The current main application still implements the legacy System-first product until the migration PRs land. No new feature is represented as shipped by this document.
+Status: target product contract from #1, based on the product decisions of 2026-12-04. The #4 transitional Studio is not the native-adapter MVP. This document does not claim that the target features have shipped.
 
 ## Product boundary
 
@@ -19,9 +19,9 @@ Required: Color, Spacing, Shape and Typography foundations; native component pre
 
 ## Transition and deletion
 
-#2 records the legacy import graph, browser storage, schemas, route behavior, distribution artifacts, licensing and dependency ownership. Per the updated [#3 decision](https://github.com/1felek/bambiui/issues/3), remove the old CLI, all registry releases and serving, and component-source delivery. Old CLI initialization and installs are unsupported; existing npm packages remain published. Preserve the exact historical license and notice and all existing grants, independently of release availability. #4 retires the owned component product and inactive authoring after extracting reusable dependencies. Keep user data and raw recovery intact; retiring a distribution endpoint does not authorize deleting any user records.
+#2 records the legacy import graph, browser storage, schemas, route behavior, distribution artifacts, licensing and dependency ownership. Merged [#3](https://github.com/1felek/bambiui/issues/3) removed the old CLI, all registry releases and serving, and component-source delivery from the repository, without a compatibility service. Old CLI initialization and installs are unsupported; existing npm packages remain published. Preserve the exact historical license and notice and all existing grants, independently of release availability. [#4](https://github.com/1felek/bambiui/issues/4) retires the owned component product and inactive authoring. Its transitional scope is browser-only, in-memory foundation editing on `/colors`, `/typography` and `/spacing`, with explicit raw-only recovery on `/pages` and `/examples/page-editor`. There is no typed legacy reader, Studio persistence, native adapter, design import/export, or restore/migration flow. The landing roadmap board and its separate browser-local data remain. Keep legacy user records intact; retiring an endpoint or editor does not authorize deleting data. See [the transitional acceptance protocol](studio-acceptance.md) for limits and [#5](https://github.com/1felek/bambiui/issues/5) for integrated verification.
 
-Active planning: [roadmap](roadmap.md) and [GitHub issues](https://github.com/1felek/bambiui/issues). Previous behavior/evidence remains in Git history and transitional legacy docs, not an implementation requirement for new adapters. Historical baseline: [5a1c45f](https://github.com/1felek/bambiui/commit/5a1c45fbc1a85262f199000e6485c27bd553e281).
+Active planning: [roadmap](roadmap.md) and [GitHub issues](https://github.com/1felek/bambiui/issues). Previous behavior and evidence remain in [pinned Git history and dated records](roadmap.md#documentation-lifecycle), not as implementation requirements for new adapters. Historical baseline: [5a1c45f](https://github.com/1felek/bambiui/commit/5a1c45fbc1a85262f199000e6485c27bd553e281).
 
 ## Proposed MVP slice
 

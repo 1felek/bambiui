@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { defaultSystem, exportCSS, parseDesignSystem, resolveComponent, shareNonColorTokens, toCSSVariables } from "./tokens.ts";
 import { colorScaleStops, contrastRatio, deriveRoleColors, generateColorScale, generatePalette, mixColors, paletteRoles } from "./color-engine.ts";
 
 const seeds = ["#000000", "#ffffff", "#808080", "#010101", "#fefefe", "#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff", "#ff00ff", "#e8673c", "#123456", "#faf0ff"];
@@ -170,39 +169,12 @@ test("achromatic seeds remain neutral, chromatic scales preserve hue", () => {
   }
 });
 
-test("applied palettes round-trip through the existing schema without losing overrides or dimensions", () => {
-  for (const mode of ["light", "dark"]) {
-    const palette = generatePalette("#e8673c");
-    const system = structuredClone(defaultSystem);
-    const theme = system.themes[mode];
-    theme.global.radius = 17;
-    theme.global.fontSize = 19;
-    theme.components.button.background = "#123456";
-    theme.components.card.paddingX = 0;
-    const applied = shareNonColorTokens(system, mode);
-    applied.themes[mode] = { ...theme, source: palette.source, global: { ...theme.global, ...palette[mode].tokens } };
-    const restored = parseDesignSystem(JSON.stringify(applied));
-    assert.deepEqual(restored, applied);
-    const restoredTheme = restored.themes[mode];
-    assert.equal(restoredTheme.source, palette.source);
-    assert.equal(restoredTheme.global.radius, 17);
-    assert.equal(restoredTheme.global.fontSize, 19);
-    assert.deepEqual(restoredTheme.components, theme.components);
-    assert.equal(resolveComponent(restoredTheme, "button").background, "#123456");
-    assert.equal(resolveComponent(restoredTheme, "card").paddingX, 0);
-    assert.ok(exportCSS(restored).includes(`--ds-primary: ${palette[mode].tokens.primary};`));
-    assert.ok(exportCSS(restored).includes("--button-background: #123456;"));
-    assert.deepEqual(theme.global, { ...defaultSystem.themes[mode].global, radius: 17, fontSize: 19 });
-  }
-});
-
-test("CLI emits a deterministic source-preserving recipe, not a studio backup", () => {
+test("Local palette utility emits deterministic source-preserving JSON", () => {
   const script = fileURLToPath(new URL("../../scripts/generate-palette.mjs", import.meta.url));
   const run = (...args) => spawnSync(process.execPath, ["--experimental-strip-types", script, ...args], { encoding: "utf8", timeout: 10000 });
   const valid = run("#E8673C");
   assert.equal(valid.status, 0, valid.stderr);
   assert.deepEqual(JSON.parse(valid.stdout), { format: "bambiui.color-recipe", version: 1, ...generatePalette("#e8673c") });
-  assert.throws(() => parseDesignSystem(valid.stdout));
   for (const args of [[], ["#fff"], ["#ffffff", "#000000"]]) {
     const result = run(...args);
     assert.equal(result.status, 1);
@@ -286,54 +258,6 @@ test("cache keys retain exact inputs and validation precedes lookup", () => {
     deriveRoleColors(...args.slice(0, 4)),
     deriveRoleColors(...args.slice(0, 4), args[2]),
   );
-});
-
-test("default runtime role variables match the generated recipe in both themes", () => {
-  const palette = generatePalette("#e8673c");
-  for (const mode of ["light", "dark"]) {
-    const theme = defaultSystem.themes[mode];
-    assert.equal(theme.source, palette.source);
-    const css = toCSSVariables(theme, mode);
-    for (const role of paletteRoles) {
-      for (const [key, suffix] of Object.entries({ hover: "hover", active: "active", subtle: "subtle", onSubtle: "on-subtle", outline: "outline", focus: "focus" })) {
-        assert.equal(css[`--ds-${role}-${suffix}`], palette[mode].roles[role][key]);
-      }
-    }
-  }
-});
-
-test("component CSS contract derives override states from their actual surfaces", () => {
-  for (const mode of ["light", "dark"]) {
-    const theme = structuredClone(defaultSystem.themes[mode]);
-    theme.components.button.background = "#AbCdEf";
-    theme.components.button.foreground = "#777777";
-    theme.components.badge.background = "#123456";
-    theme.components.badge.foreground = "#ffffff";
-    theme.components.card.background = "#123456";
-    theme.components.card.foreground = "#ffffff";
-    const original = structuredClone(theme);
-    const css = toCSSVariables(theme, mode);
-    const button = deriveRoleColors("#AbCdEf", "#777777", theme.global.background, mode, theme.global.muted);
-    assert.equal(css["--button-hover"], button.hover);
-    assert.equal(css["--button-active"], button.active);
-    assert.equal(css["--button-background"], "#AbCdEf");
-    for (const tone of ["neutral", "primary", "success", "warning", "danger", "info"]) {
-      const solid = tone === "neutral" ? "#ffffff" : theme.global[tone];
-      const ink = tone === "neutral" ? "#123456" : theme.global[`on${tone[0].toUpperCase()}${tone.slice(1)}`];
-      const colors = deriveRoleColors(solid, ink, "#123456", mode);
-      assert.equal(css[`--badge-${tone}-subtle`], colors.subtle);
-      assert.equal(css[`--badge-${tone}-on-subtle`], colors.onSubtle);
-      assert.equal(css[`--badge-${tone}-outline`], colors.outline);
-    }
-    meets(css["--card-description"], "#123456", 4.5);
-    meets(css["--card-filled-description"], theme.global.muted, 4.5);
-    for (const [key, value] of Object.entries({
-      "--ds-control-inset": "2px", "--ds-checkbox-inset": "6px",
-      "--ds-spinner-duration": "800ms", "--ds-card-icon-border-width": "1px",
-    })) assert.equal(css[key], value);
-    assert.ok(css["--ds-switch-thumb-shadow"]);
-    assert.deepEqual(theme, original);
-  }
 });
 
 test("deterministic RGB grid exercises gamut edges and all role pairs", () => {

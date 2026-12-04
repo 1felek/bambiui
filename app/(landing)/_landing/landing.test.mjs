@@ -8,37 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Dialog } from "@base-ui/react/dialog";
 import ts from "typescript";
 import * as roadmapData from "./roadmap-data.ts";
-import { applyBrandColor, applyShape, changedVariables, createDemoSystem, defaultShape } from "./demo-system.ts";
 import { curatedRoadmap, parseSubmissions, roadmapColumns, validateSubmission } from "./roadmap-data.ts";
-import { defaultSystem, parseDesignSystem } from "../../studio/tokens.ts";
-
-test("demo System starts from the default and never mutates it", () => {
-  const before = structuredClone(defaultSystem);
-  const system = applyShape(applyBrandColor(createDemoSystem(), "#2563eb"), { ...defaultShape(), radius: 18 });
-  assert.deepEqual(defaultSystem, before);
-  assert.equal(system.themes.light.source, "#2563eb");
-  assert.notEqual(system.themes.light.global.primary, system.themes.dark.global.primary, "colors stay per theme");
-});
-
-test("shape controls are shared by both themes and derive the radius scale", () => {
-  const system = applyShape(createDemoSystem(), { radius: 10, density: 20, fontSize: 15, fontFamily: "mono" });
-  for (const mode of ["light", "dark"]) {
-    const { global, fontFamily } = system.themes[mode];
-    assert.deepEqual([global.radiusSm, global.radius, global.radiusLg, global.paddingX, global.paddingY, global.fontSize, fontFamily], [5, 10, 15, 20, 12, 15, "mono"]);
-  }
-});
-
-test("the demo exports a System the Studio parser accepts", () => {
-  const system = applyShape(applyBrandColor(createDemoSystem(), "#0f766e"), { ...defaultShape(), radius: 0, density: 6 });
-  assert.doesNotThrow(() => parseDesignSystem(JSON.stringify(system)));
-});
-
-test("changed variables list only edited, non-scale --ds-* values", () => {
-  assert.deepEqual(changedVariables(createDemoSystem(), "light"), []);
-  const names = changedVariables(applyShape(createDemoSystem(), { ...defaultShape(), radius: 13 }), "light").map(([name]) => name);
-  assert.ok(names.includes("--ds-radius-md") && names.includes("--ds-radius-lg"));
-  assert.ok(names.every(name => name.startsWith("--ds-") && !/-\d+$/.test(name)));
-});
 
 test("roadmap: curated items fit the four columns; submissions are validated and forced into New", () => {
   assert.deepEqual(roadmapColumns.map(column => column.label), ["New", "Planned", "In progress", "Completed"]);
@@ -57,6 +27,12 @@ test("roadmap: curated items fit the four columns; submissions are validated and
   assert.match(validateSubmission("x".repeat(121), ""), /120/);
   assert.match(validateSubmission("ok", "y".repeat(1001)), /1000/);
   assert.equal(validateSubmission("Select component", "Need search"), null);
+});
+
+test("roadmap: native adapter pilots and export are planned, not shipped", () => {
+  for (const id of ["native-pilots", "styling-export"]) {
+    assert.equal(curatedRoadmap.find(item => item.id === id)?.column, "planned");
+  }
 });
 
 const { SUBMISSIONS_KEY } = roadmapData;
@@ -102,7 +78,7 @@ function probeBoard(local, steps, clock = Date) {
     react: { ...React, useEffect(callback) { effect ??= callback; } },
     "react/jsx-runtime": jsxRuntime,
     "@base-ui/react/dialog": { Dialog },
-    "./demos": { SectionHead: "section-head" },
+    "./section-head": { SectionHead: "section-head" },
     "./roadmap-data": roadmapData,
     "./landing.module.css": { default: new Proxy({}, { get: (_, key) => key }) },
   };

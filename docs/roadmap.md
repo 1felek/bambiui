@@ -1,14 +1,14 @@
 # bambiui — Headless styling studio roadmap
 
-Updated 2026-12-04. This roadmap supersedes the System-first roadmap at [5a1c45f](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/docs/roadmap.md). Scope: [product contract](product-contract.md). Implementation state: migration planned, not completed. Issue status is authoritative; no item is checked off by writing this roadmap.
+Updated 2026-12-04. This roadmap supersedes the System-first roadmap at [5a1c45f](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/docs/roadmap.md). Scope: [product contract](product-contract.md). Implementation state: #1–#3 are merged. #4 defines the transitional Studio and retirement scope below; #5 integration and independent verification remain open. Issue status is authoritative. This is not a deployment or acceptance record.
 
 ## Sprint 1 — Product reset
 
 - #1 Freeze product contract and active docs.
 - #2 Legacy dependency/data/release inventory.
 - #3 Retire the CLI, all registry releases/endpoints, and legacy source delivery without a compatibility service (after #1/#2). Keep published npm packages and existing license grants.
-- #4 Retire owned component product and inactive authoring (after #1/#2).
-- #5 Integration, native CI and removal verification (after #1–#4).
+- [#4](https://github.com/1felek/bambiui/issues/4) Retire the owned component product and inactive authoring. Keep temporary foundation editing at `/colors`, `/typography` and `/spacing`, raw-only recovery from `/pages` and `/examples/page-editor`, and the landing roadmap board and its local data. No typed legacy reader, Studio persistence, adapters or design export. See [transitional acceptance](studio-acceptance.md).
+- [#5](https://github.com/1felek/bambiui/issues/5) Integrate #1–#4 and independently verify a clean build, routes, raw recovery and no legacy writes, retirement of distribution endpoints, and preservation of license grants. Set up native CI if absent and record the exact SHA, CI results and open gates. Hosting cutover requires separate authorization.
 
 Exit: clean build, reusable foundations retained, no obsolete active owned-component/distribution surface, no loss of legacy user data or previously granted license rights. During migration clearly identify unavailable functionality.
 
@@ -48,4 +48,19 @@ A: foundation/data/consumer; B: Base UI/inspector; C: Radix/playground; D: expor
 
 ## Documentation lifecycle
 
-Active: this roadmap, product-contract.md, README.md, AGENTS.md, current library references and issue acceptance. Legacy API, CLI, source-delivery, page-document, composer, Figma and System-first contracts are superseded for new product work. Preserve their historical evidence during retirement; #2 inventories and #3/#4 remove obsolete live docs alongside the code. Licensing docs and notices remain authoritative for previously distributed software until reviewed. Update acceptance/accessibility docs for native adapters, retaining reusable test principles. No old acceptance counts are transferred to the new product.
+Active: this roadmap, the [product contract](product-contract.md), [README](../README.md), [agent instructions](../AGENTS.md), current library references and issue acceptance. The [acceptance protocol](studio-acceptance.md) and [accessibility checklist](accessibility-checklist.md) cover only the transitional Studio. Native adapters will require their own checks; no legacy acceptance results transfer. [Licensing](licensing.md) remains authoritative for previously distributed software.
+
+**Pinned historical references, not active instructions:** The obsolete #4 docs are archived in the merged #3 Git snapshot. Use these links for old schemas, implementation decisions and evidence:
+
+- [`component-api.md`](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/component-api.md)
+- [`direct-editing-execution-plan.md`](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/direct-editing-execution-plan.md)
+- [`figma-kit-contract.md`](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/figma-kit-contract.md)
+- [`interface-composer-plan.md`](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/interface-composer-plan.md)
+- [`page-document.md`](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/page-document.md)
+- [`reusable-components.md`](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/reusable-components.md)
+- [`studio-composer-execution-plan.md`](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/studio-composer-execution-plan.md)
+- [`studio-ux-audit-plan.md`](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/studio-ux-audit-plan.md)
+- [`system-first-execution-plan.md`](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/system-first-execution-plan.md)
+- [`system-first-sf0-contract.md`](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/system-first-sf0-contract.md)
+
+Dated records retained here: [previous roadmap](roadmap-history-2026-10-16.md), [Project acceptance protocol](studio-acceptance-history-2026-10-16.md), [Studio UX review](studio-ux-review-2026-10-17.md), [landing review](landing-review-2026-10-18.md), and [C1 preparation handoff](retirement-c1-handoff.md).

@@ -1,5 +1,7 @@
 # Issue #4 — C1 preparation and handoff
 
+> **Historical C1 record.** The baseline, proposals, commands and results below describe additive preparation before #3 merged. They are not current instructions or C2–C4 results. #3 retired the registry without a compatibility service, preserving historical evidence and existing license grants. The #4 candidate uses raw recovery only, not the proposed typed reader. See [transitional acceptance](studio-acceptance.md) and [#5 integration](https://github.com/1felek/bambiui/issues/5).
+
 Baseline: `1860c13c1ff0d3567829a51fc6dc62a43fc86656` (PR #22 atop PR #21; refreshed `origin/main` matches `1felek/bambiui` main). Issues #1 and #2 were confirmed closed. This is additive, unwired preparation. The [inventory](legacy-retirement-inventory.md) and [execution plan](legacy-retirement-execution-plan.md) control removal. Do not proceed until #3 is merged, the coordinator hands off its exact removals and shared files, and this work is rebased.
 
 ## Persistence findings

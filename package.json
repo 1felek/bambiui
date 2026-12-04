@@ -9,7 +9,6 @@
     "test:browser-process": "node --test scripts/disposable-browser-process.test.mjs",
     "test:landing": "node scripts/landing-smoke.mjs",
     "test:system-only": "node scripts/studio-system-only-smoke.mjs",
-    "test:playground": "node scripts/studio-playground-smoke.mjs",
     "start": "next start",
     "lint": "eslint"
   },
@@ -17,8 +16,7 @@
     "@base-ui/react": "^1.8.0",
     "next": "16.3.6",
     "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "sugar-high": "^2.4.1"
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
