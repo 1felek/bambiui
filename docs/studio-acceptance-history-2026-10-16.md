@@ -2,11 +2,11 @@
 
 Status: **not run**. This is a session protocol, not evidence of user or accessibility acceptance.
 
-**Archived — 2026-10-16:** This unrun protocol describes the earlier System/Project UI. It is retained for traceability, not as evidence of a completed human session. The active [System-only protocol](studio-acceptance.md) replaces it; Project tasks below are not requirements to reopen authoring. See [the current roadmap](roadmap.md).
+**Archived — 2026-10-16:** This unrun protocol describes the earlier System/Project UI. It is retained for traceability, not as evidence of a completed human session. The later [System-only protocol](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/studio-acceptance.md) replaced it at the time. Project tasks below are not requirements for the [transitional Studio](studio-acceptance.md). See [the current roadmap](roadmap.md).
 
 ## Purpose and safety
 
-Validate that a regular Figma user can distinguish shared component styling from project-instance parameters without learning bambiui's implementation. Run the task session before explaining the inspector. Follow with keyboard, VoiceOver and native-zoom checks from [the accessibility checklist](accessibility-checklist.md).
+Validate that a regular Figma user can distinguish shared component styling from project-instance parameters without learning bambiui's implementation. Run the task session before explaining the inspector. Follow with keyboard, VoiceOver and native-zoom checks from [the accessibility checklist](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/accessibility-checklist.md).
 
 - Use the deployed site or a fresh local static export. Record the URL and build/commit before testing.
 - Use a separate browser profile and a disposable system/project. Do not clear or overwrite a participant's normal browser storage. Systems and projects are browser-local; they are not shared between browser profiles.
@@ -111,7 +111,7 @@ Run separately; do not infer these results from the pointer task session.
 | A05 | Keyboard + real form/error controls | Verify names, helper/error associations, checked/mixed/readonly/disabled/loading announcements and focus; test actual submitted values only in a disposable consumer. |
 | A06 | Forced colors / non-default themes | Selection, error and focus do not rely on color alone; focus is not clipped or replaced by decorative borders. |
 
-Follow the detailed [accessibility checklist](accessibility-checklist.md) too. CDP accessibility-tree checks, mobile emulation and canvas scaling do not close these manual gates.
+Follow the detailed [accessibility checklist](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/accessibility-checklist.md) too. CDP accessibility-tree checks, mobile emulation and canvas scaling do not close these manual gates.
 
 ## Results and triage
 

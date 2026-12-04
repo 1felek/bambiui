@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "bambiui",
     short_name: "bambiui",
     description:
-      "Create your own design system. Customize global and component tokens with a live Base UI preview.",
+      "Explore design foundations. Native adapters for Base UI and Radix Primitives are planned.",
     start_url: "/",
     display: "standalone",
     background_color: "#fafaf8",

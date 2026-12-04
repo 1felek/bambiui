@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { brandColor, brandSvgDataUri } from "./brand";
-import { defaultSystem } from "./tokens";
 
 /*
  * Build-time renderers for the app icons and social images. Every raster asset
@@ -45,17 +44,12 @@ async function font(file: string) {
   return readFile(join(process.cwd(), "app/studio/fonts", file));
 }
 
-const swatches = [
-  defaultSystem.themes.light.global.primary,
-  defaultSystem.themes.light.global.success,
-  defaultSystem.themes.light.global.warning,
-  defaultSystem.themes.light.global.danger,
-  defaultSystem.themes.light.global.info,
-];
+const swatches = [brandColor, "#326343", "#795017", "#b42323", "#315582"];
+const foundations = ["Color", "Spacing", "Shape", "Typography"];
 
 export const socialImageSize = { width: 1200, height: 630 };
 export const socialImageAlt =
-  "bambiui — create your own design system with live Base UI components.";
+  "bambiui — design foundations for headless UI. Native adapters for Base UI and Radix Primitives are planned.";
 
 /** 1200 × 630 Open Graph / Twitter card. */
 export async function socialImageResponse() {
@@ -99,7 +93,7 @@ export async function socialImageResponse() {
               letterSpacing: -2.5,
             }}
           >
-            Create your own design system.
+            Design foundations for headless UI.
           </div>
           <div
             style={{
@@ -111,7 +105,7 @@ export async function socialImageResponse() {
               color: inkMuted,
             }}
           >
-            Shape global and component tokens with a live Base UI preview.
+            Native adapters for Base UI and Radix Primitives are planned.
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: "auto" }}>
@@ -129,89 +123,37 @@ export async function socialImageResponse() {
               />
             ))}
             <div style={{ display: "flex", marginLeft: 12, fontSize: 22, color: inkMuted }}>
-              Local-first · Export CSS & JSON
+              Foundations first
             </div>
           </div>
         </div>
 
-        {/* Component sample, drawn with the default tokens. */}
         <div
           style={{
             display: "flex",
             flexDirection: "column",
             alignSelf: "center",
-            width: 360,
-            gap: 22,
-            padding: 32,
+            width: 340,
+            padding: "12px 28px",
             border: "1px solid #e9e9e5",
             borderRadius: 20,
             background: "#ffffff",
             boxShadow: "0 24px 60px #27272a14",
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ display: "flex", fontSize: 18, fontWeight: 600 }}>
-              Workspace name
+          {foundations.map((name, index) => (
+            <div key={name} style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 18,
+              padding: "18px 0",
+              fontSize: 28,
+              borderTop: `1px solid ${index ? "#e9e9e5" : "transparent"}`,
+            }}>
+              <span style={{ fontSize: 19, color: inkMuted }}>0{index + 1}</span>
+              {name}
             </div>
-            <div
-              style={{
-                display: "flex",
-                padding: "12px 16px",
-                border: "1px solid #e4e4e7",
-                borderRadius: 10,
-                fontSize: 20,
-              }}
-            >
-              Acme Studio
-            </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                width: 46,
-                height: 26,
-                padding: 3,
-                borderRadius: 999,
-                background: brandColor,
-                justifyContent: "flex-end",
-              }}
-            >
-              <div style={{ width: 20, height: 20, borderRadius: 999, background: "#ffffff" }} />
-            </div>
-            <div style={{ display: "flex", fontSize: 19 }}>Email notifications</div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "6px 12px",
-                borderRadius: 8,
-                background: "#e6f1ea",
-                color: "#1a5c36",
-                fontSize: 16,
-              }}
-            >
-              <div style={{ width: 7, height: 7, borderRadius: 999, background: "#1a7f45" }} />
-              Live
-            </div>
-            <div
-              style={{
-                display: "flex",
-                padding: "12px 20px",
-                borderRadius: 10,
-                background: brandColor,
-                color: "#ffffff",
-                fontSize: 19,
-                fontWeight: 600,
-              }}
-            >
-              Save changes
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     ),

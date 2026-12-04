@@ -1,12 +1,12 @@
 # bambiui · tarihsel roadmap (2026-10-16 öncesi yön)
 
-**ARŞİV:** Aşağıdaki durumlar ve görev sırası tarihsel kayıttır. Project'i sürdürme ve Project-first kabul önerileri artık aktif değildir. Güncel kapsam [roadmap.md](roadmap.md), agent görevleri [system-first-execution-plan.md](system-first-execution-plan.md). Test/yayın kanıtları kendi tarihlerinde korunmuştur.
+**ARŞİV:** Aşağıdaki durumlar ve görev sırası tarihsel kayıttır. Project'i sürdürme ve Project-first kabul önerileri artık aktif değildir. Güncel kapsam [roadmap.md](roadmap.md), agent görevleri [system-first-execution-plan.md](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/system-first-execution-plan.md). Test/yayın kanıtları kendi tarihlerinde korunmuştur.
 
 Güncelleme: 2026-10-14 · İncelenen kod tabanı: `97725b3` (`feat(studio): show rendered appearance values`).
 
 Bu belge arşivlendiği dönemde kapsam ve iş sırasının kaynağıydı; artık aktif plan değildir. Aşağıdaki işler, developer/design-system odaklı yön görüşmesinden çıkan uygulama önerisidir; henüz yapılmış özellikler veya bütün ayrıntıları onaylanmış ürün kararları değildir. Bu güncelleme yalnız plan ve dokümantasyondur.
 
-[Composer uygulama defteri](studio-composer-execution-plan.md) C00–C12'nin teknik geçmişini, [önceki ürün/backend planı](interface-composer-plan.md) eski seçenekleri, [UX incelemesi](studio-ux-audit-plan.md) tarihsel bulguları korur. Eski belgelerdeki görev sırası ve test sayıları bu planın önüne geçmez. Veri/API sözleşmelerinde [component-api.md](component-api.md), [page-document.md](page-document.md) ve [reusable-components.md](reusable-components.md) esas alınır.
+[Composer uygulama defteri](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/studio-composer-execution-plan.md) C00–C12'nin teknik geçmişini, [önceki ürün/backend planı](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/interface-composer-plan.md) eski seçenekleri, [UX incelemesi](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/studio-ux-audit-plan.md) tarihsel bulguları korur. Eski belgelerdeki görev sırası ve test sayıları bu planın önüne geçmez. Veri/API sözleşmelerinde [component-api.md](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/component-api.md), [page-document.md](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/page-document.md) ve [reusable-components.md](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/reusable-components.md) esas alınır.
 
 ## 1. Ürün odağı
 
@@ -72,7 +72,7 @@ Bu belge arşivlendiği dönemde kapsam ve iş sırasının kaynağıydı; artı
 - [~] **S02 · State inceleme akışı.** Hover/active/focus, disabled/loading, invalid/readonly gibi desteklenen durumları gerçek komponentlerde kolay incele. Mevcut 294 kombinasyonu gereksiz state eksenleriyle büyütme; geçici preview durumu, insertion defaults veya yeni recipe kaydı olmasın. Focus göstergesi dekoratif border'dan ayrı kalır.
 - [~] **S03 · Tutarlı inspector davranışı.** Birim, sayı sınırı, hata, mixed, reset ve klavye davranışlarını tüm stil alanlarında gözden geçir. Uzun shadow/değerler, küçük panel genişliği ve hesaplama sırasında devam eden draft'lar için görünürlük kabulü ekle.
 
-**Manuel oturum:** [System/Project kabul protokolü](studio-acceptance.md) T01–T06 görevlerini, ayrı klavye/VoiceOver/native zoom kontrollerini ve sonuç/issue kaydını tanımlar. Protokol hazırlanmıştır; gerçek katılımcı veya manuel erişilebilirlik sonucu henüz kaydedilmemiştir. S01–S03 bu yüzden kısmi kalır.
+**Manuel oturum:** [System/Project kabul protokolü](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/studio-acceptance.md) T01–T06 görevlerini, ayrı klavye/VoiceOver/native zoom kontrollerini ve sonuç/issue kaydını tanımlar. Protokol hazırlanmıştır; gerçek katılımcı veya manuel erişilebilirlik sonucu henüz kaydedilmemiştir. S01–S03 bu yüzden kısmi kalır.
 
 **Kabul:** kullanıcı yalnız `outlined.md / Card.Title` fontunu değiştirir; hangi kullanımların etkilendiğini anlar; diğer size/variant/katmanlar korunur; reset/undo/tema değişimi doğru değeri gösterir. Input Error ve Button state senaryoları da geçer. Kaynak açıklaması computed CSS'ten tahmin edilmez; metadata/resolver sözleşmesiyle doğrulanır.
 
@@ -183,7 +183,7 @@ Bu öneriler uygulama yetkisi veya kesinleşmiş kullanıcı tercihi gibi sunulm
 - Focus göstergesi korunur. Keyboard alternatifleri, seçim/focus geri dönüşü, native input undo/composition ve no-op writes test edilir.
 - System değişikliği yalnız doğru scope'u etkiler; Project kaynak çözümü her zaman bağlı systemId'den gelir.
 - Render/TSX/CSS gerçek consumer'la karşılaştırılır. Test sonucu, SSR markup eşitliği ve screenshot yakalama tam görsel veya WCAG kabulü diye sunulmaz.
-- [Erişilebilirlik checklist'i](accessibility-checklist.md) ve yeni System/Project görevleri birlikte değerlendirilir: VoiceOver, Safari/Chrome, native %200 zoom, forced-colors ve uzun metin. Manuel kabul ürünün sonuna ertelenmez.
+- [Erişilebilirlik checklist'i](https://github.com/1felek/bambiui/blob/b4bb6c555d27d2298bcce07f619a7f719b173e61/docs/accessibility-checklist.md) ve yeni System/Project görevleri birlikte değerlendirilir: VoiceOver, Safari/Chrome, native %200 zoom, forced-colors ve uzun metin. Manuel kabul ürünün sonuna ertelenmez.
 - 180 Text örneği ve üç dolu Project frame'iyle interaction profili al; inspector ölçümleri kamera hareketi başına tüm board'u gereksiz ölçmesin, pointermove storage/parse çalıştırmasın. Ölçmeden 60fps iddiası yok.
 
 ### Son bilinen kanıt

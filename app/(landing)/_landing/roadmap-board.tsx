@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { SectionHead } from "./demos";
+import { SectionHead } from "./section-head";
 import { curatedRoadmap, parseSubmissions, roadmapColumns, SUBMISSIONS_KEY, validateSubmission, type RoadmapItem } from "./roadmap-data";
 import styles from "./landing.module.css";
 
@@ -97,7 +97,7 @@ export function RoadmapBoard({ fontClassName = "" }: { fontClassName?: string })
   const items = [...submissions, ...curatedRoadmap];
   return <section id="roadmap" className={styles.section} aria-labelledby="roadmap-title">
     <div className={styles.wrap}>
-      <SectionHead index="05" name="Roadmap" title="What is shipped, what is next." id="roadmap-title">
+      <SectionHead index="02" name="Roadmap" title="What’s next for bambiui?" id="roadmap-title">
         Explore the curated roadmap. Suggestions stay in New in this browser only and are not sent to the team.
       </SectionHead>
       <div className={`${styles.grid} ${styles.body}`}>
@@ -115,7 +115,7 @@ export function RoadmapBoard({ fontClassName = "" }: { fontClassName?: string })
                 <h3 id={`${id}-${column.key}`}>{column.label}</h3>
                 <span className={styles.count} aria-label={`${cards.length} items`}>{String(cards.length).padStart(2, "0")}</span>
               </header>
-              <p className={styles.columnHint}>{column.key === "new" ? "Browser-only suggestions, not sent to the team" : column.hint}</p>
+              <p className={styles.columnHint}>{column.hint}</p>
               <ul className={styles.items}>
                 {cards.map(item => <li key={item.id} className={styles.item} data-roadmap-item={item.id} data-local={item.local || undefined}>
                   <strong>{item.title}</strong>

@@ -3,48 +3,105 @@
 // Node 22.18+, Chrome (CHROME_PATH overrides macOS default), native CDP; synthetic data only.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawnDisposableBrowser, stopDisposableBrowser } from './disposable-browser-process.mjs';
-import { keys, targetId, systemsFixture, projectFixture, recoveryFixture, recoveryRecords, projectRecords, deletionFixtures, otherId } from './studio-system-only-fixtures.mjs';
+import { keys, recoveryFixture, recoveryRecords, roadmapCanary } from './studio-system-only-fixtures.mjs';
 
 const root = fileURLToPath(new URL('../out/', import.meta.url));
 const fixturePath = '/__system_only_fixture__.html';
 const recoveryName = 'bambiui-local-recovery.json';
-const forbiddenProject = '[aria-label="New project name"], [aria-label="Page canvas"], [aria-label="Interactive frame canvas"], #project-inspector, [aria-label="Project layers and assets"], [aria-label="Insert palette"]';
-const studioNodes = '.studio-shell, .studio-header, #workspace-sidebar, #workspace-inspector, #token-editor';
-const counts = { button: 18, input: 9, switch: 12, checkbox: 12, badge: 54, card: 9, text: 180 };
+const foundations = { '/colors': 'Colors', '/typography': 'Typography', '/spacing': 'Shape & spacing' };
+const recoveryPaths = ['/pages', '/examples/page-editor'];
+const retained = ['/', ...Object.keys(foundations), ...recoveryPaths];
+const owned = ['button', 'input', 'switch', 'checkbox', 'badge', 'card', 'text'];
+const retired = ['/develop', ...[...owned, 'colors', 'typography', 'spacing'].map(slug => `/develop/${slug}`),
+  ...owned.map(slug => `/${slug}`), '/examples/account-settings'];
+const missing = [...retired, '/pages/nested', '/qa-unknown-route'];
+const oldDom = '[data-component-matrix], [data-component-playground], .system-switcher, .view-switch, '
+  + '[aria-label="New project name"], [aria-label="Page canvas"], [aria-label="Interactive frame canvas"], '
+  + '#project-inspector, [aria-label="Project layers and assets"], [aria-label="Insert palette"]';
 const q = selector => `document.querySelector(${JSON.stringify(selector)})`;
-const named = (selector, name) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>(e.getAttribute('aria-label') || e.textContent.trim())===${JSON.stringify(name)})`;
+const named = (selector, name) => `qaNamed(${JSON.stringify(selector)}, ${JSON.stringify(name)})`;
 const recoveryButton = named('button', 'Download local recovery data');
-const deleteButton = q('[data-system-delete-trigger]');
-const deletePopup = '#system-delete-dialog[data-system-delete-dialog]';
-const deleteAccept = q(`${deletePopup} [data-system-delete-confirm]`);
+let server, chrome, profile, downloadPath, origin, debuggingPort, mainSession, stage = 'startup', checks = 0, stopping = false;
+const sessions = new Set(), errors = [], downloads = [], downloadStarts = [], requests = [];
 const auditKey = 'bambiui.qa.system-only.audit';
-let server, chrome, profile, origin, debuggingPort, mainSession, stage = 'startup', checks = 0, stopping = false;
-let expectedDialog = false, dialog = null;
-const sessions = new Set(), errors = [], failures = [], downloads = [], downloadNames = new Map(), requests = [];
+const readAuditKey = 'bambiui.qa.system-only.read-audit';
+let checkedReads = 0;
 const abort = new AbortController();
-const deadline = Date.now() + 210_000;
+const deadline = Date.now() + 180_000;
 const watchdog = setTimeout(() => {
   abort.abort();
-  for (const session of sessions) session.fail(new Error(`Smoke exceeded 210 seconds during ${stage}`));
-  chrome?.kill('SIGKILL');
-}, 210_000);
+  for (const session of sessions) session.fail(new Error(`Smoke exceeded 180 seconds during ${stage}`));
+}, 180_000);
 
-// Installed before application hydration, in this disposable profile only. Fixture writes are
-// performed on an inert document; sessionStorage retains the audit over full navigations.
+// Audit attempts, even no-ops and writes later undone. sessionStorage keeps the log across reloads.
+// Only the inert fixture document is exempt; it runs no application scripts.
 const instrumentation = `(() => {
-  if(location.pathname === ${JSON.stringify(fixturePath)}) return;
-  const get=Storage.prototype.getItem, set=Storage.prototype.setItem, remove=Storage.prototype.removeItem, clear=Storage.prototype.clear;
-  const log=(operation,key)=>{const entries=JSON.parse(get.call(sessionStorage,${JSON.stringify(auditKey)}) || '[]');entries.push({operation,key});set.call(sessionStorage,${JSON.stringify(auditKey)},JSON.stringify(entries));};
-  Storage.prototype.getItem=function(key){if(this===localStorage){if(window.__qaReadFailure===String(key))throw new DOMException('QA controlled read failure','SecurityError');}return get.call(this,key);};
-  Storage.prototype.setItem=function(key,value){if(this===localStorage)log('setItem',String(key));return set.call(this,key,value);};
-  Storage.prototype.removeItem=function(key){if(this===localStorage)log('removeItem',String(key));return remove.call(this,key);};
-  Storage.prototype.clear=function(){if(this===localStorage)log('clear',null);return clear.call(this);};
+  if (location.pathname === ${JSON.stringify(fixturePath)}) return;
+  const auditKey = ${JSON.stringify(auditKey)};
+  const readAuditKey = ${JSON.stringify(readAuditKey)};
+  const { getItem, setItem, key } = Storage.prototype;
+  const length = Object.getOwnPropertyDescriptor(Storage.prototype, 'length');
+  const logAttempt = (audit, operation, key) => {
+    const log = JSON.parse(getItem.call(sessionStorage, audit) || '[]');
+    log.push({ operation, key, path: location.pathname });
+    setItem.call(sessionStorage, audit, JSON.stringify(log));
+  };
+  window.qa = { storageEvents: [], focusEvents: [], failedReads: 0 };
+  // Harness comparisons bypass both the app audit and the controlled read failure.
+  qa.localSnapshot = () => Object.fromEntries(Object.keys(localStorage).map(name => [name, getItem.call(localStorage, name)]));
+  qa.readAudit = () => JSON.parse(getItem.call(sessionStorage, readAuditKey) || '[]');
+  for (const operation of ['setItem', 'removeItem', 'clear']) {
+    const original = Storage.prototype[operation];
+    Storage.prototype[operation] = function (...args) {
+      if (this === localStorage) {
+        logAttempt(auditKey, operation, operation === 'clear' ? null : String(args[0]));
+      }
+      return original.apply(this, args);
+    };
+  }
+  Storage.prototype.getItem = function (...args) {
+    if (this === localStorage) {
+      const name = String(args[0]);
+      logAttempt(readAuditKey, 'getItem', name);
+      if (qa.failKey === name) {
+        qa.failedReads++;
+        throw new DOMException('QA controlled read failure', 'SecurityError');
+      }
+    }
+    return getItem.apply(this, args);
+  };
+  Storage.prototype.key = function (...args) {
+    const name = key.apply(this, args);
+    if (this === localStorage) logAttempt(readAuditKey, 'key', name);
+    return name;
+  };
+  Object.defineProperty(Storage.prototype, 'length', { ...length, get() {
+    if (this === localStorage) logAttempt(readAuditKey, 'length', null);
+    return length.get.call(this);
+  } });
+  addEventListener('storage', e => {
+    if (e.storageArea === localStorage) qa.storageEvents.push({ key: e.key, oldValue: e.oldValue, newValue: e.newValue, url: e.url, trusted: e.isTrusted });
+  });
+  for (const event of ['focus', 'blur']) addEventListener(event, e => {
+    if (e.target === window && e.isTrusted) qa.focusEvents.push(event);
+  });
+  const labelText = label => {
+    const copy = label.cloneNode(true);
+    copy.querySelectorAll('input,select,textarea,[aria-hidden="true"]').forEach(control => control.remove());
+    return copy.textContent;
+  };
+  window.qaNamed = (selector, name) => [...document.querySelectorAll(selector)].find(e => {
+    const refs = (e.getAttribute('aria-labelledby') || '').trim().split(/\\s+/).filter(Boolean);
+    const label = refs.map(id => document.getElementById(id)?.textContent).filter(Boolean).join(' ')
+      || e.getAttribute('aria-label') || [...(e.labels || [])].map(labelText).join(' ') || e.textContent;
+    return label.trim().replace(/\\s+/g, ' ') === name;
+  });
 })()`;
 
 async function bounded(promise, label, ms = 7000) {
@@ -56,7 +113,7 @@ async function connect(url) {
   const socket = new WebSocket(url), pending = new Map();
   let sequence = 0;
   const session = {
-    socket,
+    socket, documents: new Map(),
     fail(error) { for (const task of pending.values()) { clearTimeout(task.timer); task.reject(error); } pending.clear(); },
     send(method, params = {}) {
       if (abort.signal.aborted || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error(`CDP unavailable: ${method}`));
@@ -82,12 +139,11 @@ async function connect(url) {
     } else if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
     else if (message.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(message.params.type)) errors.push(message.params.args.map(arg => arg.value ?? arg.description).join(' '));
     else if (message.method === 'Page.javascriptDialogOpening') {
-      if (!expectedDialog) {
-        errors.push(`Unexpected dialog: ${message.params.message}`);
-        session.send('Page.handleJavaScriptDialog', { accept: false }).catch(error => errors.push(String(error)));
-      } else dialog = message.params;
-    } else if (message.method === 'Browser.downloadWillBegin') downloadNames.set(message.params.guid, message.params.suggestedFilename);
-    else if (message.method === 'Browser.downloadProgress' && message.params.state !== 'inProgress') downloads.push({ ...message.params, filename: downloadNames.get(message.params.guid) });
+      errors.push(`Unexpected dialog: ${message.params.message}`);
+      session.send('Page.handleJavaScriptDialog', { accept: false }).catch(error => errors.push(String(error)));
+    } else if (message.method === 'Browser.downloadWillBegin') downloadStarts.push(message.params);
+    else if (message.method === 'Browser.downloadProgress' && message.params.state !== 'inProgress') downloads.push(message.params);
+    else if (message.method === 'Network.responseReceived' && message.params.type === 'Document') session.documents.set(message.params.loaderId, message.params.response.status);
     else if (message.method === 'Network.requestWillBeSent') requests.push({ url: message.params.request.url, method: message.params.request.method, type: message.params.type });
   });
   socket.addEventListener('close', () => { if (!stopping) session.fail(new Error(`CDP closed during ${stage}`)); });
@@ -109,144 +165,14 @@ async function waitUntil(predicate, label) {
   do { if (await predicate()) return; await delay(60); } while (!abort.signal.aborted && Date.now() < until);
   throw new Error(`Timed out during ${stage}: ${label}`);
 }
-async function click(session, expression) {
-  await wait(session, expression, 'click target exists');
-  await session.evaluate(`(()=>{const e=(${expression});for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS'&&!p.querySelector(':scope > summary')?.contains(e))p.open=true;e.scrollIntoView({block:'center',behavior:'instant'});})()`);
-  await wait(session, `(()=>{const e=(${expression});if(!e||e.disabled)return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})()`, 'enabled, visible and unobscured pointer target');
-  const point = await session.evaluate(`(()=>{const r=(${expression}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
-  await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
-  await session.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', buttons: 1, clickCount: 1 });
-  await session.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', buttons: 0, clickCount: 1 });
-}
 async function key(session, name, modifiers = 0, commands) {
   const windowsVirtualKeyCode = { Tab: 9, Enter: 13, Escape: 27, a: 65 }[name];
   await session.send('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code: name === 'a' ? 'KeyA' : name, windowsVirtualKeyCode, modifiers, ...(name === 'Enter' ? { text: '\r' } : {}), ...(commands ? { commands } : {}) });
   await session.send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, windowsVirtualKeyCode, modifiers });
 }
-async function fill(session, selector, value, commit = true) {
-  await click(session, q(selector));
-  await key(session, 'a', 4, ['selectAll']);
-  await session.send('Input.insertText', { text: String(value) });
-  if (commit) await key(session, 'Enter');
-}
-async function chooseCard(session, recipe = 'outlined.md') {
-  const selector = `[data-component-matrix="card"] [data-recipe-example="${recipe}"] > button`;
-  await wait(session, q(selector));
-  await session.evaluate(`${q(selector)}.focus({preventScroll:true})`);
-  await key(session, 'Enter');
-  await wait(session, `${q('[data-system-recipe-controls]')}?.dataset.recipe===${JSON.stringify(recipe)}`);
-}
-/** Pointer-driven layer change: press on the layer menu (moving focus away from any draft), then pick the part. */
-async function chooseLayer(session, part) {
-  const menu = q('[data-system-layer-select]');
-  await wait(session, menu, 'layer menu exists');
-  await session.evaluate(`(()=>{const e=${menu};e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'mouse'}));e.focus();const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set;set.call(e,${JSON.stringify(part)});e.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
-  await wait(session, `${q('[data-system-recipe-controls]')}?.dataset.part===${JSON.stringify(part)}`);
-}
-async function exportTokens(session, format) {
-  await click(session, q('[aria-label="Export tokens"]'));
-  await click(session, named('[aria-label="Export format"] button', format));
-  const text = await session.evaluate(`${q('[aria-label="Exported tokens"]')}.textContent`);
-  await click(session, q('[aria-label="Close export dialog"]'));
-  return format === 'JSON' ? JSON.parse(text) : text;
-}
-async function navigate(session, path) {
-  const before = await session.evaluate('performance.timeOrigin');
-  const result = await session.send('Page.navigate', { url: origin + path });
-  assert.equal(result.errorText, undefined);
-  await wait(session, `performance.timeOrigin !== ${before} && document.readyState==='complete'`, `load ${path}`);
-  assert.equal(await session.evaluate('location.pathname'), path);
-}
-async function snapshot(session) { return session.evaluate('Object.fromEntries(Object.keys(localStorage).sort().map(key=>[key,localStorage.getItem(key)]))'); }
-async function audit(session) { return session.evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(auditKey)}) || '[]')`); }
-async function noProjectMutation(session, entries) {
-  assert.deepEqual(projectRecords(await snapshot(session)), projectRecords(entries), 'Project key set and raw strings must be unchanged');
-  const writes = await audit(session);
-  assert.deepEqual(writes.filter(({ operation, key }) => operation === 'clear' || key === keys.index || key === keys.pageEditor || key?.startsWith(keys.documents)), [], 'No Project writes, removals or clear, even if bytes were restored');
-}
-async function seed(session, entries = {}, path = '/colors') {
-  await navigate(session, fixturePath);
-  await session.evaluate(`localStorage.clear();sessionStorage.clear();for(const [key,raw] of Object.entries(${JSON.stringify(entries)}))localStorage.setItem(key,raw)`);
-  await navigate(session, path);
-}
-async function systemReady(session, heading = 'Colors', view = 'design') {
-  await wait(session, `${q('.editor-fields')} && !${q('.editor-fields')}.disabled && ${q('h1')}?.textContent.trim()===${JSON.stringify(heading.replace(/ documentation$/, ""))}`);
-  assert.equal(await session.evaluate('document.querySelectorAll(".studio-shell").length'), 1, 'Exactly one mounted Studio');
-  for (const selector of ['.studio-header', '#workspace-sidebar', '#workspace-inspector', '#token-editor']) {
-    assert.equal(await session.evaluate(`document.querySelectorAll(${JSON.stringify(selector)}).length`), 1, `Unique ${selector}`);
-  }
-  assert.equal(await session.evaluate(`!!${q(forbiddenProject)}`), false, 'No hidden Project authoring DOM');
-  assert.equal(await session.evaluate(`${q('.view-switch a[aria-current="page"]')}?.textContent.trim()`), view === 'design' ? 'Design' : 'Develop');
-  assert.equal(await session.evaluate(`[...document.querySelectorAll('a,button')].some(e=>/^(Project|Create project|Create or open a project)$/.test(e.textContent.trim()))`), false, 'No Project CTA');
-}
-async function paused(session) {
-  await wait(session, `[...document.querySelectorAll('h1')].filter(e=>e.textContent.trim()==='Project editing is paused').length===1 && ${recoveryButton} && !(${recoveryButton}).disabled`);
-  assert.equal(await session.evaluate(`document.querySelectorAll(${JSON.stringify(studioNodes + ', ' + forbiddenProject)}).length`), 0, 'Suspension must not mount Studio or composer, including hidden DOM');
-  assert.equal(await session.evaluate(`!!(${named('a', 'Open design system')})`), true);
-}
-async function manager(session) {
-  const collection = await session.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(keys.systems)}))`);
-  assert.equal(collection.systems.length, 2, 'Deletion fixture must retain both Systems');
-  assert.equal(collection.activeId, targetId);
-  if (!await session.evaluate(`${q('.system-switcher')}.open`)) await click(session, q('.system-switcher summary'));
-  await wait(session, `${q('.system-switcher')}.open && !!(${deleteButton})`, 'Open System manager with Delete current system action');
-  assert.equal(await session.evaluate(`document.querySelectorAll('.system-switcher-list button').length`), collection.systems.length);
-  assert.equal(await session.evaluate(`(${deleteButton}).textContent.trim()`), 'Delete current system');
-}
-async function openDeleteDialog(session) {
-  await click(session, deleteButton);
-  await wait(session, `${q(deletePopup)}?.checkVisibility() && !!(${deleteAccept})`, 'controlled System deletion dialog');
-  assert.equal(await session.evaluate(`${q(deletePopup)}.getAttribute('role')`), 'dialog');
-  const name = await session.evaluate(`(()=>{const e=${q(deletePopup)};return e.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean).map(id=>document.getElementById(id)?.textContent.trim()).join(' ')})()`);
-  assert.equal(name, 'Delete system?');
-  assert.equal(await session.evaluate(`${q(deletePopup)}.dataset.systemId`), targetId);
-  assert.equal(await session.evaluate(`document.querySelectorAll(${JSON.stringify(deletePopup)}).length`), 1);
-  assert.equal(await session.evaluate(`(${deleteAccept}).textContent.trim()`), 'Delete system');
-  assert.equal(await session.evaluate(`(${deleteButton}).disabled`), true, 'No second deletion request while the dialog is open');
-  assert.equal(dialog, null, 'System deletion must not open a native dialog');
-}
-async function deleteDialogClosed(session) {
-  await wait(session, `!${q(deletePopup)} || !${q(deletePopup)}.checkVisibility()`, 'deletion dialog closes');
-  await wait(session, `document.activeElement===${q('.system-switcher summary')}`, 'focus returns to System summary');
-}
-async function nativeConfirm(session, action) {
-  assert.equal(dialog, null); expectedDialog = true;
-  // A native confirmation can hold the input command pending until handled.
-  const actionTask = action(); actionTask.catch(() => {});
-  try {
-    await waitUntil(() => dialog !== null, 'native confirmation opens');
-    assert.equal(dialog.type, 'confirm');
-    await session.send('Page.handleJavaScriptDialog', { accept: true });
-    await actionTask;
-  } finally { expectedDialog = false; dialog = null; }
-}
-async function download(filename = recoveryName) {
-  await waitUntil(() => downloads.length > 0, 'genuine browser download completion');
-  const completed = downloads.shift();
-  assert.equal(completed.state, 'completed');
-  assert.equal(completed.filename, filename);
-  const bytes = await readFile(resolve(profile, filename));
-  assert.equal(bytes.length, completed.totalBytes);
-  assert.ok(bytes.length <= 64 * 1024 * 1024);
-  await rm(resolve(profile, filename));
-  return JSON.parse(bytes.toString('utf8'));
-}
-async function check(name, run) {
-  stage = name;
-  try {
-    await run(); assert.deepEqual(errors, [], `Browser errors during ${stage}`);
-    checks++; console.log(`PASS ${name}`);
-  } catch (error) {
-    failures.push(name); process.exitCode = 1;
-    console.error(`FAIL ${name}: ${error.stack || error}`);
-    if (abort.signal.aborted) throw error;
-  }
-}
-
 async function start() {
-  assert.equal(process.argv.length, 2, 'No skip flags: run node scripts/studio-system-only-smoke.mjs');
-  assert.equal(typeof WebSocket, 'function', 'Node 22.18+ with native TypeScript/WebSocket is required');
-  for (const file of ['index.html', 'colors.html', 'pages.html', 'examples/page-editor.html', '404.html']) await stat(resolve(root, file));
+  assert.equal(typeof WebSocket, 'function', 'Node 22.18+ with native WebSocket is required');
+  for (const file of ['index.html', 'colors.html', 'typography.html', 'spacing.html', 'pages.html', 'examples/page-editor.html', '404.html']) await stat(resolve(root, file));
   const realRoot = await realpath(root);
   const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
   server = createServer(async (req, res) => {
@@ -257,12 +183,13 @@ async function start() {
       const path = resolve(realRoot, '.' + pathname);
       if (path !== realRoot && !path.startsWith(realRoot + sep)) { res.writeHead(403).end(); return; }
       // Exact pathname only: /pages/nested never falls back to pages.html.
-      const candidates = extname(path) ? [path] : [path + '.html', resolve(path, 'index.html')];
+      const candidates = [path, ...(extname(path) ? [] : [path + '.html', resolve(path, 'index.html')])];
       let body, chosen;
       for (const candidate of candidates) {
         try {
           const actual = await realpath(candidate);
           if (!actual.startsWith(realRoot + sep)) continue;
+          if (!(await stat(actual)).isFile()) continue;
           body = await readFile(actual); chosen = actual; break;
         } catch (error) { if (!['ENOENT', 'ENOTDIR', 'EISDIR'].includes(error.code)) throw error; }
       }
@@ -274,7 +201,8 @@ async function start() {
   await bounded(new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); }), 'static host startup');
   origin = `http://127.0.0.1:${server.address().port}`;
   profile = await mkdtemp(resolve(tmpdir(), 'bambiui-system-only-'));
-  chrome = spawnDisposableBrowser(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', 'about:blank']);
+  downloadPath = await mkdtemp(resolve(profile, 'downloads-'));
+  chrome = spawnDisposableBrowser(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--proxy-server=http://127.0.0.1:9', 'about:blank']);
   let stderr = '', spawnError;
   chrome.once('error', error => { spawnError = error; }); chrome.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-4000); });
   await waitUntil(async () => {
@@ -288,364 +216,465 @@ async function start() {
   const main = await connect(target.webSocketDebuggerUrl);
   mainSession = main;
   await main.send('Page.addScriptToEvaluateOnNewDocument', { source: instrumentation });
-  await main.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile, eventsEnabled: true });
+  await main.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath, eventsEnabled: true });
   await main.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await main.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   return main;
 }
 
-try {
-  const main = await start();
-  await check('root is the landing page; it mounts no Studio shell and writes no System or Project storage', async () => {
-    await seed(main, {}, '/');
-    await wait(main, `!!${q('#roadmap')} && !!${q('a[href="/colors"]')}`);
-    assert.equal(await main.evaluate('document.querySelectorAll(".studio-shell").length'), 0, 'Studio is opened explicitly');
-    await noProjectMutation(main, {});
-    assert.deepEqual(await audit(main), [], 'The landing never writes System storage');
-  });
-  await check('empty /colors hydrates Colors with one System shell and no Project storage writes', async () => {
-    await seed(main); await systemReady(main);
-    assert.equal(await main.evaluate(`${q('.studio-sidebar a[aria-current="page"]')}.getAttribute('href')`), '/colors');
-    await noProjectMutation(main, {});
-    assert.deepEqual(await audit(main), [], 'Empty hydration must not persist defaults');
-  });
-  await check('direct Design/Develop routes preserve seven canonical matrices and foundations', async () => {
-    for (const [path, heading, view] of [['/colors', 'Colors', 'design'], ['/typography', 'Typography', 'design'], ['/spacing', 'Shape & spacing', 'design'], ['/develop', 'Colors documentation', 'develop'], ['/develop/colors', 'Colors documentation', 'develop'], ['/develop/typography', 'Typography documentation', 'develop'], ['/develop/spacing', 'Shape & spacing documentation', 'develop'], ...Object.keys(counts).flatMap(id => [[`/${id}`, id[0].toUpperCase() + id.slice(1), 'design'], [`/develop/${id}`, id[0].toUpperCase() + id.slice(1) + ' documentation', 'develop']])]) {
-      assert.equal((await fetch(origin + path, { signal: AbortSignal.timeout(5000) })).status, 200, path);
-      await navigate(main, path); await systemReady(main, heading, view);
-      if (view === 'design' && Object.hasOwn(counts, path.slice(1))) {
-        assert.equal(await main.evaluate(`document.querySelectorAll('[data-component-matrix="${path.slice(1)}"] [data-recipe-example]').length`), counts[path.slice(1)]);
-      }
-    }
-    await noProjectMutation(main, {});
-  });
-  await check('all legacy URLs are paused, not hidden Studio; keyboard System link works', async () => {
-    for (const path of ['/pages', '/pages/', '/examples/page-editor']) {
-      assert.equal((await fetch(origin + path, { signal: AbortSignal.timeout(5000) })).status, 200);
-      await navigate(main, path); await paused(main);
-      const link = named('a', 'Open design system');
-      // Tab to the actual link, rather than substituting a scripted click for keyboard access.
-      let reached = false;
-      for (let i = 0; i < 16; i++) {
-        await key(main, 'Tab');
-        if (await main.evaluate(`document.activeElement===(${link})`)) { reached = true; break; }
-      }
-      assert.ok(reached, 'System link must be keyboard reachable');
-      await key(main, 'Enter'); await systemReady(main);
-      await noProjectMutation(main, {});
-    }
-  });
-  await check('Back/Forward and actual static 404 never reopen Project or duplicate shell', async () => {
-    await navigate(main, '/pages'); await paused(main);
-    await click(main, named('a', 'Open design system')); await systemReady(main);
-    await main.evaluate('history.back()'); await wait(main, 'location.pathname === "/pages"'); await paused(main);
-    await main.evaluate('history.forward()'); await wait(main, 'location.pathname !== "/pages"'); await systemReady(main);
-    const notFound = await readFile(resolve(root, '404.html'), 'utf8');
-    for (const path of ['/qa-unknown-route', '/pages/nested', '/develop/qa-unknown-component']) {
-      const response = await fetch(origin + path, { signal: AbortSignal.timeout(5000) });
-      assert.equal(response.status, 404); assert.equal(await response.text(), notFound, 'Serve the exported not-found HTML, not plain text or parent route');
-      await navigate(main, path);
-      await wait(main, 'document.body.innerText.includes("404")');
-      assert.equal(await main.evaluate('document.body.innerText.includes("Project editing is paused")'), false);
-      assert.equal(await main.evaluate(`!!${q(forbiddenProject)}`), false);
-      assert.equal(await main.evaluate(`document.querySelectorAll('.studio-shell').length`), 0, '404 must not mount a fallback Colors Studio');
-    }
-  });
-  await check('legacy raw bytes survive System theme, edit, undo/redo/reset, navigation and reload', async () => {
-    const entries = recoveryFixture(); await seed(main, entries); await systemReady(main);
-    await click(main, q('[aria-label="Design theme"] button[aria-label="Dark"]'));
-    await click(main, q('[aria-label="Design theme"] button[aria-label="Light"]'));
-    await navigate(main, '/spacing'); await systemReady(main, 'Shape & spacing');
-    await click(main, q('#token-radius'));
-    await key(main, 'a', 4, ['selectAll']); await main.send('Input.insertText', { text: '19.375' }); await key(main, 'Enter');
-    await wait(main, `JSON.parse(localStorage.getItem(${JSON.stringify(keys.systems)})).systems.find(e=>e.id===${JSON.stringify(targetId)}).system.themes.light.global.radius===19.375`);
-    await click(main, q('[aria-label="Undo change"]')); await click(main, q('[aria-label="Redo change"]'));
-    await nativeConfirm(main, () => click(main, named('button', 'Reset shape & spacing')));
-    await navigate(main, '/develop/card'); await systemReady(main, 'Card documentation', 'develop');
-    await navigate(main, '/colors'); await systemReady(main);
-    const beforeReload = await main.evaluate('performance.timeOrigin');
-    await main.send('Page.reload'); await wait(main, `performance.timeOrigin !== ${beforeReload}`);
-    await systemReady(main); await noProjectMutation(main, entries);
-  });
-  await check('raw recovery completes a genuine allowlisted download; controlled read failure is retryable', async () => {
-    const entries = recoveryFixture(); await seed(main, entries, '/pages'); await paused(main);
-    const before = await snapshot(main), requestStart = requests.length;
-    assert.deepEqual(downloads, [], 'No automatic recovery download');
-    assert.deepEqual(await audit(main), [], 'Suspended mount is read-only');
-    await main.evaluate(`window.__qaReadFailure=${JSON.stringify(keys.pageEditor)}`);
-    await click(main, recoveryButton);
-    await wait(main, `[...document.querySelectorAll('[role="alert"],[role="status"],[aria-live]')].some(e=>/fail|unable|cannot|unavailable|error|retry/i.test(e.textContent))`, 'accessible recovery read error');
-    assert.deepEqual(downloads, [], 'Failed capture must not download a partial recovery');
-    await main.evaluate('window.__qaReadFailure=undefined');
-    assert.deepEqual(await snapshot(main), before);
-    await click(main, recoveryButton);
-    const envelope = await download();
-    assert.deepEqual(Object.keys(envelope).sort(), ['format', 'records', 'version']);
-    assert.equal(envelope.format, 'bambiui.local-recovery'); assert.equal(envelope.version, 1);
-    assert.deepEqual(envelope.records, recoveryRecords(entries), 'Exact sorted allowlist and raw Unicode/malformed values');
-    for (const { key, raw } of envelope.records) {
-      assert.ok(Buffer.byteLength(key) + Buffer.byteLength(raw) <= 8 * 1024 * 1024);
-      assert.deepEqual(Buffer.from(raw), Buffer.from(entries[key]));
-    }
-    assert.deepEqual(await snapshot(main), before); assert.deepEqual(await audit(main), [], 'Recovery must not write/remove/clear storage');
-    assert.deepEqual(requests.slice(requestStart).filter(request => ['Fetch', 'XHR', 'Ping'].includes(request.type) || !['GET', 'HEAD'].includes(request.method)), [], 'Recovery must not fetch/upload stored data');
-  });
-  await check('empty recovery reports no records without producing a file or writing defaults', async () => {
-    await seed(main, {}, '/pages'); await paused(main);
-    await click(main, recoveryButton);
-    await wait(main, `[...document.querySelectorAll('[role="alert"],[role="status"],[aria-live]')].some(e=>/no (local )?records/i.test(e.textContent))`, 'explicit empty capture status');
-    assert.deepEqual(downloads, []); assert.deepEqual(await snapshot(main), {}); assert.deepEqual(await audit(main), []);
-  });
-  await check('linked/inactive/invalid/missing/future/orphan references fail closed without mutation', async () => {
-    for (const [name, projects] of deletionFixtures()) {
-      const entries = { ...systemsFixture(), ...projects };
-      await seed(main, entries); await systemReady(main); await manager(main);
-      await wait(main, `(${deleteButton}).disabled`, name);
-      const explanation = await main.evaluate(`${q('.system-switcher-actions')}.textContent + ' ' + (${deleteButton}).title`);
-      assert.match(explanation, /project|reference|inspect|recover|unavailable/i, name);
-      assert.doesNotMatch(explanation, /change its system first|go to project|rebind/i);
-      assert.deepEqual(await snapshot(main), entries, name); await noProjectMutation(main, entries);
-    }
-  });
-  await check('inaccessible reference storage blocks deletion and does not mutate bytes', async () => {
-    const entries = { ...systemsFixture(), ...projectFixture(otherId) };
-    await seed(main, entries); await systemReady(main);
-    await main.evaluate(`window.__qaReadFailure=${JSON.stringify(keys.index)};window.dispatchEvent(new Event('focus'))`);
-    await manager(main); await wait(main, `(${deleteButton}).disabled`);
-    await main.evaluate('window.__qaReadFailure=undefined');
-    assert.deepEqual(await snapshot(main), entries); assert.deepEqual(await audit(main), []);
-  });
-  await check('valid unrelated project permits safe confirmed System deletion', async () => {
-    const entries = { ...systemsFixture(), ...projectFixture(otherId) };
-    await seed(main, entries); await systemReady(main); await manager(main);
-    await wait(main, `!(${deleteButton}).disabled`, 'Unreferenced System must be deletable');
-    await openDeleteDialog(main);
-    await wait(main, `!(${deleteAccept}).disabled`);
-    await click(main, deleteAccept);
-    await wait(main, `!JSON.parse(localStorage.getItem(${JSON.stringify(keys.systems)})).systems.some(e=>e.id===${JSON.stringify(targetId)})`);
-    await deleteDialogClosed(main);
-    const collection = JSON.parse((await snapshot(main))[keys.systems]);
-    assert.equal(collection.systems.length, 1); assert.equal(collection.activeId, otherId);
-    await noProjectMutation(main, entries);
-  });
-  await check('deletion Cancel and Escape preserve both Systems and restore summary focus', async () => {
-    const entries = { ...systemsFixture(), ...projectFixture(otherId) };
-    await seed(main, entries); await systemReady(main);
-    for (const dismissal of ['Cancel', 'Escape']) {
-      await manager(main); await openDeleteDialog(main);
-      if (dismissal === 'Cancel') await click(main, named(`${deletePopup} button`, 'Cancel'));
-      else await key(main, 'Escape');
-      await deleteDialogClosed(main);
-      assert.deepEqual(await snapshot(main), entries, `${dismissal} must not mutate either System or Project bytes`);
-      assert.deepEqual(await audit(main), [], `${dismissal} must not write storage`);
-    }
-  });
-  await check('repeated deletion confirmation commits once and retains the remaining System', async () => {
-    const entries = { ...systemsFixture(), ...projectFixture(otherId) };
-    await seed(main, entries); await systemReady(main); await manager(main); await openDeleteDialog(main);
-    await wait(main, `!(${deleteAccept}).disabled`);
-    // Same-task synthetic re-entry complements the trusted-pointer positive test above.
-    // Retain the element: a second event must not target another System after unmount.
-    await main.evaluate(`(()=>{const button=(${deleteAccept});button.click();button.click();})()`);
-    await deleteDialogClosed(main);
-    const collection = JSON.parse((await snapshot(main))[keys.systems]);
-    assert.deepEqual(collection.systems.map(entry => entry.id), [otherId]);
-    assert.equal(collection.activeId, otherId);
-    assert.equal((await audit(main)).filter(entry => entry.operation === 'setItem' && entry.key === keys.systems).length, 1, 'One authoritative collection save for repeated confirmation');
-    await noProjectMutation(main, entries);
-  });
-  await check('same-origin second-tab reference changes block the open deletion dialog without auto-delete', async () => {
-    const unrelated = projectFixture(otherId);
-    const entries = { ...systemsFixture(), ...unrelated }; await seed(main, entries); await systemReady(main); await manager(main);
-    await wait(main, `!(${deleteButton}).disabled`);
-    const { targetId: secondTarget } = await main.send('Target.createTarget', { url: origin + fixturePath });
-    let second;
+async function httpRoutes(base) {
+  const results = await Promise.all([...retained, ...missing].map(async path => {
+    const expected = retained.includes(path) ? 200 : 404;
+    const response = await fetch(base + path, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+    await response.body?.cancel();
+    return { path, expected, actual: response.status };
+  }));
+  const mismatches = results.filter(({ actual, expected }) => actual !== expected);
+  if (mismatches.length) throw new Error(mismatches.map(({ path, actual, expected }) => `GET ${path}: ${actual}, expected ${expected}`).join('\n'));
+  console.log(`PASS direct HTTP GET: ${retained.length} retained routes return 200; ${missing.length} retired/unknown routes return 404`);
+}
+
+function previewOrigin(args) {
+  if (!args.length) return null;
+  assert.ok(args.length === 2 && args[0] === '--preview', 'Usage: studio-system-only-smoke.mjs [--preview ORIGIN]');
+  const url = new URL(args[1]);
+  assert.ok(['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && url.href === `${url.origin}/`,
+    '--preview takes an HTTP(S) origin only (no credentials, path, query or fragment)');
+  return url.origin;
+}
+
+const settle = session => session.evaluate(`document.visibilityState === 'hidden'
+  ? new Promise(resolve => setTimeout(resolve, 50))
+  : new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+
+async function navigate(session, path, status = 200) {
+  const before = await session.evaluate('performance.timeOrigin');
+  const result = await session.send('Page.navigate', { url: origin + path });
+  assert.equal(result.errorText, undefined, path);
+  await wait(session, `performance.timeOrigin !== ${before} && document.readyState === 'complete'`, `load ${path}`);
+  assert.equal(await session.evaluate('location.pathname'), path);
+  assert.equal(session.documents.get(result.loaderId), status, `Main document HTTP status for ${path}`);
+  await settle(session);
+}
+
+async function seed(session, entries) {
+  await navigate(session, fixturePath);
+  // This is a freshly created loopback origin/profile. Seed only via the inert response.
+  assert.equal(await session.evaluate('localStorage.length'), 0, 'Do not seed over existing storage');
+  await session.evaluate(`for (const [key, raw] of Object.entries(${JSON.stringify(entries)})) localStorage.setItem(key, raw)`);
+}
+
+async function unchanged(session, entries) {
+  await settle(session);
+  assert.equal(await session.evaluate('typeof qa'), 'object', 'Pre-document audit probe installed');
+  assert.deepEqual(await session.evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(auditKey)}) || '[]')`), [], 'Application attempted localStorage writes');
+  assert.deepEqual(await session.evaluate('qa.localSnapshot()'), entries, 'Exact localStorage key set and raw strings');
+  await noLegacyReads(session);
+}
+
+async function readAuditSinceCheckpoint(session) {
+  const log = await session.evaluate('qa.readAudit()');
+  assert.ok(log.length >= checkedReads, 'Read audit survives document navigation');
+  const unread = log.slice(checkedReads);
+  checkedReads = log.length;
+  return unread;
+}
+
+async function noLegacyReads(session) {
+  const unread = await readAuditSinceCheckpoint(session);
+  const unexpected = unread.filter(({ operation, key, path }) =>
+    !(operation === 'getItem' && key === keys.roadmap && path === '/'));
+  assert.deepEqual(unexpected, [], 'No localStorage reads or enumeration outside explicit recovery (except the landing roadmap key)');
+}
+
+async function activateCapture(session, entries, blockedKey) {
+  await tabTo(session, recoveryButton, 'Download local recovery data');
+  await settle(session);
+  await noLegacyReads(session); // Reaching/focusing the button is not an explicit capture.
+  const path = await session.evaluate('location.pathname');
+  await key(session, 'Enter');
+  // The click handler captures synchronously, before download completion or failure UI checks.
+  const reads = await readAuditSinceCheckpoint(session);
+  assert.ok(reads.every(entry => entry.path === path), 'Capture reads stay on the activated recovery route');
+  const allowed = recoveryRecords(entries).map(({ key }) => key);
+  const sweeps = blockedKey ? 1 : 2;
+  const expectedReads = blockedKey ? allowed.slice(0, allowed.indexOf(blockedKey) + 1) : [...allowed, ...allowed];
+  assert.deepEqual(reads.filter(e => e.operation === 'getItem').map(e => e.key), expectedReads,
+    'Recovery reads only allowlisted values, rechecks on success and stops at the blocked read on failure');
+  const allKeys = Object.keys(entries).sort();
+  assert.deepEqual(reads.filter(e => e.operation === 'key').map(e => e.key).sort(),
+    Array.from({ length: sweeps }, () => allKeys).flat().sort(), 'Recovery enumerates keys for each capture sweep');
+  assert.equal(reads.filter(e => e.operation === 'length').length, 2 * sweeps, 'Recovery bounds each enumeration with length checks');
+}
+
+async function noAuthoring(session) {
+  assert.equal(await session.evaluate(`!!${q(oldDom)}`), false, 'No legacy authoring DOM, including hidden controls');
+  assert.deepEqual(await session.evaluate(`(() => {
+    const routes = new Set(${JSON.stringify(retired)});
+    const retiredAction = /^(Develop|Project|New project|Create project|Create or open a project|Delete current system|Create system|Duplicate system|Import system|Export tokens|Download System JSON|Save page|Import page|Export page)$/i;
+    return [...document.querySelectorAll('a,button,[role="button"],[role="menuitem"]')].filter(e => {
+      const url = e.matches('a[href]') ? new URL(e.href) : null;
+      const path = url?.origin === location.origin ? url.pathname.replace(/\\/$/, '') : '';
+      return routes.has(path) || retiredAction.test((e.getAttribute('aria-label') || e.textContent).trim());
+    }).map(e => e.getAttribute('href') || e.textContent.trim());
+  })()`), [], 'No links to retired surfaces or legacy authoring actions');
+}
+
+async function heading(session, path, title) {
+  await wait(session, `location.pathname === ${JSON.stringify(path)} && (${named('h1', title)})?.checkVisibility()`, `${path} heading: ${title}`);
+  assert.deepEqual(await session.evaluate('[...document.querySelectorAll("h1")].map(e => e.textContent.trim())'), [title]);
+  await noAuthoring(session);
+}
+
+async function assertAccessible(session, target, role, name) {
+  await wait(session, `(${target})?.checkVisibility()`, name);
+  const { result: { objectId } } = await session.send('Runtime.evaluate', { expression: target });
+  assert.ok(objectId, name);
+  try {
+    const { nodes: [node] } = await session.send('Accessibility.getPartialAXTree', { objectId, fetchRelatives: false });
+    assert.equal(node?.ignored, false, `${name} is in the accessibility tree`);
+    assert.equal(node?.role?.value, role, name);
+    assert.equal(node?.name?.value, name);
+  } finally {
+    await session.send('Runtime.releaseObject', { objectId });
+  }
+}
+
+async function studio(session, path) {
+  await heading(session, path, foundations[path]);
+  await assertAccessible(session, named('a', 'Recover legacy local data'), 'link', 'Recover legacy local data');
+}
+
+async function recovery(session, path) {
+  await heading(session, path, 'Local data recovery');
+  await wait(session, `(${recoveryButton})?.checkVisibility() && !(${recoveryButton}).disabled`, 'enabled recovery download');
+  await assertAccessible(session, recoveryButton, 'button', 'Download local recovery data');
+  await assertAccessible(session, named('a', 'Open foundation studio'), 'link', 'Open foundation studio');
+  assert.equal(await session.evaluate(`!!(${named('button', 'Reset preview')})`), false, 'No foundation editor mounted on recovery');
+}
+
+async function tabTo(session, target, label) {
+  await wait(session, `(${target})?.checkVisibility()`, label);
+  if (await session.evaluate(`document.activeElement === (${target})`)) return;
+  for (let i = 0; i < 40; i++) {
+    await key(session, 'Tab');
+    if (await session.evaluate(`document.activeElement === (${target})`)) return;
+  }
+  throw new Error(`Not reachable by Tab: ${label}`);
+}
+
+async function activate(session, target, label) {
+  await tabTo(session, target, label);
+  await key(session, 'Enter');
+}
+
+async function editNative(session, selector, label, choose) {
+  const target = named(selector, label);
+  await tabTo(session, target, label);
+  const before = await session.evaluate(`(${target}).value`);
+  const next = await choose(before, target);
+  assert.equal(typeof next, 'string', `${label}: expected an alternative native value`);
+  assert.notEqual(next, before, `${label}: fixture must change the value`);
+  // Drive the native control's input/change contract without automating the OS color picker.
+  await session.evaluate(`(() => {
+    const e = (${target});
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, ${JSON.stringify(next)});
+    e.dispatchEvent(new Event('input', { bubbles: true }));
+    e.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  return { target, before, next };
+}
+
+async function editText(session, label, next, commitKey) {
+  const target = named('input[type="text"],input:not([type])', label);
+  await tabTo(session, target, label);
+  const before = await session.evaluate(`(${target}).value`);
+  assert.notEqual(before, next);
+  await key(session, 'a', 4, ['selectAll']);
+  await session.send('Input.insertText', { text: next });
+  await wait(session, `(${target}).value === ${JSON.stringify(next)}`, `${label} draft changed`);
+  await key(session, commitKey);
+  if (commitKey === 'Tab') assert.ok(await session.evaluate(`document.activeElement !== (${target})`), `${label} actually blurred`);
+  return { target, before, next };
+}
+
+async function assertValues(session, fields, keyName) {
+  await settle(session);
+  for (const { target, [keyName]: value } of fields) {
+    assert.equal(await session.evaluate(`(${target}).value`), value, `${keyName} value for ${target}`);
+  }
+}
+
+async function reset(session, edited) {
+  await assertValues(session, edited, 'next');
+  await activate(session, named('button', 'Reset preview'), 'Reset preview');
+  await assertValues(session, edited, 'before');
+}
+
+async function rendered(session, label, expression) {
+  const section = named('section', label);
+  await wait(session, `(${section})?.checkVisibility()`, label);
+  await settle(session);
+  return session.evaluate(`(section => ${expression})(${section})`);
+}
+
+const palettePreview = session => rendered(session, 'Generated colors', `({
+  tokens: [...section.querySelectorAll('code')].map(e => e.textContent),
+  swatches: [...section.querySelectorAll('li span[aria-hidden="true"]')].map(e => getComputedStyle(e).backgroundColor),
+  background: getComputedStyle(section).backgroundColor,
+  foreground: getComputedStyle(section).color,
+})`);
+const fontSizePreview = session => rendered(session, 'Typography specimen', `getComputedStyle(section.querySelector('p')).fontSize`);
+const shapePreview = session => rendered(session, 'Shape and spacing specimen', `({
+  radii: [...section.querySelectorAll(':scope > div > div')].map(e => getComputedStyle(e).borderRadius),
+  gap: getComputedStyle(section.querySelector('div')).gap,
+})`);
+
+async function crossTab(main, entries) {
+  const { targetId } = await main.send('Target.createTarget', { url: 'about:blank', background: true });
+  const listResponse = await fetch(`http://127.0.0.1:${debuggingPort}/json/list`, { signal: AbortSignal.timeout(5000) });
+  const target = (await listResponse.json()).find(item => item.id === targetId);
+  assert.ok(target?.webSocketDebuggerUrl, 'Disposable writer target');
+  const writer = await connect(target.webSocketDebuggerUrl);
+  const storageKey = keys.systems;
+  const replacement = `${entries[storageKey]}\n `;
+  const set = raw => writer.evaluate(`localStorage.setItem(${JSON.stringify(storageKey)}, ${JSON.stringify(raw)})`);
+  try {
+    await main.send('Page.bringToFront');
+    await wait(main, 'document.hasFocus()', 'Studio tab initially focused');
+    await main.evaluate('qa.focusEvents.length = 0; qa.storageEvents.length = 0');
+    await writer.send('Page.bringToFront');
+    await navigate(writer, fixturePath);
+    await wait(main, `!document.hasFocus() && qa.focusEvents.includes('blur')`, 'real blur when writer tab becomes active');
+    await set(replacement);
+    await wait(main, 'qa.storageEvents.length >= 1', 'real cross-tab replacement storage event');
+    // The only allowed raw delta is from this inert writer, never from the app tab.
+    await unchanged(main, { ...entries, [storageKey]: replacement });
+  } finally {
+    // A failing browser assertion must not prevent fixture restoration before cleanup.
     try {
-      const list = await (await fetch(`http://127.0.0.1:${debuggingPort}/json/list`, { signal: AbortSignal.timeout(5000) })).json();
-      const target = list.find(target => target.id === secondTarget); assert.ok(target, 'Second tab CDP target');
-      second = await connect(target.webSocketDebuggerUrl);
-      await wait(second, `location.origin===${JSON.stringify(origin)} && document.readyState==='complete'`);
-      const linked = projectFixture();
-      await second.evaluate(`for(const [key,raw] of Object.entries(${JSON.stringify(linked)}))localStorage.setItem(key,raw)`);
-      await main.send('Page.bringToFront');
-      await wait(main, `(${deleteButton}).disabled`, 'storage event/focus refresh must see second-tab reference');
-      await second.evaluate(`for(const [key,raw] of Object.entries(${JSON.stringify(unrelated)}))localStorage.setItem(key,raw)`);
-      await main.send('Page.bringToFront');
-      await wait(main, `!(${deleteButton}).disabled`, 'Restoring an unrelated reference refreshes the safe state');
-      await openDeleteDialog(main);
-      await wait(main, `!(${deleteAccept}).disabled`);
-      // Same registered key/index: only the document value changes, avoiding partial creation.
-      // The controlled dialog must keep processing real second-tab Storage API events.
-      await second.evaluate(`for(const [key,raw] of Object.entries(${JSON.stringify(linked)}))localStorage.setItem(key,raw)`);
-      assert.deepEqual(await second.evaluate(`Object.fromEntries(Object.keys(${JSON.stringify(linked)}).map(key=>[key,localStorage.getItem(key)]))`), linked);
-      await wait(main, `Object.entries(${JSON.stringify(linked)}).every(([key,raw])=>localStorage.getItem(key)===raw)`, 'second-tab writes become visible while the app dialog stays open');
-      await wait(main, `${q(deletePopup)}?.checkVisibility() && ${q(deletePopup)}.hasAttribute('data-delete-blocked') && (${deleteAccept}).disabled`, 'open dialog blocks acceptance of the newly referenced System');
-      const status = `${deletePopup} [data-system-delete-status]`;
-      await wait(main, `${q(status)}?.getAttribute('role')==='alert' && ${q(status)}.textContent.trim().length>0`, 'reference block is announced');
-      assert.match(await main.evaluate(`${q(status)}.textContent`), /project|reference|inspect|unavailable/i);
-      assert.equal(await main.evaluate(`${q(deletePopup)}.dataset.systemId`), targetId);
-      const observed = await snapshot(main);
-      assert.deepEqual(projectRecords(observed), projectRecords(linked), 'Main tab must observe the completed second-tab reference writes');
-      assert.deepEqual(JSON.parse(observed[keys.systems]), JSON.parse(entries[keys.systems]), 'The open blocked dialog must preserve both Systems without auto-deleting');
-      assert.deepEqual(await audit(main), [], 'Receiving references and blocking the open dialog must not write storage');
-      // A disabled confirmation cannot activate, even through DOM click().
-      await main.evaluate(`(${deleteAccept}).click()`);
-      assert.deepEqual((await snapshot(main))[keys.systems], entries[keys.systems]);
-      await click(main, named(`${deletePopup} button`, 'Cancel')); await deleteDialogClosed(main);
-      assert.deepEqual((await snapshot(main))[keys.systems], entries[keys.systems]);
-      await noProjectMutation(main, { ...entries, ...linked });
+      if (await writer.evaluate(`location.pathname === ${JSON.stringify(fixturePath)}`)) await set(entries[storageKey]);
     } finally {
-      if (second) { sessions.delete(second); second.fail(new Error('Second tab cleanup')); second.socket.close(); }
-      await main.send('Target.closeTarget', { targetId: secondTarget });
+      await main.send('Page.bringToFront');
+      await main.send('Target.closeTarget', { targetId });
+      writer.socket.close();
     }
+  }
+  await wait(main, `document.hasFocus() && qa.focusEvents.includes('focus') && qa.storageEvents.length >= 2`, 'real focus and restored storage event');
+  const event = { key: storageKey, url: origin + fixturePath, trusted: true };
+  assert.deepEqual(await main.evaluate('qa.storageEvents'), [
+    { ...event, oldValue: entries[storageKey], newValue: replacement },
+    { ...event, oldValue: replacement, newValue: entries[storageKey] },
+  ]);
+  await unchanged(main, entries);
+}
+
+async function download(session, entries) {
+  const start = downloadStarts.length;
+  const requestStart = requests.length;
+  await activateCapture(session, entries);
+  await waitUntil(() => downloads.some(item => item.guid === downloadStarts[start]?.guid), 'genuine browser download completion');
+  assert.equal(downloadStarts.length, start + 1, 'One download per activation');
+  const { guid, suggestedFilename, url } = downloadStarts[start];
+  assert.equal(suggestedFilename, recoveryName);
+  assert.ok(url.startsWith(`blob:${origin}/`), 'Recovery downloads a local blob');
+  const result = downloads.find(item => item.guid === guid);
+  assert.equal(result.state, 'completed');
+  const file = resolve(downloadPath, guid);
+  const bytes = await readFile(file);
+  assert.equal(bytes.length, result.totalBytes);
+  assert.deepEqual(JSON.parse(bytes.toString('utf8')), {
+    format: 'bambiui.local-recovery', version: 1, records: recoveryRecords(entries),
+  }, 'Exact sorted allowlist and original raw values, including empty, malformed, future and Unicode records');
+  await rm(file);
+  await unchanged(session, entries);
+  noRecoveryNetwork(requestStart);
+}
+
+function noRecoveryNetwork(start) {
+  assert.deepEqual(requests.slice(start).filter(({ url, type, method }) => /^https?:/.test(url) && (
+    !['GET', 'HEAD'].includes(method) || ['Fetch', 'XHR', 'Ping', 'WebSocket', 'EventSource', 'Image'].includes(type)
+  )), [], 'Recovery does not send stored data or make a recovery API request');
+}
+
+async function noDownload(session, action) {
+  const start = downloadStarts.length, completed = downloads.length, requestStart = requests.length;
+  await action();
+  await delay(350); // Catch queued download events and .crdownload files as well as completed files.
+  assert.equal(downloadStarts.length, start, 'No partial download started');
+  assert.equal(downloads.length, completed, 'No partial download completed');
+  assert.deepEqual(await readdir(downloadPath), [], 'No partial file on disk');
+  await settle(session);
+  noRecoveryNetwork(requestStart);
+}
+
+function liveMessage(pattern) {
+  return `[...document.querySelectorAll('[role="alert"], [role="status"], [aria-live]')].some(e => e.checkVisibility() && ${pattern}.test(e.textContent))`;
+}
+
+async function check(name, run) {
+  stage = name;
+  await run();
+  assert.deepEqual(errors, [], `Browser errors during ${stage}`);
+  checks++;
+  console.log(`PASS ${name}`);
+}
+
+async function browserFlow(main) {
+  const entries = recoveryFixture();
+  await check('empty Studio hydration does not persist default values', async () => {
+    await navigate(main, '/colors');
+    await studio(main, '/colors');
+    await unchanged(main, {});
   });
-  await check('Card size title edits share md variants and pointer target changes discard outgoing drafts', async () => {
-    const entries = { ...systemsFixture(), ...projectFixture(otherId) };
-    const collection = JSON.parse(entries[keys.systems]);
-    const imported = collection.systems.find(entry => entry.id === targetId).system;
-    for (const theme of Object.values(imported.themes)) {
-      const card = (theme.componentRecipes ??= {}).card ??= {};
-      card['elevated.md'] = { title: { fontSize: 17.625, fontWeight: 515 } };
-      card['filled.md'] = { title: { fontSize: 22.125, fontWeight: 725 } };
-    }
-    entries[keys.systems] = JSON.stringify(collection);
-    entries[keys.mirror] = JSON.stringify(imported);
-    await seed(main, entries, '/card'); await systemReady(main, 'Card');
-    const original = structuredClone(imported);
-    const inspection = await snapshot(main), inspectionWrites = await audit(main);
-    await chooseCard(main);
-    await chooseLayer(main, 'title');
-    assert.deepEqual(await snapshot(main), inspection, 'Inspecting a legacy record never harmonizes divergent same-size peers');
-    assert.deepEqual(await audit(main), inspectionWrites, 'Inspection performs no storage writes');
-    assert.deepEqual(await main.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(keys.systems)})).systems.find(e=>e.id===${JSON.stringify(targetId)}).system`), original);
-    const titleSize = '[id="system-recipe-card-outlined.md-title-text-fontSize"]';
-    await fill(main, titleSize, '19.375');
-    await fill(main, '[id="system-recipe-card-outlined.md-title-text-fontWeight"]', '635');
-    await wait(main, `JSON.parse(localStorage.getItem(${JSON.stringify(keys.systems)})).systems.find(e=>e.id===${JSON.stringify(targetId)}).system.themes.light.componentRecipes?.card?.['outlined.md']?.title?.fontWeight===635`);
-    const expected = structuredClone(original);
-    for (const theme of Object.values(expected.themes)) {
-      const card = (theme.componentRecipes ??= {}).card ??= {};
-      for (const variant of ['outlined', 'elevated', 'filled']) {
-        const title = (card[`${variant}.md`] ??= {}).title ??= {};
-        title.fontSize = 19.375;
-        title.fontWeight = 635;
-      }
-    }
-    const saved = () => main.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(keys.systems)})).systems.find(e=>e.id===${JSON.stringify(targetId)}).system`);
-    assert.deepEqual(await saved(), expected, 'All three md titles share typography in both themes; other sizes and parts remain unchanged');
-        for (const variant of ['outlined', 'elevated', 'filled']) {
-          const title = `[data-component-matrix="card"] [data-recipe-example="${variant}.md"] [data-ds-component="card"][data-component-part="title"]`;
-          assert.deepEqual(await main.evaluate(`(()=>{const s=getComputedStyle(${q(title)});return [s.fontSize,s.fontWeight]})()`), ['19.375px', '635']);
-        }
-    await click(main, q('[aria-label="Undo change"]'));
-    const sizeOnly = structuredClone(expected);
-    for (const mode of ['light', 'dark']) for (const variant of ['outlined', 'elevated', 'filled']) {
-      const title = sizeOnly.themes[mode].componentRecipes.card[`${variant}.md`].title;
-      const weight = original.themes[mode].componentRecipes?.card?.[`${variant}.md`]?.title?.fontWeight;
-      if (weight === undefined) delete title.fontWeight; else title.fontWeight = weight;
-    }
-    assert.deepEqual(await saved(), sizeOnly, 'One undo restores every divergent peer weight');
-    await click(main, q('[aria-label="Undo change"]'));
-    assert.deepEqual(await saved(), original, 'A second undo restores the divergent imported records exactly');
-    for (let i = 0; i < 2; i++) await click(main, q('[aria-label="Redo change"]'));
-    assert.deepEqual(await saved(), expected);
-    const before = await snapshot(main), writes = await audit(main);
-    await fill(main, titleSize, '77.125', false);
-    await chooseLayer(main, 'root');
-    await wait(main, `${q('[data-system-recipe-controls]')}?.dataset.part==='root'`);
-    assert.deepEqual(await snapshot(main), before, 'Pointer blur cannot commit to the old or new layer');
-    await chooseLayer(main, 'title');
-    await wait(main, `${q(titleSize)}?.value==='19.375'`);
-    await fill(main, titleSize, 'invalid-draft', false); await key(main, 'Enter');
-    await wait(main, `${q(titleSize)}.getAttribute('aria-invalid')==='true'`);
-    await chooseLayer(main, 'root');
-    await chooseLayer(main, 'title');
-    assert.equal(await main.evaluate(`${q(titleSize)}.value`), '19.375');
-    assert.deepEqual(await snapshot(main), before); assert.deepEqual(await audit(main), writes);
-    await noProjectMutation(main, entries);
+  await check('seeded landing and keyboard navigation into foundation Studio are read-only', async () => {
+    await seed(main, entries);
+    await navigate(main, '/');
+    await wait(main, `${q('#roadmap')}?.textContent.includes(${JSON.stringify(roadmapCanary)})`, 'local roadmap canary hydrates');
+    await noAuthoring(main);
+    await unchanged(main, entries);
+    await activate(main, q('a[href="/colors"]'), 'landing link to Studio');
+    await studio(main, '/colors');
+    await unchanged(main, entries);
   });
-  await check('Card filters clear hidden selection without writes; independent playground stays session-only', async () => {
-    await seed(main, systemsFixture(), '/card'); await systemReady(main, 'Card');
-    await chooseCard(main);
-    const before = await snapshot(main), writes = await audit(main);
-    const filter = '[data-component-matrix="card"] select[aria-label="Filter variant"]';
-    await main.evaluate(`(()=>{const e=${q(filter)};e.value='filled';e.dispatchEvent(new Event('change',{bubbles:true}))})()`);
-    await wait(main, `!${q('[data-system-recipe-controls]')} && document.querySelectorAll('[data-component-matrix="card"] [data-recipe-example]').length===3`);
-    assert.equal(await main.evaluate(`document.querySelectorAll('[data-recipe-example][data-selected]').length`), 0);
-    await main.evaluate(`(()=>{const e=${q(filter)};e.value='';e.dispatchEvent(new Event('change',{bubbles:true}))})()`);
-    await wait(main, `document.querySelectorAll('[data-component-matrix="card"] [data-recipe-example]').length===9`);
-    assert.equal(await main.evaluate(`!!${q('[data-system-recipe-controls]')}`), false, 'Clearing filter cannot select an implicit recipe');
-    assert.deepEqual(await snapshot(main), before); assert.deepEqual(await audit(main), writes);
-    await chooseCard(main);
-    const css = await exportTokens(main, 'CSS'), json = await exportTokens(main, 'JSON');
-    const previewTitle = '[data-playground-controls-for="card"] [aria-label="Playground Title"]';
-        await click(main, q('[data-workbench-mode="playground"]'));
-    await wait(main, `!!${q(previewTitle)}`);
-    const matrixBefore = await main.evaluate(`${q('[data-component-matrix="card"]')}.innerHTML`);
-    const historyBefore = await main.evaluate(`[...document.querySelectorAll('[aria-label="Undo change"], [aria-label="Redo change"]')].map(e=>e.disabled)`);
-    const originalTitle = await main.evaluate(`${q(previewTitle)}.value`);
-    await fill(main, previewTitle, 'QA temporary title — 雪 🦌');
-    await wait(main, `${q('[data-component-playground="card"] [data-playground-preview] [data-component-part="title"]')}.textContent==='QA temporary title — 雪 🦌'`);
-    assert.equal(await main.evaluate(`${q('[data-component-matrix="card"]')}.innerHTML`), matrixBefore, 'Playground never changes matrix copy, recipes, selection or filters');
-    assert.deepEqual(await main.evaluate(`[...document.querySelectorAll('[aria-label="Undo change"], [aria-label="Redo change"]')].map(e=>e.disabled)`), historyBefore, 'Playground never creates token history');
-    assert.deepEqual(await snapshot(main), before); assert.deepEqual(await audit(main), writes);
-    assert.equal(await exportTokens(main, 'CSS'), css);
-    assert.deepEqual(await exportTokens(main, 'JSON'), json);
-    await click(main, named('[data-playground-controls-for="card"] button', 'Reset playground'));
-    await wait(main, `${q(previewTitle)}.value===${JSON.stringify(originalTitle)}`);
-    await fill(main, previewTitle, 'QA discarded on reload');
-    const time = await main.evaluate('performance.timeOrigin'); await main.send('Page.reload');
-    await wait(main, `performance.timeOrigin!==${time}`); await systemReady(main, 'Card');
-    await wait(main, `!!${q(previewTitle)}`);
-    assert.equal(await main.evaluate(`${q(previewTitle)}.value`), originalTitle);
-    assert.deepEqual(await snapshot(main), before); assert.deepEqual(await audit(main), writes);
-  });
-  await check('Develop downloads saved System JSON without Playground values or storage writes', async () => {
-    await seed(main, systemsFixture(), '/card'); await systemReady(main, 'Card');
-    const expected = await exportTokens(main, 'JSON');
-    const before = await snapshot(main), writes = await audit(main);
-    const previewTitle = '[data-playground-controls-for="card"] [aria-label="Playground Title"]';
-    await click(main, q('[data-workbench-mode="playground"]'));
-    await wait(main, `!!${q(previewTitle)}`);
-    await fill(main, previewTitle, 'Develop must not export this temporary title');
-    await wait(main, `${q('[data-component-playground="card"] [data-playground-preview] [data-component-part="title"]')}.textContent==='Develop must not export this temporary title'`);
-    await click(main, q('.view-switch a[href="/develop/card"]'));
-    await wait(main, `location.pathname==='/develop/card'`);
-    await systemReady(main, 'Card documentation', 'develop');
-    await click(main, named('button', 'Download System JSON'));
-    assert.deepEqual(await download('bambiui-tokens.json'), expected);
-    assert.deepEqual(await snapshot(main), before); assert.deepEqual(await audit(main), writes);
-  });
-  await check('390px System panels and suspended recovery are keyboard reachable without overflow', async () => {
-    await seed(main, systemsFixture()); await systemReady(main);
-    await main.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
-    await main.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
-    if (await main.evaluate(`!${q('#workspace-sidebar')}.hidden`)) await click(main, q('[aria-controls="workspace-sidebar"]'));
-    if (await main.evaluate(`!${q('#workspace-inspector')}.hidden`)) await click(main, q('[aria-controls="workspace-inspector"]'));
-    await click(main, q('[aria-controls="workspace-sidebar"]'));
-    assert.equal(await main.evaluate(`${q('#workspace-sidebar')}.hidden`), false, 'Library is reached from the common toolbar');
-    await main.evaluate(`${q('#workspace-sidebar a')}.focus({preventScroll:true})`);
+  await check('temporary foundation edits update rendered previews and reset without accessing legacy storage', async () => {
+    const palette = () => editNative(main, 'input[type="color"]', 'Palette source', before => before === '#3178ac' ? '#a0367c' : '#3178ac');
+    const originalPalette = await palettePreview(main);
+    assert.ok(originalPalette.tokens.length > 0, 'Generated palette renders token values');
+    assert.equal(originalPalette.swatches.length, originalPalette.tokens.length, 'Each palette token has a swatch');
+    const color = await palette();
+    const recolored = await palettePreview(main);
+    assert.notDeepEqual(recolored.tokens, originalPalette.tokens, 'Palette source changes generated token values');
+    assert.notDeepEqual(recolored.swatches, originalPalette.swatches, 'Palette source changes computed swatch colors');
+    const mode = await editNative(main, 'select', 'Color mode', async (before, target) =>
+      main.evaluate(`[...(${target}).options].find(o => !o.disabled && o.value !== ${JSON.stringify(before)})?.value`));
+    const switched = await palettePreview(main);
+    assert.notDeepEqual(switched.tokens, recolored.tokens, 'Color mode changes generated token values');
+    assert.notDeepEqual(switched.swatches, recolored.swatches, 'Color mode changes computed swatch colors');
+    assert.notEqual(switched.background, recolored.background, 'Color mode changes the computed specimen background');
+    await reset(main, [color, mode]);
+    assert.deepEqual(await palettePreview(main), originalPalette, 'Reset restores generated tokens and computed palette');
+    const last = await palette();
+    await assertValues(main, [last], 'next');
+    await unchanged(main, entries);
+    const beforeReload = await main.evaluate('performance.timeOrigin');
+    await main.send('Page.reload');
+    await wait(main, `performance.timeOrigin !== ${beforeReload} && document.readyState === 'complete'`, 'reloaded Colors document');
+    await studio(main, '/colors');
+    await assertValues(main, [last], 'before');
+    assert.deepEqual(await palettePreview(main), originalPalette, 'Reload restores the rendered palette');
+    await unchanged(main, entries);
+
+    await activate(main, q('a[href="/typography"]'), 'Typography navigation');
+    await studio(main, '/typography');
+    const originalSize = await fontSizePreview(main);
+    assert.equal(originalSize, '16px', 'Initial computed font size');
+    const invalid = await editText(main, 'Base font size', 'invalid', 'Enter');
+    await wait(main, `(${invalid.target}).getAttribute('aria-invalid') === 'true'`, 'font size field is marked invalid');
+    assert.equal(await fontSizePreview(main), originalSize, 'Invalid draft does not affect the specimen');
     await key(main, 'Escape');
-    await wait(main, `${q('#workspace-sidebar')}.hidden`);
-    assert.equal(await main.evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
-    await navigate(main, '/pages'); await paused(main);
-    assert.equal(await main.evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
-    let reached = false;
-    for (let i = 0; i < 16; i++) {
-      await key(main, 'Tab');
-      if (await main.evaluate(`document.activeElement===(${recoveryButton})`)) { reached = true; break; }
+    await assertValues(main, [invalid], 'before');
+    assert.equal(await main.evaluate(`(${invalid.target}).hasAttribute('aria-invalid')`), false, 'Escape clears invalid state');
+    assert.equal(await fontSizePreview(main), originalSize, 'Escape leaves the committed specimen unchanged');
+    const size = await editText(main, 'Base font size', '21', 'Enter');
+    assert.equal(await fontSizePreview(main), '21px', 'Enter commits the computed font size');
+    await reset(main, [size]);
+    assert.equal(await fontSizePreview(main), originalSize, 'Reset restores the computed font size');
+    await unchanged(main, entries);
+
+    await activate(main, q('a[href="/spacing"]'), 'Shape & spacing navigation');
+    await studio(main, '/spacing');
+    const originalShape = await shapePreview(main);
+    assert.deepEqual(originalShape, { radii: ['12px', '12px'], gap: '16px' }, 'Initial computed shape and spacing');
+    const radius = await editText(main, 'Corner radius', '19', 'Tab');
+    assert.deepEqual(await shapePreview(main), { radii: ['19px', '19px'], gap: originalShape.gap }, 'Blur commits the computed radius only');
+    const spacing = await editText(main, 'Spacing', '23', 'Enter');
+    assert.deepEqual(await shapePreview(main), { radii: ['19px', '19px'], gap: '23px' }, 'Enter commits the computed gap');
+    await reset(main, [radius, spacing]);
+    assert.deepEqual(await shapePreview(main), originalShape, 'Reset restores computed radius and gap');
+    await unchanged(main, entries);
+  });
+  await check('trusted foreground/background and cross-tab events are read-only', async () => {
+    await crossTab(main, entries);
+    await studio(main, '/spacing');
+  });
+  await check('both direct recovery bookmarks download exact raw records by keyboard and return to Studio', async () => {
+    for (const path of recoveryPaths) {
+      await navigate(main, path);
+      await recovery(main, path);
+      await unchanged(main, entries);
+      await download(main, entries);
+      await activate(main, named('a', 'Open foundation studio'), 'Open foundation studio');
+      await studio(main, '/colors');
+      await unchanged(main, entries);
     }
-    assert.ok(reached, 'Recovery button must be keyboard reachable');
-    await key(main, 'Enter'); const envelope = await download();
-    assert.deepEqual(envelope.records, recoveryRecords(systemsFixture()));
   });
-  await check('no observed runtime/hydration errors or unexpected recovery downloads', async () => {
-    await delay(150); assert.deepEqual(errors, []); assert.deepEqual(downloads, []);
+  await check('Studio recovery link, blocked read without a partial, and keyboard retry preserve damaged originals', async () => {
+    // Replace only the synthetic values, with the browser on the inert same-origin document.
+    await navigate(main, fixturePath);
+    const damaged = recoveryFixture({ damaged: true });
+    await main.evaluate(`for (const [key, raw] of Object.entries(${JSON.stringify(damaged)})) localStorage.setItem(key, raw)`);
+    await navigate(main, '/colors');
+    await studio(main, '/colors');
+    await unchanged(main, damaged);
+    await activate(main, named('a', 'Recover legacy local data'), 'Recover legacy local data');
+    await recovery(main, '/pages');
+    await unchanged(main, damaged);
+    // The collection sorts late, so this tests failure after earlier records have been read.
+    await main.evaluate(`qa.failKey = ${JSON.stringify(keys.systems)}`);
+    try {
+      await noDownload(main, async () => {
+        await activateCapture(main, damaged, keys.systems);
+        await wait(main, `qa.failedReads > 0 && ${liveMessage(/fail|cannot|could not|unavailable|error|retry/i)}`, 'accessible recovery failure');
+      });
+    } finally {
+      await main.evaluate('delete qa.failKey');
+    }
+    await unchanged(main, damaged);
+    await download(main, damaged);
+    await activate(main, named('a', 'Open foundation studio'), 'Open foundation studio');
+    await studio(main, '/colors');
+    await main.evaluate('history.back()');
+    await recovery(main, '/pages');
+    await unchanged(main, damaged);
+    await main.evaluate('history.forward()');
+    await studio(main, '/colors');
+    await unchanged(main, damaged);
   });
+  await check('retired browser route serves a real 404 without Studio or authoring fallback', async () => {
+    await navigate(main, '/develop/card', 404);
+    await wait(main, 'document.body.innerText.includes("404")', 'exported 404 screen');
+    await noAuthoring(main);
+    assert.equal(await main.evaluate(`!!(${named('h1', 'Colors')}) || !!(${recoveryButton})`), false);
+    await unchanged(main, recoveryFixture({ damaged: true }));
+    assert.equal(downloadStarts.length, 3, 'No unsolicited downloads');
+    assert.equal(downloads.length, 3, 'Only three explicit completed downloads');
+  });
+}
+
+try {
+  const preview = previewOrigin(process.argv.slice(2));
+  if (preview) {
+    stage = 'preview HTTP route contract';
+    console.log(`HTTP-only preview probe: ${preview} (no browser, fixture writes or redirects)`);
+    await httpRoutes(preview);
+  } else {
+    const main = await start();
+    // Report stale/incorrect route artifacts without suppressing independent browser checks.
+    try {
+      await check('local static HTTP route contract', () => httpRoutes(origin));
+    } catch (error) {
+      process.exitCode = 1;
+      console.error(`FAIL ${stage}: ${error.message}`);
+    }
+    await browserFlow(main);
+  }
 } catch (error) {
-  process.exitCode = 1; console.error(`FAIL ${stage}: ${error.stack || error}`);
+  process.exitCode = 1;
+  console.error(`FAIL ${stage}: ${error.stack || error}`);
 } finally {
-  stopping = true; clearTimeout(watchdog);
+  stopping = true;
+  clearTimeout(watchdog);
   if (mainSession?.socket.readyState === WebSocket.OPEN && !abort.signal.aborted) {
     try { await bounded(mainSession.send('Browser.close'), 'graceful Browser.close', 1000); }
     catch (error) { console.log(`CLEANUP Browser.close response unavailable: ${error.message}`); }
@@ -659,6 +688,5 @@ try {
     if (server?.listening) await bounded(new Promise(resolve => server.close(resolve)), 'static host cleanup', 2000);
     if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
   } catch (error) { process.exitCode = 1; console.error(`FAIL fixture cleanup: ${error.stack || error}`); }
-  console.log(`RESULT ${checks} checks passed, ${failures.length} checks failed; ${process.exitCode ? 'FAILED (no skips)' : 'PASS'}`);
-  console.log('SCOPE Controlled Chromium fixtures, not human/VoiceOver/native zoom acceptance. Includes representative Card size-group/filter/pointer-draft/independent-playground CSS/JSON isolation, not full seven-component acceptance. No build/generator is run by this script.');
+  if (origin) console.log(`RESULT ${checks} local checks passed; ${process.exitCode ? 'FAILED' : 'PASS'} (synthetic Chromium data; no build, hosting or manual accessibility sign-off)`);
 }

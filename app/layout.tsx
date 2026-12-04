@@ -4,7 +4,7 @@ import "./globals.css";
 
 const title = "bambiui";
 const description =
-  "Create your own design system. Customize global and component tokens with a live Base UI preview.";
+  "Explore design foundations. Native adapters for Base UI and Radix Primitives are planned.";
 
 // Social images need absolute URLs. Set NEXT_PUBLIC_SITE_URL to the production
 // domain; Cloudflare Pages builds fall back to the deployment URL.
