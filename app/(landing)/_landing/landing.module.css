@@ -97,7 +97,7 @@
 .hexInput[aria-invalid="true"] { border-bottom-color: var(--danger); }
 .presets { display: flex; gap: 8px; }
 .presets button { inline-size: 24px; block-size: 24px; padding: 0; border: 1px solid rgb(0 0 0 / 0.12); border-radius: 0; cursor: pointer; }
-.presets button[aria-pressed="true"] { outline: 1px solid var(--ink); outline-offset: 3px; }
+.presets button[aria-pressed="true"]:not(:focus-visible) { outline: 1px solid var(--ink); outline-offset: 3px; }
 /* Contain the absolute screen-reader labels in this scroller, not the document. */
 .tableRegion { position: relative; overflow-x: auto; }
 .paletteTable { inline-size: 100%; min-inline-size: 640px; border-collapse: collapse; table-layout: fixed; }

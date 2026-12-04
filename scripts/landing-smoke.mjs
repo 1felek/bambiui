@@ -141,6 +141,23 @@ try {
       await wait(`document.activeElement===${q('main')}`);
     });
 
+    await check("selected brand preset has a distinct keyboard focus outline", async () => {
+      const preset = q('#color [aria-label="Use #e8673c"]');
+      const outline = () => evaluate(`(()=>{const {outlineStyle,outlineWidth,outlineOffset}=getComputedStyle(${preset});return [outlineStyle,outlineWidth,outlineOffset]})()`);
+      assert.equal(await evaluate(`${preset}.getAttribute('aria-pressed')`), "true");
+      assert.deepEqual(await outline(), ["solid", "1px", "3px"], "unfocused selection outline");
+
+      await evaluate(`${q('[aria-label="Brand color hex"]')}.focus()`);
+      await key("Tab");
+      await wait(`document.activeElement===${preset} && ${preset}.matches(':focus-visible')`);
+      assert.deepEqual(await outline(), ["solid", "2px", "3px"], "keyboard focus outline");
+
+      await key("Tab");
+      await wait(`document.activeElement!==${preset}`);
+      assert.equal(await evaluate(`${preset}.getAttribute('aria-pressed')`), "true");
+      assert.deepEqual(await outline(), ["solid", "1px", "3px"], "selection outline returns when focus moves on");
+    });
+
     for (const width of [320, 360, 375, 390, 430, 640, 641, 700, 768, 800, 900, 1040, 1041, 1280, 1440, 1920]) {
       await check(`${width}px: no document overflow`, async () => {
         await viewport(width);

@@ -30,6 +30,8 @@ const recoveryButton = named('button', 'Download local recovery data');
 let server, chrome, profile, downloadPath, origin, debuggingPort, mainSession, stage = 'startup', checks = 0, stopping = false;
 const sessions = new Set(), errors = [], downloads = [], downloadStarts = [], requests = [];
 const auditKey = 'bambiui.qa.system-only.audit';
+const readAuditKey = 'bambiui.qa.system-only.read-audit';
+let checkedReads = 0;
 const abort = new AbortController();
 const deadline = Date.now() + 180_000;
 const watchdog = setTimeout(() => {
@@ -42,26 +44,47 @@ const watchdog = setTimeout(() => {
 const instrumentation = `(() => {
   if (location.pathname === ${JSON.stringify(fixturePath)}) return;
   const auditKey = ${JSON.stringify(auditKey)};
-  const { getItem, setItem } = Storage.prototype;
+  const readAuditKey = ${JSON.stringify(readAuditKey)};
+  const { getItem, setItem, key } = Storage.prototype;
+  const length = Object.getOwnPropertyDescriptor(Storage.prototype, 'length');
+  const logAttempt = (audit, operation, key) => {
+    const log = JSON.parse(getItem.call(sessionStorage, audit) || '[]');
+    log.push({ operation, key, path: location.pathname });
+    setItem.call(sessionStorage, audit, JSON.stringify(log));
+  };
   window.qa = { storageEvents: [], focusEvents: [], failedReads: 0 };
+  // Harness comparisons bypass both the app audit and the controlled read failure.
+  qa.localSnapshot = () => Object.fromEntries(Object.keys(localStorage).map(name => [name, getItem.call(localStorage, name)]));
+  qa.readAudit = () => JSON.parse(getItem.call(sessionStorage, readAuditKey) || '[]');
   for (const operation of ['setItem', 'removeItem', 'clear']) {
     const original = Storage.prototype[operation];
     Storage.prototype[operation] = function (...args) {
       if (this === localStorage) {
-        const log = JSON.parse(getItem.call(sessionStorage, auditKey) || '[]');
-        log.push({ operation, key: operation === 'clear' ? null : String(args[0]), path: location.pathname });
-        setItem.call(sessionStorage, auditKey, JSON.stringify(log));
+        logAttempt(auditKey, operation, operation === 'clear' ? null : String(args[0]));
       }
       return original.apply(this, args);
     };
   }
-  Storage.prototype.getItem = function (key) {
-    if (this === localStorage && qa.failKey === String(key)) {
-      qa.failedReads++;
-      throw new DOMException('QA controlled read failure', 'SecurityError');
+  Storage.prototype.getItem = function (...args) {
+    if (this === localStorage) {
+      const name = String(args[0]);
+      logAttempt(readAuditKey, 'getItem', name);
+      if (qa.failKey === name) {
+        qa.failedReads++;
+        throw new DOMException('QA controlled read failure', 'SecurityError');
+      }
     }
-    return getItem.call(this, key);
+    return getItem.apply(this, args);
   };
+  Storage.prototype.key = function (...args) {
+    const name = key.apply(this, args);
+    if (this === localStorage) logAttempt(readAuditKey, 'key', name);
+    return name;
+  };
+  Object.defineProperty(Storage.prototype, 'length', { ...length, get() {
+    if (this === localStorage) logAttempt(readAuditKey, 'length', null);
+    return length.get.call(this);
+  } });
   addEventListener('storage', e => {
     if (e.storageArea === localStorage) qa.storageEvents.push({ key: e.key, oldValue: e.oldValue, newValue: e.newValue, url: e.url, trusted: e.isTrusted });
   });
@@ -143,7 +166,7 @@ async function waitUntil(predicate, label) {
   throw new Error(`Timed out during ${stage}: ${label}`);
 }
 async function key(session, name, modifiers = 0, commands) {
-  const windowsVirtualKeyCode = { Tab: 9, Enter: 13, a: 65 }[name];
+  const windowsVirtualKeyCode = { Tab: 9, Enter: 13, Escape: 27, a: 65 }[name];
   await session.send('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code: name === 'a' ? 'KeyA' : name, windowsVirtualKeyCode, modifiers, ...(name === 'Enter' ? { text: '\r' } : {}), ...(commands ? { commands } : {}) });
   await session.send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, windowsVirtualKeyCode, modifiers });
 }
@@ -245,7 +268,43 @@ async function unchanged(session, entries) {
   await settle(session);
   assert.equal(await session.evaluate('typeof qa'), 'object', 'Pre-document audit probe installed');
   assert.deepEqual(await session.evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(auditKey)}) || '[]')`), [], 'Application attempted localStorage writes');
-  assert.deepEqual(await session.evaluate('Object.fromEntries(Object.keys(localStorage).map(key => [key, localStorage.getItem(key)]))'), entries, 'Exact localStorage key set and raw strings');
+  assert.deepEqual(await session.evaluate('qa.localSnapshot()'), entries, 'Exact localStorage key set and raw strings');
+  await noLegacyReads(session);
+}
+
+async function readAuditSinceCheckpoint(session) {
+  const log = await session.evaluate('qa.readAudit()');
+  assert.ok(log.length >= checkedReads, 'Read audit survives document navigation');
+  const unread = log.slice(checkedReads);
+  checkedReads = log.length;
+  return unread;
+}
+
+async function noLegacyReads(session) {
+  const unread = await readAuditSinceCheckpoint(session);
+  const unexpected = unread.filter(({ operation, key, path }) =>
+    !(operation === 'getItem' && key === keys.roadmap && path === '/'));
+  assert.deepEqual(unexpected, [], 'No localStorage reads or enumeration outside explicit recovery (except the landing roadmap key)');
+}
+
+async function activateCapture(session, entries, blockedKey) {
+  await tabTo(session, recoveryButton, 'Download local recovery data');
+  await settle(session);
+  await noLegacyReads(session); // Reaching/focusing the button is not an explicit capture.
+  const path = await session.evaluate('location.pathname');
+  await key(session, 'Enter');
+  // The click handler captures synchronously, before download completion or failure UI checks.
+  const reads = await readAuditSinceCheckpoint(session);
+  assert.ok(reads.every(entry => entry.path === path), 'Capture reads stay on the activated recovery route');
+  const allowed = recoveryRecords(entries).map(({ key }) => key);
+  const sweeps = blockedKey ? 1 : 2;
+  const expectedReads = blockedKey ? allowed.slice(0, allowed.indexOf(blockedKey) + 1) : [...allowed, ...allowed];
+  assert.deepEqual(reads.filter(e => e.operation === 'getItem').map(e => e.key), expectedReads,
+    'Recovery reads only allowlisted values, rechecks on success and stops at the blocked read on failure');
+  const allKeys = Object.keys(entries).sort();
+  assert.deepEqual(reads.filter(e => e.operation === 'key').map(e => e.key).sort(),
+    Array.from({ length: sweeps }, () => allKeys).flat().sort(), 'Recovery enumerates keys for each capture sweep');
+  assert.equal(reads.filter(e => e.operation === 'length').length, 2 * sweeps, 'Recovery bounds each enumeration with length checks');
 }
 
 async function noAuthoring(session) {
@@ -352,6 +411,25 @@ async function reset(session, edited) {
   await assertValues(session, edited, 'before');
 }
 
+async function rendered(session, label, expression) {
+  const section = named('section', label);
+  await wait(session, `(${section})?.checkVisibility()`, label);
+  await settle(session);
+  return session.evaluate(`(section => ${expression})(${section})`);
+}
+
+const palettePreview = session => rendered(session, 'Generated colors', `({
+  tokens: [...section.querySelectorAll('code')].map(e => e.textContent),
+  swatches: [...section.querySelectorAll('li span[aria-hidden="true"]')].map(e => getComputedStyle(e).backgroundColor),
+  background: getComputedStyle(section).backgroundColor,
+  foreground: getComputedStyle(section).color,
+})`);
+const fontSizePreview = session => rendered(session, 'Typography specimen', `getComputedStyle(section.querySelector('p')).fontSize`);
+const shapePreview = session => rendered(session, 'Shape and spacing specimen', `({
+  radii: [...section.querySelectorAll(':scope > div > div')].map(e => getComputedStyle(e).borderRadius),
+  gap: getComputedStyle(section.querySelector('div')).gap,
+})`);
+
 async function crossTab(main, entries) {
   const { targetId } = await main.send('Target.createTarget', { url: 'about:blank', background: true });
   const listResponse = await fetch(`http://127.0.0.1:${debuggingPort}/json/list`, { signal: AbortSignal.timeout(5000) });
@@ -394,7 +472,7 @@ async function crossTab(main, entries) {
 async function download(session, entries) {
   const start = downloadStarts.length;
   const requestStart = requests.length;
-  await activate(session, recoveryButton, 'Download local recovery data');
+  await activateCapture(session, entries);
   await waitUntil(() => downloads.some(item => item.guid === downloadStarts[start]?.guid), 'genuine browser download completion');
   assert.equal(downloadStarts.length, start + 1, 'One download per activation');
   const { guid, suggestedFilename, url } = downloadStarts[start];
@@ -459,12 +537,23 @@ async function browserFlow(main) {
     await studio(main, '/colors');
     await unchanged(main, entries);
   });
-  await check('temporary Colors, Typography and Shape & spacing edits and resets do not write storage', async () => {
+  await check('temporary foundation edits update rendered previews and reset without accessing legacy storage', async () => {
     const palette = () => editNative(main, 'input[type="color"]', 'Palette source', before => before === '#3178ac' ? '#a0367c' : '#3178ac');
+    const originalPalette = await palettePreview(main);
+    assert.ok(originalPalette.tokens.length > 0, 'Generated palette renders token values');
+    assert.equal(originalPalette.swatches.length, originalPalette.tokens.length, 'Each palette token has a swatch');
     const color = await palette();
+    const recolored = await palettePreview(main);
+    assert.notDeepEqual(recolored.tokens, originalPalette.tokens, 'Palette source changes generated token values');
+    assert.notDeepEqual(recolored.swatches, originalPalette.swatches, 'Palette source changes computed swatch colors');
     const mode = await editNative(main, 'select', 'Color mode', async (before, target) =>
       main.evaluate(`[...(${target}).options].find(o => !o.disabled && o.value !== ${JSON.stringify(before)})?.value`));
+    const switched = await palettePreview(main);
+    assert.notDeepEqual(switched.tokens, recolored.tokens, 'Color mode changes generated token values');
+    assert.notDeepEqual(switched.swatches, recolored.swatches, 'Color mode changes computed swatch colors');
+    assert.notEqual(switched.background, recolored.background, 'Color mode changes the computed specimen background');
     await reset(main, [color, mode]);
+    assert.deepEqual(await palettePreview(main), originalPalette, 'Reset restores generated tokens and computed palette');
     const last = await palette();
     await assertValues(main, [last], 'next');
     await unchanged(main, entries);
@@ -473,18 +562,36 @@ async function browserFlow(main) {
     await wait(main, `performance.timeOrigin !== ${beforeReload} && document.readyState === 'complete'`, 'reloaded Colors document');
     await studio(main, '/colors');
     await assertValues(main, [last], 'before');
+    assert.deepEqual(await palettePreview(main), originalPalette, 'Reload restores the rendered palette');
     await unchanged(main, entries);
 
     await activate(main, q('a[href="/typography"]'), 'Typography navigation');
     await studio(main, '/typography');
-    await reset(main, [await editText(main, 'Base font size', '21', 'Enter')]);
+    const originalSize = await fontSizePreview(main);
+    assert.equal(originalSize, '16px', 'Initial computed font size');
+    const invalid = await editText(main, 'Base font size', 'invalid', 'Enter');
+    await wait(main, `(${invalid.target}).getAttribute('aria-invalid') === 'true'`, 'font size field is marked invalid');
+    assert.equal(await fontSizePreview(main), originalSize, 'Invalid draft does not affect the specimen');
+    await key(main, 'Escape');
+    await assertValues(main, [invalid], 'before');
+    assert.equal(await main.evaluate(`(${invalid.target}).hasAttribute('aria-invalid')`), false, 'Escape clears invalid state');
+    assert.equal(await fontSizePreview(main), originalSize, 'Escape leaves the committed specimen unchanged');
+    const size = await editText(main, 'Base font size', '21', 'Enter');
+    assert.equal(await fontSizePreview(main), '21px', 'Enter commits the computed font size');
+    await reset(main, [size]);
+    assert.equal(await fontSizePreview(main), originalSize, 'Reset restores the computed font size');
     await unchanged(main, entries);
 
     await activate(main, q('a[href="/spacing"]'), 'Shape & spacing navigation');
     await studio(main, '/spacing');
+    const originalShape = await shapePreview(main);
+    assert.deepEqual(originalShape, { radii: ['12px', '12px'], gap: '16px' }, 'Initial computed shape and spacing');
     const radius = await editText(main, 'Corner radius', '19', 'Tab');
+    assert.deepEqual(await shapePreview(main), { radii: ['19px', '19px'], gap: originalShape.gap }, 'Blur commits the computed radius only');
     const spacing = await editText(main, 'Spacing', '23', 'Enter');
+    assert.deepEqual(await shapePreview(main), { radii: ['19px', '19px'], gap: '23px' }, 'Enter commits the computed gap');
     await reset(main, [radius, spacing]);
+    assert.deepEqual(await shapePreview(main), originalShape, 'Reset restores computed radius and gap');
     await unchanged(main, entries);
   });
   await check('trusted foreground/background and cross-tab events are read-only', async () => {
@@ -517,7 +624,7 @@ async function browserFlow(main) {
     await main.evaluate(`qa.failKey = ${JSON.stringify(keys.systems)}`);
     try {
       await noDownload(main, async () => {
-        await activate(main, recoveryButton, 'Download local recovery data (controlled failure)');
+        await activateCapture(main, damaged, keys.systems);
         await wait(main, `qa.failedReads > 0 && ${liveMessage(/fail|cannot|could not|unavailable|error|retry/i)}`, 'accessible recovery failure');
       });
     } finally {
@@ -529,6 +636,7 @@ async function browserFlow(main) {
     await studio(main, '/colors');
     await main.evaluate('history.back()');
     await recovery(main, '/pages');
+    await unchanged(main, damaged);
     await main.evaluate('history.forward()');
     await studio(main, '/colors');
     await unchanged(main, damaged);
