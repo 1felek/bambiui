@@ -29,8 +29,12 @@ test("roadmap: curated items fit the four columns; submissions are validated and
   assert.equal(validateSubmission("Select component", "Need search"), null);
 });
 
-test("roadmap: native adapter pilots and export are planned, not shipped", () => {
-  for (const id of ["native-pilots", "styling-export"]) {
+test("roadmap: completed foundations and planned generic catalog capabilities are distinguished", () => {
+  for (const id of ["product-reset", "foundation-engine"]) {
+    assert.equal(curatedRoadmap.find(item => item.id === id)?.column, "completed");
+  }
+  assert.equal(curatedRoadmap.find(item => item.id === "style-engine")?.column, "progress");
+  for (const id of ["native-pilots", "styling-export", "full-catalog"]) {
     assert.equal(curatedRoadmap.find(item => item.id === id)?.column, "planned");
   }
 });

@@ -16,7 +16,7 @@ This document is the project-local reference for the `@base-ui/react` package. B
 
 - Base UI is unstyled. Use the project's existing Tailwind CSS setup unless the task requires another styling approach.
 - This project uses Tailwind CSS v4. Base UI's Tailwind v4 examples can be used directly.
-- Before implementing or modifying a Base UI component, read its current documentation from the index below.
+- Before implementing or modifying a Base UI catalog entry or native specimen, verify the exact pinned version, types, exports and relevant official documentation. The links below are a reference index, not a complete or version-pinned catalog inventory. Follow [the metadata-driven architecture](metadata-driven-architecture.md); use the shared style engine for editable appearance and keep necessary structural CSS with native composition.
 - Preserve Base UI's accessibility behavior and semantic structure. Do not replace Base UI parts with generic elements unless the documentation supports that composition.
 - Use the component's documented states and CSS variables for styling and animation.
 - Add `"use client"` only at the interactive component boundary that needs it; do not convert layouts or unrelated server components into client components.
