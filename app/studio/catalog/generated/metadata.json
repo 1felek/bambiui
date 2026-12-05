@@ -1,0 +1,1694 @@
+{
+  "format": "bambiui.native-metadata",
+  "version": 1,
+  "libraries": [
+    {
+      "id": "base-ui",
+      "package": "@base-ui/react",
+      "version": "1.8.0",
+      "components": [
+        {
+          "id": "accordion",
+          "name": "Accordion",
+          "category": "disclosure",
+          "import": {
+            "from": "@base-ui/react/accordion",
+            "name": "Accordion"
+          },
+          "parts": [
+            {
+              "id": "header",
+              "export": "Header",
+              "parent": "item",
+              "render": "element",
+              "attach": "className",
+              "fields": {},
+              "states": []
+            },
+            {
+              "id": "item",
+              "export": "Item",
+              "parent": "root",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "border-color": {
+                  "kind": "token",
+                  "ref": "color.border"
+                },
+                "border-style": {
+                  "kind": "literal",
+                  "value": "solid"
+                },
+                "border-width": {
+                  "kind": "literal",
+                  "value": 1,
+                  "unit": "px"
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-open"
+                    }
+                  ],
+                  "fields": {}
+                }
+              ]
+            },
+            {
+              "id": "panel",
+              "export": "Panel",
+              "parent": "item",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.background"
+                },
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "padding-inline": {
+                  "kind": "token",
+                  "ref": "spacing.md"
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-open"
+                    }
+                  ],
+                  "fields": {
+                    "padding-block": {
+                      "kind": "token",
+                      "ref": "spacing.sm"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "root",
+              "export": "Root",
+              "parent": null,
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "gap": {
+                  "kind": "token",
+                  "ref": "spacing.sm"
+                }
+              },
+              "states": []
+            },
+            {
+              "id": "trigger",
+              "export": "Trigger",
+              "parent": "header",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.muted"
+                },
+                "border-radius": {
+                  "kind": "token",
+                  "ref": "shape.sm"
+                },
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "font-family": {
+                  "kind": "token",
+                  "ref": "typography.fontFamily"
+                },
+                "font-size": {
+                  "kind": "token",
+                  "ref": "typography.fontSize"
+                },
+                "padding-block": {
+                  "kind": "token",
+                  "ref": "spacing.sm"
+                },
+                "padding-inline": {
+                  "kind": "token",
+                  "ref": "spacing.md"
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-panel-open"
+                    }
+                  ],
+                  "fields": {
+                    "background-color": {
+                      "kind": "token",
+                      "ref": "color.background"
+                    }
+                  }
+                },
+                {
+                  "id": "focus-visible",
+                  "when": [
+                    {
+                      "kind": "pseudo",
+                      "name": "focus-visible"
+                    }
+                  ],
+                  "fields": {
+                    "outline-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    },
+                    "outline-offset": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    },
+                    "outline-width": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    }
+                  }
+                },
+                {
+                  "id": "disabled",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-disabled"
+                    }
+                  ],
+                  "fields": {
+                    "opacity": {
+                      "kind": "literal",
+                      "value": 0.55
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "props": [
+            {
+              "part": "panel",
+              "name": "keepMounted",
+              "kind": "boolean"
+            },
+            {
+              "part": "root",
+              "name": "disabled",
+              "kind": "boolean"
+            },
+            {
+              "part": "root",
+              "name": "multiple",
+              "kind": "boolean"
+            }
+          ],
+          "cssVariables": [
+            {
+              "part": "panel",
+              "name": "--accordion-panel-height",
+              "purpose": "Measured panel height for native transition styling."
+            },
+            {
+              "part": "panel",
+              "name": "--accordion-panel-width",
+              "purpose": "Measured panel width for native transition styling."
+            }
+          ],
+          "portal": null,
+          "binding": "base-accordion",
+          "structural": [
+            "Use a layout that consumes Root gap; preserve Header/Trigger and the native Panel open and mount behavior."
+          ],
+          "example": "Show two native items with headings and panels.",
+          "unsupported": [
+            "No editable disclosure animation, height animation or roving-focus shim."
+          ],
+          "evidence": {
+            "docs": "https://base-ui.com/react/components/accordion.md",
+            "types": [
+              "@base-ui/react/accordion/index.d.mts",
+              "@base-ui/react/accordion/item/AccordionItemDataAttributes.d.ts",
+              "@base-ui/react/accordion/panel/AccordionPanelCssVars.d.ts",
+              "@base-ui/react/accordion/panel/AccordionPanelDataAttributes.d.ts",
+              "@base-ui/react/accordion/trigger/AccordionTriggerDataAttributes.d.ts"
+            ]
+          }
+        },
+        {
+          "id": "dialog",
+          "name": "Dialog",
+          "category": "overlays",
+          "import": {
+            "from": "@base-ui/react/dialog",
+            "name": "Dialog"
+          },
+          "parts": [
+            {
+              "id": "backdrop",
+              "export": "Backdrop",
+              "parent": "portal",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "literal",
+                  "value": "#000000"
+                },
+                "opacity": {
+                  "kind": "literal",
+                  "value": 0.45
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-open"
+                    }
+                  ],
+                  "fields": {}
+                },
+                {
+                  "id": "closed",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-closed"
+                    }
+                  ],
+                  "fields": {}
+                }
+              ]
+            },
+            {
+              "id": "close",
+              "export": "Close",
+              "parent": "popup",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.muted"
+                },
+                "border-radius": {
+                  "kind": "token",
+                  "ref": "shape.sm"
+                },
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "font-family": {
+                  "kind": "token",
+                  "ref": "typography.fontFamily"
+                },
+                "font-size": {
+                  "kind": "token",
+                  "ref": "typography.fontSize"
+                },
+                "padding-block": {
+                  "kind": "token",
+                  "ref": "spacing.sm"
+                },
+                "padding-inline": {
+                  "kind": "token",
+                  "ref": "spacing.md"
+                }
+              },
+              "states": [
+                {
+                  "id": "focus-visible",
+                  "when": [
+                    {
+                      "kind": "pseudo",
+                      "name": "focus-visible"
+                    }
+                  ],
+                  "fields": {
+                    "outline-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    },
+                    "outline-offset": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    },
+                    "outline-width": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "description",
+              "export": "Description",
+              "parent": "popup",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "font-family": {
+                  "kind": "token",
+                  "ref": "typography.fontFamily"
+                },
+                "line-height": {
+                  "kind": "token",
+                  "ref": "typography.lineHeight"
+                }
+              },
+              "states": []
+            },
+            {
+              "id": "popup",
+              "export": "Popup",
+              "parent": "viewport",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.background"
+                },
+                "border-radius": {
+                  "kind": "token",
+                  "ref": "shape.md"
+                },
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "max-width": {
+                  "kind": "literal",
+                  "value": 480,
+                  "unit": "px"
+                },
+                "padding-block": {
+                  "kind": "token",
+                  "ref": "spacing.lg"
+                },
+                "padding-inline": {
+                  "kind": "token",
+                  "ref": "spacing.lg"
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-open"
+                    }
+                  ],
+                  "fields": {
+                    "border-color": null
+                  }
+                },
+                {
+                  "id": "closed",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-closed"
+                    }
+                  ],
+                  "fields": {}
+                }
+              ]
+            },
+            {
+              "id": "portal",
+              "export": "Portal",
+              "parent": "root",
+              "render": "portal",
+              "attach": "none",
+              "fields": {},
+              "states": []
+            },
+            {
+              "id": "root",
+              "export": "Root",
+              "parent": null,
+              "render": "context",
+              "attach": "none",
+              "fields": {},
+              "states": []
+            },
+            {
+              "id": "title",
+              "export": "Title",
+              "parent": "popup",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "font-family": {
+                  "kind": "token",
+                  "ref": "typography.fontFamily"
+                },
+                "font-weight": {
+                  "kind": "literal",
+                  "value": 650
+                },
+                "line-height": {
+                  "kind": "token",
+                  "ref": "typography.lineHeight"
+                }
+              },
+              "states": []
+            },
+            {
+              "id": "trigger",
+              "export": "Trigger",
+              "parent": "root",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.muted"
+                },
+                "border-radius": {
+                  "kind": "token",
+                  "ref": "shape.sm"
+                },
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "font-family": {
+                  "kind": "token",
+                  "ref": "typography.fontFamily"
+                },
+                "font-size": {
+                  "kind": "token",
+                  "ref": "typography.fontSize"
+                },
+                "padding-block": {
+                  "kind": "token",
+                  "ref": "spacing.sm"
+                },
+                "padding-inline": {
+                  "kind": "token",
+                  "ref": "spacing.md"
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-popup-open"
+                    }
+                  ],
+                  "fields": {
+                    "background-color": {
+                      "kind": "token",
+                      "ref": "color.background"
+                    }
+                  }
+                },
+                {
+                  "id": "focus-visible",
+                  "when": [
+                    {
+                      "kind": "pseudo",
+                      "name": "focus-visible"
+                    }
+                  ],
+                  "fields": {
+                    "outline-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    },
+                    "outline-offset": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    },
+                    "outline-width": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    }
+                  }
+                },
+                {
+                  "id": "disabled",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-disabled"
+                    }
+                  ],
+                  "fields": {
+                    "opacity": {
+                      "kind": "literal",
+                      "value": 0.55
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "viewport",
+              "export": "Viewport",
+              "parent": "portal",
+              "render": "element",
+              "attach": "none",
+              "fields": {},
+              "states": []
+            }
+          ],
+          "props": [
+            {
+              "part": "portal",
+              "name": "keepMounted",
+              "kind": "boolean"
+            },
+            {
+              "part": "root",
+              "name": "defaultOpen",
+              "kind": "boolean"
+            }
+          ],
+          "cssVariables": [
+            {
+              "part": "popup",
+              "name": "--nested-dialogs",
+              "purpose": "Native nested dialog count, not authored style data."
+            }
+          ],
+          "portal": {
+            "part": "portal",
+            "containerProp": "container"
+          },
+          "binding": "base-dialog",
+          "structural": [
+            "Place Backdrop and Viewport in the scoped portal. Own positioning, z-index and scroll layout in structural CSS.",
+            "Preserve Base UI modal focus behavior and include a native Close."
+          ],
+          "example": "Show Trigger, a scoped Portal, Backdrop, Viewport, Popup, Title, Description and Close.",
+          "unsupported": [
+            "Portal wrapper, positioning, modal focus and dismissal are not editable styles."
+          ],
+          "evidence": {
+            "docs": "https://base-ui.com/react/components/dialog.md",
+            "types": [
+              "@base-ui/react/dialog/backdrop/DialogBackdropDataAttributes.d.ts",
+              "@base-ui/react/dialog/index.d.mts",
+              "@base-ui/react/dialog/popup/DialogPopupCssVars.d.ts",
+              "@base-ui/react/dialog/popup/DialogPopupDataAttributes.d.ts",
+              "@base-ui/react/dialog/portal/DialogPortal.d.ts",
+              "@base-ui/react/dialog/trigger/DialogTriggerDataAttributes.d.ts"
+            ]
+          }
+        },
+        {
+          "id": "switch",
+          "name": "Switch",
+          "category": "inputs",
+          "import": {
+            "from": "@base-ui/react/switch",
+            "name": "Switch"
+          },
+          "parts": [
+            {
+              "id": "root",
+              "export": "Root",
+              "parent": null,
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.border"
+                },
+                "border-radius": {
+                  "kind": "literal",
+                  "value": 24,
+                  "unit": "px"
+                },
+                "height": {
+                  "kind": "literal",
+                  "value": 24,
+                  "unit": "px"
+                },
+                "width": {
+                  "kind": "literal",
+                  "value": 44,
+                  "unit": "px"
+                }
+              },
+              "states": [
+                {
+                  "id": "checked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-checked"
+                    }
+                  ],
+                  "fields": {
+                    "background-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    }
+                  }
+                },
+                {
+                  "id": "unchecked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-unchecked"
+                    }
+                  ],
+                  "fields": {}
+                },
+                {
+                  "id": "focus-visible",
+                  "when": [
+                    {
+                      "kind": "pseudo",
+                      "name": "focus-visible"
+                    }
+                  ],
+                  "fields": {
+                    "outline-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    },
+                    "outline-offset": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    },
+                    "outline-width": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    }
+                  }
+                },
+                {
+                  "id": "disabled",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-disabled"
+                    }
+                  ],
+                  "fields": {
+                    "opacity": {
+                      "kind": "literal",
+                      "value": 0.55
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "thumb",
+              "export": "Thumb",
+              "parent": "root",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.background"
+                },
+                "border-radius": {
+                  "kind": "literal",
+                  "value": 24,
+                  "unit": "px"
+                },
+                "height": {
+                  "kind": "literal",
+                  "value": 18,
+                  "unit": "px"
+                },
+                "width": {
+                  "kind": "literal",
+                  "value": 18,
+                  "unit": "px"
+                }
+              },
+              "states": [
+                {
+                  "id": "checked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-checked"
+                    }
+                  ],
+                  "fields": {
+                    "background-color": {
+                      "kind": "token",
+                      "ref": "color.onPrimary"
+                    }
+                  }
+                },
+                {
+                  "id": "unchecked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-unchecked"
+                    }
+                  ],
+                  "fields": {}
+                }
+              ]
+            }
+          ],
+          "props": [
+            {
+              "part": "root",
+              "name": "defaultChecked",
+              "kind": "boolean"
+            },
+            {
+              "part": "root",
+              "name": "disabled",
+              "kind": "boolean"
+            },
+            {
+              "part": "root",
+              "name": "name",
+              "kind": "string"
+            }
+          ],
+          "cssVariables": [],
+          "portal": null,
+          "binding": "base-switch",
+          "structural": [
+            "Provide track/thumb alignment and checked thumb travel without styling the internal form input.",
+            "Provide a solid :focus-visible outline style without replacing the editable outline longhands."
+          ],
+          "example": "Show an accessible name and a named switch in a form.",
+          "unsupported": [
+            "Internal input and event handlers are not editable style targets."
+          ],
+          "evidence": {
+            "docs": "https://base-ui.com/react/components/switch.md",
+            "types": [
+              "@base-ui/react/switch/index.d.mts",
+              "@base-ui/react/switch/root/SwitchRootDataAttributes.d.ts",
+              "@base-ui/react/switch/thumb/SwitchThumbDataAttributes.d.ts"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "radix-primitives",
+      "package": "radix-ui",
+      "version": "1.8.2",
+      "components": [
+        {
+          "id": "accordion",
+          "name": "Accordion",
+          "category": "disclosure",
+          "import": {
+            "from": "radix-ui",
+            "name": "Accordion"
+          },
+          "parts": [
+            {
+              "id": "content",
+              "export": "Content",
+              "parent": "item",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.background"
+                },
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "padding-inline": {
+                  "kind": "token",
+                  "ref": "spacing.md"
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "open"
+                    }
+                  ],
+                  "fields": {
+                    "padding-block": {
+                      "kind": "token",
+                      "ref": "spacing.sm"
+                    }
+                  }
+                },
+                {
+                  "id": "closed",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "closed"
+                    }
+                  ],
+                  "fields": {}
+                }
+              ]
+            },
+            {
+              "id": "header",
+              "export": "Header",
+              "parent": "item",
+              "render": "element",
+              "attach": "className",
+              "fields": {},
+              "states": []
+            },
+            {
+              "id": "item",
+              "export": "Item",
+              "parent": "root",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "border-color": {
+                  "kind": "token",
+                  "ref": "color.border"
+                },
+                "border-style": {
+                  "kind": "literal",
+                  "value": "solid"
+                },
+                "border-width": {
+                  "kind": "literal",
+                  "value": 1,
+                  "unit": "px"
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "open"
+                    }
+                  ],
+                  "fields": {}
+                },
+                {
+                  "id": "closed",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "closed"
+                    }
+                  ],
+                  "fields": {}
+                }
+              ]
+            },
+            {
+              "id": "root",
+              "export": "Root",
+              "parent": null,
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "gap": {
+                  "kind": "token",
+                  "ref": "spacing.sm"
+                }
+              },
+              "states": []
+            },
+            {
+              "id": "trigger",
+              "export": "Trigger",
+              "parent": "header",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.muted"
+                },
+                "border-radius": {
+                  "kind": "token",
+                  "ref": "shape.sm"
+                },
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "font-family": {
+                  "kind": "token",
+                  "ref": "typography.fontFamily"
+                },
+                "font-size": {
+                  "kind": "token",
+                  "ref": "typography.fontSize"
+                },
+                "padding-block": {
+                  "kind": "token",
+                  "ref": "spacing.sm"
+                },
+                "padding-inline": {
+                  "kind": "token",
+                  "ref": "spacing.md"
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "open"
+                    }
+                  ],
+                  "fields": {
+                    "background-color": {
+                      "kind": "token",
+                      "ref": "color.background"
+                    }
+                  }
+                },
+                {
+                  "id": "closed",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "closed"
+                    }
+                  ],
+                  "fields": {}
+                },
+                {
+                  "id": "focus-visible",
+                  "when": [
+                    {
+                      "kind": "pseudo",
+                      "name": "focus-visible"
+                    }
+                  ],
+                  "fields": {
+                    "outline-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    },
+                    "outline-offset": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    },
+                    "outline-width": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    }
+                  }
+                },
+                {
+                  "id": "disabled",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-disabled"
+                    }
+                  ],
+                  "fields": {
+                    "opacity": {
+                      "kind": "literal",
+                      "value": 0.55
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "props": [
+            {
+              "part": "root",
+              "name": "disabled",
+              "kind": "boolean"
+            },
+            {
+              "part": "root",
+              "name": "type",
+              "kind": "enum",
+              "choices": [
+                "single",
+                "multiple"
+              ]
+            }
+          ],
+          "cssVariables": [
+            {
+              "part": "content",
+              "name": "--radix-accordion-content-height",
+              "purpose": "Measured content height for native transition styling."
+            },
+            {
+              "part": "content",
+              "name": "--radix-accordion-content-width",
+              "purpose": "Measured content width for native transition styling."
+            }
+          ],
+          "portal": null,
+          "binding": "radix-accordion",
+          "structural": [
+            "Use a layout that consumes Root gap. Keep Root type and native navigation, and leave Content mount behavior to Radix."
+          ],
+          "example": "Show two headed items and the native Root type prop.",
+          "unsupported": [
+            "No editable disclosure animation or polymorphic asChild substitution."
+          ],
+          "evidence": {
+            "docs": "https://www.radix-ui.com/primitives/docs/components/accordion",
+            "types": [
+              "@radix-ui/react-accordion/dist/index.d.mts",
+              "radix-ui/dist/index.d.mts"
+            ]
+          }
+        },
+        {
+          "id": "dialog",
+          "name": "Dialog",
+          "category": "overlays",
+          "import": {
+            "from": "radix-ui",
+            "name": "Dialog"
+          },
+          "parts": [
+            {
+              "id": "close",
+              "export": "Close",
+              "parent": "content",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.muted"
+                },
+                "border-radius": {
+                  "kind": "token",
+                  "ref": "shape.sm"
+                },
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "font-family": {
+                  "kind": "token",
+                  "ref": "typography.fontFamily"
+                },
+                "font-size": {
+                  "kind": "token",
+                  "ref": "typography.fontSize"
+                },
+                "padding-block": {
+                  "kind": "token",
+                  "ref": "spacing.sm"
+                },
+                "padding-inline": {
+                  "kind": "token",
+                  "ref": "spacing.md"
+                }
+              },
+              "states": [
+                {
+                  "id": "focus-visible",
+                  "when": [
+                    {
+                      "kind": "pseudo",
+                      "name": "focus-visible"
+                    }
+                  ],
+                  "fields": {
+                    "outline-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    },
+                    "outline-offset": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    },
+                    "outline-width": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "content",
+              "export": "Content",
+              "parent": "portal",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.background"
+                },
+                "border-radius": {
+                  "kind": "token",
+                  "ref": "shape.md"
+                },
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "max-width": {
+                  "kind": "literal",
+                  "value": 480,
+                  "unit": "px"
+                },
+                "padding-block": {
+                  "kind": "token",
+                  "ref": "spacing.lg"
+                },
+                "padding-inline": {
+                  "kind": "token",
+                  "ref": "spacing.lg"
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "open"
+                    }
+                  ],
+                  "fields": {
+                    "border-color": null
+                  }
+                },
+                {
+                  "id": "closed",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "closed"
+                    }
+                  ],
+                  "fields": {}
+                }
+              ]
+            },
+            {
+              "id": "description",
+              "export": "Description",
+              "parent": "content",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "font-family": {
+                  "kind": "token",
+                  "ref": "typography.fontFamily"
+                },
+                "line-height": {
+                  "kind": "token",
+                  "ref": "typography.lineHeight"
+                }
+              },
+              "states": []
+            },
+            {
+              "id": "overlay",
+              "export": "Overlay",
+              "parent": "portal",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "literal",
+                  "value": "#000000"
+                },
+                "opacity": {
+                  "kind": "literal",
+                  "value": 0.45
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "open"
+                    }
+                  ],
+                  "fields": {}
+                },
+                {
+                  "id": "closed",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "closed"
+                    }
+                  ],
+                  "fields": {}
+                }
+              ]
+            },
+            {
+              "id": "portal",
+              "export": "Portal",
+              "parent": "root",
+              "render": "portal",
+              "attach": "none",
+              "fields": {},
+              "states": []
+            },
+            {
+              "id": "root",
+              "export": "Root",
+              "parent": null,
+              "render": "context",
+              "attach": "none",
+              "fields": {},
+              "states": []
+            },
+            {
+              "id": "title",
+              "export": "Title",
+              "parent": "content",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "font-family": {
+                  "kind": "token",
+                  "ref": "typography.fontFamily"
+                },
+                "font-weight": {
+                  "kind": "literal",
+                  "value": 650
+                },
+                "line-height": {
+                  "kind": "token",
+                  "ref": "typography.lineHeight"
+                }
+              },
+              "states": []
+            },
+            {
+              "id": "trigger",
+              "export": "Trigger",
+              "parent": "root",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.muted"
+                },
+                "border-radius": {
+                  "kind": "token",
+                  "ref": "shape.sm"
+                },
+                "color": {
+                  "kind": "token",
+                  "ref": "color.foreground"
+                },
+                "font-family": {
+                  "kind": "token",
+                  "ref": "typography.fontFamily"
+                },
+                "font-size": {
+                  "kind": "token",
+                  "ref": "typography.fontSize"
+                },
+                "padding-block": {
+                  "kind": "token",
+                  "ref": "spacing.sm"
+                },
+                "padding-inline": {
+                  "kind": "token",
+                  "ref": "spacing.md"
+                }
+              },
+              "states": [
+                {
+                  "id": "open",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "open"
+                    }
+                  ],
+                  "fields": {
+                    "background-color": {
+                      "kind": "token",
+                      "ref": "color.background"
+                    }
+                  }
+                },
+                {
+                  "id": "closed",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "closed"
+                    }
+                  ],
+                  "fields": {}
+                },
+                {
+                  "id": "focus-visible",
+                  "when": [
+                    {
+                      "kind": "pseudo",
+                      "name": "focus-visible"
+                    }
+                  ],
+                  "fields": {
+                    "outline-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    },
+                    "outline-offset": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    },
+                    "outline-width": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "props": [
+            {
+              "part": "root",
+              "name": "defaultOpen",
+              "kind": "boolean"
+            },
+            {
+              "part": "root",
+              "name": "modal",
+              "kind": "boolean"
+            }
+          ],
+          "cssVariables": [],
+          "portal": {
+            "part": "portal",
+            "containerProp": "container"
+          },
+          "binding": "radix-dialog",
+          "structural": [
+            "Place Overlay and Content in the scoped portal. Own positioning and stacking in structural CSS; preserve Radix focus and dismissal."
+          ],
+          "example": "Show Trigger, scoped Portal, Overlay, Content, Title, Description and Close.",
+          "unsupported": [
+            "No class on Root or Portal. Polymorphic substitution, positioning and behavior are not editable styles."
+          ],
+          "evidence": {
+            "docs": "https://www.radix-ui.com/primitives/docs/components/dialog",
+            "types": [
+              "@radix-ui/react-dialog/dist/index.d.mts",
+              "radix-ui/dist/index.d.mts"
+            ]
+          }
+        },
+        {
+          "id": "switch",
+          "name": "Switch",
+          "category": "inputs",
+          "import": {
+            "from": "radix-ui",
+            "name": "Switch"
+          },
+          "parts": [
+            {
+              "id": "root",
+              "export": "Root",
+              "parent": null,
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.border"
+                },
+                "border-radius": {
+                  "kind": "literal",
+                  "value": 24,
+                  "unit": "px"
+                },
+                "height": {
+                  "kind": "literal",
+                  "value": 24,
+                  "unit": "px"
+                },
+                "width": {
+                  "kind": "literal",
+                  "value": 44,
+                  "unit": "px"
+                }
+              },
+              "states": [
+                {
+                  "id": "checked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "checked"
+                    }
+                  ],
+                  "fields": {
+                    "background-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    }
+                  }
+                },
+                {
+                  "id": "unchecked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "unchecked"
+                    }
+                  ],
+                  "fields": {}
+                },
+                {
+                  "id": "focus-visible",
+                  "when": [
+                    {
+                      "kind": "pseudo",
+                      "name": "focus-visible"
+                    }
+                  ],
+                  "fields": {
+                    "outline-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    },
+                    "outline-offset": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    },
+                    "outline-width": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    }
+                  }
+                },
+                {
+                  "id": "disabled",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-disabled"
+                    }
+                  ],
+                  "fields": {
+                    "opacity": {
+                      "kind": "literal",
+                      "value": 0.55
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "thumb",
+              "export": "Thumb",
+              "parent": "root",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.background"
+                },
+                "border-radius": {
+                  "kind": "literal",
+                  "value": 24,
+                  "unit": "px"
+                },
+                "height": {
+                  "kind": "literal",
+                  "value": 18,
+                  "unit": "px"
+                },
+                "width": {
+                  "kind": "literal",
+                  "value": 18,
+                  "unit": "px"
+                }
+              },
+              "states": [
+                {
+                  "id": "checked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "checked"
+                    }
+                  ],
+                  "fields": {
+                    "background-color": {
+                      "kind": "token",
+                      "ref": "color.onPrimary"
+                    }
+                  }
+                },
+                {
+                  "id": "unchecked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-state",
+                      "equals": "unchecked"
+                    }
+                  ],
+                  "fields": {}
+                }
+              ]
+            }
+          ],
+          "props": [
+            {
+              "part": "root",
+              "name": "defaultChecked",
+              "kind": "boolean"
+            },
+            {
+              "part": "root",
+              "name": "disabled",
+              "kind": "boolean"
+            },
+            {
+              "part": "root",
+              "name": "name",
+              "kind": "string"
+            }
+          ],
+          "cssVariables": [],
+          "portal": null,
+          "binding": "radix-switch",
+          "structural": [
+            "Provide track/thumb alignment and checked thumb travel. Preserve the native form integration.",
+            "Provide a solid :focus-visible outline style without replacing the editable outline longhands."
+          ],
+          "example": "Show an accessible name and a named switch in a form.",
+          "unsupported": [
+            "Internal form input and asChild substitution are not style controls."
+          ],
+          "evidence": {
+            "docs": "https://www.radix-ui.com/primitives/docs/components/switch",
+            "types": [
+              "@radix-ui/react-switch/dist/index.d.mts",
+              "radix-ui/dist/index.d.mts"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
