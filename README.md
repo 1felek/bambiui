@@ -2,7 +2,7 @@
 
 A visual styling studio for headless React UI libraries.
 
-**Product migration in progress.** This repository is transitioning from an owned component library with CLI/registry distribution to a styling studio for **Base UI and Radix Primitives**. The #4 transition keeps foundation editing and raw legacy recovery while retiring the owned component and page-authoring surfaces. The library-independent foundation engine (#6) and generic style engine and metadata contract (#7) are implemented. The catalog pipeline and executable native specimens are not. The native-library workflow below is a target, not a shipped feature.
+**Product migration in progress.** This repository is transitioning from an owned component library with CLI/registry distribution to a styling studio for **Base UI and Radix Primitives**. The #4 transition keeps foundation editing and raw legacy recovery while retiring the owned component and page-authoring surfaces. The library-independent foundation engine (#6) and generic style engine and metadata contract (#7) are implemented. The catalog pipeline (#8) inventories both pinned libraries and verifies metadata for six probes. Executable native specimens are not implemented. The native-library workflow below is a target, not a shipped feature.
 
 ## Transitional Studio (#4)
 
@@ -29,6 +29,7 @@ Build the shared style engine and metadata contract first, then extract and veri
 - [Product contract](docs/product-contract.md)
 - [Foundation engine and adapter handoff](docs/foundation-engine.md)
 - [Native adapter and style engine contract](docs/native-adapter-contract.md)
+- [Native catalog pipeline and coverage](docs/catalog-pipeline.md)
 - [Four-sprint roadmap](docs/roadmap.md)
 - [Issue backlog](https://github.com/1felek/bambiui/issues)
 - [Agent instructions](AGENTS.md)

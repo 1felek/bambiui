@@ -44,7 +44,9 @@ jobs:
         run: pnpm lint
       - name: TypeScript
         run: pnpm exec tsc --noEmit --incremental false
-      - name: Retained Node tests
+      - name: Verify pinned native catalog and generated artifacts
+        run: pnpm catalog:check
+      - name: Node tests
         run: pnpm exec node --test --test-reporter=spec
       - name: Static routes, metadata and retired artifacts
         run: pnpm test:static

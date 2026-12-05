@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "catalog:generate": "node scripts/catalog/run.mjs --write",
+    "catalog:check": "node scripts/catalog/run.mjs --check",
     "test:browser-process": "node --test scripts/disposable-browser-process.test.mjs",
     "test:landing": "node scripts/landing-smoke.mjs",
     "test:system-only": "node scripts/studio-system-only-smoke.mjs",
