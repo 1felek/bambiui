@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { colorScaleRoles, colorScaleStops, contrastRatio, generateColorScale, generatePalette, paletteRoles } from "../../studio/color-engine";
+import { colorScaleRoles, colorScaleStops, contrastRatio, generateColorScale, generatePalette, paletteRoles } from "../../studio/foundation/color-engine";
 import styles from "./landing.module.css";
 
 const brandPresets = ["#e8673c", "#2563eb", "#0f766e", "#7c3aed", "#db2777", "#ca8a04"];

@@ -1,6 +1,6 @@
 # bambiui — Headless styling studio roadmap
 
-Updated 2026-12-04. This roadmap supersedes the System-first roadmap at [5a1c45f](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/docs/roadmap.md). Scope: [product contract](product-contract.md). Implementation state: #1–#4 are merged. The transitional Studio below is implemented; Base UI and Radix Primitives adapters are not. Sprint 1 closure awaits #5 merge and verification of the merged commit. See the [Sprint 1 acceptance record](sprint-1-acceptance.md) for candidate evidence and open gates. Issue status is authoritative. This is not a deployment or acceptance record.
+Updated 2026-12-04. This roadmap supersedes the System-first roadmap at [5a1c45f](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/docs/roadmap.md). Scope: [product contract](product-contract.md). Implementation state: #1–#5 are merged and merged-main CI passed. The transitional Studio below is implemented; Base UI and Radix Primitives adapters are not. See the [Sprint 1 acceptance record](sprint-1-acceptance.md) for separate merged-main and candidate evidence and open release gates. Issue status is authoritative. This is not a deployment or acceptance record.
 
 ## Sprint 1 — Product reset
 
@@ -14,7 +14,7 @@ Exit: clean build, reusable foundations retained, no obsolete active owned-compo
 
 ## Sprint 2 — Foundation and adapter pilots
 
-- #6 Independent foundation schema/engine (after #5).
+- #6 Independent [foundation schema/engine](foundation-engine.md) (after #5).
 - #7 Native adapter/style contract and pinned library versions (after #5).
 - #8 Base UI native pilots (after #6/#7).
 - #9 Radix native pilots (after #6/#7).

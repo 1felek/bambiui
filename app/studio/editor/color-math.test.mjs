@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkContrastPair, contrastRatio, gamutMappedTone, mixColors, normalizeHex, oklchFamily } from "./color-math.ts";
+import { checkContrastPair, contrastRatio, gamutMappedTone, mixColors, normalizeHex, oklchFamily } from "../foundation/color-math.ts";
 
 test("OKLCH tones retain quantized legacy sRGB outputs, including gamut-reduced primaries", () => {
   const lightness = [0.985, 0.68, 0.6, 0.16];

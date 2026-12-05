@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { colorScaleStops, contrastRatio, deriveRoleColors, generateColorScale, generatePalette, mixColors, paletteRoles } from "./color-engine.ts";
+import { colorScaleStops, contrastRatio, deriveRoleColors, generateColorScale, generatePalette, mixColors, paletteRoles } from "./foundation/color-engine.ts";
 
 const seeds = ["#000000", "#ffffff", "#808080", "#010101", "#fefefe", "#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff", "#ff00ff", "#e8673c", "#123456", "#faf0ff"];
 const channels = (hex) => hex.slice(1).match(/../g).map((s) => parseInt(s, 16) / 255);
