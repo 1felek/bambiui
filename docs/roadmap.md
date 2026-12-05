@@ -8,7 +8,7 @@ Updated 2026-12-04. This roadmap supersedes the System-first roadmap at [5a1c45f
 - #2 Legacy dependency/data/release inventory.
 - #3 Retire the CLI, all registry releases/endpoints, and legacy source delivery without a compatibility service (after #1/#2). Keep published npm packages and existing license grants.
 - [#4](https://github.com/1felek/bambiui/issues/4) Retire the owned component product and inactive authoring. Keep temporary foundation editing at `/colors`, `/typography` and `/spacing`, raw-only recovery from `/pages` and `/examples/page-editor`, and the landing roadmap board and its local data. No typed legacy reader, Studio persistence, adapters or design export. See [transitional acceptance](studio-acceptance.md).
-- [#5](https://github.com/1felek/bambiui/issues/5) Integrate #1–#4 and independently verify a clean build, routes, raw recovery and no legacy writes, retirement of distribution endpoints, and preservation of license grants. Set up native CI if absent and record the exact SHA, CI results and open gates. Hosting cutover requires separate authorization.
+- [#5](https://github.com/1felek/bambiui/issues/5) Integrate #1–#4. Require native CI, a clean static export with retired artifacts and routes absent, synthetic recovery with no legacy writes, independent exact-head review, preserved license grants, and verification of merged `main`. Hosted and comprehensive manual release checks are deferred to #20, not blockers for #5 or Sprint 2 development. Hosting cutover requires separate authorization.
 
 Exit: clean build, reusable foundations retained, no obsolete active owned-component/distribution surface, no loss of legacy user data or previously granted license rights. During migration clearly identify unavailable functionality.
 
@@ -38,7 +38,7 @@ Exit: edit foundations and native component styles, switch libraries without cor
 - #17 Expand Radix catalog (after #15).
 - #18 Clean consumer and accessibility checks (after #15/#16/#17).
 - #19 Landing, docs and release checklist (after #15).
-- #20 Independent MVP acceptance (after #16–#19).
+- [#20](https://github.com/1felek/bambiui/issues/20) Independent MVP acceptance (after #16–#19). Includes deferred production cache/routing remediation, retired endpoint and actual hosted recovery verification, production social metadata, and comprehensive manual accessibility sign-off.
 
 Exit: proposed ten component families per library where supported; native integration examples, clean consumer tests, honest manual acceptance status, release recommendation. Deployment/publication require separate authorization.
 

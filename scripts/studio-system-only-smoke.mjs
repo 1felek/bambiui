@@ -28,7 +28,8 @@ const oldDom = '[data-component-matrix], [data-component-playground], .system-sw
 const q = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const named = (selector, name) => `qaNamed(${JSON.stringify(selector)}, ${JSON.stringify(name)})`;
 const recoveryButton = named('button', 'Download local recovery data');
-let server, chrome, profile, downloadPath, origin, debuggingPort, mainSession, stage = 'startup', checks = 0, stopping = false;
+let server, denyProxy, chrome, profile, downloadPath, origin, debuggingPort, mainSession, stage = 'startup', checks = 0, stopping = false;
+let auditHostedTraffic = false;
 const sessions = new Set(), errors = [], downloads = [], downloadStarts = [], requests = [];
 const auditKey = 'bambiui.qa.system-only.audit';
 const readAuditKey = 'bambiui.qa.system-only.read-audit';
@@ -110,7 +111,7 @@ async function bounded(promise, label, ms = 7000) {
   try { return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} timed out during ${stage}`)), ms); })]); }
   finally { clearTimeout(timer); }
 }
-async function connect(url, intercept) {
+async function connect(url, { intercept, browser = false } = {}) {
   const socket = new WebSocket(url), pending = new Map();
   let sequence = 0;
   const session = {
@@ -152,8 +153,10 @@ async function connect(url, intercept) {
   });
   socket.addEventListener('close', () => { if (!stopping) session.fail(new Error(`CDP closed during ${stage}`)); });
   await bounded(new Promise((resolve, reject) => { socket.addEventListener('open', resolve, { once: true }); socket.addEventListener('error', reject, { once: true }); }), 'CDP connection');
-  await session.send('Runtime.enable'); await session.send('Page.enable'); await session.send('Network.enable');
-  if (intercept) await session.send('Fetch.enable', { patterns: [{ urlPattern: 'http://*' }, { urlPattern: 'https://*' }] });
+  if (!browser) {
+    await session.send('Runtime.enable'); await session.send('Page.enable'); await session.send('Network.enable');
+    if (intercept) await session.send('Fetch.enable', { patterns: [{ urlPattern: 'http://*' }, { urlPattern: 'https://*' }] });
+  }
   return session;
 }
 async function wait(session, expression, label = expression) {
@@ -230,9 +233,24 @@ function hostedRequests(base) {
           { name: 'Content-Security-Policy', value: "default-src 'none'" },
         ], body: Buffer.from(fixtureHtml).toString('base64'),
       });
-    } else if (url.origin === base && ['GET', 'HEAD'].includes(request.method) && !request.hasPostData
-      && !redirectedRequestId && hostedAsset(url)) {
-      await session.send('Fetch.continueRequest', { requestId });
+    } else if (url.origin === base && !url.username && !url.password && ['GET', 'HEAD'].includes(request.method)
+      && !request.hasPostData && !redirectedRequestId && hostedAsset(url)) {
+      // Node retrieves only static resources: no browser headers, credentials, body or redirects.
+      const response = await fetch(url, {
+        method: request.method, redirect: 'manual', signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]),
+      });
+      if (response.status >= 300 && response.status < 400) {
+        await response.body?.cancel();
+        errors.push(`Blocked hosted redirect: ${request.method} ${url.origin}${url.pathname} (${response.status})`);
+        await session.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
+        return;
+      }
+      const responseHeaders = ['content-type', 'content-security-policy', 'x-content-type-options']
+        .filter(name => response.headers.has(name)).map(name => ({ name, value: response.headers.get(name) }));
+      await session.send('Fetch.fulfillRequest', {
+        requestId, responseCode: response.status, responseHeaders,
+        body: Buffer.from(await response.arrayBuffer()).toString('base64'),
+      });
     } else {
       errors.push(`Blocked hosted request: ${request.method} ${url.origin}${url.pathname}${redirectedRequestId ? ' (redirect)' : ''}`);
       await session.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
@@ -240,13 +258,41 @@ function hostedRequests(base) {
   };
 }
 
+async function startDenyProxy() {
+  // A no-forwarding proxy on the test browser context covers all its targets, even without CDP.
+  // Do not log request URLs, query strings or bodies that may contain fixture values.
+  const deny = method => {
+    // Startup services can attempt connections while only the inert document exists. Deny those too.
+    if (auditHostedTraffic) errors.push(`Blocked browser-wide request outside the hosted gate (${method})`);
+  };
+  denyProxy = createServer((request, response) => {
+    deny(request.method);
+    response.writeHead(403, { Connection: 'close' }).end();
+  });
+  for (const event of ['connect', 'upgrade']) {
+    denyProxy.on(event, (request, socket) => {
+      deny(request.method);
+      socket.on('error', () => socket.destroy());
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    });
+  }
+  await bounded(new Promise((resolve, reject) => {
+    denyProxy.once('error', reject);
+    denyProxy.listen(0, '127.0.0.1', resolve);
+  }), 'hosted deny proxy startup');
+  return `http://127.0.0.1:${denyProxy.address().port}`;
+}
+
 async function startBrowser(hosted) {
   assert.equal(typeof WebSocket, 'function', 'Node 22.18+ with native WebSocket is required');
   profile = await mkdtemp(resolve(tmpdir(), 'bambiui-system-only-'));
   downloadPath = await mkdtemp(resolve(profile, 'downloads-'));
-  // Keep the dead proxy for other origins, including implicit loopback bypasses in hosted mode.
-  const bypass = hosted ? [`--proxy-bypass-list=<-loopback>;${hosted}`] : [];
-  chrome = spawnDisposableBrowser(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--proxy-server=http://127.0.0.1:9', ...bypass, 'about:blank']);
+  // Default-context Chromium services cannot reach the network or pollute the test context audit.
+  const hostedFlags = hosted ? [
+    '--proxy-bypass-list=<-loopback>', '--disable-quic', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+    '--disable-features=PreconnectToSearch,NewTabPagePreconnect,OptimizationHints,OptimizationGuideModelDownloading',
+  ] : [];
+  chrome = spawnDisposableBrowser(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--proxy-server=http://127.0.0.1:9', ...hostedFlags, 'about:blank']);
   let stderr = '', spawnError;
   chrome.once('error', error => { spawnError = error; }); chrome.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-4000); });
   await waitUntil(async () => {
@@ -255,12 +301,21 @@ async function startBrowser(hosted) {
     try { debuggingPort = Number((await readFile(resolve(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]); } catch { return false; }
     return !!debuggingPort;
   }, 'Chrome debugging port');
-  const targets = await (await fetch(`http://127.0.0.1:${debuggingPort}/json/list`, { signal: AbortSignal.timeout(5000) })).json();
-  const target = targets.find(target => target.type === 'page'); assert.ok(target);
-  const main = await connect(target.webSocketDebuggerUrl, hosted ? hostedRequests(hosted) : undefined);
+  const cdp = path => fetch(`http://127.0.0.1:${debuggingPort}/json/${path}`, { signal: AbortSignal.timeout(5000) }).then(r => r.json());
+  let targetId, browserContextId;
+  if (hosted) {
+    const browser = await connect((await cdp('version')).webSocketDebuggerUrl, { browser: true });
+    ({ browserContextId } = await browser.send('Target.createBrowserContext', {
+      disposeOnDetach: true, proxyServer: await startDenyProxy(), proxyBypassList: '<-loopback>',
+    }));
+    ({ targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId }));
+  }
+  const target = (await cdp('list')).find(target => target.type === 'page' && (!targetId || target.id === targetId));
+  assert.ok(target);
+  const main = await connect(target.webSocketDebuggerUrl, { intercept: hosted && hostedRequests(hosted) });
   mainSession = main;
   await main.send('Page.addScriptToEvaluateOnNewDocument', { source: instrumentation });
-  await main.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath, eventsEnabled: true });
+  await main.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', browserContextId, downloadPath, eventsEnabled: true });
   await main.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await main.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   return main;
@@ -615,6 +670,7 @@ async function hostedRecovery(main) {
   stage = 'hosted inert fixture setup';
   const entries = recoveryFixture();
   await seed(main, entries);
+  auditHostedTraffic = true; // No deployed document or application script has run yet.
   for (const path of recoveryPaths) {
     await check(`hosted keyboard recovery ${path}: no partial file on read failure, exact raw download and Studio return`, async () => {
       await directRecovery(main, path, entries, { testBlockedRead: true });
@@ -788,6 +844,12 @@ try {
   try {
     server?.closeAllConnections();
     if (server?.listening) await bounded(new Promise(resolve => server.close(resolve)), 'static host cleanup', 2000);
+    denyProxy?.closeAllConnections();
+    if (denyProxy?.listening) await bounded(new Promise(resolve => denyProxy.close(resolve)), 'hosted proxy cleanup', 2000);
+    if (mode === '--hosted-recovery' && errors.length) {
+      process.exitCode = 1;
+      console.error(`FAIL hosted browser audit:\n${errors.join('\n')}`);
+    }
     if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 });
   } catch (error) { process.exitCode = 1; console.error(`FAIL fixture cleanup: ${error.stack || error}`); }
   if (mode === '--hosted-recovery') console.log(`RESULT ${checks} hosted keyboard checks passed; ${process.exitCode ? 'FAILED' : 'PASS'} (synthetic Chromium data; no production or manual accessibility sign-off)`);

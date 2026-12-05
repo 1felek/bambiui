@@ -63,3 +63,5 @@ jobs:
         run: pnpm test:landing
       - name: System-only browser smoke
         run: pnpm test:system-only
+      - name: Hosted recovery isolation on loopback
+        run: pnpm test:hosted-recovery
