@@ -23,7 +23,7 @@ This document is the project-local reference for the `@base-ui/react` package. B
 
 ## Installed version
 
-The project uses `@base-ui/react` version `1.8.x`. When behavior is version-sensitive, consult the [v1.8.0 release notes](https://base-ui.com/react/overview/releases/v1-8-0.md) and the current component documentation.
+The project pins `@base-ui/react` to `1.8.0`. Consult the [v1.8.0 release notes](https://base-ui.com/react/overview/releases/v1-8-0.md), installed declarations and current component documentation. See the [native adapter contract](native-adapter-contract.md#baseline-and-exact-packages) for pins and the probe scope.
 
 ## Application setup
 
