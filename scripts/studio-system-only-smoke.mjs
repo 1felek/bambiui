@@ -9,6 +9,7 @@ import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawnDisposableBrowser, stopDisposableBrowser } from './disposable-browser-process.mjs';
+import { loadHostedExport } from './hosted-recovery-export.mjs';
 import { keys, recoveryFixture, recoveryRecords, roadmapCanary } from './studio-system-only-fixtures.mjs';
 
 const root = fileURLToPath(new URL('../out/', import.meta.url));
@@ -209,21 +210,13 @@ async function startLocalServer() {
   origin = `http://127.0.0.1:${server.address().port}`;
 }
 
-function hostedAsset({ pathname, search }) {
-  const rscQuery = !search || /^\?_rsc(?:=[\w-]{0,24})?$/.test(search);
-  const route = retained.includes(pathname) || retained.some(path => path !== '/' && pathname === `${path}.txt`);
-  const segment = /^__next\.(?:_(?:tree|full)|[!$\w.-]+\.__PAGE__)\.txt$/.test(pathname.split('/').at(-1));
-  const segmentParent = pathname.slice(0, pathname.lastIndexOf('/')) || '/';
-  return (route || segment && retained.includes(segmentParent)) && rscQuery
-    || !search && (/^\/_next\/static\/[\w./-]+\.(?:css|js|ttf|woff2?)$/.test(pathname) || pathname === '/manifest.webmanifest')
-    || /^\/(?:favicon\.ico|icon\.svg|apple-icon)$/.test(pathname) && (!search || /^\?[\w.-]{1,48}$/.test(search));
-}
-
-function hostedRequests(base) {
+function hostedRequests(base, exportedPath) {
   let fixtureAvailable = true;
   return async (session, { requestId, request, resourceType, redirectedRequestId }) => {
-    const url = new URL(request.url);
-    const fixture = fixtureAvailable && url.href === base + fixturePath && resourceType === 'Document' && request.method === 'GET' && !redirectedRequestId;
+    const { method } = request;
+    const read = (method === 'GET' || method === 'HEAD') && !request.hasPostData && request.postData === undefined && !redirectedRequestId;
+    const fixture = read && fixtureAvailable && request.url === base + fixturePath && resourceType === 'Document' && method === 'GET';
+    const path = read && exportedPath(request.url, base);
     if (fixture) {
       fixtureAvailable = false;
       await session.send('Fetch.fulfillRequest', {
@@ -233,15 +226,14 @@ function hostedRequests(base) {
           { name: 'Content-Security-Policy', value: "default-src 'none'" },
         ], body: Buffer.from(fixtureHtml).toString('base64'),
       });
-    } else if (url.origin === base && !url.username && !url.password && ['GET', 'HEAD'].includes(request.method)
-      && !request.hasPostData && !redirectedRequestId && hostedAsset(url)) {
-      // Node retrieves only static resources: no browser headers, credentials, body or redirects.
-      const response = await fetch(url, {
-        method: request.method, redirect: 'manual', signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]),
+    } else if (path) {
+      // The upstream URL uses the trusted export path, never a browser query, header or body.
+      const response = await fetch(base + path, {
+        method, redirect: 'manual', signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]),
       });
       if (response.status >= 300 && response.status < 400) {
         await response.body?.cancel();
-        errors.push(`Blocked hosted redirect: ${request.method} ${url.origin}${url.pathname} (${response.status})`);
+        errors.push(`Blocked hosted redirect: ${method} ${base}${path} (${response.status})`);
         await session.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
         return;
       }
@@ -252,7 +244,7 @@ function hostedRequests(base) {
         body: Buffer.from(await response.arrayBuffer()).toString('base64'),
       });
     } else {
-      errors.push(`Blocked hosted request: ${request.method} ${url.origin}${url.pathname}${redirectedRequestId ? ' (redirect)' : ''}`);
+      errors.push(`Blocked hosted request: ${method}${redirectedRequestId ? ' (redirect)' : ''}`);
       await session.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
     }
   };
@@ -312,7 +304,7 @@ async function startBrowser(hosted) {
   }
   const target = (await cdp('list')).find(target => target.type === 'page' && (!targetId || target.id === targetId));
   assert.ok(target);
-  const main = await connect(target.webSocketDebuggerUrl, { intercept: hosted && hostedRequests(hosted) });
+  const main = await connect(target.webSocketDebuggerUrl, { intercept: hosted });
   mainSession = main;
   await main.send('Page.addScriptToEvaluateOnNewDocument', { source: instrumentation });
   await main.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', browserContextId, downloadPath, eventsEnabled: true });
@@ -809,12 +801,14 @@ try {
     console.log(`HTTP-only preview probe: ${args.base} (no browser, fixture writes or redirects)`);
     await httpRoutes(args.base);
   } else if (mode === '--hosted-recovery') {
-    stage = 'hosted direct HTTP recovery preflight';
+    stage = 'trusted static export';
     console.log(`Hosted keyboard recovery probe: ${args.base} (disposable Chromium; synthetic data only)`);
+    const exportedPath = await loadHostedExport(resolve(root), retained);
+    stage = 'hosted direct HTTP recovery preflight';
     await hostedPreflight(args.base);
     origin = args.base;
     stage = 'hosted Chrome startup';
-    await hostedRecovery(await startBrowser(origin));
+    await hostedRecovery(await startBrowser(hostedRequests(origin, exportedPath)));
   } else {
     await startLocalServer();
     const main = await startBrowser();
