@@ -2,7 +2,7 @@
 
 A visual styling studio for headless React UI libraries.
 
-**Product migration in progress.** This repository is transitioning from an owned component library with CLI/registry distribution to a styling studio for **Base UI and Radix Primitives**. The #4 transition keeps foundation editing and raw legacy recovery while retiring the owned component and page-authoring surfaces. Neither the Base UI adapter nor the Radix Primitives adapter is implemented. The native-library workflow below is a target, not a shipped feature.
+**Product migration in progress.** This repository is transitioning from an owned component library with CLI/registry distribution to a styling studio for **Base UI and Radix Primitives**. The #4 transition keeps foundation editing and raw legacy recovery while retiring the owned component and page-authoring surfaces. The library-independent foundation engine (#6) is implemented; neither native adapter nor generic styling/catalog pipeline is implemented. The native-library workflow below is a target, not a shipped feature.
 
 ## Transitional Studio (#4)
 
@@ -19,6 +19,10 @@ Follow the legacy recovery link in Studio, or open `/pages` or `/examples/page-e
 5. Use the selected library directly in your React application.
 
 No bambiui public component API, runtime package, CLI or active component registry in the target architecture. Page building, Figma integration and cloud collaboration are outside the initial scope.
+
+## Metadata-driven implementation
+
+Build the shared style engine and metadata contract first, then extract and verify the catalogs of the exact supported Base UI and Radix Primitives versions. The generic Studio derives editing and export capabilities from validated metadata; native compositions and necessary structural CSS remain library/component-specific. Switch, Accordion and Dialog are architecture probes, not a catalog limit. The MVP targets all eligible public stable visual component families of both pinned versions, with explicit exclusions and verified coverage. See the [architecture decision](docs/metadata-driven-architecture.md).
 
 ## Project planning
 

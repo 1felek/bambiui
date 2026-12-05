@@ -1,6 +1,6 @@
 # bambiui — Headless styling studio product contract
 
-Status: target product contract from #1, based on the product decisions of 2026-12-04. The #4 transitional Studio is not the native-adapter MVP. This document does not claim that the target features have shipped.
+Status: target product contract from #1, revised by the metadata-driven product decision of 2026-12-05. See the [architecture decision](metadata-driven-architecture.md). The #4 transitional Studio is not the native-adapter MVP. This document does not claim that the target features have shipped.
 
 ## Product boundary
 
@@ -11,7 +11,7 @@ Required: Color, Spacing, Shape and Typography foundations; native component pre
 ## Technical principles
 
 - Pure, library-independent foundation engine with typed, versioned data; Light/Dark color sets and shared non-color values initially retained. Reuse existing color/contrast, validation, editing and history code only after decoupling legacy component assumptions. Define migration and reset/inheritance semantics before implementation. See the [#6 foundation engine contract](foundation-engine.md).
-- Adapter-specific capabilities, native anatomy, supported documented state selectors, style targets and native examples. Pin supported package versions after checking official docs; no invented universal variant/size/tone prop API. A shared foundation does not promise identical anatomy or appearance across libraries.
+- One generic typed style engine and metadata contract for adapter-specific capabilities, native anatomy, supported documented state selectors, style targets and native examples. Build deterministic catalog extraction/generation and coverage accounting from pinned exports/types plus reviewed official documentation. Derive the generic Studio inspector, matrix and export from validated metadata, not per-component UI implementations. Native compositions and functional structural styles remain component-specific. Pin supported package versions after checking official docs; no invented universal variant/size/tone prop API. A shared foundation does not promise identical anatomy or appearance across libraries.
 - Use the real native primitives in interactive specimens. Document synthetic state demonstrations separately; preserve native semantics, keyboard/focus, form behavior and portal scope.
 - Shared style resolver for preview and export. Output proposal: foundation CSS/JSON, library-specific component CSS, optional native TSX examples showing class attachment and integration; no bambiui runtime/CLI. Specify scope, portal behavior and escaping in adapter contract #7. Unsupported styling capabilities must be explicit.
 - Persist library-specific overrides separately from shared foundations; temporary playground props are never stored in exported design data. Maintain safe import/export, undo/reset and local-first storage; do not silently migrate/drop incompatible data.
@@ -23,9 +23,9 @@ Required: Color, Spacing, Shape and Typography foundations; native component pre
 
 Active planning: [roadmap](roadmap.md) and [GitHub issues](https://github.com/1felek/bambiui/issues). Previous behavior and evidence remain in [pinned Git history and dated records](roadmap.md#documentation-lifecycle), not as implementation requirements for new adapters. Historical baseline: [5a1c45f](https://github.com/1felek/bambiui/commit/5a1c45fbc1a85262f199000e6485c27bd553e281).
 
-## Proposed MVP slice
+## MVP catalog scope (revised)
 
-Pilots: Switch, Accordion, Dialog on each library. After cross-library contract acceptance, expand to Checkbox, Radio Group, Tabs, Tooltip, Popover, Select and Slider where supported by the pinned versions. These ten component families are the proposed initial catalog, not a claim of full library coverage. Further scope changes require a documented decision.
+Target all eligible public stable visual component families of the exact pinned Base UI and Radix Primitives versions. Inventory and classify every family, with reasons for excluding utilities, providers, non-visual, experimental or deprecated APIs. A difficult stable visual family requires an explicit owner-approved exception rather than silent omission. Switch, Accordion and Dialog on both libraries are architecture probes; they do not bound the MVP. A separate representative extension proves the generic engine accepts new catalog entries without per-component Studio logic. Sprint 4 completes and verifies the inventories in batches. Do not claim generated or discovered entries are supported before actual native preview, styling/export and acceptance evidence. See [coverage and architecture rules](metadata-driven-architecture.md).
 
 ## Delivery and acceptance
 

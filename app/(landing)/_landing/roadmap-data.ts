@@ -11,10 +11,12 @@ export const roadmapColumns: { key: RoadmapColumn; label: string; hint: string }
 /** Curated from docs/roadmap.md; keep in step when the product roadmap changes. */
 export const curatedRoadmap: RoadmapItem[] = [
   { id: "product-contract", column: "completed", kind: "feature", title: "Headless styling direction", detail: "Defined the product scope: foundations and styles for existing headless libraries, not a new component API." },
-  { id: "product-reset", column: "progress", kind: "feature", title: "Product reset", detail: "Retire legacy component and authoring tools while keeping saved browser data recoverable." },
-  { id: "foundation-engine", column: "planned", kind: "feature", title: "Independent foundations", detail: "Build shared Color, Spacing, Shape and Typography foundations that are independent of adapters." },
-  { id: "native-pilots", column: "planned", kind: "feature", title: "Base UI and Radix Primitives pilots", detail: "Start with native Switch, Accordion and Dialog previews on each library." },
-  { id: "styling-export", column: "planned", kind: "feature", title: "Styling and export", detail: "Edit supported native parts and states, then export tokens and styles with native usage examples." },
+  { id: "product-reset", column: "completed", kind: "feature", title: "Product reset", detail: "Retire legacy component and authoring tools while keeping saved browser data recoverable." },
+  { id: "foundation-engine", column: "completed", kind: "feature", title: "Independent foundations", detail: "Shared Color, Spacing, Shape and Typography foundations are independent of adapters." },
+  { id: "style-engine", column: "progress", kind: "feature", title: "Generic style engine", detail: "Build shared style resolution and verified library metadata before implementing the full catalogs." },
+  { id: "native-pilots", column: "planned", kind: "feature", title: "Catalog and native preview engine", detail: "Generate and verify library catalogs; use native Switch, Accordion and Dialog to prove shared architecture." },
+  { id: "styling-export", column: "planned", kind: "feature", title: "Generic Studio and export", detail: "Derive editing controls and exports from metadata, using native component previews." },
+  { id: "full-catalog", column: "planned", kind: "feature", title: "Complete stable catalogs", detail: "Verify all eligible stable visual components in the pinned Base UI and Radix Primitives versions." },
 ];
 
 export const SUBMISSIONS_KEY = "bambiui.roadmap-submissions.v1";
