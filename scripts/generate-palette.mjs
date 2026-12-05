@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Node 22.6+: node --experimental-strip-types scripts/generate-palette.mjs '#e8673c'
-import { generatePalette } from "../app/studio/color-engine.ts";
+import { generatePalette } from "../app/studio/foundation/color-engine.ts";
 
 const args = process.argv.slice(2);
 if (args.length !== 1) {

@@ -1,21 +1,21 @@
-import { contrastRatio, gamutMappedTone as tone, mixColors, normalizeHex as normalize, oklchFamily as family, type OklchFamily as Family } from "./editor/color-math.ts";
+import { contrastRatio, gamutMappedTone as tone, mixColors, normalizeHex as normalize, oklchFamily as family, type OklchFamily as Family } from "./color-math.ts";
 
-export { contrastRatio, mixColors } from "./editor/color-math.ts";
+export { contrastRatio, mixColors } from "./color-math.ts";
 
 export type PaletteMode = "light" | "dark";
 export const colorScaleStops = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000] as const;
 export type ColorScaleStop = (typeof colorScaleStops)[number];
-export const colorScaleRoles = ["neutral", "primary", "secondary", "success", "warning", "danger", "info"] as const;
+export const colorScaleRoles = Object.freeze(["neutral", "primary", "secondary", "success", "warning", "danger", "info"] as const);
 export type ColorScaleRole = (typeof colorScaleRoles)[number];
 export const paletteRoles = ["primary", "secondary", "success", "warning", "danger", "info"] as const;
 export type PaletteRole = (typeof paletteRoles)[number];
-export type ColorTokens = Record<
-  | "background" | "foreground" | "muted" | "mutedForeground" | "border"
-  | "primary" | "onPrimary" | "secondary" | "onSecondary"
-  | "success" | "onSuccess" | "warning" | "onWarning"
-  | "danger" | "onDanger" | "info" | "onInfo",
-  string
->;
+export const colorTokenKeys = Object.freeze([
+  "background", "foreground", "muted", "mutedForeground", "border",
+  "primary", "onPrimary", "secondary", "onSecondary", "success", "onSuccess",
+  "warning", "onWarning", "danger", "onDanger", "info", "onInfo",
+] as const);
+export type ColorTokenKey = (typeof colorTokenKeys)[number];
+export type ColorTokens = Record<ColorTokenKey, string>;
 export type RoleColors = {
   solid: string; onSolid: string; hover: string; active: string;
   subtle: string; onSubtle: string; outline: string; focus: string;

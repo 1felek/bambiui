@@ -1,38 +1,29 @@
-export type NumericBounds = { min: number; max: number };
-type NumericField = NumericBounds & { unit: "px" | "" };
+import { isBoundedNumber, radiusField, spacingField, typographyNumericFields, type NumericBounds, type NumericField } from "../foundation/units.ts";
+
+export { baseFontSizeField, isBoundedNumber, type NumericBounds } from "../foundation/units.ts";
 
 const pixels = (min: number, max: number) => ({ min, max, unit: "px" } as const);
 
 // Bounds from the shared legacy fields, not a persisted foundation schema.
 export const spacingShapeFields = {
-  radiusSm: pixels(0, 48),
-  radius: pixels(0, 48),
-  radiusLg: pixels(0, 48),
+  radiusSm: radiusField,
+  radius: radiusField,
+  radiusLg: radiusField,
   borderWidth: pixels(0, 6),
-  paddingX: pixels(0, 64),
-  paddingY: pixels(0, 64),
-  gap: pixels(0, 64),
+  paddingX: spacingField,
+  paddingY: spacingField,
+  gap: spacingField,
   margin: pixels(0, 48),
-  spacingSm: pixels(0, 64),
-  spacingMd: pixels(0, 64),
-  spacingLg: pixels(0, 64),
+  spacingSm: spacingField,
+  spacingMd: spacingField,
+  spacingLg: spacingField,
   controlHeightSm: pixels(16, 80),
   controlHeightMd: pixels(16, 80),
   controlHeightLg: pixels(16, 80),
 } as const;
 
 // Base font size and a typography style's font size have different legacy limits.
-export const baseFontSizeField = pixels(10, 32);
-export const typographyFields = {
-  fontSize: pixels(8, 96),
-  lineHeight: { min: 0.8, max: 3, unit: "" },
-  fontWeight: { min: 100, max: 900, unit: "" },
-  letterSpacing: pixels(-5, 10),
-} as const satisfies Record<string, NumericField>;
-
-export function isBoundedNumber(value: unknown, { min, max }: NumericBounds): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
-}
+export const typographyFields = { ...typographyNumericFields, fontSize: pixels(8, 96) } as const;
 
 /** Convert a valid numeric field value to CSS without changing its precision. */
 export function numericCssValue(value: unknown, field: NumericField): string | null {

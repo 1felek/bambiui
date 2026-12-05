@@ -2,12 +2,15 @@
 
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
-import { brandColor } from "./brand";
-import { generatePalette, type PaletteMode } from "./color-engine";
+import type { ColorTokenKey, PaletteMode } from "./foundation/color-engine";
 import { StudioRecoveryLink } from "./compatibility/studio-recovery-link";
 import { Button } from "./controls";
-import { checkContrastPair } from "./editor/color-math";
-import { baseFontSizeField, numericCssValue, parseNumericDraft, spacingShapeFields, typographyFields } from "./editor/numeric-values";
+import { parseNumericDraft } from "./editor/numeric-values";
+import { checkContrastPair } from "./foundation/color-math";
+import { editFoundation } from "./foundation/operations";
+import { resolveFoundation, tokenToCss } from "./foundation/resolve";
+import { createFoundation } from "./foundation/schema";
+import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "./foundation/units";
 import { foundationIds, foundationLabels, type FoundationId } from "./foundations";
 import styles from "./studio.module.css";
 
@@ -45,24 +48,27 @@ function NumberField({ label, value, bounds, unit = "px", onCommit }: {
 }
 
 function Colors() {
-  const [color, setColor] = useState(brandColor);
+  const [foundation, setFoundation] = useState(createFoundation);
   const [mode, setMode] = useState<PaletteMode>("light");
-  const palette = useMemo(() => generatePalette(color), [color]);
-  const { tokens } = palette[mode];
+  const resolved = useMemo(() => resolveFoundation(foundation), [foundation]);
+  const color = (key: ColorTokenKey) => resolved.get(`color.${key}`, mode).value;
   const pairs = [
-    ["Text on background", tokens.foreground, tokens.background],
-    ["Text on primary", tokens.onPrimary, tokens.primary],
+    ["Text on background", color("foreground"), color("background")],
+    ["Text on primary", color("onPrimary"), color("primary")],
   ] as const;
   return <div className={styles.columns}>
     <div className={styles.fields}>
-      <label className={styles.field}>Palette source<input type="color" value={color} onChange={e => setColor(e.target.value)} /></label>
+      <label className={styles.field}>Palette source<input type="color" value={foundation.color.source} onChange={e => {
+              const value = e.target.value;
+              setFoundation(current => editFoundation(current, { kind: "set-color-source", value }));
+            }} /></label>
       <label className={styles.field}>Color mode<select value={mode} onChange={e => setMode(e.target.value === "dark" ? "dark" : "light")}><option value="light">Light</option><option value="dark">Dark</option></select></label>
     </div>
-    <section className={styles.specimen} aria-label="Generated colors" style={{ background: tokens.background, color: tokens.foreground }}>
+    <section className={styles.specimen} aria-label="Generated colors" style={{ background: color("background"), color: color("foreground") }}>
       <h2>Palette</h2>
       <ul className={styles.swatches}>{colorSamples.map(role => <li key={role}>
-        <span aria-hidden="true" className={styles.swatch} style={{ background: tokens[role], borderColor: tokens.border }} />
-        <span>{role} <code>{tokens[role]}</code></span>
+        <span aria-hidden="true" className={styles.swatch} style={{ background: color(role), borderColor: color("border") }} />
+        <span>{role} <code>{color(role)}</code></span>
       </li>)}</ul>
       <h2>Contrast pairs</h2>
       <ul>{pairs.map(([label, foreground, background]) => {
@@ -75,32 +81,40 @@ function Colors() {
 }
 
 function Typography() {
-  const [size, setSize] = useState(16);
-  const [lineHeight, setLineHeight] = useState(1.5);
+  const [foundation, setFoundation] = useState(createFoundation);
+  const resolved = useMemo(() => resolveFoundation(foundation), [foundation]);
+  const fontSize = resolved.get("typography.fontSize", "light");
+  const lineHeight = resolved.get("typography.lineHeight", "light");
   return <div className={styles.columns}>
     <div className={styles.fields}>
-      <NumberField label="Base font size" value={size} bounds={baseFontSizeField} onCommit={setSize} />
-      <NumberField label="Line height" value={lineHeight} bounds={typographyFields.lineHeight} unit="" onCommit={setLineHeight} />
+      <NumberField label="Base font size" value={fontSize.value} bounds={baseFontSizeField}
+        onCommit={value => setFoundation(current => editFoundation(current, { kind: "set-value", domain: "typography", token: "fontSize", value }))} />
+      <NumberField label="Line height" value={lineHeight.value} bounds={typographyNumericFields.lineHeight} unit=""
+        onCommit={value => setFoundation(current => editFoundation(current, { kind: "set-value", domain: "typography", token: "lineHeight", value }))} />
     </div>
     <section className={styles.specimen} aria-label="Typography specimen">
       <h2>Text sample</h2>
-      <p style={{ fontSize: numericCssValue(size, baseFontSizeField) ?? undefined, lineHeight: numericCssValue(lineHeight, typographyFields.lineHeight) ?? undefined }}>Good typography gives every line room to breathe. Adjust the base size and line height to see how they affect this sample.</p>
+      <p style={{ fontSize: tokenToCss(fontSize), lineHeight: tokenToCss(lineHeight) }}>Good typography gives every line room to breathe. Adjust the base size and line height to see how they affect this sample.</p>
     </section>
   </div>;
 }
 
 function Spacing() {
-  const [radius, setRadius] = useState(12);
-  const [gap, setGap] = useState(16);
+  const [foundation, setFoundation] = useState(createFoundation);
+  const resolved = useMemo(() => resolveFoundation(foundation), [foundation]);
+  const radius = resolved.get("shape.md", "light");
+  const gap = resolved.get("spacing.lg", "light");
   return <div className={styles.columns}>
     <div className={styles.fields}>
-      <NumberField label="Corner radius" value={radius} bounds={spacingShapeFields.radius} onCommit={setRadius} />
-      <NumberField label="Spacing" value={gap} bounds={spacingShapeFields.gap} onCommit={setGap} />
+      <NumberField label="Corner radius" value={radius.value} bounds={radiusField}
+        onCommit={value => setFoundation(current => editFoundation(current, { kind: "set-value", domain: "shape", token: "md", value }))} />
+      <NumberField label="Spacing" value={gap.value} bounds={spacingField}
+        onCommit={value => setFoundation(current => editFoundation(current, { kind: "set-value", domain: "spacing", token: "lg", value }))} />
     </div>
     <section className={styles.specimen} aria-label="Shape and spacing specimen">
       <h2>Shape sample</h2>
-      <div className={styles.shapes} style={{ gap: numericCssValue(gap, spacingShapeFields.gap) ?? undefined }}>
-        {["First", "Second"].map(label => <div key={label} style={{ borderRadius: numericCssValue(radius, spacingShapeFields.radius) ?? undefined }}>{label}</div>)}
+      <div className={styles.shapes} style={{ gap: tokenToCss(gap) }}>
+        {["First", "Second"].map(label => <div key={label} style={{ borderRadius: tokenToCss(radius) }}>{label}</div>)}
       </div>
     </section>
   </div>;

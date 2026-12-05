@@ -23,6 +23,7 @@ No bambiui public component API, runtime package, CLI or active component regist
 ## Project planning
 
 - [Product contract](docs/product-contract.md)
+- [Foundation engine and adapter handoff](docs/foundation-engine.md)
 - [Four-sprint roadmap](docs/roadmap.md)
 - [Issue backlog](https://github.com/1felek/bambiui/issues)
 - [Agent instructions](AGENTS.md)
