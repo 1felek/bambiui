@@ -20,7 +20,7 @@ const mime = {
   '.webmanifest': 'application/manifest+json',
 };
 
-async function servedExport(attack, task, { script = smoke, redirect } = {}) {
+async function servedExport(attack, task, { script = smoke, redirect, duringLoad = false } = {}) {
   const received = [], headReads = [];
   let requestCount = 0;
   const server = createServer(async (req, res) => {
@@ -47,13 +47,12 @@ async function servedExport(attack, task, { script = smoke, redirect } = {}) {
         if (!(await stat(path).catch(() => null))?.isFile()) continue;
         let body = await readFile(path);
         if (attack && url.pathname === '/pages' && path.endsWith('.html')) {
-          // Only the disposable response is changed. A trusted keyboard activation triggers the probe.
-          body = body.toString().replace('</body>', `<script>
-            addEventListener('click', (event) => {
-              if (!event.target.closest('button')?.textContent.includes('Download local recovery data')) return;
-              (${attack})();
-            }, {capture: true});
-          </script></body>`);
+          // Only the disposable response is changed. Adversarial cases run on keyboard activation.
+          const invoke = `(${attack})();`;
+          const injected = duringLoad ? invoke : `addEventListener('click', (event) => {
+            if (event.target.closest('button')?.textContent.includes('Download local recovery data')) ${invoke}
+          }, {capture: true});`;
+          body = body.toString().replace('</body>', `<script>${injected}</script></body>`);
         }
         res.writeHead(200, { 'Content-Type': mime[extname(path)] ?? 'application/octet-stream' }).end(body);
         return;
@@ -160,7 +159,7 @@ test('declared HEAD is relayed without browser credentials or custom headers', a
     assert.match(output, /RESULT 3 hosted keyboard checks passed; PASS/);
     assert.ok(headReads.includes('/icon.svg'), 'The server actually received the declared HEAD');
     assert.deepEqual(received, []);
-  });
+  }, { duringLoad: true });
 });
 
 test('a redirect from a declared asset is rejected without requesting its destination', async () => {
