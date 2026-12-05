@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import postcss from "postcss";
+
 import { architectureProbeMetadata } from "../catalog/architecture-probes.ts";
 import { editFoundation } from "../foundation/operations.ts";
 import { resolveFoundation } from "../foundation/resolve.ts";
@@ -203,10 +203,11 @@ test("overlapping states preserve equal specificity, metadata order and sparse d
   });
   const styleEngine = engine(edit(createStyleOverrides(), literal("#000000"), { mode: "light", state: "base" }), foundation, validateNativeMetadata(raw));
   const css = emitScopedCss(styleEngine, selection);
-  const lightRoot = postcss.parse(css).nodes.filter(rule => rule.selector.startsWith('.bui-base-ui_switch_root:where([data-bui-scope="preview-1"][data-bui-mode="light"]'));
-  assert.deepEqual(lightRoot.map(rule => rule.selector.split('[data-bui-mode="light"]')[1]), [")", "[data-checked])", ":focus-visible)", "[data-disabled])", "[data-checked]:hover)"]);
-  assert.deepEqual(lightRoot.filter(rule => rule.nodes.some(d => d.prop === "background-color")).map(rule => rule.nodes.find(d => d.prop === "background-color").value), ["#000000", "#e8673c", "#aabbcc"]);
-  assert.ok(lightRoot.every(rule => /^\.[a-z0-9_-]+:where\([^)]*\)$/.test(rule.selector)));
+  const selectors = [...css.matchAll(/^(\.[^\n]+) \{\n([^}]+)\}$/gm)];
+  const lightRoot = selectors.filter(([, selector]) => selector.startsWith('.bui-base-ui_switch_root:where([data-bui-scope="preview-1"][data-bui-mode="light"]'));
+  assert.deepEqual(lightRoot.map(([, selector]) => selector.split('[data-bui-mode="light"]')[1]), [")", "[data-checked])", ":focus-visible)", "[data-disabled])", "[data-checked]:hover)"]);
+  assert.deepEqual(lightRoot.flatMap(([, , body]) => [...body.matchAll(/^  background-color: (#[a-f0-9]{6});$/gm)].map(match => match[1])), ["#000000", "#e8673c", "#aabbcc"]);
+  assert.ok(lightRoot.every(([, selector]) => /^\.[a-z0-9_-]+:where\([^)]*\)$/.test(selector)));
   assert.doesNotMatch(css, /!important|:is\(/);
 });
 
@@ -218,7 +219,8 @@ test("CSS is deterministic with direct scope/mode guards, including portaled des
   const css = emitScopedCss(styleEngine, dialog);
   assert.equal(css, emitScopedCss(engine(), dialog));
   assert.match(css, /\.bui-radix-primitives_dialog_content:where\(\[data-bui-scope="sheet-a"\]\[data-bui-mode="dark"\]\) \{\n  background-color: #0e0706;/);
-  assert.ok(postcss.parse(css).nodes.every(rule => rule.selector.includes('[data-bui-scope="sheet-a"]') && !rule.selector.includes(" ")));
+  const selectors = css.split("\n").filter(line => line.endsWith(" {")).map(line => line.slice(0, -2));
+  assert.ok(selectors.length > 0 && selectors.every(selector => selector.includes('[data-bui-scope="sheet-a"]') && !selector.includes(" ")));
   const alternate = { ...dialog, scope: "sheet-b" };
   assert.doesNotMatch(emitScopedCss(styleEngine, alternate), /sheet-a/);
   assert.equal(nativePartAttributes(styleEngine, alternate, "content", "light")["data-bui-mode"], "light");
