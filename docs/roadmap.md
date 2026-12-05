@@ -1,6 +1,6 @@
 # bambiui — Headless styling studio roadmap
 
-Updated 2026-12-05. This roadmap supersedes the System-first roadmap at [5a1c45f](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/docs/roadmap.md). Scope: [product contract](product-contract.md). Implementation state: #1–#6 are merged; Sprint 1 merged-main CI passed. The transitional Studio and foundation v1 are implemented; the style engine, catalogs and native adapters are not. The [metadata-driven architecture decision](metadata-driven-architecture.md) supersedes the former ten-family plan. See the [Sprint 1 acceptance record](sprint-1-acceptance.md) for separate merged-main and candidate evidence and open release gates. Issue status is authoritative. This is not a deployment or acceptance record.
+Updated 2026-12-05. This roadmap supersedes the System-first roadmap at [5a1c45f](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/docs/roadmap.md). Scope: [product contract](product-contract.md). Implementation state: #1–#6 are merged; Sprint 1 merged-main CI passed. The transitional Studio, foundation v1 and generic style engine are implemented; generated catalogs and live native specimens are not. The [metadata-driven architecture decision](metadata-driven-architecture.md) supersedes the former ten-family plan. See the [Sprint 1 acceptance record](sprint-1-acceptance.md) for separate merged-main and candidate evidence and open release gates. Issue status is authoritative. This is not a deployment or acceptance record.
 
 ## Sprint 1 — Product reset
 
@@ -15,7 +15,7 @@ Exit: clean build, reusable foundations retained, no obsolete active owned-compo
 ## Sprint 2 — Foundation, style engine and catalog architecture
 
 - #6 Independent [foundation schema/engine](foundation-engine.md) — merged.
-- #7 Generic typed style engine and native metadata contract; pin library versions (after #6).
+- #7 Generic typed style engine and [native metadata contract and library pins](native-adapter-contract.md) (after #6).
 - #8 Library catalog extraction, generation, evidence and coverage inventory for both libraries (after #7).
 - #9 Generic native preview host and cross-library architecture probes (after #8).
 - #10 Architecture and cross-library acceptance, including an extension proof without per-component shared-engine changes (after #6–#9).
