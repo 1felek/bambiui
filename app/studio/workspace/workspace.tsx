@@ -11,6 +11,7 @@ import { ComponentInspector } from "../inspector/inspector";
 import { baseBindings } from "../preview/base-bindings";
 import { availableNativePreviews, createBindingRegistry } from "../preview/binding";
 import { NativePreview } from "../preview/native-preview";
+import { NativePlayground } from "../preview/playground";
 import { validateNativeMetadata } from "../style/metadata";
 import shared from "../studio.module.css";
 import { workspaceCatalog } from "./catalog-selection";
@@ -122,15 +123,15 @@ export function Workspace({ inventory, descriptors }: { inventory: Parameters<ty
             <label className={shared.field}>Native specimen<select value={selected.id} onChange={event => setComponentId(event.target.value)}>
               {available.map(entry => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
             </select></label>
-            <div id="workspace-preview" tabIndex={-1} className={styles.stage} style={{
+            <NativePlayground key={selected.id} selection={[metadata, registry, library, selected.id]}>{playground => <div id="workspace-preview" tabIndex={-1} className={styles.stage} style={{
                           background: resolved.get("color.background", mode).value,
                           color: resolved.get("color.foreground", mode).value,
                           borderRadius: tokenToCss(resolved.get("shape.lg", mode)),
                           fontWeight: tokenToCss(resolved.get("typography.fontWeight", mode)),
                           letterSpacing: tokenToCss(resolved.get("typography.letterSpacing", mode)),
                         }}>
-              <NativePreview {...{ metadata, registry, library, foundation, mode }} component={selected.id} overrides={overrides} />
-            </div>
+              <NativePreview {...{ metadata, registry, library, foundation, mode }} component={selected.id} overrides={overrides} playground={playground} />
+            </div>}</NativePlayground>
             <a className={styles.jump} href="#workspace-inspector">Customize this specimen</a>
           </>}
           <details>

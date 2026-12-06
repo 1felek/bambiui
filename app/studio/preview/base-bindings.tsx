@@ -6,10 +6,11 @@ import { Switch } from "@base-ui/react/switch";
 import { nativeBinding, type NativeBindingProps } from "./binding";
 import styles from "./structure.module.css";
 
-function SwitchSpecimen({ part }: NativeBindingProps<"root" | "thumb">) {
+function SwitchSpecimen({ part, configuration }: NativeBindingProps<"root" | "thumb">) {
   return <form aria-label="Switch form" className={styles.switches}>
     <div className={styles.row}>
-      <Switch.Root {...part("root", styles.track)} aria-label="Notifications" name="notifications" value="enabled">
+      <Switch.Root {...part("root", styles.track)} aria-label="Notifications" name={String(configuration.get("root.name") ?? "notifications")} value="enabled"
+              disabled={configuration.get("root.disabled") === true} readOnly={configuration.get("root.readOnly") === true}>
         <Switch.Thumb {...part("thumb", styles.thumb)} />
       </Switch.Root>
       <span aria-hidden="true">Notifications</span>
@@ -23,8 +24,8 @@ function SwitchSpecimen({ part }: NativeBindingProps<"root" | "thumb">) {
   </form>;
 }
 
-function AccordionSpecimen({ part }: NativeBindingProps<"root" | "item" | "header" | "trigger" | "panel">) {
-  return <Accordion.Root {...part("root", styles.accordion)}>
+function AccordionSpecimen({ part, configuration }: NativeBindingProps<"root" | "item" | "header" | "trigger" | "panel">) {
+  return <Accordion.Root {...part("root", styles.accordion)} multiple={configuration.get("root.multiple") === true} disabled={configuration.get("root.disabled") === true}>
     {[["shipping", "Shipping", "Ships in two business days."], ["returns", "Returns", "Returns are accepted for 30 days."], ["archived", "Archived", "This section is unavailable."]].map(([value, label, message]) =>
       <Accordion.Item key={value} value={value} disabled={value === "archived"} {...part("item")}>
         <Accordion.Header {...part("header")}>
@@ -35,8 +36,8 @@ function AccordionSpecimen({ part }: NativeBindingProps<"root" | "item" | "heade
   </Accordion.Root>;
 }
 
-function DialogSpecimen({ part, portal }: NativeBindingProps<"trigger" | "backdrop" | "popup" | "title" | "description" | "close">) {
-  return <Dialog.Root>
+function DialogSpecimen({ part, portal, configuration }: NativeBindingProps<"trigger" | "backdrop" | "popup" | "title" | "description" | "close">) {
+  return <Dialog.Root disablePointerDismissal={configuration.get("root.disablePointerDismissal") === true}>
     <Dialog.Trigger {...part("trigger", styles.trigger)}>Open settings</Dialog.Trigger>
     {portal && <Dialog.Portal container={portal}>
       <Dialog.Backdrop {...part("backdrop", styles.backdrop)} />
@@ -52,9 +53,10 @@ function DialogSpecimen({ part, portal }: NativeBindingProps<"trigger" | "backdr
   </Dialog.Root>;
 }
 
-function RadioGroupSpecimen({ part }: NativeBindingProps<"group" | "item" | "indicator">) {
+function RadioGroupSpecimen({ part, configuration }: NativeBindingProps<"group" | "item" | "indicator">) {
   return <form aria-label="Radio group form">
-    <RadioGroup {...part("group", styles.radioGroup)} aria-label="Delivery speed" name="speed" defaultValue="standard">
+    <RadioGroup {...part("group", styles.radioGroup)} aria-label="Delivery speed" name="speed" defaultValue="standard"
+          disabled={configuration.get("group.disabled") === true} readOnly={configuration.get("group.readOnly") === true}>
       {[["standard", "Standard"], ["express", "Express"], ["unavailable", "Unavailable delivery"]].map(([value, label]) =>
         <label key={value} className={styles.row}>
           <Radio.Root {...part("item", styles.radio)} value={value} disabled={value === "unavailable"} aria-label={label}>
@@ -67,8 +69,8 @@ function RadioGroupSpecimen({ part }: NativeBindingProps<"group" | "item" | "ind
 }
 
 export const baseBindings = [
-  nativeBinding("base-ui", "base-switch", ["root", "thumb"], false, SwitchSpecimen),
-  nativeBinding("base-ui", "base-accordion", ["root", "item", "header", "trigger", "panel"], false, AccordionSpecimen),
-  nativeBinding("base-ui", "base-dialog", ["trigger", "backdrop", "popup", "title", "description", "close"], true, DialogSpecimen),
-  nativeBinding("base-ui", "base-radio-group", ["group", "item", "indicator"], false, RadioGroupSpecimen),
+  nativeBinding("base-ui", "base-switch", ["root", "thumb"], false, SwitchSpecimen, ["root.disabled", "root.readOnly", "root.name"]),
+  nativeBinding("base-ui", "base-accordion", ["root", "item", "header", "trigger", "panel"], false, AccordionSpecimen, ["root.multiple", "root.disabled"]),
+  nativeBinding("base-ui", "base-dialog", ["trigger", "backdrop", "popup", "title", "description", "close"], true, DialogSpecimen, ["root.disablePointerDismissal"]),
+  nativeBinding("base-ui", "base-radio-group", ["group", "item", "indicator"], false, RadioGroupSpecimen, ["group.disabled", "group.readOnly"]),
 ];

@@ -4,7 +4,7 @@ A visual styling studio for headless React UI libraries.
 
 Open `/studio` to edit a shared Color, Spacing, Shape and Typography foundation, try it on native Base UI components in Light and Dark, and import or download workspace JSON. Designs are saved locally in the browser; undo and redo are session-only. See the [workspace contract](docs/workspace-contract.md) for the storage and recovery rules.
 
-The MVP targets all 37 eligible families of `@base-ui/react@1.8.0` only. Four native previews are available (Switch, Accordion, Dialog and Radio Group); the other 33 are discovered-only, and none is fully accepted. The [anatomy matrix and style inspector](docs/style-inspector.md) customize supported parts and states on those four specimens. Native prop playground controls and CSS/TSX export are still planned. The internal Radix regression fixtures are not a product surface.
+The MVP targets all 37 eligible families of `@base-ui/react@1.8.0` only. Four native previews are available (Switch, Accordion, Dialog and Radio Group); the other 33 are discovered-only, and none is fully accepted. The [anatomy matrix and style inspector](docs/style-inspector.md) customize supported parts and states on those four specimens. The [native playground](docs/native-playground.md) offers temporary, specimen-specific props for those same families. CSS/TSX export is still planned. The internal Radix regression fixtures are not a product surface.
 
 ## Transitional Studio (#4)
 
@@ -52,7 +52,7 @@ pnpm build
 pnpm lint
 ```
 
-The site builds to `out/`, not a Next runtime server. Use `pnpm dev` for development, or serve the export with a static host configured for extensionless routes and actual 404s. Run `pnpm test:static`, `pnpm test:workspace`, and `pnpm test:inspector` after a build. For the browser smoke commands, set `CHROME_PATH` to a Chrome/Chromium executable if not using the macOS default. See [CI and external hosting settings](docs/sprint-1-acceptance.md#package-manager-ci-and-host-settings). The old CLI, registry (including previously published release URLs), and component-source ZIP delivery are retired. Old CLI `init` and `add` operations are unsupported; published npm packages remain available without support.
+The site builds to `out/`, not a Next runtime server. Use `pnpm dev` for development, or serve the export with a static host configured for extensionless routes and actual 404s. Run `pnpm test:static`, `pnpm test:workspace`, `pnpm test:inspector`, and `pnpm test:playground` after a build. For the browser smoke commands, set `CHROME_PATH` to a Chrome/Chromium executable if not using the macOS default. See [CI and external hosting settings](docs/sprint-1-acceptance.md#package-manager-ci-and-host-settings). The old CLI, registry (including previously published release URLs), and component-source ZIP delivery are retired. Old CLI `init` and `add` operations are unsupported; published npm packages remain available without support.
 
 ## License and data
 
