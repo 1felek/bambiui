@@ -24,7 +24,7 @@ Exit: verify the reusable engines, deterministic catalog, seven native specimens
 
 ## Sprint 3 — Base UI Studio and export
 
-- #11 Catalog-driven Base UI foundation workspace, no public library selector (after #10).
+- #11 [Local-first Base UI foundation workspace](workspace-contract.md) at `/studio`: shared foundation editing, session history, workspace JSON and four native previews. No public library selector, component inspector or CSS/TSX delivery.
 - #12 Base UI metadata-driven anatomy matrix and style inspector (after #10/#11).
 - #13 Base UI native playground using the generic specimen host (after #10/#11/#12).
 - #14 Base UI CSS/JSON/native TSX export using the shared style engine (after #10/#11/#12/#13).

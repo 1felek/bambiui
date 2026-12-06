@@ -2,7 +2,9 @@
 
 A visual styling studio for headless React UI libraries.
 
-**Product migration in progress.** The first release will support **Base UI only**, targeting all 37 eligible stable visual component families of `@base-ui/react@1.8.0`. Today the public Studio offers temporary foundation editing and raw legacy recovery, not native component styling or design export. The generic engines and catalog pipeline are implemented. An internal architecture preview exercises four Base UI specimens and three Radix Primitives regression fixtures; this does not imply product support or full catalog acceptance. Radix product expansion is post-MVP.
+Open `/studio` to edit a shared Color, Spacing, Shape and Typography foundation, try it on native Base UI components in Light and Dark, and import or download workspace JSON. Designs are saved locally in the browser; undo and redo are session-only. See the [workspace contract](docs/workspace-contract.md) for the storage and recovery rules.
+
+The MVP targets all 37 eligible families of `@base-ui/react@1.8.0` only. Four native previews are available (Switch, Accordion, Dialog and Radio Group); the other 33 are discovered-only, and none is fully accepted. The component inspector, playground controls and CSS/TSX export are still planned. The internal Radix regression fixtures are not a product surface.
 
 ## Transitional Studio (#4)
 
@@ -50,7 +52,7 @@ pnpm build
 pnpm lint
 ```
 
-The site builds to `out/`, not a Next runtime server. Use `pnpm dev` for development, or serve the export with a static host configured for extensionless routes and actual 404s. Run `pnpm test:static` after a build. For the browser smoke commands, set `CHROME_PATH` to a Chrome/Chromium executable if not using the macOS default. See [CI and external hosting settings](docs/sprint-1-acceptance.md#package-manager-ci-and-host-settings). The old CLI, registry (including previously published release URLs), and component-source ZIP delivery are retired. Old CLI `init` and `add` operations are unsupported; published npm packages remain available without support.
+The site builds to `out/`, not a Next runtime server. Use `pnpm dev` for development, or serve the export with a static host configured for extensionless routes and actual 404s. Run `pnpm test:static` and `pnpm test:workspace` after a build. For the browser smoke commands, set `CHROME_PATH` to a Chrome/Chromium executable if not using the macOS default. See [CI and external hosting settings](docs/sprint-1-acceptance.md#package-manager-ci-and-host-settings). The old CLI, registry (including previously published release URLs), and component-source ZIP delivery are retired. Old CLI `init` and `add` operations are unsupported; published npm packages remain available without support.
 
 ## License and data
 

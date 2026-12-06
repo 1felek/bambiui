@@ -25,16 +25,16 @@ export default function LandingPage() {
           {sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
           <a href="https://github.com/1felek/bambiui" rel="noreferrer" target="_blank">GitHub</a>
         </nav>
-        <Link href="/colors" className={styles.button}>Open Studio</Link>
+        <Link href="/studio" className={styles.button}>Open Studio</Link>
       </div>
     </header>
     <main id="main" tabIndex={-1}>
       <section className={`${styles.wrap} ${styles.grid} ${styles.hero}`} aria-labelledby="hero-title">
         <h1 id="hero-title">Design foundations for headless UI.</h1>
         <div className={styles.heroText}>
-          <p>Explore color, spacing, shape and typography in Studio. The first native styling release will support Base UI only. Native component styling is not available in Studio yet.</p>
+          <p>Edit color, spacing, shape and typography in a local Base UI-only workspace. Four native previews are available; full catalog support is planned.</p>
           <div className={styles.heroActions}>
-            <Link href="/colors" className={styles.button}>Open Studio</Link>
+            <Link href="/studio" className={styles.button}>Open Studio</Link>
           </div>
         </div>
         <aside className={styles.heroNote} aria-labelledby="studio-status">
@@ -58,7 +58,7 @@ export default function LandingPage() {
         <span className={styles.wordmark}><BrandMark size={16} />bambiui</span>
         <span className={styles.footerLinks}>
           <a href="https://github.com/1felek/bambiui" rel="noreferrer" target="_blank">GitHub</a>
-          <Link href="/colors">Open Studio</Link>
+          <Link href="/studio">Open Studio</Link>
         </span>
       </div>
     </footer>

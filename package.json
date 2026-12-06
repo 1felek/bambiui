@@ -11,6 +11,7 @@
     "test:browser-process": "node --test scripts/disposable-browser-process.test.mjs",
     "test:landing": "node scripts/landing-smoke.mjs",
     "test:native-preview": "node scripts/native-preview-smoke.mjs",
+    "test:workspace": "node scripts/workspace-smoke.mjs",
     "test:system-only": "node scripts/studio-system-only-smoke.mjs",
     "test:hosted-recovery": "node --test --test-reporter=spec scripts/hosted-recovery-regression.mjs",
     "test:static": "node scripts/check-static-export.mjs",
