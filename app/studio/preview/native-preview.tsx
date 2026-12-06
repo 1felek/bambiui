@@ -7,10 +7,12 @@ import { emitScopedCss, nativePartAttributes } from "../style/css";
 import type { NativeMetadata } from "../style/metadata";
 import type { StyleOverrideDocument } from "../style/overrides";
 import { createStyleEngine } from "../style/resolve";
-import { nativePreviewScope, resolveNativePreview, type NativeBindingRegistry } from "./binding";
+import { nativePreviewScope, playgroundControls, resolveNativePreview, resolvePlaygroundConfig, type NativeBindingRegistry } from "./binding";
 import styles from "./preview.module.css";
 
-export function NativePreview({ metadata, registry, library, component, foundation, overrides, mode, children }: Readonly<{
+const emptyConfig = new Map<string, boolean | string>();
+
+export function NativePreview({ metadata, registry, library, component, foundation, overrides, mode, children, playground }: Readonly<{
   metadata: NativeMetadata;
   registry: NativeBindingRegistry;
   library: string;
@@ -19,16 +21,17 @@ export function NativePreview({ metadata, registry, library, component, foundati
   overrides: StyleOverrideDocument;
   mode: FoundationMode;
   children?: ReactNode;
+  playground?: Readonly<{ values: ReadonlyMap<string, boolean | string>; revision: number }>;
 }>) {
   const scope = nativePreviewScope(useId());
   const preview = resolveNativePreview(metadata, registry, library, component);
   if (preview.status !== "ready") return <p role="status">{preview.reason}</p>;
-  return <BoundPreview key={`${library}/${component}`} {...{ metadata, library, component, scope, foundation, overrides, mode }} preview={preview}>
+  return <BoundPreview key={`${library}/${component}`} {...{ metadata, library, component, scope, foundation, overrides, mode, playground }} preview={preview}>
     {children}
   </BoundPreview>;
 }
 
-function BoundPreview({ metadata, library, component, scope, foundation, overrides, mode, preview, children }: Readonly<{
+function BoundPreview({ metadata, library, component, scope, foundation, overrides, mode, preview, children, playground }: Readonly<{
   metadata: NativeMetadata;
   library: string;
   component: string;
@@ -37,6 +40,7 @@ function BoundPreview({ metadata, library, component, scope, foundation, overrid
   overrides: StyleOverrideDocument;
   mode: FoundationMode;
   preview: Extract<ReturnType<typeof resolveNativePreview>, { status: "ready" }>;
+  playground?: Parameters<typeof NativePreview>[0]["playground"];
   children?: ReactNode;
 }>) {
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
@@ -44,9 +48,10 @@ function BoundPreview({ metadata, library, component, scope, foundation, overrid
   const target = useMemo(() => ({ library, component, scope }), [library, component, scope]);
   const css = useMemo(() => emitScopedCss(engine, target), [engine, target]);
   const { View } = preview.binding;
+  const configuration = playground ? resolvePlaygroundConfig(playgroundControls(preview.component, preview.binding), playground.values) : emptyConfig;
   return <div className={styles.instance} data-preview-instance={scope} data-preview-mode={mode}>
     <style>{css}</style>
-    <View portal={portal} part={(partId, structuralClass) => {
+    <View key={playground?.revision} configuration={configuration} portal={portal} part={(partId, structuralClass) => {
       const attrs = nativePartAttributes(engine, target, partId, mode);
       return structuralClass ? { ...attrs, className: `${attrs.className} ${structuralClass}` } : attrs;
     }} />

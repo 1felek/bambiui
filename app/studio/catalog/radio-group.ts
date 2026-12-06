@@ -27,7 +27,12 @@ export const baseRadioGroup: NativeComponent = {
       states: [state("checked", { "background-color": { kind: "token", ref: "color.onPrimary" } })],
     },
   ],
-  props: [{ part: "group", kind: "string", name: "name" }, { part: "item", kind: "boolean", name: "disabled" }],
+  props: [
+    { part: "group", kind: "string", name: "name" },
+    { part: "group", kind: "boolean", name: "readOnly", control: { label: "Read-only radio group", default: false } },
+    { part: "group", kind: "boolean", name: "disabled", control: { label: "Disable radio group", default: false } },
+    { part: "item", kind: "boolean", name: "disabled" },
+  ],
   cssVariables: [], portal: null, binding: "base-radio-group",
   structural: ["Use a gap-consuming group layout, associate visible option labels, and center the native indicator without styling hidden inputs.", "Provide a solid focus-visible outline style."],
   example: "Compose a named RadioGroup with Radio.Root and Radio.Indicator from the companion import in a form.",

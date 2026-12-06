@@ -215,12 +215,20 @@
             {
               "part": "root",
               "name": "disabled",
-              "kind": "boolean"
+              "kind": "boolean",
+              "control": {
+                "label": "Disable accordion",
+                "default": false
+              }
             },
             {
               "part": "root",
               "name": "multiple",
-              "kind": "boolean"
+              "kind": "boolean",
+              "control": {
+                "label": "Allow multiple panels",
+                "default": false
+              }
             }
           ],
           "cssVariables": [
@@ -605,6 +613,15 @@
               "part": "root",
               "name": "defaultOpen",
               "kind": "boolean"
+            },
+            {
+              "part": "root",
+              "name": "disablePointerDismissal",
+              "kind": "boolean",
+              "control": {
+                "label": "Prevent outside-click dismissal",
+                "default": false
+              }
             }
           ],
           "cssVariables": [
@@ -824,8 +841,26 @@
           "props": [
             {
               "part": "group",
+              "name": "disabled",
+              "kind": "boolean",
+              "control": {
+                "label": "Disable radio group",
+                "default": false
+              }
+            },
+            {
+              "part": "group",
               "name": "name",
               "kind": "string"
+            },
+            {
+              "part": "group",
+              "name": "readOnly",
+              "kind": "boolean",
+              "control": {
+                "label": "Read-only radio group",
+                "default": false
+              }
             },
             {
               "part": "item",
@@ -1023,12 +1058,29 @@
             {
               "part": "root",
               "name": "disabled",
-              "kind": "boolean"
+              "kind": "boolean",
+              "control": {
+                "label": "Disable notifications switch",
+                "default": false
+              }
             },
             {
               "part": "root",
               "name": "name",
-              "kind": "string"
+              "kind": "string",
+              "control": {
+                "label": "Notifications form field name",
+                "default": "notifications"
+              }
+            },
+            {
+              "part": "root",
+              "name": "readOnly",
+              "kind": "boolean",
+              "control": {
+                "label": "Read-only notifications switch",
+                "default": false
+              }
             }
           ],
           "cssVariables": [],

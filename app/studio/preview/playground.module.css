@@ -1,0 +1,5 @@
+.panel { display: grid; align-items: start; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--studio-color-border); border-radius: 8px; }
+.panel legend { padding-inline: 4px; font-weight: 650; }
+.checkbox { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.checkbox input { flex: none; appearance: auto; width: 1rem; height: 1rem; }
+.text { display: grid; gap: 6px; }

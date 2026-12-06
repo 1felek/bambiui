@@ -20,8 +20,9 @@ export type NativePart = Readonly<{
   states: readonly NativeState[];
 }>;
 export type NativeProp = Readonly<{ part: string; name: string } & (
-  | { kind: "boolean" | "string" }
-  | { kind: "enum"; choices: readonly string[] }
+  | { kind: "boolean"; control?: { readonly label: string; readonly default: boolean } }
+  | { kind: "string"; control?: { readonly label: string; readonly default: string } }
+  | { kind: "enum"; choices: readonly string[]; control?: { readonly label: string; readonly default: string } }
 )>;
 export type NativeVariable = Readonly<{ part: string; name: string; purpose: string }>;
 export type NativeProvenance = Readonly<{ docs: string; types: readonly string[] }>;
@@ -113,22 +114,32 @@ function readPart(input: unknown, path: string): NativePart {
   };
 }
 
+export function readNativeControlValue(prop: NativeProp, value: unknown, path: string): boolean | string {
+  if (prop.kind === "boolean") return oneOf(value, [true, false], path);
+  if (prop.kind === "enum") return oneOf(value, prop.choices, path);
+  return match(value, safeValue, path);
+}
+
 function readProp(input: unknown, path: string): NativeProp {
-  const value = record(input, path, ["part", "name", "kind", "choices"]);
+  const value = record(input, path, ["part", "name", "kind", "choices", "control"]);
   const part = id(value.part, `${path}.part`);
   const name = identifier(value.name, `${path}.name`);
   if (["className", "style", "children", "render", "asChild", "ref", "dangerouslySetInnerHTML"].includes(name) || name.startsWith("on")) {
     fail(`${path}.name`, "composition-owned prop");
   }
   const kind = oneOf(value.kind, ["boolean", "string", "enum"], `${path}.kind`);
+  const control = Object.hasOwn(value, "control") ? record(value.control, `${path}.control`, ["label", "default"]) : undefined;
+  const label = control && text(control.label, `${path}.control.label`);
+  const defaultPath = `${path}.control.default`;
   if (kind === "enum") {
     const choices = list(value.choices, `${path}.choices`, 32, (choice, itemPath) => match(choice, safeValue, itemPath));
     if (!choices.length) fail(`${path}.choices`, "expected at least one choice");
     unique(choices, c => c, `${path}.choices`);
-    return { part, name, kind, choices };
+    return { part, name, kind, choices, ...(label && { control: { label, default: oneOf(control!.default, choices, defaultPath) } }) };
   }
   if (Object.hasOwn(value, "choices")) fail(`${path}.choices`, "only enum props take choices");
-  return { part, name, kind };
+  if (kind === "boolean") return { part, name, kind, ...(label && { control: { label, default: oneOf(control!.default, [true, false], defaultPath) } }) };
+  return { part, name, kind, ...(label && { control: { label, default: match(control!.default, safeValue, defaultPath) } }) };
 }
 
 function readVariable(input: unknown, path: string): NativeVariable {
