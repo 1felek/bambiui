@@ -54,7 +54,7 @@ export const reviewedInventory = {
   },
 };
 
-// Independent observations recorded from the six official API reference pages. Values are
+// Independent observations recorded from the official API reference pages. Values are
 // same-element native attributes, CSS variables, or the portal container prop, not CSS strings.
 export const probeEvidence = {
   "base-ui/accordion": {
@@ -68,6 +68,11 @@ export const probeEvidence = {
     targets: ["Backdrop", "Close", "Description", "Popup", "Title", "Trigger"],
     attributes: { Backdrop: ["closed:data-closed", "open:data-open"], Popup: ["closed:data-closed", "open:data-open"], Trigger: ["disabled:data-disabled", "open:data-popup-open"] },
     variables: { Popup: ["--nested-dialogs"] }, portal: "Portal.container",
+  },
+  "base-ui/radio-group": {
+    parts: ["RadioGroup", "radio.Root", "radio.Indicator"],
+    targets: ["RadioGroup", "radio.Root", "radio.Indicator"],
+    attributes: { "radio.Root": ["checked:data-checked", "disabled:data-disabled", "unchecked:data-unchecked"], "radio.Indicator": ["checked:data-checked"] },
   },
   "base-ui/switch": {
     parts: ["Root", "Thumb"],
@@ -92,3 +97,9 @@ export const probeEvidence = {
     attributes: { Root: ["disabled:data-disabled", "checked:data-state=checked", "unchecked:data-state=unchecked"], Thumb: ["checked:data-state=checked", "unchecked:data-state=unchecked"] },
   },
 };
+
+// These entries have live binding, native interaction and computed-style coverage.
+export const previewPromotions = Object.fromEntries([
+  "base-ui/accordion", "base-ui/dialog", "base-ui/radio-group", "base-ui/switch",
+  "radix-primitives/accordion", "radix-primitives/dialog", "radix-primitives/switch",
+].map(key => [key, { preview: "scripts/native-preview-smoke.mjs; docs/native-preview-engine.md#verification-coverage-and-handoff" }]));

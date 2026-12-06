@@ -1,0 +1,15 @@
+.instance {
+  padding: 12px;
+  min-width: 0;
+  color: #231e20;
+  background: #fff;
+  color-scheme: light;
+}
+.instance[data-preview-mode="dark"] {
+  color: #f6eeef;
+  background: #201a1c;
+  color-scheme: dark;
+}
+.portal { /* The native libraries own visibility and the portal subtree. */
+  position: relative;
+}

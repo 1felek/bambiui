@@ -118,6 +118,8 @@ button:not(:disabled) {
 }
 button:disabled {
   cursor: default;
+}
+button:disabled:where(:not([data-bui-scope])) {
   opacity: var(--studio-disabled-opacity);
 }
 :focus-visible {
