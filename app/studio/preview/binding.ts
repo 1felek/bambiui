@@ -1,10 +1,20 @@
 import type { ReactNode } from "react";
-import type { nativePartAttributes } from "../style/css.ts";
+import type { nativePartAttributes, scopeAttribute } from "../style/css.ts";
 import { assertNativeMetadata, findNativeComponent, getStyleCapabilities, readNativeControlValue, type NativeComponent, type NativeMetadata, type NativeProp } from "../style/metadata.ts";
 import { id } from "../style/validation.ts";
 
+type StructuralAttributes = Readonly<{ className: string; [scopeAttribute]: string }>;
+export type NativeDelivery = Readonly<{
+  body: string;
+  structuralTargets: readonly string[];
+  portalTarget?: string;
+  structuralCss: (scope: string) => string;
+  structuralAttributes: (target: string, scope: string) => StructuralAttributes;
+}>;
+
 export type NativeBindingProps<Part extends string = string> = Readonly<{
   part: (partId: Part, structuralClass?: string) => ReturnType<typeof nativePartAttributes>;
+  structure: (target: string) => StructuralAttributes;
   portal: HTMLDivElement | null;
   configuration: ReadonlyMap<string, boolean | string>;
 }>;
@@ -15,6 +25,7 @@ export type NativeBinding = Readonly<{
   parts: readonly string[];
   portal: boolean;
   controls: readonly string[];
+  delivery?: NativeDelivery;
   // The registry erases each composition's part union after checking it below.
   View: (props: NativeBindingProps) => ReactNode;
 }>;
@@ -22,9 +33,9 @@ export type NativeBinding = Readonly<{
 export function nativeBinding<const Part extends string>(
   library: string, binding: string, parts: readonly Part[], portal: boolean,
   View: (props: NativeBindingProps<NoInfer<Part>>) => ReactNode,
-  controls: readonly string[] = [],
+  controls: readonly string[] = [], delivery?: NativeDelivery,
 ): NativeBinding {
-  return { library, binding, parts, portal, View, controls };
+  return { library, binding, parts, portal, View, controls, delivery };
 }
 
 export function createBindingRegistry(entries: readonly NativeBinding[]) {
@@ -39,7 +50,7 @@ export function createBindingRegistry(entries: readonly NativeBinding[]) {
     if (new Set(parts).size !== parts.length) throw new Error(`Duplicate native part in binding ${key}`);
     const controls = [...entry.controls];
     if (new Set(controls).size !== controls.length) throw new Error(`Duplicate playground control in binding ${key}`);
-    bindings.set(key, Object.freeze({ library, binding, parts: Object.freeze(parts), portal: entry.portal, controls: Object.freeze(controls), View: entry.View }));
+    bindings.set(key, Object.freeze({ library, binding, parts: Object.freeze(parts), portal: entry.portal, controls: Object.freeze(controls), View: entry.View, delivery: entry.delivery }));
   }
   return Object.freeze({ get: (library: string, binding: string) => bindings.get(`${library}/${binding}`) });
 }

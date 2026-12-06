@@ -5,6 +5,7 @@ import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { nativeLibraryPins } from "../catalog/pins";
 import { StudioRecoveryLink } from "../compatibility/studio-recovery-link";
 import { Button } from "../controls";
+import { ExportPanel } from "../export/export-panel";
 import { resolveFoundation, tokenToCss, type FoundationMode } from "../foundation/resolve";
 import type { FoundationDomain } from "../foundation/schema";
 import { ComponentInspector } from "../inspector/inspector";
@@ -138,12 +139,14 @@ export function Workspace({ inventory, descriptors }: { inventory: Parameters<ty
             <summary>Unavailable families ({unavailable.length})</summary>
             <ul>{unavailable.map(entry => <li key={entry.id}>{entry.docs ? <a href={entry.docs}>{entry.name}</a> : entry.name} — {entry.coverage === "discovered" ? "Discovered only" : "No available preview"}</li>)}</ul>
           </details>
-          <p>Preview availability is not full component acceptance. CSS/TSX export is planned.</p>
+          <p>Preview availability is not full component acceptance.</p>
         </section>
       </div>
       {selected && <ComponentInspector key={selected.id} metadata={metadata} library={library} component={selected.id}
         foundation={resolved} overrides={overrides} previewMode={mode} ready={ready} revision={editorRevision}
         onSave={session.setOverride} onReset={session.resetOverride} />}
+      <ExportPanel foundation={foundation} ready={ready} download={download}
+        selection={selected && { metadata, registry, library, component: selected.id, overrides }} />
       <details className={shared.fields}>
         <summary>Design JSON</summary>
         <p>Export the authored design or paste a workspace JSON document to import it. Import replaces the current design and can be undone.</p>

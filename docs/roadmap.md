@@ -27,7 +27,7 @@ Exit: verify the reusable engines, deterministic catalog, seven native specimens
 - #11 [Local-first Base UI foundation workspace](workspace-contract.md) at `/studio`: shared foundation editing, session history, workspace JSON and four native previews. No public library selector or CSS/TSX delivery.
 - #12 [Metadata-driven anatomy matrix and style inspector](style-inspector.md) on the four preview-ready Base UI families. The catalog coverage totals are unchanged.
 - #13 [Native playground](native-playground.md) using validated temporary prop controls and the existing specimen host for the four preview-ready families.
-- #14 Base UI CSS/JSON/native TSX export using the shared style engine (after #10/#11/#12/#13).
+- #14 [Standalone export](export-contract.md): foundation CSS/JSON and scoped component CSS with native TSX examples for the four preview-ready Base UI families.
 - #15 Base UI Studio and export acceptance, including extension proof (after #11–#14).
 
 Exit: derive Base UI editing controls, matrix and exports from validated descriptors. Verify preview/consumer parity on representative specimens without component-specific Studio editors.
