@@ -6,16 +6,63 @@ import { tmpdir } from "node:os";
 import { extname, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+export async function waitForPageTarget({ profile, signal, timeout = 12_000 }) {
+  const deadline = new AbortController();
+  const startup = AbortSignal.any([signal, deadline.signal]);
+  let waitingFor = "DevToolsActivePort";
+  const timer = setTimeout(() => deadline.abort(new Error(`Chromium startup timed out after ${timeout}ms waiting for ${waitingFor}`)), timeout);
+  try {
+    let port;
+    while (!port) {
+      startup.throwIfAborted();
+      try {
+        const value = Number((await readFile(resolve(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]);
+        if (Number.isInteger(value) && value > 0 && value <= 65535) port = value;
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+      if (!port) await delay(100, undefined, { signal: startup });
+    }
+
+    const endpoint = `http://127.0.0.1:${port}/json/list`;
+    waitingFor = `a page target with a debugger WebSocket URL at ${endpoint}`;
+    for (;;) {
+      startup.throwIfAborted();
+      const response = await fetch(endpoint, {
+        signal: AbortSignal.any([startup, AbortSignal.timeout(5000)]),
+        redirect: "error",
+      });
+      if (!response.ok) throw new Error(`Chromium ${endpoint} returned HTTP ${response.status}`);
+      const targets = await response.json();
+      if (!Array.isArray(targets)) throw new Error(`Chromium ${endpoint} did not return a target list`);
+      startup.throwIfAborted();
+      for (const target of targets) {
+        if (target?.type !== "page" || typeof target.webSocketDebuggerUrl !== "string") continue;
+        const url = URL.parse(target.webSocketDebuggerUrl);
+        if (url?.origin === `ws://127.0.0.1:${port}` && !url.username && !url.password && /^\/devtools\/page\/[^/]+$/.test(url.pathname)) return url.href;
+      }
+      await delay(100, undefined, { signal: startup });
+    }
+  } catch (error) {
+    startup.throwIfAborted();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Disposable static-host/browser session for Studio and landing smoke checks. */
 export async function withSourceBrowser({ outDir, downloads, beforeRequest }, task) {
   let server, chrome, socket, profile, sequence = 0, stopped = false;
-  const pending = new Map(), errors = [], abort = new AbortController();
+  const pending = new Map(), errors = [], abort = new AbortController(), ended = new AbortController();
+  const browser = AbortSignal.any([abort.signal, ended.signal]);
   const downloadNames = new Map(), completedDownloads = [];
   const deadline = Date.now() + 115_000;
   function fail(error) { for (const item of pending.values()) { clearTimeout(item.timer); item.reject(error); } pending.clear(); }
   const watchdog = setTimeout(() => { abort.abort(); fail(new Error("Source browser session timed out")); chrome?.kill("SIGKILL"); }, 115_000);
   function send(method, params = {}) {
-    if (abort.signal.aborted || socket?.readyState !== WebSocket.OPEN) return Promise.reject(new Error("Source browser unavailable"));
+    if (browser.aborted) return Promise.reject(browser.reason);
+    if (socket?.readyState !== WebSocket.OPEN) return Promise.reject(new Error("Source browser unavailable"));
     return new Promise((resolve, reject) => {
       const id = ++sequence, timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, 7000);
       pending.set(id, { resolve, reject, timer }); socket.send(JSON.stringify({ id, method, params }));
@@ -73,18 +120,34 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
     const origin = `http://127.0.0.1:${server.address().port}`;
     profile = await mkdtemp(resolve(tmpdir(), "bambiui-test-browser-"));
     chrome = spawn(process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
-    let stderr = "", spawnError, port;
-    chrome.on("error", (error) => { spawnError = error; }); chrome.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-4000); });
-    const startup = Date.now() + 12_000;
-    while (!port && Date.now() < startup) {
-      if (spawnError) throw spawnError;
-      assert.equal(chrome.exitCode, null, stderr);
-      try { port = Number((await readFile(resolve(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]); } catch { await delay(100); }
+    let stderr = "";
+    const browserFailure = (message, cause) => new Error(stderr.trim() ? `${message}\nChromium stderr:\n${stderr.trim()}` : message, { cause });
+    function browserEnded(error) {
+      if (stopped) return;
+      ended.abort(error);
+      fail(error);
     }
-    assert.ok(port, stderr);
-    const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) })).json();
-    socket = new WebSocket(targets.find((target) => target.type === "page").webSocketDebuggerUrl);
-    await new Promise((done, reject) => { const timer = setTimeout(() => reject(new Error("CDP connect timeout")), 5000); socket.addEventListener("open", () => { clearTimeout(timer); done(); }, { once: true }); socket.addEventListener("error", () => { clearTimeout(timer); reject(new Error("CDP connect failure")); }, { once: true }); });
+    chrome.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-4000); });
+    chrome.once("error", error => browserEnded(browserFailure(`Could not launch Chromium: ${error.message}`, error)));
+    chrome.once("exit", (code, signal) => browserEnded(browserFailure(`Chromium exited (${signal ?? `code ${code}`})`)));
+
+    try {
+      socket = new WebSocket(await waitForPageTarget({ profile, signal: browser }));
+      const connection = AbortSignal.any([browser, AbortSignal.timeout(5000)]);
+      let onAbort;
+      try {
+        await new Promise((done, reject) => {
+          onAbort = () => reject(browser.aborted ? browser.reason : new Error("CDP connect timeout"));
+          if (connection.aborted) { onAbort(); return; }
+          connection.addEventListener("abort", onAbort, { once: true });
+          socket.addEventListener("open", done, { once: true });
+          socket.addEventListener("error", () => reject(new Error("CDP connect failure")), { once: true });
+        });
+      } finally { connection.removeEventListener("abort", onAbort); }
+    } catch (error) {
+      browser.throwIfAborted();
+      throw browserFailure(`Chromium debugger startup failed: ${error.message}`, error);
+    }
     socket.addEventListener("message", ({ data }) => {
       const message = JSON.parse(data);
       if (message.id) { const item = pending.get(message.id); if (item) { clearTimeout(item.timer); pending.delete(message.id); if (message.error) item.reject(new Error(message.error.message)); else item.resolve(message.result); } }
@@ -101,7 +164,11 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
     assert.deepEqual(errors, [], "Browser runtime errors");
   } finally {
     stopped = true; clearTimeout(watchdog); abort.abort(); fail(new Error("Source browser cleanup")); socket?.close();
-    if (chrome && chrome.exitCode === null) { chrome.kill("SIGKILL"); await Promise.race([new Promise((done) => chrome.once("exit", done)), delay(3000)]); }
+    if (chrome?.pid && chrome.exitCode === null && chrome.signalCode === null) {
+      const exited = new Promise(done => chrome.once("exit", done));
+      chrome.kill("SIGKILL");
+      await Promise.race([exited, delay(3000)]);
+    }
     server?.closeAllConnections(); if (server) await new Promise((done) => server.close(done));
     if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
