@@ -9,7 +9,7 @@ const out = resolve(root, 'out');
 const retained = new Map([
   ['/', 'Design foundations for headless UI.'], ['/colors', 'Colors'], ['/typography', 'Typography'],
   ['/spacing', 'Shape &amp; spacing'], ['/pages', 'Local data recovery'], ['/examples/page-editor', 'Local data recovery'],
-  ['/architecture-preview', 'Native preview architecture'],
+  ['/architecture-preview', 'Native preview architecture'], ['/studio', 'Base UI Studio'],
 ]);
 const owned = ['button', 'input', 'switch', 'checkbox', 'badge', 'card', 'text'];
 const retired = [

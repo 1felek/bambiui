@@ -7,12 +7,16 @@ export function serializeFoundation(foundation: FoundationDocument): string {
 }
 
 export function parseFoundation(json: string): FoundationDocument {
-  if (typeof json !== "string" || json.length > maxFoundationJsonLength) {
-    throw new FoundationValidationError("foundation JSON", `expected a string of at most ${maxFoundationJsonLength} code units`);
+  return validateFoundation(parseUniqueJson(json, maxFoundationJsonLength, reason => new FoundationValidationError("foundation JSON", reason)));
+}
+
+export function parseUniqueJson(json: string, limit: number, error: (reason: string) => Error): unknown {
+  if (typeof json !== "string" || json.length > limit) {
+    throw error(`expected a string of at most ${limit} code units`);
   }
   let input: unknown;
   try { input = JSON.parse(json); } catch {
-    throw new FoundationValidationError("foundation JSON", "invalid JSON syntax");
+    throw error("invalid JSON syntax");
   }
   // JSON.parse silently keeps the last duplicate. Scan the syntax-checked text,
   // skipping complete string values so braces or colons in strings cannot affect the stack.
@@ -23,9 +27,9 @@ export function parseFoundation(json: string): FoundationDocument {
     else if (key) {
       const name: string = JSON.parse(key);
       const keys = objects[objects.length - 1];
-      if (keys.has(name)) throw new FoundationValidationError("foundation JSON", `duplicate field ${JSON.stringify(name)}`);
+      if (keys.has(name)) throw error(`duplicate field ${JSON.stringify(name)}`);
       keys.add(name);
     }
   }
-  return validateFoundation(input);
+  return input;
 }

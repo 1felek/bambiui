@@ -90,14 +90,14 @@ try {
       assert.equal(await evaluate(`${q('h1')}.textContent`), "Design foundations for headless UI.");
       assert.equal(await evaluate("document.querySelectorAll('.studio-shell').length"), 0);
       const status = await evaluate(`${q('main p')}.textContent`);
-      assert.match(status, /first native styling release will support Base UI only/);
-      assert.match(status, /Native component styling is not available in Studio yet/);
+      assert.match(status, /local Base UI-only workspace/);
+      assert.match(status, /Four native previews are available; full catalog support is planned/);
       assert.doesNotMatch(await evaluate("document.body.innerText"), /Radix Primitives/i);
       assert.ok(await evaluate(`!${q('a[href="/architecture-preview"]')}`), "internal specimens do not appear in public navigation");
       assert.ok(await evaluate(`!${q('[data-ds-component], [data-ds-theme], #tokens, #export')}`));
       assert.equal(await evaluate(`${q('main a[href="/pages"]')}?.textContent`), "Recover saved browser data");
       for (const id of ["color", "roadmap"]) assert.ok(await evaluate(`!!${q('#'+id+' h2')}`));
-      assert.equal(await evaluate(`${q('header a[href="/colors"]')}.textContent`), "Open Studio");
+      assert.equal(await evaluate(`${q('header a[href="/studio"]')}.textContent`), "Open Studio");
       assert.ok(await evaluate(`!${q('#cli, a[href="#cli"]')}`), "retired install section is not rendered or linked");
       assert.ok(await evaluate("!document.body.textContent.includes('npx bambiui')"), "no CLI install command remains");
       assert.equal(await evaluate("document.querySelectorAll('#color tbody tr').length"), 7);
@@ -110,8 +110,8 @@ try {
       const meta = (selector) => evaluate(`${q(selector)}?.content`);
       for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
         const description = await meta(selector);
-        assert.match(description, /first native styling release will support Base UI only/);
-        assert.match(description, /Native styling is not available in Studio yet/);
+        assert.match(description, /local Base UI-only workspace/);
+        assert.match(description, /Four native previews are available; full catalog support is planned/);
         assert.doesNotMatch(description, /Radix/i);
       }
       const pngSize = async (url, width, height) => {
@@ -122,12 +122,12 @@ try {
       for (const [attribute, name] of [["property", "og"], ["name", "twitter"]]) {
         const url = await meta(`meta[${attribute}="${name}:image"]`);
         assert.match(url, /^https?:/);
-        assert.match(await meta(`meta[${attribute}="${name}:image:alt"]`), /Base UI styling is planned for the first release/);
+        assert.match(await meta(`meta[${attribute}="${name}:image:alt"]`), /Base UI foundation workspace with four native previews/);
         await pngSize(url, 1200, 630);
       }
       const manifestPath = await evaluate(`${q('link[rel="manifest"]')}.href`);
       const manifest = JSON.parse(await readFile(join(outDir, new URL(manifestPath).pathname), "utf8"));
-      assert.match(manifest.description, /first native styling release will support Base UI only/);
+      assert.match(manifest.description, /local Base UI-only workspace/);
       assert.doesNotMatch(manifest.description, /Radix/i);
       assert.equal(manifest.name, "bambiui");
       assert.equal(manifest.icons.find(icon => icon.purpose === "maskable")?.src, "/icon-maskable-512.png");
@@ -330,10 +330,10 @@ try {
     await check("landing activity leaves legacy browser bytes unchanged", async () => {
       assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(legacyKey)})`), legacyRaw);
     });
-    await check("Open Studio enters Colors", async () => {
+    await check("Open Studio enters the Base UI workspace", async () => {
       await viewport(390);
-      await click('header a[href="/colors"]');
-      await wait(`location.pathname==='/colors' && ${q('h1')}?.textContent==='Colors'`);
+      await click('header a[href="/studio"]');
+      await wait(`location.pathname==='/studio' && ${q('h1')}?.textContent==='Base UI Studio'`);
       assert.equal(await evaluate(`!!${q('[aria-label="Page canvas"], #project-inspector')}`), false);
     });
   });

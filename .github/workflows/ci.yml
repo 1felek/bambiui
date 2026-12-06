@@ -65,6 +65,8 @@ jobs:
         run: pnpm test:landing
       - name: Native specimen browser smoke
         run: pnpm test:native-preview
+      - name: Base UI workspace browser smoke
+        run: pnpm test:workspace
       - name: System-only browser smoke
         run: pnpm test:system-only
       - name: Hosted recovery isolation on loopback

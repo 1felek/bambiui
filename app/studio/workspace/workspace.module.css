@@ -1,0 +1,15 @@
+.main { max-width: 1200px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 8px; }
+.actions [aria-pressed="true"] { border-color: var(--studio-color-border-strong); background: var(--studio-color-selection); color: var(--studio-color-on-selection); }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; margin-block: 24px; }
+.fields, .token { display: grid; min-width: 0; align-items: start; gap: 8px; }
+.fields legend { margin-bottom: 12px; font-weight: 650; }
+.token { justify-items: start; }
+.token > :first-child { width: 100%; }
+.token input[type="color"] { width: 3rem; min-height: 38px; }
+.stage { min-width: 0; padding: clamp(12px, 3vw, 24px); border: 1px solid var(--studio-color-border); border-radius: 10px; }
+.main summary { cursor: pointer; font-weight: 650; }
+.main details ul { padding-inline-start: 20px; margin-block: 8px; list-style: disc; }
+.main details a { text-decoration: underline; }
+.fields textarea { min-width: 0; width: 100%; padding: 8px; border: 1px solid var(--studio-color-border-strong); border-radius: 6px; font-family: monospace; }
+@media (max-width: 720px) { .columns { grid-template-columns: minmax(0, 1fr); } }

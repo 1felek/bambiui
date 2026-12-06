@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColorTokenKey, PaletteMode } from "./foundation/color-engine";
 import { StudioRecoveryLink } from "./compatibility/studio-recovery-link";
 import { Button } from "./controls";
-import { parseNumericDraft } from "./editor/numeric-values";
+import { NumberField } from "./editor/number-field";
 import { checkContrastPair } from "./foundation/color-math";
 import { editFoundation } from "./foundation/operations";
 import { resolveFoundation, tokenToCss } from "./foundation/resolve";
@@ -16,36 +16,6 @@ import styles from "./studio.module.css";
 
 const colorSamples = ["background", "foreground", "muted", "primary", "onPrimary", "secondary", "success", "warning", "danger", "info"] as const;
 
-function NumberField({ label, value, bounds, unit = "px", onCommit }: {
-  label: string;
-  value: number;
-  bounds: { min: number; max: number };
-  unit?: string;
-  onCommit: (value: number) => void;
-}) {
-  const id = useId();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
-  function commit(text: string) {
-    const next = parseNumericDraft(text, bounds);
-    setInvalid(next === null);
-    if (next !== null) {
-      onCommit(next);
-      setDraft(null);
-    }
-  }
-  return <div className={styles.field}>
-    <label htmlFor={id}>{label}</label>
-    <input id={id} type="text" inputMode="decimal" value={draft ?? value} aria-invalid={invalid || undefined} aria-describedby={`${id}-hint`}
-      onChange={(event) => { setDraft(event.target.value); setInvalid(false); }}
-      onBlur={(event) => { if (draft !== null) commit(event.currentTarget.value); }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") commit(event.currentTarget.value);
-        if (event.key === "Escape") { setDraft(null); setInvalid(false); }
-      }} />
-    <small id={`${id}-hint`} aria-live="polite">{invalid ? "Enter a number from " : "Range: "}{bounds.min}–{bounds.max}{unit && ` ${unit}`}.</small>
-  </div>;
-}
 
 function Colors() {
   const [foundation, setFoundation] = useState(createFoundation);
@@ -137,7 +107,7 @@ export default function Studio({ foundation }: { foundation: FoundationId }) {
     <main id="foundation-main" tabIndex={-1} className={styles.main}>
       <p className={styles.kicker}>Foundation studio · transition preview</p>
       <h1>{foundationLabels[foundation]}</h1>
-      <p>These previews are temporary and reset on navigation or reload. Legacy records are not loaded or changed. The first native styling release will support Base UI only. Native styling and design export are not available in Studio yet.</p>
+      <p>These previews are temporary and reset on navigation or reload. Legacy records are not loaded or changed. Use the <Link href="/studio" prefetch={false}>Base UI workspace</Link> to save a design and try native specimens.</p>
       <Panel key={reset} />
       <Button type="button" onClick={() => setReset(count => count + 1)}>Reset preview</Button>
     </main>

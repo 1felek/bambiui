@@ -377,12 +377,12 @@ async function seed(session, entries) {
   await session.evaluate(`for (const [key, raw] of Object.entries(${JSON.stringify(entries)})) localStorage.setItem(key, raw)`);
 }
 
-async function unchanged(session, entries) {
+async function unchanged(session, entries, expectedWorkspaceReads = []) {
   await settle(session);
   assert.equal(await session.evaluate('typeof qa'), 'object', 'Pre-document audit probe installed');
   assert.deepEqual(await session.evaluate(`JSON.parse(sessionStorage.getItem(${JSON.stringify(auditKey)}) || '[]')`), [], 'Application attempted localStorage writes');
   assert.deepEqual(await session.evaluate('qa.localSnapshot()'), entries, 'Exact localStorage key set and raw strings');
-  await noLegacyReads(session);
+  await noLegacyReads(session, expectedWorkspaceReads);
 }
 
 async function readAuditSinceCheckpoint(session) {
@@ -393,11 +393,12 @@ async function readAuditSinceCheckpoint(session) {
   return unread;
 }
 
-async function noLegacyReads(session) {
+async function noLegacyReads(session, expectedWorkspaceReads = []) {
   const unread = await readAuditSinceCheckpoint(session);
-  const unexpected = unread.filter(({ operation, key, path }) =>
+  const outsideLanding = unread.filter(({ operation, key, path }) =>
     !(operation === 'getItem' && key === keys.roadmap && path === '/'));
-  assert.deepEqual(unexpected, [], 'No localStorage reads or enumeration outside explicit recovery (except the landing roadmap key)');
+  assert.deepEqual(outsideLanding.map(({ operation, key, path }) => ({ operation, key, path })), expectedWorkspaceReads,
+    'No localStorage reads or enumeration outside explicit recovery and the dedicated product keys');
 }
 
 async function activateCapture(session, entries, blockedKey) {
@@ -691,7 +692,11 @@ async function browserFlow(main) {
     await wait(main, `${q('#roadmap')}?.textContent.includes(${JSON.stringify(roadmapCanary)})`, 'local roadmap canary hydrates');
     await noAuthoring(main);
     await unchanged(main, entries);
-    await activate(main, q('a[href="/colors"]'), 'landing link to Studio');
+    await activate(main, q('a[href="/studio"]'), 'landing link to Studio');
+    await wait(main, `location.pathname === '/studio' && ${q('h1')}?.textContent === 'Base UI Studio' && ${q('[role="status"]')}?.textContent.includes('No saved workspace yet')`, 'workspace hydrated');
+    await noAuthoring(main);
+    await unchanged(main, entries, [{ operation: 'getItem', key: 'bambiui.studio.workspace.v1', path: '/studio' }]);
+    await navigate(main, '/colors');
     await studio(main, '/colors');
     await unchanged(main, entries);
   });
