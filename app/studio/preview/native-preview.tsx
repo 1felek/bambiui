@@ -47,15 +47,22 @@ function BoundPreview({ metadata, library, component, scope, foundation, overrid
   const engine = useMemo(() => createStyleEngine(metadata, overrides, resolveFoundation(foundation)), [metadata, overrides, foundation]);
   const target = useMemo(() => ({ library, component, scope }), [library, component, scope]);
   const css = useMemo(() => emitScopedCss(engine, target), [engine, target]);
-  const { View } = preview.binding;
+  const { View, delivery } = preview.binding;
+  const structure = (name: string) => {
+    if (!delivery) throw new Error("Native binding has no structural delivery");
+    return delivery.structuralAttributes(name, scope);
+  };
   const configuration = playground ? resolvePlaygroundConfig(playgroundControls(preview.component, preview.binding), playground.values) : emptyConfig;
-  return <div className={styles.instance} data-preview-instance={scope} data-preview-mode={mode}>
-    <style>{css}</style>
-    <View key={playground?.revision} configuration={configuration} portal={portal} part={(partId, structuralClass) => {
-      const attrs = nativePartAttributes(engine, target, partId, mode);
-      return structuralClass ? { ...attrs, className: `${attrs.className} ${structuralClass}` } : attrs;
-    }} />
-    {children}
-    {preview.component.portal && <div className={styles.portal} data-preview-portal={scope} data-preview-mode={mode} ref={setPortal} />}
-  </div>;
+  return <>
+    {delivery && <style data-preview-structure={scope}>{delivery.structuralCss(scope)}</style>}
+    <div className={styles.instance} data-preview-instance={scope} data-preview-mode={mode}>
+      <style>{css}</style>
+      <View key={playground?.revision} configuration={configuration} portal={portal} structure={structure} part={(partId, structuralClass) => {
+        const attrs = nativePartAttributes(engine, target, partId, mode);
+        return structuralClass ? { ...attrs, className: `${attrs.className} ${structuralClass}` } : attrs;
+      }} />
+      {children}
+      {preview.component.portal && <div {...(delivery?.portalTarget ? structure(delivery.portalTarget) : { className: styles.portal })} data-preview-portal={scope} data-preview-mode={mode} ref={setPortal} />}
+    </div>
+  </>;
 }

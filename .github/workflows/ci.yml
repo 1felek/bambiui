@@ -71,6 +71,8 @@ jobs:
         run: pnpm test:inspector
       - name: Native playground browser smoke
         run: pnpm test:playground
+      - name: Standalone CSS and native export consumer smoke
+        run: pnpm test:export
       - name: System-only browser smoke
         run: pnpm test:system-only
       - name: Hosted recovery isolation on loopback
