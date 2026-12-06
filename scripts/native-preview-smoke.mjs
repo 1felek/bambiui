@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { editFoundation } from "../app/studio/foundation/operations.ts";
+import { resolveFoundation } from "../app/studio/foundation/resolve.ts";
+import { createFoundation } from "../app/studio/foundation/schema.ts";
+import { emitScopedCss } from "../app/studio/style/css.ts";
+import { validateNativeMetadata } from "../app/studio/style/metadata.ts";
+import { createStyleOverrides, setStyleOverride } from "../app/studio/style/overrides.ts";
+import { createStyleEngine } from "../app/studio/style/resolve.ts";
 import { withSourceBrowser } from "./source-browser-session.mjs";
 
 const outDir = fileURLToPath(new URL("../out", import.meta.url));
@@ -7,6 +15,10 @@ const route = "/architecture-preview";
 const base = "base-ui";
 const radix = "radix-primitives";
 const probe = (library, component) => `[data-probe="${library}/${component}"]`;
+const metadata = validateNativeMetadata(JSON.parse(readFileSync(new URL("../app/studio/catalog/generated/metadata.json", import.meta.url), "utf8")));
+const foundation = createFoundation();
+const noOverrides = createStyleOverrides();
+const styleEngine = createStyleEngine(metadata, noOverrides, resolveFoundation(foundation));
 
 const keyCodes = { Tab: 9, Enter: 13, Escape: 27, ArrowDown: 40, ArrowRight: 39, " ": 32 };
 const colors = { light: "rgb(232, 103, 60)", dark: "rgb(244, 114, 71)", changed: "rgb(20, 108, 67)", nested: "rgb(68, 85, 102)", override: "rgb(116, 36, 96)" };
@@ -60,6 +72,20 @@ await withSourceBrowser({ outDir }, async ({ send, evaluate, wait, click, origin
   await click(`${probe(radix, "switch")} [data-change-mode]`);
   await expect(attr(`${probe(radix, "switch")} [role=switch]`, "data-bui-mode"), "dark");
   pass(`${route}: static markup, hydration, seven discovered bindings and stable scope IDs`);
+
+  const renderedSheets = await evaluate(`[...document.querySelectorAll('[data-probe]')].map(card => {
+    const instance = card.querySelector('[data-preview-instance]');
+    const [library, component] = card.dataset.probe.split('/');
+    return { library, component, scope: instance.dataset.previewInstance, css: instance.querySelector('style').textContent };
+  })`);
+  assert.deepEqual(renderedSheets.map(({ library, component }) => `${library}/${component}`).sort(), [
+    "base-ui/accordion", "base-ui/dialog", "base-ui/radio-group", "base-ui/switch",
+    "radix-primitives/accordion", "radix-primitives/dialog", "radix-primitives/switch",
+  ]);
+  for (const { css, ...selection } of renderedSheets) {
+    assert.equal(css, emitScopedCss(styleEngine, selection), `Standalone CSS parity: ${selection.library}/${selection.component}`);
+  }
+  pass("All seven live stylesheets match the standalone shared emitter byte for byte");
 
   for (const library of [base, radix]) {
     const card = probe(library, "switch");
@@ -157,6 +183,10 @@ await withSourceBrowser({ outDir }, async ({ send, evaluate, wait, click, origin
     await evaluate(`${q(`${card} [data-change-mode]`)}.click()`);
     await expect(attr(dialog, "data-bui-mode"), "dark");
     await expect(attr(backdrop, "data-bui-mode"), "dark");
+    for (const part of [backdrop, ...["title", "description", "close"].map(name => `${dialog} .bui-${library}_dialog_${name}`)]) {
+      await expect(attr(part, "data-bui-scope"), await evaluate(attr(viewport, "data-preview-instance")));
+      await expect(attr(part, "data-bui-mode"), "dark");
+    }
     await expect(computed(dialog, "background-color"), "rgb(14, 7, 6)");
     await key("Escape");
     await wait(`!${q(dialog)} && (${focus(trigger)})`);
@@ -214,8 +244,18 @@ await withSourceBrowser({ outDir }, async ({ send, evaluate, wait, click, origin
     await looks(colors.changed, colors.changed);
     await click("[data-fixture-override]");
     await looks(colors.override, colors.changed);
+    const outerHost = '[data-fixture="outer"] > [data-preview-instance]';
+    const selection = { library: base, component: "switch", scope: await evaluate(attr(outerHost, "data-preview-instance")) };
+    const updated = resolveFoundation(editFoundation(foundation, { kind: "set-color-override", mode: "light", token: "primary", value: "#146c43" }));
+    const overrides = setStyleOverride(metadata, noOverrides, {
+      target: { library: base, component: "switch", part: "root", state: "checked", field: "background-color", mode: "all" },
+      value: { kind: "literal", value: "#742460" },
+    });
+    const css = () => evaluate(`${q(`${outerHost} > style`)}.textContent`);
+    assert.equal(await css(), emitScopedCss(createStyleEngine(metadata, overrides, updated), selection));
     await click("[data-fixture-reset]");
     await looks(colors.changed, colors.changed);
+    assert.equal(await css(), emitScopedCss(createStyleEngine(metadata, noOverrides, updated), selection));
     assert.equal(await evaluate("window.previewStorageWrites"), 0, "native preview does not persist local or session state");
     pass("Coexisting libraries, duplicate and nested scopes, independent foundations, explicit overrides/reset and preserved native state");
   }

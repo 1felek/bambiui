@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { productDescription } from "../product-copy";
 import { BrandMark } from "../studio/icons";
 import { ColorDemo } from "./_landing/demos";
 import { SectionHead } from "./_landing/section-head";
@@ -9,7 +10,7 @@ import styles from "./_landing/landing.module.css";
 
 export const metadata: Metadata = {
   title: "bambiui — headless styling studio",
-  description: "Explore design foundations today. Native adapters for Base UI and Radix Primitives are planned and not yet available.",
+  description: productDescription,
 };
 
 const sections = [["color", "Color"], ["roadmap", "Roadmap"]] as const;
@@ -31,7 +32,7 @@ export default function LandingPage() {
       <section className={`${styles.wrap} ${styles.grid} ${styles.hero}`} aria-labelledby="hero-title">
         <h1 id="hero-title">Design foundations for headless UI.</h1>
         <div className={styles.heroText}>
-          <p>Explore color, spacing and typography in Studio. Native styling adapters for Base UI and Radix Primitives are planned and not yet available.</p>
+          <p>Explore color, spacing, shape and typography in Studio. The first native styling release will support Base UI only. Native component styling is not available in Studio yet.</p>
           <div className={styles.heroActions}>
             <Link href="/colors" className={styles.button}>Open Studio</Link>
           </div>

@@ -65,7 +65,7 @@ function IsolationFixture() {
 export function PreviewLab() {
   return <main className={styles.main}>
     <h1>Native preview architecture</h1>
-    <p>Internal engineering probes. These are live native specimens, not synthetic state or the complete catalog.</p>
+    <p>Internal engineering probes. The MVP targets Base UI only. The live Radix Primitives specimens are regression fixtures, not product support.</p>
     <div className={styles.grid}>
       {nativePreviews.map(specimen => <ProbeCard key={`${specimen.library}/${specimen.id}`} {...specimen} />)}
     </div>

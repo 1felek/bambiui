@@ -36,6 +36,8 @@ The retained contrast helper reports ratios for explicitly supplied opaque pairs
 
 ## Handoff to #7
 
+The Base UI-only MVP does not change this boundary. Foundations stay library-independent; the [Sprint 2 handoff](sprint-2-acceptance.md#sprint-3-handoff) applies Base UI scope to product selection and export, not to token resolution.
+
 Use `resolveFoundation()` once per authored snapshot. Its `get(ref, mode)` reads a typed value without exposing document internals. `resolve.ts` exports the downstream types `FoundationResolver`, `FoundationMode`, `TokenReference` and `TokenValue<R>`. Pass `light` or `dark` explicitly even for shared tokens. The remaining references are `spacing.<key>`, `shape.<key>`, and `typography.<field>` (see the table). `isTokenReference()` checks external reference strings; the resolver rejects unknown references and invalid modes at runtime. Lookups return tagged values (`color`, `length` in px, unitless `number`, `fontFamily`), and `tokenToCss()` formats a single value. The finite set of references points only to terminal values: there are no aliases, expressions, missing defaults, or cycles. Use the same resolver for preview and export rather than reading raw fields.
 
 ```ts

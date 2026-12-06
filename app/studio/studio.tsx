@@ -137,7 +137,7 @@ export default function Studio({ foundation }: { foundation: FoundationId }) {
     <main id="foundation-main" tabIndex={-1} className={styles.main}>
       <p className={styles.kicker}>Foundation studio · transition preview</p>
       <h1>{foundationLabels[foundation]}</h1>
-      <p>These previews are temporary and reset on navigation or reload. Legacy records are not loaded or changed. Native Base UI and Radix styling and design export are not available yet.</p>
+      <p>These previews are temporary and reset on navigation or reload. Legacy records are not loaded or changed. The first native styling release will support Base UI only. Native styling and design export are not available in Studio yet.</p>
       <Panel key={reset} />
       <Button type="button" onClick={() => setReset(count => count + 1)}>Reset preview</Button>
     </main>

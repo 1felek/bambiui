@@ -4,6 +4,8 @@
 
 ## What is inventoried
 
+The inventory is an architecture artifact, not a support list. The MVP targets the 37 eligible Base UI families only. Radix inventory and its three preview-ready fixtures remain internal; they do not contribute to Base UI release coverage.
+
 | Pinned package | Inventoried | Eligible stable families | Excluded | Discovered | Metadata verified | Preview ready | Fully accepted |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Base UI `@base-ui/react@1.8.0` | 43 | 37 | 6 | 33 | 0 | 4 | 0 |
@@ -43,4 +45,4 @@ To add a family/descriptor, reconcile the exact package and official docs, updat
 
 ## Consuming the catalog
 
-Load `generated/metadata.json` and pass it through `validateNativeMetadata()` before using it with `createStyleEngine()` or `findNativeComponent()`. Use `generated/inventory.json` for status/accounting, not as renderer or editor input. Bind a reviewed `(library.id, component.binding)` to native executable composition. Use actual `nativePartAttributes()` and the same scoped `emitScopedCss()` path as export, including both Dialogs' explicit portal containers and mode markers. Leave unverified entries unavailable as live specimens. Promote coverage only after recording native/browser evidence. See the [#9 host and handoff](native-preview-engine.md) for the current seven bindings.
+Load `generated/metadata.json` and pass it through `validateNativeMetadata()` before using it with `createStyleEngine()` or `findNativeComponent()`. Use `generated/inventory.json` for status/accounting, not as renderer or editor input. The MVP product lists only Base UI entries; the generic catalog and internal regression view retain both libraries. Bind a reviewed `(library.id, component.binding)` to native executable composition. Use actual `nativePartAttributes()` and the same scoped `emitScopedCss()` path as export, including both Dialogs' explicit portal containers and mode markers. Leave unverified entries unavailable as live specimens. Promote coverage only after recording native/browser evidence. See the [#9 host and handoff](native-preview-engine.md) for the current seven bindings.

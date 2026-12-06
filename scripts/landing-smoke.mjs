@@ -89,7 +89,11 @@ try {
     await check("landing routes, local fonts, palette semantics and no hidden Studio", async () => {
       assert.equal(await evaluate(`${q('h1')}.textContent`), "Design foundations for headless UI.");
       assert.equal(await evaluate("document.querySelectorAll('.studio-shell').length"), 0);
-      assert.match(await evaluate(`${q('main p')}.textContent`), /Base UI and Radix Primitives are planned and not yet available/);
+      const status = await evaluate(`${q('main p')}.textContent`);
+      assert.match(status, /first native styling release will support Base UI only/);
+      assert.match(status, /Native component styling is not available in Studio yet/);
+      assert.doesNotMatch(await evaluate("document.body.innerText"), /Radix Primitives/i);
+      assert.ok(await evaluate(`!${q('a[href="/architecture-preview"]')}`), "internal specimens do not appear in public navigation");
       assert.ok(await evaluate(`!${q('[data-ds-component], [data-ds-theme], #tokens, #export')}`));
       assert.equal(await evaluate(`${q('main a[href="/pages"]')}?.textContent`), "Recover saved browser data");
       for (const id of ["color", "roadmap"]) assert.ok(await evaluate(`!!${q('#'+id+' h2')}`));
@@ -105,7 +109,10 @@ try {
     await check("static metadata, branding assets and root 404 are present in the export", async () => {
       const meta = (selector) => evaluate(`${q(selector)}?.content`);
       for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
-        assert.match(await meta(selector), /Native adapters for Base UI and Radix Primitives are planned/);
+        const description = await meta(selector);
+        assert.match(description, /first native styling release will support Base UI only/);
+        assert.match(description, /Native styling is not available in Studio yet/);
+        assert.doesNotMatch(description, /Radix/i);
       }
       const pngSize = async (url, width, height) => {
         const image = await readFile(join(outDir, new URL(url, origin).pathname));
@@ -115,12 +122,13 @@ try {
       for (const [attribute, name] of [["property", "og"], ["name", "twitter"]]) {
         const url = await meta(`meta[${attribute}="${name}:image"]`);
         assert.match(url, /^https?:/);
-        assert.match(await meta(`meta[${attribute}="${name}:image:alt"]`), /Native adapters.*planned/);
+        assert.match(await meta(`meta[${attribute}="${name}:image:alt"]`), /Base UI styling is planned for the first release/);
         await pngSize(url, 1200, 630);
       }
       const manifestPath = await evaluate(`${q('link[rel="manifest"]')}.href`);
       const manifest = JSON.parse(await readFile(join(outDir, new URL(manifestPath).pathname), "utf8"));
-      assert.match(manifest.description, /Native adapters.*planned/);
+      assert.match(manifest.description, /first native styling release will support Base UI only/);
+      assert.doesNotMatch(manifest.description, /Radix/i);
       assert.equal(manifest.name, "bambiui");
       assert.equal(manifest.icons.find(icon => icon.purpose === "maskable")?.src, "/icon-maskable-512.png");
       for (const icon of manifest.icons) {

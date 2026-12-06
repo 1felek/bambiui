@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { socialPreviewStatus } from "../product-copy";
 import { brandColor, brandSvgDataUri } from "./brand";
 
 /*
@@ -48,8 +49,7 @@ const swatches = [brandColor, "#326343", "#795017", "#b42323", "#315582"];
 const foundations = ["Color", "Spacing", "Shape", "Typography"];
 
 export const socialImageSize = { width: 1200, height: 630 };
-export const socialImageAlt =
-  "bambiui — design foundations for headless UI. Native adapters for Base UI and Radix Primitives are planned.";
+export const socialImageAlt = `bambiui — design foundations for headless UI. ${socialPreviewStatus}`;
 
 /** 1200 × 630 Open Graph / Twitter card. */
 export async function socialImageResponse() {
@@ -105,7 +105,7 @@ export async function socialImageResponse() {
               color: inkMuted,
             }}
           >
-            Native adapters for Base UI and Radix Primitives are planned.
+            {socialPreviewStatus}
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: "auto" }}>
