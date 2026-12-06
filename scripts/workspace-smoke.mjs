@@ -16,9 +16,18 @@ const control = '[role="switch"][aria-label="Notifications"]';
 const trigger = '.bui-base-ui_dialog_trigger';
 const popup = '.bui-base-ui_dialog_popup';
 const select = 'select:has(option[value="switch"])';
+const readinessPath = "/__workspace_readiness_fixture__";
+const emptyStatus = "No saved workspace yet";
+let readinessResponse;
 
 try {
-  await withSourceBrowser({ outDir, downloads }, async ({ send, evaluate, wait, origin, waitForDownload }) => {
+  await withSourceBrowser({ outDir, downloads, beforeRequest(path, response) {
+    if (path !== readinessPath) return;
+    readinessResponse = response;
+    response.writeHead(200, { "Content-Type": "text/html" });
+    response.write("<!doctype html><html><head><title>Workspace readiness fixture</title>");
+    return false;
+  } }, async ({ send, evaluate, wait, origin, waitForDownload }) => {
     const button = name => `[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(name)})`;
     const press = async (name, keyCode) => {
       await send("Input.dispatchKeyEvent", { type: "keyDown", key: name, windowsVirtualKeyCode: keyCode, ...(name === "Enter" ? { text: "\r" } : {}) });
@@ -39,9 +48,22 @@ try {
       await wait(`${q(select)}.value===${JSON.stringify(value)}`);
     };
     const css = (selector, property) => `getComputedStyle(${q(selector)}).getPropertyValue(${JSON.stringify(property)})`;
-    const status = message => `document.body.innerText.includes(${JSON.stringify(message)})`;
+    const status = message => `document.body?.innerText.includes(${JSON.stringify(message)})`;
+    const reload = async predicate => {
+      const previousDocument = await evaluate("performance.timeOrigin");
+      await send("Page.reload");
+      await wait(`performance.timeOrigin !== ${previousDocument} && (${predicate})`);
+    };
     const saved = `audit.get(${key})`;
     const onlyWorkspaceStorage = "audit.calls.every(([op, name])=>['getItem','setItem'].includes(op) && name===" + key + ")";
+    // Hold the body until after the first check so this cannot pass by parsing faster.
+    await send("Page.navigate", { url: origin + readinessPath });
+    await wait(`location.pathname === ${JSON.stringify(readinessPath)} && document.title === 'Workspace readiness fixture' && document.body === null`);
+    assert.equal(await evaluate(`Boolean(${status(emptyStatus)})`), false, "Missing body is not ready and must not throw");
+    readinessResponse.end(`</head><body>${emptyStatus}</body></html>`);
+    await wait(status(emptyStatus));
+    console.log("PASS status polling before and after the document body arrives");
+
     const legacy = recoveryFixture();
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
       if (location.pathname !== '/studio') return;
@@ -66,7 +88,7 @@ try {
     const ssrScope = html.match(/ data-preview-instance="([^"]+)"/)?.[1];
     assert.ok(ssrScope);
     await send("Page.navigate", { url: origin + "/studio" });
-    await wait(status("No saved workspace yet"));
+    await wait(`location.pathname === '/studio' && ${status(emptyStatus)}`);
     assert.equal(await evaluate(`${q(specimen)}.dataset.previewInstance`), ssrScope);
     assert.deepEqual(await evaluate("audit.calls"), [["getItem", storageKey]]);
     assert.deepEqual(await evaluate(`[...${q(select)}.options].map(e=>e.value)`), ["accordion", "dialog", "radio-group", "switch"]);
@@ -139,8 +161,7 @@ try {
     const authored = await readFile(join(downloads, exported.suggestedFilename), 'utf8');
     assert.equal(authored, await evaluate(saved));
     assert.ok(await evaluate(onlyWorkspaceStorage));
-    await send("Page.reload");
-    await wait(`${status('Design saved in this browser.')} && ${saved}===${JSON.stringify(authored)}`);
+    await reload(`${status('Design saved in this browser.')} && ${saved}===${JSON.stringify(authored)}`);
     assert.equal(await evaluate(`${q(select)}.value`), "accordion");
     assert.equal(await evaluate(`${q(specimen)}.dataset.previewMode`), "light");
     assert.equal(await evaluate(`${button('Undo')}.disabled`), true);
@@ -171,8 +192,7 @@ try {
     assert.ok(await evaluate(onlyWorkspaceStorage));
     const raw = ' {broken\n';
     await evaluate(`audit.seed(${key}, ${JSON.stringify(raw)})`);
-    await send("Page.reload");
-    await wait(status("The saved workspace is incompatible or damaged"));
+    await reload(status("The saved workspace is incompatible or damaged"));
     await changeText("Palette source", "#224466");
     await press("Enter", 13);
     assert.equal(await evaluate(saved), raw);
