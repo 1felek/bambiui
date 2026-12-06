@@ -1,6 +1,6 @@
 # bambiui — Headless styling studio product contract
 
-Status: target product contract from #1, revised by the metadata-driven decision of 2026-12-05 and the Base UI-only MVP decision of 2026-12-06 ([#10](https://github.com/1felek/bambiui/issues/10)). See the [architecture decision](metadata-driven-architecture.md). The [Base UI foundation workspace](workspace-contract.md) implements shared foundations, local design data and four native previews. The full native-adapter MVP has not shipped.
+Status: target product contract from #1, revised by the metadata-driven decision of 2026-12-05 and the Base UI-only MVP decision of 2026-12-06 ([#10](https://github.com/1felek/bambiui/issues/10)). See the [architecture decision](metadata-driven-architecture.md). The [Base UI foundation workspace](workspace-contract.md) implements shared foundations, local design data and five native previews. The full native-adapter MVP has not shipped.
 
 ## Product boundary
 

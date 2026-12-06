@@ -131,8 +131,8 @@ test("catalog selection joins eligible evidence and bindings without family bran
   const previews = architectureProbeMetadata.libraries.flatMap(library => library.components.map(({ id, name }) => ({ id, name, library: library.id })));
   let result = workspaceCatalog(inventory, previews, base);
   assert.equal(result.length, 37);
-  assert.deepEqual(result.filter(entry => entry.available).map(entry => entry.id), ["accordion", "dialog", "radio-group", "switch"]);
-  assert.equal(result.filter(entry => entry.coverage === "discovered").length, 33);
+  assert.deepEqual(result.filter(entry => entry.available).map(entry => entry.id), ["accordion", "dialog", "radio-group", "switch", "tabs"]);
+  assert.equal(result.filter(entry => entry.coverage === "discovered").length, 32);
   const example = { library: base, id: "button", name: "Button" };
   assert.equal(workspaceCatalog(inventory, [...previews, example], base).find(entry => entry.id === "button").available, false);
   inventory.libraries.find(library => library.id === base).entries.find(entry => entry.id === "button").coverage = "preview-ready";

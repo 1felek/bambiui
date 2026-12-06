@@ -2,6 +2,7 @@ import { type FieldCapabilities, type StyleValue } from "../style/fields.ts";
 import { nativeMetadataFormat, type NativeComponent, type NativeMetadataDocument, type NativePart, type NativeState, type StateCondition } from "../style/metadata.ts";
 import { nativeLibraryPins } from "./pins.ts";
 import { baseRadioGroup } from "./radio-group.ts";
+import { baseTabs } from "./tabs.ts";
 
 const token = <R extends Extract<StyleValue, { kind: "token" }>["ref"]>(ref: R) => ({ kind: "token", ref } as const);
 const px = (value: number) => ({ kind: "literal", value, unit: "px" } as const);
@@ -165,7 +166,7 @@ const radixDialog: NativeComponent = {
 export const architectureProbeMetadata: NativeMetadataDocument = {
   format: nativeMetadataFormat, version: 1,
   libraries: [
-    { id: "base-ui", ...nativeLibraryPins["base-ui"], components: [baseSwitch, baseAccordion, baseDialog, baseRadioGroup] },
+    { id: "base-ui", ...nativeLibraryPins["base-ui"], components: [baseSwitch, baseAccordion, baseDialog, baseRadioGroup, baseTabs] },
     { id: "radix-primitives", ...nativeLibraryPins["radix-primitives"], components: [radixSwitch, radixAccordion, radixDialog] },
   ],
 };

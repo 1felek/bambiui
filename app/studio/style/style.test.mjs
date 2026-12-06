@@ -33,7 +33,7 @@ function rejects(action, message) {
 
 test("probe catalog preserves native anatomy, part-specific states and portal distinctions", () => {
   assert.deepEqual(metadata.libraries.map(library => [library.id, library.components.map(c => c.id)]), [
-    ["base-ui", ["accordion", "dialog", "radio-group", "switch"]], ["radix-primitives", ["accordion", "dialog", "switch"]],
+    ["base-ui", ["accordion", "dialog", "radio-group", "switch", "tabs"]], ["radix-primitives", ["accordion", "dialog", "switch"]],
   ]);
   const base = findNativeComponent(metadata, "base-ui", "accordion");
   const radix = findNativeComponent(metadata, "radix-primitives", "accordion");

@@ -8,7 +8,7 @@ The inventory is an architecture artifact, not a support list. The MVP targets t
 
 | Pinned package | Inventoried | Eligible stable families | Excluded | Discovered | Metadata verified | Preview ready | Fully accepted |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Base UI `@base-ui/react@1.8.0` | 43 | 37 | 6 | 33 | 0 | 4 | 0 |
+| Base UI `@base-ui/react@1.8.0` | 43 | 37 | 6 | 32 | 0 | 5 | 0 |
 | Radix Primitives `radix-ui@1.8.2` | 35 | 28 | 7 | 25 | 0 | 3 | 0 |
 
 Inventoried counts are the reviewed public family/API rows, including excluded public utilities and types, not a count of DOM elements, import aliases or React components. Base UI additionally records `Radio` as a companion to Radio Group, not a second family: the [official example](https://base-ui.com/react/components/radio-group.md) imports `RadioGroup` and composes `Radio.Root` and `Radio.Indicator` from the other import. Base UI has 34 `internals/*` entries tracked as an internal group. Radix additionally accounts for its wildcard `internal` aggregate, which is deliberately not in the public family total. Root barrels and `package.json` are not families. No owner-approved exclusions of eligible families were needed.
@@ -37,7 +37,7 @@ Generate and check require no network after installation. Check recomputes both 
 
 - **Discovered:** reconciled eligible family; extracted facts are candidates, not validated editable controls.
 - **Metadata verified:** reviewed descriptor plus matching installed declarations and review evidence. Counts show each family's highest attained stage.
-- **Preview ready:** verified metadata plus an explicit native specimen and browser evidence reference. **Fully accepted:** also requires full acceptance evidence. The generator checks evidence references are supplied, not that prose alone proves acceptance. #9 records seven preview-ready bindings and exercises them in native browser CI. Excluded entries have no coverage stage.
+- **Preview ready:** verified metadata plus an explicit native specimen and browser evidence reference. **Fully accepted:** also requires full acceptance evidence. The generator checks evidence references are supplied, not that prose alone proves acceptance. #9 recorded seven preview-ready bindings; #15 adds Tabs and native browser evidence. Excluded entries have no coverage stage.
 
 To add a family/descriptor, reconcile the exact package and official docs, update the reviewed classification if needed, and add one #7 descriptor for the eligible row with separate evidence. Test its native import/parts, constrained states, props/classes, variables and portal claims. Regenerate, inspect both artifact diffs and run drift checks. For a version change, review and approve the upgrade separately; changing only the pin or only the inventory review is a mismatch.
 
@@ -45,4 +45,4 @@ To add a family/descriptor, reconcile the exact package and official docs, updat
 
 ## Consuming the catalog
 
-Load `generated/metadata.json` and pass it through `validateNativeMetadata()` before using it with `createStyleEngine()` or `findNativeComponent()`. Use `generated/inventory.json` for status/accounting, not as renderer or editor input. The MVP product lists only Base UI entries; the generic catalog and internal regression view retain both libraries. Bind a reviewed `(library.id, component.binding)` to native executable composition. Use actual `nativePartAttributes()` and the same scoped `emitScopedCss()` path as export, including both Dialogs' explicit portal containers and mode markers. Leave unverified entries unavailable as live specimens. Promote coverage only after recording native/browser evidence. See the [#9 host and handoff](native-preview-engine.md) for the current seven bindings.
+Load `generated/metadata.json` and pass it through `validateNativeMetadata()` before using it with `createStyleEngine()` or `findNativeComponent()`. Use `generated/inventory.json` for status/accounting, not as renderer or editor input. The MVP product lists only Base UI entries; the generic catalog and internal regression view retain both libraries. Bind a reviewed `(library.id, component.binding)` to native executable composition. Use actual `nativePartAttributes()` and the same scoped `emitScopedCss()` path as export, including both Dialogs' explicit portal containers and mode markers. Leave unverified entries unavailable as live specimens. Promote coverage only after recording native/browser evidence. See the [#9 host and handoff](native-preview-engine.md) and [Sprint 3 evidence](sprint-3-acceptance.md#tabs-extension) for the current bindings.

@@ -3,8 +3,9 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { Switch } from "@base-ui/react/switch";
+import { Tabs } from "@base-ui/react/tabs";
 import { nativeBinding, type NativeBindingProps } from "./binding";
-import { baseDeliveries } from "./base-delivery";
+import { baseDeliveries, tabsContent } from "./base-delivery";
 
 function SwitchSpecimen({ part, structure, configuration }: NativeBindingProps<"root" | "thumb">) {
   return <form aria-label="Switch form" {...structure("switches")}>
@@ -68,7 +69,18 @@ function RadioGroupSpecimen({ part, structure, configuration }: NativeBindingPro
   </form>;
 }
 
+function TabsSpecimen({ part, structure, configuration }: NativeBindingProps<"root" | "list" | "tab" | "panel">) {
+  return <Tabs.Root {...part("root", structure("tabs").className)} defaultValue="overview"
+    orientation={configuration.get("root.orientation") === "vertical" ? "vertical" : "horizontal"}>
+    <Tabs.List {...part("list", structure("tabList").className)} aria-label="Project views" activateOnFocus={configuration.get("list.activateOnFocus") === true}>
+      {tabsContent.map(([value, label]) => <Tabs.Tab key={value} {...part("tab", structure("tab").className)} value={value} disabled={value === "archive"}>{label}</Tabs.Tab>)}
+    </Tabs.List>
+    {tabsContent.map(([value, , description]) => <Tabs.Panel key={value} {...part("panel")} value={value}>{description}</Tabs.Panel>)}
+  </Tabs.Root>;
+}
+
 export const baseBindings = [
+  nativeBinding("base-ui", "base-tabs", ["root", "list", "tab", "panel"], false, TabsSpecimen, ["root.orientation", "list.activateOnFocus"], baseDeliveries["base-tabs"]),
   nativeBinding("base-ui", "base-switch", ["root", "thumb"], false, SwitchSpecimen, ["root.disabled", "root.readOnly", "root.name"], baseDeliveries["base-switch"]),
   nativeBinding("base-ui", "base-accordion", ["root", "item", "header", "trigger", "panel"], false, AccordionSpecimen, ["root.multiple", "root.disabled"], baseDeliveries["base-accordion"]),
   nativeBinding("base-ui", "base-dialog", ["trigger", "backdrop", "popup", "title", "description", "close"], true, DialogSpecimen, ["root.disablePointerDismissal"], baseDeliveries["base-dialog"]),
