@@ -7,6 +7,7 @@ import { StudioRecoveryLink } from "../compatibility/studio-recovery-link";
 import { Button } from "../controls";
 import { resolveFoundation, tokenToCss, type FoundationMode } from "../foundation/resolve";
 import type { FoundationDomain } from "../foundation/schema";
+import { ComponentInspector } from "../inspector/inspector";
 import { baseBindings } from "../preview/base-bindings";
 import { availableNativePreviews, createBindingRegistry } from "../preview/binding";
 import { NativePreview } from "../preview/native-preview";
@@ -85,7 +86,7 @@ export function Workspace({ inventory, descriptors }: { inventory: Parameters<ty
         <Button type="button" disabled={!ready || !canUndo} onClick={() => { session.undo(); discardDrafts(); }}>Undo</Button>
         <Button type="button" disabled={!ready || !canRedo} onClick={() => { session.redo(); discardDrafts(); }}>Redo</Button>
         <Button type="button" disabled={!ready} onClick={() => { session.edit({ kind: "reset-document" }); discardDrafts(); }}>Reset foundation</Button>
-        <Button type="button" disabled={!ready || !overrides.overrides.length} onClick={session.resetStyles}>Clear style overrides</Button>
+        <Button type="button" disabled={!ready || !overrides.overrides.length} onClick={() => { session.resetStyles(); discardDrafts(); }}>Clear style overrides</Button>
       </div>
       <p role="status">{statusLabels[persistence.status]} {persistence.message}</p>
       {(persistence.status === "write-failed" || persistence.status === "unsaved") && <Button type="button" onClick={session.save}>Save design locally</Button>}
@@ -121,7 +122,7 @@ export function Workspace({ inventory, descriptors }: { inventory: Parameters<ty
             <label className={shared.field}>Native specimen<select value={selected.id} onChange={event => setComponentId(event.target.value)}>
               {available.map(entry => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
             </select></label>
-            <div className={styles.stage} style={{
+            <div id="workspace-preview" tabIndex={-1} className={styles.stage} style={{
                           background: resolved.get("color.background", mode).value,
                           color: resolved.get("color.foreground", mode).value,
                           borderRadius: tokenToCss(resolved.get("shape.lg", mode)),
@@ -130,14 +131,18 @@ export function Workspace({ inventory, descriptors }: { inventory: Parameters<ty
                         }}>
               <NativePreview {...{ metadata, registry, library, foundation, mode }} component={selected.id} overrides={overrides} />
             </div>
+            <a className={styles.jump} href="#workspace-inspector">Customize this specimen</a>
           </>}
           <details>
             <summary>Unavailable families ({unavailable.length})</summary>
             <ul>{unavailable.map(entry => <li key={entry.id}>{entry.docs ? <a href={entry.docs}>{entry.name}</a> : entry.name} — {entry.coverage === "discovered" ? "Discovered only" : "No available preview"}</li>)}</ul>
           </details>
-          <p>Preview availability is not full component acceptance. Component style controls and CSS/TSX export are planned.</p>
+          <p>Preview availability is not full component acceptance. CSS/TSX export is planned.</p>
         </section>
       </div>
+      {selected && <ComponentInspector key={selected.id} metadata={metadata} library={library} component={selected.id}
+        foundation={resolved} overrides={overrides} previewMode={mode} ready={ready} revision={editorRevision}
+        onSave={session.setOverride} onReset={session.resetOverride} />}
       <details className={shared.fields}>
         <summary>Design JSON</summary>
         <p>Export the authored design or paste a workspace JSON document to import it. Import replaces the current design and can be undone.</p>

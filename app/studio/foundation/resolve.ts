@@ -42,6 +42,10 @@ const scaleReferences = new Map(colorScaleRoles.flatMap((role) =>
   foundationScaleStops.map((stop, index) => [`colorScale.${role}.${stop}`, { role, index }] as const),
 ));
 
+export const foundationTokenReferences: readonly TokenReference[] = Object.freeze([
+  ...semanticReferences.keys(), ...scaleReferences.keys(), ...Object.keys(sharedTokens(createFoundation())) as (keyof ReturnType<typeof sharedTokens>)[],
+]);
+
 export function isTokenReference(ref: unknown): ref is TokenReference {
   return typeof ref === "string" && (sharedReferences.has(ref) || semanticReferences.has(ref as ColorReference) || scaleReferences.has(ref as ScaleReference));
 }

@@ -1,11 +1,11 @@
 import { normalizeHex } from "../foundation/color-math.ts";
-import { isTokenReference, tokenToCss, type FoundationMode, type FoundationResolver, type TokenReference, type TokenValue } from "../foundation/resolve.ts";
+import { foundationTokenReferences, isTokenReference, tokenToCss, type FoundationMode, type FoundationResolver, type TokenReference, type TokenValue } from "../foundation/resolve.ts";
 import { fontFamilyCss, type FontFamily } from "../foundation/schema.ts";
 import { isBoundedNumber, typographyNumericFields } from "../foundation/units.ts";
 import { fail, freeze, oneOf, record } from "./validation.ts";
 
-const borderStyles = ["none", "solid", "dashed", "dotted", "double"] as const;
-const families = Object.keys(fontFamilyCss) as FontFamily[];
+const borderStyles = Object.freeze(["none", "solid", "dashed", "dotted", "double"] as const);
+const families = Object.freeze(Object.keys(fontFamilyCss) as FontFamily[]);
 const { fontSize, fontWeight, lineHeight, letterSpacing } = typographyNumericFields;
 
 const length = <T extends string>(category: T, min: number, max: number) =>
@@ -24,7 +24,7 @@ export const styleFields = freeze({
   color,
   "border-color": color,
   "border-width": length("no-token", 0, 16),
-  "border-style": { category: "no-token", kind: "border-style" },
+  "border-style": { category: "no-token", kind: "border-style", options: borderStyles },
   "border-radius": scalable("shape", 256),
   width: dimension,
   height: dimension,
@@ -37,7 +37,7 @@ export const styleFields = freeze({
   "margin-block": space,
   "margin-inline": space,
   gap: space,
-  "font-family": { category: "font-family", kind: "fontFamily" },
+  "font-family": { category: "font-family", kind: "fontFamily", options: families },
   "font-size": length("font-size", fontSize.min, 96),
   "font-weight": number("font-weight", fontWeight.min, fontWeight.max, true),
   "line-height": number("line-height", lineHeight.min, lineHeight.max),
@@ -90,6 +90,14 @@ const categoryFor = (ref: TokenReference) => {
   }
 };
 
+const compatibleReferences = new Map(styleFieldNames.map(field => [field,
+  Object.freeze(foundationTokenReferences.filter(ref => categoryFor(ref) === styleFields[field].category)),
+]));
+
+export function compatibleStyleTokens(field: StyleField): readonly TokenReference[] {
+  return compatibleReferences.get(field)!;
+}
+
 export function readStyleValue<F extends StyleField>(field: F, input: unknown, path: string): StyleValue<F> {
   const spec: (typeof styleFields)[StyleField] = styleFields[field];
   const value = record(input, path, ["kind", "value", "unit", "ref"]);
@@ -120,8 +128,8 @@ export function readStyleValue<F extends StyleField>(field: F, input: unknown, p
       try { hex = normalizeHex(value.value); } catch { fail(`${path}.value`, "expected a six-digit hex color"); }
       return { kind: "literal", value: hex } as StyleValue<F>;
     }
-    case "fontFamily": return { kind: "literal", value: oneOf(value.value, families, `${path}.value`) } as StyleValue<F>;
-    case "border-style": return { kind: "literal", value: oneOf(value.value, borderStyles, `${path}.value`) } as StyleValue<F>;
+    case "fontFamily":
+    case "border-style": return { kind: "literal", value: oneOf(value.value, spec.options, `${path}.value`) } as StyleValue<F>;
   }
 }
 
