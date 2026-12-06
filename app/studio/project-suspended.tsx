@@ -35,7 +35,7 @@ export function ProjectSuspended() {
       <p className={styles.brand}>bambiui</p>
       <h1 id="recovery-title">Local data recovery</h1>
       <p>Page authoring is retired. Existing local System, Project and Page records have not been removed or migrated.</p>
-      <Link className={styles.link} href="/colors">Open foundation studio</Link>
+      <Link className={styles.link} href="/colors" prefetch={false}>Open foundation studio</Link>
       <p>Download raw stored Project, legacy page-editor and System records from this browser only. Nothing is uploaded or written to storage. This recovery file is not a supported import or portable Project bundle.</p>
       <p>Unsaved work and history in other tabs cannot be read here. Export unsaved work in old authoring tabs before reloading them. Stored-record checks are best effort, not an atomic multi-tab backup.</p>
       <p>Recovery is limited to 1,005 matching records, 8 MiB per key and value combined, and 64 MiB for the file. Roadmap suggestions, unrelated keys and the bare Project document prefix are excluded. If recovery fails, inspect stored values in your browser’s developer tools without editing or clearing them.</p>
