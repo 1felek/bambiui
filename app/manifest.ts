@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { productDescription } from "./product-copy";
 import { brandColor } from "./studio/brand";
 
 export const dynamic = "force-static";
@@ -7,8 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "bambiui",
     short_name: "bambiui",
-    description:
-      "Explore design foundations. Native adapters for Base UI and Radix Primitives are planned.",
+    description: productDescription,
     start_url: "/",
     display: "standalone",
     background_color: "#fafaf8",

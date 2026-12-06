@@ -29,14 +29,16 @@ test("roadmap: curated items fit the four columns; submissions are validated and
   assert.equal(validateSubmission("Select component", "Need search"), null);
 });
 
-test("roadmap: completed foundations and planned generic catalog capabilities are distinguished", () => {
-  for (const id of ["product-reset", "foundation-engine"]) {
+test("roadmap: completed internal architecture is distinct from the planned Base UI-only release", () => {
+  for (const id of ["product-reset", "foundation-engine", "style-engine", "native-pilots"]) {
     assert.equal(curatedRoadmap.find(item => item.id === id)?.column, "completed");
   }
-  assert.equal(curatedRoadmap.find(item => item.id === "style-engine")?.column, "progress");
-  for (const id of ["native-pilots", "styling-export", "full-catalog"]) {
+  for (const id of ["styling-export", "full-catalog"]) {
     assert.equal(curatedRoadmap.find(item => item.id === id)?.column, "planned");
   }
+  assert.match(curatedRoadmap.find(item => item.id === "product-contract")?.detail, /Base UI only/);
+  assert.match(curatedRoadmap.find(item => item.id === "full-catalog")?.detail, /37 eligible.*Base UI 1\.8\.0/);
+  assert.doesNotMatch(JSON.stringify(curatedRoadmap), /Radix|library selector/i);
 });
 
 const { SUBMISSIONS_KEY } = roadmapData;

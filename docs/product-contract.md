@@ -1,10 +1,10 @@
 # bambiui — Headless styling studio product contract
 
-Status: target product contract from #1, revised by the metadata-driven product decision of 2026-12-05. See the [architecture decision](metadata-driven-architecture.md). The #4 transitional Studio is not the native-adapter MVP. This document does not claim that the target features have shipped.
+Status: target product contract from #1, revised by the metadata-driven decision of 2026-12-05 and the Base UI-only MVP decision of 2026-12-06 ([#10](https://github.com/1felek/bambiui/issues/10)). See the [architecture decision](metadata-driven-architecture.md). The transitional Studio is not the native-adapter MVP; this document does not claim the target features have shipped.
 
 ## Product boundary
 
-bambiui provides a visual design system and styling workspace for existing headless React UI libraries. Initial targets are Base UI (@base-ui/react) and Radix Primitives (not Radix Themes). Users keep the chosen library's actual components, anatomy, public API and interaction behavior. bambiui owns the authored tokens and styles, not a replacement component API. The Studio may use internal UI building blocks that are not a distributed library.
+bambiui provides a visual design system and styling workspace for existing headless React UI libraries. The MVP supports only pinned Base UI (`@base-ui/react@1.8.0`), with no public library selector. Users keep Base UI's actual components, anatomy, public API and interaction behavior. bambiui owns the authored tokens and styles, not a replacement component API. The Studio may use internal UI building blocks that are not a distributed library.
 
 Required: Color, Spacing, Shape and Typography foundations; native component previews, editing supported parts/states, and copy/download delivery of tokens and styles with native usage examples. No owned public component catalog, custom component runtime, CLI, active component registry or generated wrapper library in the target product. Page authoring, Figma integration, auth/cloud/team collaboration, additional libraries and monetization are outside this MVP. Retiring inactive authoring code is not consent to delete user records.
 
@@ -23,9 +23,11 @@ Required: Color, Spacing, Shape and Typography foundations; native component pre
 
 Active planning: [roadmap](roadmap.md) and [GitHub issues](https://github.com/1felek/bambiui/issues). Previous behavior and evidence remain in [pinned Git history and dated records](roadmap.md#documentation-lifecycle), not as implementation requirements for new adapters. Historical baseline: [5a1c45f](https://github.com/1felek/bambiui/commit/5a1c45fbc1a85262f199000e6485c27bd553e281).
 
-## MVP catalog scope (revised)
+## MVP catalog scope
 
-Target all eligible public stable visual component families of the exact pinned Base UI and Radix Primitives versions. Inventory and classify every family, with reasons for excluding utilities, providers, non-visual, experimental or deprecated APIs. A difficult stable visual family requires an explicit owner-approved exception rather than silent omission. Switch, Accordion and Dialog on both libraries are architecture probes; they do not bound the MVP. A separate representative extension proves the generic engine accepts new catalog entries without per-component Studio logic. Sprint 4 completes and verifies the inventories in batches. Do not claim generated or discovered entries are supported before actual native preview, styling/export and acceptance evidence. See [coverage and architecture rules](metadata-driven-architecture.md).
+Target all 37 eligible public stable visual Base UI families at the exact pin. Inventory and classify each family, with reasons for excluding utilities, providers, non-visual, experimental or deprecated APIs. A difficult eligible family requires an explicit owner-approved exception rather than silent omission. Sprint 4 completes and verifies the Base UI catalog in batches. Do not claim support before actual native preview, styling/export and acceptance evidence.
+
+The generic multi-library architecture remains in place. The pinned Radix Primitives inventory and three native probes remain internal regression evidence only. Radix is not required for MVP release; [#17](https://github.com/1felek/bambiui/issues/17) is post-MVP and requires separate product-owner authorization. See [coverage and architecture rules](metadata-driven-architecture.md).
 
 ## Delivery and acceptance
 

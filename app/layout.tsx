@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { productDescription as description } from "./product-copy";
 import { brandColor } from "./studio/brand";
 import "./globals.css";
 
 const title = "bambiui";
-const description =
-  "Explore design foundations. Native adapters for Base UI and Radix Primitives are planned.";
+
 
 // Social images need absolute URLs. Set NEXT_PUBLIC_SITE_URL to the production
 // domain; Cloudflare Pages builds fall back to the deployment URL.

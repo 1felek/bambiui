@@ -2,7 +2,7 @@
 
 ## Baseline and exact packages
 
-PR [#27](https://github.com/1felek/bambiui/pull/27) merged at `fed352be9ac87b44cd189fddaf9bba612a4845cd`; [native CI passed on that merged push](https://github.com/1felek/bambiui/actions/runs/47549098909/job/145764427563) before #7 started. See the [architecture decision](metadata-driven-architecture.md) for scope.
+PR [#27](https://github.com/1felek/bambiui/pull/27) merged at `fed352be9ac87b44cd189fddaf9bba612a4845cd`; [native CI passed on that merged push](https://github.com/1felek/bambiui/actions/runs/47549098909/job/145764427563) before #7 started. See the [architecture decision](metadata-driven-architecture.md) for scope. Only Base UI is targeted for MVP. Radix Primitives stays pinned for internal regression verification, not editor or export support; #17 is post-MVP.
 
 | Library ID | Exact pin | Decision and evidence |
 | --- | --- | --- |
@@ -69,17 +69,17 @@ import { emitScopedCss, nativePartAttributes } from "./app/studio/style/css.ts";
 
 const metadata = validateNativeMetadata(architectureProbeMetadata);
 const styles = setStyleOverride(metadata, createStyleOverrides(), {
-  target: { library: "radix-primitives", component: "switch", part: "root", state: "checked", mode: "dark", field: "background-color" },
+  target: { library: "base-ui", component: "switch", part: "root", state: "checked", mode: "dark", field: "background-color" },
   value: { kind: "token", ref: "color.success" },
 });
 const engine = createStyleEngine(metadata, styles, resolveFoundation(createFoundation()));
-const specimen = { library: "radix-primitives", component: "switch", scope: "example-1" };
+const specimen = { library: "base-ui", component: "switch", scope: "example-1" };
 const editableCss = emitScopedCss(engine, specimen); // use the same emitter for preview and export
 const rootProps = nativePartAttributes(engine, specimen, "root", "dark"); // attach to Switch.Root
 ```
 
 ## Downstream handoff
 
-The [#8 catalog pipeline](catalog-pipeline.md) uses `nativeLibraryPins`, `NativeMetadataDocument` and `validateNativeMetadata` to generate separate discovery and reviewed metadata artifacts. The [#9 preview host](native-preview-engine.md) binds `(library, binding)` to explicit native compositions. Only seven specimens are preview-ready; this is not full catalog acceptance. #12 can derive the inspector and matrix from `parts`, `states` and `getStyleCapabilities`; #14 reuses `createStyleEngine` and `emitScopedCss`, adding structural CSS and authored native examples outside the engine. A synthetic descriptor in the tests exercises a new library/family identity with no resolver changes.
+The [#8 catalog pipeline](catalog-pipeline.md) uses `nativeLibraryPins`, `NativeMetadataDocument` and `validateNativeMetadata` to generate separate discovery and reviewed metadata artifacts. The [#9 preview host](native-preview-engine.md) binds `(library, binding)` to explicit native compositions. Four Base UI specimens and three internal Radix regressions are preview-ready; this is not full catalog acceptance. #12 derives the Base UI inspector and matrix from `parts`, `states` and `getStyleCapabilities`; #14 reuses `createStyleEngine` and `emitScopedCss` for Base UI export, adding structural CSS and authored native examples outside the engine. A synthetic descriptor in the tests exercises a new library/family identity with no resolver changes.
 
 V1 intentionally leaves cross-element state selectors, multiple portal channels per family, custom-property authoring, complex prop schema/control dependencies, animation, responsive styles, and wrappers out of the engine. If inventory or native probes reveal a supported family needing more, record the concrete requirement and extend the common contract with verification; do not silently drop a stable family or ship a bespoke inspector/export path.

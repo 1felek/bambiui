@@ -1,6 +1,6 @@
 # bambiui — Headless styling studio roadmap
 
-Updated 2026-12-05. This roadmap supersedes the System-first roadmap at [5a1c45f](https://github.com/1felek/bambiui/blob/5a1c45fbc1a85262f199000e6485c27bd553e281/docs/roadmap.md). Scope: [product contract](product-contract.md). Implementation state: #1–#8 are merged. The transitional Studio, foundation v1, generic style engine, native catalog pipeline and internal specimen host are implemented. Seven entries are preview-ready, not fully accepted. The [metadata-driven architecture decision](metadata-driven-architecture.md) supersedes the former ten-family plan. See the [Sprint 1 acceptance record](sprint-1-acceptance.md) for separate merged-main and candidate evidence and open release gates. Issue status is authoritative. This is not a deployment or acceptance record.
+Updated 2026-12-06. The [product contract](product-contract.md) targets all 37 eligible stable visual families of `@base-ui/react@1.8.0` only; the MVP has no public library selector. #1–#9 are merged: the transitional Studio, foundation v1, generic style engine, native catalog pipeline and internal specimen host are implemented. Four Base UI specimens and three internal Radix regression fixtures are preview-ready, not fully accepted. See [Sprint 1 evidence](sprint-1-acceptance.md) and the [Sprint 2 acceptance candidate](sprint-2-acceptance.md). Issue status is authoritative; this roadmap is not a deployment or acceptance record.
 
 ## Sprint 1 — Product reset
 
@@ -18,33 +18,36 @@ Exit: clean build, reusable foundations retained, no obsolete active owned-compo
 - #7 Generic typed style engine and [native metadata contract and library pins](native-adapter-contract.md) (after #6).
 - #8 [Library catalog extraction, generation, evidence and coverage](catalog-pipeline.md) for both libraries (after #7).
 - #9 [Generic native preview host](native-preview-engine.md), cross-library probes and Base UI Radio Group extension (after #8).
-- #10 Architecture and cross-library acceptance, including an extension proof without per-component shared-engine changes (after #6–#9).
+- #10 [Architecture acceptance and Base UI MVP alignment](sprint-2-acceptance.md) (after #6–#9).
 
-Exit: reusable shared style engine, deterministic validated catalog pipeline, real Switch/Accordion/Dialog specimens on both libraries, demonstrated extension path, verified scope/state/keyboard behavior. Full catalog implementation is not required in this sprint.
+Exit: verify the reusable engines, deterministic catalog, seven native specimens (including three internal Radix regressions), Base UI Radio Group extension, scope, portals and keyboard behavior. Full catalog implementation is not required in this sprint.
 
-## Sprint 3 — Generic Studio and export
+## Sprint 3 — Base UI Studio and export
 
-- #11 Library selection/foundations workspace using catalog data (after #10).
-- #12 Metadata-driven anatomy matrix and style inspector (after #10/#11).
-- #13 Generic native playground host with per-library specimen bindings (after #10/#11).
-- #14 Deterministic CSS/JSON/native usage export using the shared style engine (after #10/#11).
-- #15 Integrated Studio acceptance and extension proof (after #11–#14).
+- #11 Catalog-driven Base UI foundation workspace, no public library selector (after #10).
+- #12 Base UI metadata-driven anatomy matrix and style inspector (after #10/#11).
+- #13 Base UI native playground using the generic specimen host (after #10/#11/#12).
+- #14 Base UI CSS/JSON/native TSX export using the shared style engine (after #10/#11/#12/#13).
+- #15 Base UI Studio and export acceptance, including extension proof (after #11–#14).
 
-Exit: the generic Studio derives editing controls, matrix and exports from validated descriptors; adding supported entries does not require component-specific Studio editors. Verify preview/consumer parity on representative probes.
+Exit: derive Base UI editing controls, matrix and exports from validated descriptors. Verify preview/consumer parity on representative specimens without component-specific Studio editors.
 
-## Sprint 4 — Full eligible stable catalogs and MVP release candidate
+## Sprint 4 — Base UI catalog and MVP release candidate
 
-- #16 Complete the eligible Base UI stable visual catalog using the accepted pipeline (after #15).
-- #17 Complete the eligible Radix Primitives stable visual catalog using the accepted pipeline (after #15/#16).
-- #18 Clean consumer and accessibility checks (after #15/#16/#17).
-- #19 Landing, docs and release checklist, including actual coverage matrix (after #15/#16/#17/#18).
-- [#20](https://github.com/1felek/bambiui/issues/20) Independent MVP acceptance (after #16–#19). Reconcile all inventoried families; include deferred production cache/routing remediation, retired endpoint and actual hosted recovery verification, production social metadata, and comprehensive manual accessibility sign-off.
+- #16 Complete all 37 eligible Base UI stable visual families using the accepted pipeline (after #15).
+- #18 Clean Base UI consumer and accessibility checks (after #15/#16).
+- #19 Base UI landing, documentation and coverage (after #15/#16/#18).
+- [#20](https://github.com/1felek/bambiui/issues/20) Independent Base UI MVP acceptance (after #16/#18/#19). Reconcile Base UI coverage; verify deferred production cache/routing, retired endpoints, actual hosted recovery and canonical social metadata; complete comprehensive manual accessibility checks.
 
-Exit: all eligible public stable visual component families for both pinned libraries, with verified native usage/export, documented limitations and explicit owner-approved exceptions. No fixed ten-family cap or automatic support claim. Deployment/publication require separate authorization.
+Exit: verify native usage and export for the 37 eligible Base UI families, with documented limitations and explicit owner-approved exceptions. Radix completion is not a release gate. Deployment and publication require separate authorization.
+
+## Post-MVP — Radix Primitives
+
+- [#17](https://github.com/1felek/bambiui/issues/17) Complete the pinned Radix Primitives catalog only after #20 and separate product-owner authorization. Preserve the inventory and three regression fixtures now; no Radix MVP editor, export or product support.
 
 ## Coordination
 
-Agent A is the sole active implementation owner, sequentially #7 → #8 → #9 → #10, then #11 → #12 → #13 → #14 → #15, then #16 → #17 → #18 → #19 → #20. Agents B/C/D are inactive. One bounded PR per issue; independent GitHub Codex review (not self-review), green native CI, coordinator merge and merged-main verification before dependent work. Issue numbers and historical closed issue evidence are preserved. See [issues](https://github.com/1felek/bambiui/issues).
+Agent A is the sole active implementation owner, sequentially #7 → #8 → #9 → #10, then #11 → #12 → #13 → #14 → #15, then #16 → #18 → #19 → #20. #17 is deferred until explicitly authorized after #20. Agents B/C/D are inactive. One bounded PR per issue; independent GitHub Codex review (not self-review), green native CI, coordinator merge and merged-main verification before dependent work. Issue numbers and historical closed issue evidence are preserved. See [issues](https://github.com/1felek/bambiui/issues).
 
 ## Documentation lifecycle
 

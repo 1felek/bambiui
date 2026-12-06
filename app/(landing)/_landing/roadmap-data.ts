@@ -10,13 +10,13 @@ export const roadmapColumns: { key: RoadmapColumn; label: string; hint: string }
 
 /** Curated from docs/roadmap.md; keep in step when the product roadmap changes. */
 export const curatedRoadmap: RoadmapItem[] = [
-  { id: "product-contract", column: "completed", kind: "feature", title: "Headless styling direction", detail: "Defined the product scope: foundations and styles for existing headless libraries, not a new component API." },
+  { id: "product-contract", column: "completed", kind: "feature", title: "Headless styling direction", detail: "The first release targets Base UI only: foundations and native styles, not a new component API." },
   { id: "product-reset", column: "completed", kind: "feature", title: "Product reset", detail: "Retire legacy component and authoring tools while keeping saved browser data recoverable." },
   { id: "foundation-engine", column: "completed", kind: "feature", title: "Independent foundations", detail: "Shared Color, Spacing, Shape and Typography foundations are independent of adapters." },
-  { id: "style-engine", column: "progress", kind: "feature", title: "Generic style engine", detail: "Build shared style resolution and verified library metadata before implementing the full catalogs." },
-  { id: "native-pilots", column: "planned", kind: "feature", title: "Catalog and native preview engine", detail: "Generate and verify library catalogs; use native Switch, Accordion and Dialog to prove shared architecture." },
-  { id: "styling-export", column: "planned", kind: "feature", title: "Generic Studio and export", detail: "Derive editing controls and exports from metadata, using native component previews." },
-  { id: "full-catalog", column: "planned", kind: "feature", title: "Complete stable catalogs", detail: "Verify all eligible stable visual components in the pinned Base UI and Radix Primitives versions." },
+  { id: "style-engine", column: "completed", kind: "feature", title: "Generic style engine", detail: "Shared style resolution and verified metadata are in place; they are not a public style editor." },
+  { id: "native-pilots", column: "completed", kind: "feature", title: "Internal native previews", detail: "The catalog pipeline and live probes verify the shared architecture, not public component support." },
+  { id: "styling-export", column: "planned", kind: "feature", title: "Base UI Studio and export", detail: "Derive editing controls and CSS, JSON and native TSX examples from Base UI metadata and previews." },
+  { id: "full-catalog", column: "planned", kind: "feature", title: "Complete the stable Base UI catalog", detail: "Verify all 37 eligible stable visual component families in Base UI 1.8.0 for the first release." },
 ];
 
 export const SUBMISSIONS_KEY = "bambiui.roadmap-submissions.v1";
