@@ -640,6 +640,221 @@
           }
         },
         {
+          "id": "radio-group",
+          "name": "Radio Group",
+          "category": "inputs",
+          "import": {
+            "from": "@base-ui/react/radio-group",
+            "name": "RadioGroup"
+          },
+          "imports": [
+            {
+              "id": "radio",
+              "from": "@base-ui/react/radio",
+              "name": "Radio"
+            }
+          ],
+          "parts": [
+            {
+              "id": "group",
+              "export": null,
+              "parent": null,
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "gap": {
+                  "kind": "token",
+                  "ref": "spacing.md"
+                }
+              },
+              "states": []
+            },
+            {
+              "id": "indicator",
+              "export": "Indicator",
+              "importId": "radio",
+              "parent": "item",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "border-radius": {
+                  "kind": "literal",
+                  "value": 50,
+                  "unit": "%"
+                },
+                "height": {
+                  "kind": "literal",
+                  "value": 8,
+                  "unit": "px"
+                },
+                "width": {
+                  "kind": "literal",
+                  "value": 8,
+                  "unit": "px"
+                }
+              },
+              "states": [
+                {
+                  "id": "checked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-checked"
+                    }
+                  ],
+                  "fields": {
+                    "background-color": {
+                      "kind": "token",
+                      "ref": "color.onPrimary"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "item",
+              "export": "Root",
+              "importId": "radio",
+              "parent": "group",
+              "render": "element",
+              "attach": "className",
+              "fields": {
+                "background-color": {
+                  "kind": "token",
+                  "ref": "color.background"
+                },
+                "border-color": {
+                  "kind": "token",
+                  "ref": "color.border"
+                },
+                "border-radius": {
+                  "kind": "literal",
+                  "value": 50,
+                  "unit": "%"
+                },
+                "border-style": {
+                  "kind": "literal",
+                  "value": "solid"
+                },
+                "border-width": {
+                  "kind": "literal",
+                  "value": 1,
+                  "unit": "px"
+                },
+                "height": {
+                  "kind": "literal",
+                  "value": 22,
+                  "unit": "px"
+                },
+                "width": {
+                  "kind": "literal",
+                  "value": 22,
+                  "unit": "px"
+                }
+              },
+              "states": [
+                {
+                  "id": "checked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-checked"
+                    }
+                  ],
+                  "fields": {
+                    "background-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    }
+                  }
+                },
+                {
+                  "id": "unchecked",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-unchecked"
+                    }
+                  ],
+                  "fields": {}
+                },
+                {
+                  "id": "focus-visible",
+                  "when": [
+                    {
+                      "kind": "pseudo",
+                      "name": "focus-visible"
+                    }
+                  ],
+                  "fields": {
+                    "outline-color": {
+                      "kind": "token",
+                      "ref": "color.primary"
+                    },
+                    "outline-offset": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    },
+                    "outline-width": {
+                      "kind": "literal",
+                      "value": 2,
+                      "unit": "px"
+                    }
+                  }
+                },
+                {
+                  "id": "disabled",
+                  "when": [
+                    {
+                      "kind": "attribute",
+                      "name": "data-disabled"
+                    }
+                  ],
+                  "fields": {
+                    "opacity": {
+                      "kind": "literal",
+                      "value": 0.55
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "props": [
+            {
+              "part": "group",
+              "name": "name",
+              "kind": "string"
+            },
+            {
+              "part": "item",
+              "name": "disabled",
+              "kind": "boolean"
+            }
+          ],
+          "cssVariables": [],
+          "portal": null,
+          "binding": "base-radio-group",
+          "structural": [
+            "Use a gap-consuming group layout, associate visible option labels, and center the native indicator without styling hidden inputs.",
+            "Provide a solid focus-visible outline style."
+          ],
+          "example": "Compose a named RadioGroup with Radio.Root and Radio.Indicator from the companion import in a form.",
+          "unsupported": [
+            "No style editor for hidden inputs, selection policy, or custom keyboard behavior."
+          ],
+          "evidence": {
+            "docs": "https://base-ui.com/react/components/radio-group.md",
+            "types": [
+              "@base-ui/react/radio-group/index.d.mts",
+              "@base-ui/react/radio/index.d.mts",
+              "@base-ui/react/radio/indicator/RadioIndicatorDataAttributes.d.ts",
+              "@base-ui/react/radio/root/RadioRootDataAttributes.d.ts"
+            ]
+          }
+        },
+        {
           "id": "switch",
           "name": "Switch",
           "category": "inputs",

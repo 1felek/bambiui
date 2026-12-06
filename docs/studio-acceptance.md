@@ -8,7 +8,7 @@
 | --- | --- |
 | `/` | Landing links to Studio. The roadmap board retains its separate browser-local suggestions under `bambiui.roadmap-submissions.v1`; suggestions are not GitHub issues. |
 | `/colors`, `/typography`, `/spacing` | Edit and preview temporary foundations in the browser. Shape is part of `/spacing`. Edits stay in memory and are discarded on reload. No typed legacy reader, saved-System actions, Studio persistence, native adapter, or design import/export. |
-| `/pages`, `/examples/page-editor` | Direct, same-origin recovery entry points, not editors. Reach recovery from Studio and return to `/colors` from either page. |
+| `/pages`, `/examples/page-editor` | Direct, same-origin recovery entry points, not editors. Reach recovery from Studio and return to `/colors` from either page. The return link does not prefetch Studio assets while the recovery page is open. |
 | Retired URLs | `/develop`, old `/develop/{selection}` paths, owned component slugs (`/button`, `/input`, `/card`, `/badge`, `/switch`, `/checkbox`, `/text`), and `/examples/account-settings` must not serve live UI or successful fallback pages. Verify the intentional 404 behavior on the candidate host. |
 
 ## Raw recovery boundary

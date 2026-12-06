@@ -31,9 +31,9 @@ function rejects(action, message) {
   assert.throws(action, error => error instanceof StyleValidationError && message.test(error.message));
 }
 
-test("six probes preserve native anatomy, part-specific states and portal distinctions", () => {
+test("probe catalog preserves native anatomy, part-specific states and portal distinctions", () => {
   assert.deepEqual(metadata.libraries.map(library => [library.id, library.components.map(c => c.id)]), [
-    ["base-ui", ["accordion", "dialog", "switch"]], ["radix-primitives", ["accordion", "dialog", "switch"]],
+    ["base-ui", ["accordion", "dialog", "radio-group", "switch"]], ["radix-primitives", ["accordion", "dialog", "switch"]],
   ]);
   const base = findNativeComponent(metadata, "base-ui", "accordion");
   const radix = findNativeComponent(metadata, "radix-primitives", "accordion");

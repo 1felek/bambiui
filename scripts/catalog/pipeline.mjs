@@ -1,7 +1,7 @@
 import { architectureProbeMetadata } from "../../app/studio/catalog/architecture-probes.ts";
 import { findNativeComponent, getStyleCapabilities, validateNativeMetadata } from "../../app/studio/style/metadata.ts";
 import { compare, extractInstalled, projectRoot, readEvidenceReference } from "./extract.mjs";
-import { probeEvidence, reviewedInventory } from "./reviewed.mjs";
+import { previewPromotions, probeEvidence, reviewedInventory } from "./reviewed.mjs";
 
 export const coverageStages = Object.freeze(["discovered", "metadata-verified", "preview-ready", "fully-accepted"]);
 const classifications = new Set(["eligible", "compound-part", "provider", "utility", "hook", "experimental", "types-only", "internal", "deprecated"]);
@@ -53,7 +53,7 @@ export function reconcileLibrary(library, review) {
   for (const name of library.root.values) if (!accounted.has(name)) throw new Error(`${library.id}: unclassified root value export ${name}`);
 }
 
-function verifyDescriptor(library, component, row, review, root) {
+function verifyDescriptor(library, component, row, rows, review, root) {
   const where = `${library.id}/${component.id}`;
   if (!review || !row || row.classification !== "eligible") throw new Error(`${where}: descriptor is missing eligible inventory or review evidence`);
   const from = library.imports === "subpath" ? `${library.package}/${row.path}` : library.package;
@@ -63,12 +63,24 @@ function verifyDescriptor(library, component, row, review, root) {
   const referenced = component.evidence.types.map(ref => [ref, readEvidenceReference(root, library.package, ref)]);
   const entryRef = `${library.package}/${library.imports === "subpath" ? library.subpaths[row.path].declaration : library.root.declaration}`;
   if (!component.evidence.types.includes(entryRef)) throw new Error(`${where}: missing declaration evidence for the native import`);
-  const installed = library.readExport(from, row.name, [...names(component.props), ...(component.portal ? [component.portal.containerProp] : [])]);
-  if (library.imports === "umbrella" && !installed.parts.some(part => part.declarations.some(ref => component.evidence.types.includes(ref)))) {
+  const extraProps = [...names(component.props), ...(component.portal ? [component.portal.containerProp] : [])];
+  const imported = new Map([[undefined, library.readExport(from, row.name, extraProps)]]);
+  if (library.imports === "umbrella" && !imported.get(undefined).parts.some(part => part.declarations.some(ref => component.evidence.types.includes(ref)))) {
     throw new Error(`${where}: missing declaration evidence from the namespace implementation`);
   }
-  const toExportName = part => part.export ?? row.name;
-  const partFact = part => installed.parts.find(item => item.names.includes(toExportName(part)) && !item.deprecated);
+  for (const companion of component.imports ?? []) {
+    const companionRow = rows.find(candidate => {
+      const path = library.imports === "subpath" ? `${library.package}/${candidate.path}` : library.package;
+      return candidate.family === component.id && candidate.name === companion.name && path === companion.from;
+    });
+    if (!companionRow) throw new Error(`${where}: companion import does not match reviewed anatomy`);
+    const ref = `${library.package}/${library.subpaths[companionRow.path].declaration}`;
+    if (!component.evidence.types.includes(ref)) throw new Error(`${where}: missing declaration evidence for companion import ${companion.id}`);
+    imported.set(companion.id, library.readExport(companion.from, companion.name, extraProps));
+  }
+  const lookupName = part => part.export ?? imported.get(part.importId).name;
+  const toExportName = part => part.importId ? `${part.importId}.${lookupName(part)}` : lookupName(part);
+  const partFact = part => imported.get(part.importId).parts.find(item => item.names.includes(lookupName(part)) && !item.deprecated);
   if (!sameSet(component.parts.map(toExportName), review.parts)) throw new Error(`${where}: native anatomy differs from reviewed evidence`);
   const attached = component.parts.filter(part => part.attach === "className").map(toExportName);
   if (!sameSet(attached, review.targets)) throw new Error(`${where}: class targets differ from reviewed evidence`);
@@ -108,7 +120,7 @@ function verifyDescriptor(library, component, row, review, root) {
   if (review.portal !== portalEvidence || (portal && !names(partFact(portal).props).includes(component.portal.containerProp))) throw new Error(`${where}: stale portal evidence`);
 }
 
-export function buildCatalog({ root = projectRoot, installed = extractInstalled(root), inventory = reviewedInventory, descriptors = architectureProbeMetadata, evidence = probeEvidence, promotions = {} } = {}) {
+export function buildCatalog({ root = projectRoot, installed = extractInstalled(root), inventory = reviewedInventory, descriptors = architectureProbeMetadata, evidence = probeEvidence, promotions = previewPromotions } = {}) {
   const metadata = validateNativeMetadata(descriptors);
   if (!sameSet(Object.keys(inventory), installed.map(lib => lib.id))) throw new Error("Inventory library IDs do not match pinned extraction");
   if (!sameSet(metadata.libraries.map(lib => lib.id), installed.map(lib => lib.id))) throw new Error("Metadata library IDs do not match pinned extraction");
@@ -122,7 +134,7 @@ export function buildCatalog({ root = projectRoot, installed = extractInstalled(
     if (native.package !== pkg || native.version !== version) throw new Error(`${id}: descriptor package/version mismatch`);
     for (const component of native.components) {
       const key = `${id}/${component.id}`;
-      verifyDescriptor(library, findNativeComponent(metadata, id, component.id), review.entries.find(row => row.id === component.id), evidence[key], root);
+      verifyDescriptor(library, findNativeComponent(metadata, id, component.id), review.entries.find(row => row.id === component.id), review.entries, evidence[key], root);
       remainingEvidence.delete(key);
     }
     const entries = [...review.entries].sort((a, b) => compare(a.id, b.id)).map(row => {

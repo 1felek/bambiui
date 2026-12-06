@@ -10,6 +10,8 @@ export type NativePart = Readonly<{
   id: string;
   /** Exported part name, or null for a single-component import. */
   export: string | null;
+  /** When omitted, use the component's primary import. */
+  importId?: string;
   parent: string | null;
   render: "element" | "context" | "portal";
   attach: "className" | "none";
@@ -23,11 +25,13 @@ export type NativeProp = Readonly<{ part: string; name: string } & (
 )>;
 export type NativeVariable = Readonly<{ part: string; name: string; purpose: string }>;
 export type NativeProvenance = Readonly<{ docs: string; types: readonly string[] }>;
+type NativeImport = Readonly<{ from: string; name: string }>;
 export type NativeComponent = Readonly<{
   id: string;
   name: string;
   category: string;
-  import: Readonly<{ from: string; name: string }>;
+  import: NativeImport;
+  imports?: readonly (NativeImport & Readonly<{ id: string }>)[];
   parts: readonly NativePart[];
   props: readonly NativeProp[];
   cssVariables: readonly NativeVariable[];
@@ -91,7 +95,7 @@ function readState(input: unknown, path: string): NativeState {
 }
 
 function readPart(input: unknown, path: string): NativePart {
-  const value = record(input, path, ["id", "export", "parent", "render", "attach", "fields", "states"]);
+  const value = record(input, path, ["id", "export", "importId", "parent", "render", "attach", "fields", "states"]);
   const render = oneOf(value.render, ["element", "context", "portal"], `${path}.render`);
   const attach = oneOf(value.attach, ["className", "none"], `${path}.attach`);
   if (render !== "element" && attach !== "none") fail(`${path}.attach`, "context and portal parts are not editable elements");
@@ -104,6 +108,7 @@ function readPart(input: unknown, path: string): NativePart {
   }
   return {
     id: id(value.id, `${path}.id`), export: value.export === null ? null : identifier(value.export, `${path}.export`),
+    ...(Object.hasOwn(value, "importId") ? { importId: id(value.importId, `${path}.importId`) } : {}),
     parent: value.parent === null ? null : id(value.parent, `${path}.parent`), render, attach, fields, states,
   };
 }
@@ -131,16 +136,32 @@ function readVariable(input: unknown, path: string): NativeVariable {
   return { part: id(value.part, `${path}.part`), name: match(value.name, /^--[a-z][a-z0-9-]*$/, `${path}.name`), purpose: text(value.purpose, `${path}.purpose`) };
 }
 
+function readImport(value: Record<string, unknown>, path: string, pkg: string): NativeImport {
+  const from = match(value.from, modulePath, `${path}.from`);
+  if (from !== pkg && !from.startsWith(`${pkg}/`)) fail(`${path}.from`, "expected the pinned package or its subpath");
+  return { from, name: identifier(value.name, `${path}.name`) };
+}
+
 function readComponent(input: unknown, path: string, pkg: string): NativeComponent {
-  const value = record(input, path, ["id", "name", "category", "import", "parts", "props", "cssVariables", "portal", "binding", "structural", "example", "unsupported", "evidence"]);
-  const nativeImport = record(value.import, `${path}.import`, ["from", "name"]);
-  const from = match(nativeImport.from, modulePath, `${path}.import.from`);
-  if (from !== pkg && !from.startsWith(`${pkg}/`)) fail(`${path}.import.from`, "expected the pinned package or its subpath");
+  const value = record(input, path, ["id", "name", "category", "import", "imports", "parts", "props", "cssVariables", "portal", "binding", "structural", "example", "unsupported", "evidence"]);
+  const nativeImport = readImport(record(value.import, `${path}.import`, ["from", "name"]), `${path}.import`, pkg);
+  const imports = Object.hasOwn(value, "imports")
+    ? list(value.imports, `${path}.imports`, 8, (input, itemPath) => {
+      const entry = record(input, itemPath, ["id", "from", "name"]);
+      return { id: id(entry.id, `${itemPath}.id`), ...readImport(entry, itemPath, pkg) };
+    }).sort((a, b) => compare(a.id, b.id)) : [];
+  unique(imports, entry => entry.id, `${path}.imports`);
+  unique([nativeImport, ...imports], entry => `${entry.from}:${entry.name}`, `${path}.imports`);
   const parts = list(value.parts, `${path}.parts`, 64, readPart).sort((a, b) => compare(a.id, b.id));
   if (!parts.length) fail(`${path}.parts`, "expected at least one native part");
   unique(parts, part => part.id, `${path}.parts`);
-  unique(parts, part => part.export ?? "(direct)", `${path}.parts (exports)`);
-  if (parts.length > 1 && parts.some(part => part.export === null)) fail(`${path}.parts`, "direct imports are for single-part components");
+  unique(parts, part => `${part.importId ?? ""}:${part.export ?? "(direct)"}`, `${path}.parts (exports)`);
+  if (parts.some(part => part.importId !== undefined && !imports.some(entry => entry.id === part.importId))) fail(`${path}.parts`, "unknown companion import");
+  for (const importId of [undefined, ...imports.map(entry => entry.id)]) {
+    const importedParts = parts.filter(part => part.importId === importId);
+    if (!importedParts.length) fail(`${path}.imports`, "each import must supply a native part");
+    if (importedParts.length > 1 && importedParts.some(part => part.export === null)) fail(`${path}.parts`, "a direct import supplies exactly one part");
+  }
   const byId = new Map(parts.map(part => [part.id, part]));
   for (const part of parts) {
     const ancestors = new Set([part.id]);
@@ -177,7 +198,7 @@ function readComponent(input: unknown, path: string, pkg: string): NativeCompone
   unique(types, item => item, `${path}.evidence.types`);
   return {
     id: id(value.id, `${path}.id`), name: text(value.name, `${path}.name`), category: id(value.category, `${path}.category`),
-    import: { from, name: identifier(nativeImport.name, `${path}.import.name`) }, parts, props, cssVariables, portal,
+    import: nativeImport, ...(imports.length ? { imports } : {}), parts, props, cssVariables, portal,
     binding: id(value.binding, `${path}.binding`), structural: list(value.structural, `${path}.structural`, 32, text),
     example: text(value.example, `${path}.example`), unsupported: list(value.unsupported, `${path}.unsupported`, 32, text),
     evidence: { docs: match(evidence.docs, docsLink, `${path}.evidence.docs`), types },

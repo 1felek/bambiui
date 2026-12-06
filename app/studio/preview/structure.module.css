@@ -1,0 +1,47 @@
+.switches { display: grid; gap: 12px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.track {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  border: 0;
+  padding: 3px;
+  flex: none;
+}
+.track:where([data-checked], [data-state="checked"]) { justify-content: flex-end; }
+.thumb { display: block; flex: none; pointer-events: none; }
+.track:focus-visible, .trigger:focus-visible, .radio:focus-visible { outline-style: solid; }
+.accordion { display: grid; }
+.trigger { display: block; border: 0; }
+.backdrop { position: fixed; inset: 0; z-index: 40; }
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+  pointer-events: none;
+}
+.popup {
+  display: grid;
+  gap: 12px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: transparent;
+  box-sizing: border-box;
+}
+.basePopup { width: min(100%, 28rem); pointer-events: auto; }
+.radixContent {
+  position: fixed;
+  z-index: 41;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: min(calc(100% - 32px), 28rem);
+  max-height: calc(100% - 32px);
+  overflow: auto;
+}
+.note { border: 1px solid; padding: 4px 8px; min-width: 0; }
+.radioGroup { display: grid; }
+.radio { display: grid; place-items: center; flex: none; }

@@ -41,8 +41,8 @@ test("exact manifest and installed pins are enforced independently", () => {
 
 test("counts distinguish families, exclusions, companion and internal surfaces", () => {
   const result = lib => [lib.totals.inventoried, lib.totals.eligible, lib.totals.excluded, lib.totals.compoundCompanions, lib.totals.internalAggregateEntries, Object.values(lib.totals.coverage)];
-  assert.deepEqual(result(base), [43, 37, 6, 1, 0, [34, 3, 0, 0]]);
-  assert.deepEqual(result(radix), [35, 28, 7, 0, 1, [25, 3, 0, 0]]);
+  assert.deepEqual(result(base), [43, 37, 6, 1, 0, [33, 0, 4, 0]]);
+  assert.deepEqual(result(radix), [35, 28, 7, 0, 1, [25, 0, 3, 0]]);
   assert.deepEqual(family(base, "radio-group").companionImports, ["@base-ui/react/radio"]);
   assert.equal(family(base, "radio").coverage, null);
   assert.equal(family(base, "checkbox-group").classification, "eligible");
@@ -97,6 +97,12 @@ test("invalid and stale descriptors fail closed before generating metadata", () 
   assert.throws(() => readEvidenceReference(projectRoot, "radix-ui", "radix-ui/../package.json"), /Invalid declaration reference/);
 });
 
+test("companion import verification rejects unreviewed imports and missing companion declarations", () => {
+  const mutate = change => build({ descriptors: mutateDescriptor((_, doc) => change(doc.libraries[0].components.find(c => c.id === "radio-group"))) });
+  assert.throws(() => mutate(c => { c.imports[0].from = "@base-ui/react/checkbox"; }), /companion import does not match reviewed anatomy/);
+  assert.throws(() => mutate(c => { c.evidence.types = c.evidence.types.filter(ref => ref !== "@base-ui/react/radio/index.d.mts"); }), /missing declaration evidence for companion import/);
+});
+
 test("coverage promotion requires evidence and does not promote unreviewed discoveries", () => {
   assert.equal(coverageStatus(false, undefined, "sample"), "discovered");
   assert.equal(coverageStatus(true, undefined, "sample"), "metadata-verified");
@@ -105,8 +111,8 @@ test("coverage promotion requires evidence and does not promote unreviewed disco
   assert.throws(() => coverageStatus(true, { acceptance: "Consumer tests" }, "sample"), /before acceptance/);
   assert.throws(() => build({ promotions: { "base-ui/button": { preview: "Example" } } }), /requires verified metadata/);
   assert.throws(() => build({ promotions: { "radix-primitives/absent": { preview: "Example" } } }), /without inventory entry/);
-  assert.deepEqual(base.entries.filter(entry => entry.coverage === "metadata-verified").map(entry => entry.id), ["accordion", "dialog", "switch"]);
-  assert.deepEqual(radix.entries.filter(entry => entry.coverage === "metadata-verified").map(entry => entry.id), ["accordion", "dialog", "switch"]);
+  assert.deepEqual(base.entries.filter(entry => entry.coverage === "preview-ready").map(entry => entry.id), ["accordion", "dialog", "radio-group", "switch"]);
+  assert.deepEqual(radix.entries.filter(entry => entry.coverage === "preview-ready").map(entry => entry.id), ["accordion", "dialog", "switch"]);
 });
 
 test("generation is repeatable, checks exact bytes and detects missing or stale output", () => {

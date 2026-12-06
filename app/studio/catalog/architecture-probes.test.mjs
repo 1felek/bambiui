@@ -47,11 +47,15 @@ test("pinned declarations expose the actual probe imports, native parts, classNa
     'type Class<T> = "className" extends keyof T ? true : false;',
   ];
   for (const [componentIndex, component] of metadata.libraries.flatMap(l => l.components).entries()) {
-    const imported = `Probe${componentIndex}`;
-    lines.push(`import type { ${component.import.name} as ${imported} } from ${JSON.stringify(component.import.from)};`);
+    const imports = new Map();
+    for (const [index, source] of [component.import, ...(component.imports ?? [])].entries()) {
+      const alias = `Probe${componentIndex}_${index}`;
+      imports.set(source.id, alias);
+      lines.push(`import type { ${source.name} as ${alias} } from ${JSON.stringify(source.from)};`);
+    }
     for (const [partIndex, part] of component.parts.entries()) {
       const props = `Props${componentIndex}_${partIndex}`;
-      const nativeType = `typeof ${imported}${part.export ? `.${part.export}` : ""}`;
+      const nativeType = `typeof ${imports.get(part.importId)}${part.export ? `.${part.export}` : ""}`;
       lines.push(`type ${props} = Props<${nativeType}>;`);
       if (part.attach === "className") lines.push(`type ClassCheck${props} = Assert<Class<${props}>>;`);
       const nativeProps = component.props.filter(prop => prop.part === part.id);
