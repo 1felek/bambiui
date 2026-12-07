@@ -79,6 +79,11 @@ export const probeEvidence = {
     targets: ["Root", "Thumb"],
     attributes: { Root: ["checked:data-checked", "disabled:data-disabled", "unchecked:data-unchecked"], Thumb: ["checked:data-checked", "unchecked:data-unchecked"] },
   },
+  "base-ui/tabs": {
+    parts: ["Root", "List", "Tab", "Panel"],
+    targets: ["Root", "List", "Tab", "Panel"],
+    attributes: { List: ["vertical:data-orientation=vertical"], Tab: ["active:data-active", "disabled:data-disabled"] },
+  },
   "radix-primitives/accordion": {
     parts: ["Content", "Header", "Item", "Root", "Trigger"],
     targets: ["Content", "Header", "Item", "Root", "Trigger"],
@@ -99,7 +104,10 @@ export const probeEvidence = {
 };
 
 // These entries have live binding, native interaction and computed-style coverage.
-export const previewPromotions = Object.fromEntries([
-  "base-ui/accordion", "base-ui/dialog", "base-ui/radio-group", "base-ui/switch",
-  "radix-primitives/accordion", "radix-primitives/dialog", "radix-primitives/switch",
-].map(key => [key, { preview: "scripts/native-preview-smoke.mjs; docs/native-preview-engine.md#verification-coverage-and-handoff" }]));
+export const previewPromotions = {
+  ...Object.fromEntries([
+    "base-ui/accordion", "base-ui/dialog", "base-ui/radio-group", "base-ui/switch",
+    "radix-primitives/accordion", "radix-primitives/dialog", "radix-primitives/switch",
+  ].map(key => [key, { preview: "scripts/native-preview-smoke.mjs; docs/native-preview-engine.md#verification-coverage-and-handoff" }])),
+  "base-ui/tabs": { preview: "scripts/native-preview-smoke.mjs; scripts/export-smoke.mjs; docs/sprint-3-acceptance.md#tabs-extension" },
+};

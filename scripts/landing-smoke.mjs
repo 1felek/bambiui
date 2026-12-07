@@ -91,7 +91,7 @@ try {
       assert.equal(await evaluate("document.querySelectorAll('.studio-shell').length"), 0);
       const status = await evaluate(`${q('main p')}.textContent`);
       assert.match(status, /local Base UI-only workspace/);
-      assert.match(status, /Four native previews are available; full catalog support is planned/);
+      assert.match(status, /Five native previews are available; full catalog support is planned/);
       assert.doesNotMatch(await evaluate("document.body.innerText"), /Radix Primitives/i);
       assert.ok(await evaluate(`!${q('a[href="/architecture-preview"]')}`), "internal specimens do not appear in public navigation");
       assert.ok(await evaluate(`!${q('[data-ds-component], [data-ds-theme], #tokens, #export')}`));
@@ -111,7 +111,7 @@ try {
       for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
         const description = await meta(selector);
         assert.match(description, /local Base UI-only workspace/);
-        assert.match(description, /Four native previews are available; full catalog support is planned/);
+        assert.match(description, /Five native previews are available; full catalog support is planned/);
         assert.doesNotMatch(description, /Radix/i);
       }
       const pngSize = async (url, width, height) => {
@@ -122,7 +122,7 @@ try {
       for (const [attribute, name] of [["property", "og"], ["name", "twitter"]]) {
         const url = await meta(`meta[${attribute}="${name}:image"]`);
         assert.match(url, /^https?:/);
-        assert.match(await meta(`meta[${attribute}="${name}:image:alt"]`), /Base UI foundation workspace with four native previews/);
+        assert.match(await meta(`meta[${attribute}="${name}:image:alt"]`), /Base UI foundation workspace with five native previews/);
         await pngSize(url, 1200, 630);
       }
       const manifestPath = await evaluate(`${q('link[rel="manifest"]')}.href`);

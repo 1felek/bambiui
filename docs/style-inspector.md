@@ -1,6 +1,6 @@
 # Anatomy matrix and style inspector (#12)
 
-In `/studio`, choose a preview-ready Base UI specimen, then a part and state in the anatomy matrix. Choose one of that target’s style properties and an override scope. Apply a literal or foundation token, then interact with the live specimen to see the result. The foundation editors and preview mode remain in the same workspace. Four families are preview-ready; 33 are discovered-only and unavailable for customization. None is fully accepted.
+In `/studio`, choose a preview-ready Base UI specimen, then a part and state in the anatomy matrix. Choose one of that target’s style properties and an override scope. Apply a literal or foundation token, then interact with the live specimen to see the result. The foundation editors and preview mode remain in the same workspace. Five families are preview-ready; 32 are discovered-only and unavailable for customization. None is fully accepted.
 
 ## Metadata and controls
 
@@ -16,6 +16,6 @@ Apply validates the complete value and commits through the existing workspace se
 
 ## Extension and #13 handoff
 
-Reconcile a family with the pinned package, add or update reviewed metadata and a native specimen binding, regenerate the catalog, and verify the native behavior. The matrix and controls consume the new descriptor without family-specific branches. The unit fixture demonstrates a new context, child, state and field capability without adding a production native binding. Browser smoke covers Switch, Accordion, Dialog and Radio Group, including scoped portal styling and focus restoration. This is not full catalog, manual accessibility or consumer acceptance.
+Reconcile a family with the pinned package, add or update reviewed metadata and a native specimen binding, regenerate the catalog, and verify the native behavior. The matrix and controls consume the new descriptor without family-specific branches. The unit fixture demonstrates a new context, child, state and field capability without adding a production native binding. Browser smoke covers Switch, Accordion, Dialog, Radio Group and Tabs, including scoped portal styling and focus restoration. This is not full catalog, manual accessibility or consumer acceptance.
 
 The [native playground](native-playground.md) adds temporary native prop controls through the existing specimen host, separate from the inspector’s authored style overrides. [Standalone CSS and native TSX delivery](export-contract.md) uses the same shared resolver and scope contract.

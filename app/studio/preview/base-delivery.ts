@@ -15,8 +15,22 @@ function delivery(keys: readonly BaseStructure[], body: string): NativeDelivery 
   });
 }
 
+export const tabsContent = [
+  ["overview", "Overview", "Review the project summary."],
+  ["activity", "Activity", "See recent project changes."],
+  ["archive", "Archive", "Archived records are unavailable."],
+] as const;
+
 // Trusted source templates, reviewed against the pinned native compositions. No authored text is interpolated here.
 export const baseDeliveries = Object.freeze({
+  "base-tabs": delivery(baseStructure.tabs, `<Tabs.Root {...part("root", "tabs")} defaultValue="overview">
+  <Tabs.List {...part("list", "tabList")} aria-label="Project views">
+    {${JSON.stringify(tabsContent)}.map(([value, label]) =>
+      <Tabs.Tab key={value} {...part("tab", "tab")} value={value} disabled={value === "archive"}>{label}</Tabs.Tab>)}
+  </Tabs.List>
+  {${JSON.stringify(tabsContent)}.map(([value, , description]) =>
+    <Tabs.Panel key={value} {...part("panel")} value={value}>{description}</Tabs.Panel>)}
+</Tabs.Root>`),
   "base-switch": delivery(baseStructure.switch, `<form aria-label="Switch form" {...structure("switches")}>
   <div {...structure("row")}>
     <Switch.Root {...part("root", "track")} aria-label="Notifications" name="notifications" value="enabled">

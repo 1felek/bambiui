@@ -41,7 +41,7 @@ test("exact manifest and installed pins are enforced independently", () => {
 
 test("counts distinguish families, exclusions, companion and internal surfaces", () => {
   const result = lib => [lib.totals.inventoried, lib.totals.eligible, lib.totals.excluded, lib.totals.compoundCompanions, lib.totals.internalAggregateEntries, Object.values(lib.totals.coverage)];
-  assert.deepEqual(result(base), [43, 37, 6, 1, 0, [33, 0, 4, 0]]);
+  assert.deepEqual(result(base), [43, 37, 6, 1, 0, [32, 0, 5, 0]]);
   assert.deepEqual(result(radix), [35, 28, 7, 0, 1, [25, 0, 3, 0]]);
   assert.deepEqual(family(base, "radio-group").companionImports, ["@base-ui/react/radio"]);
   assert.equal(family(base, "radio").coverage, null);
@@ -111,7 +111,7 @@ test("coverage promotion requires evidence and does not promote unreviewed disco
   assert.throws(() => coverageStatus(true, { acceptance: "Consumer tests" }, "sample"), /before acceptance/);
   assert.throws(() => build({ promotions: { "base-ui/button": { preview: "Example" } } }), /requires verified metadata/);
   assert.throws(() => build({ promotions: { "radix-primitives/absent": { preview: "Example" } } }), /without inventory entry/);
-  assert.deepEqual(base.entries.filter(entry => entry.coverage === "preview-ready").map(entry => entry.id), ["accordion", "dialog", "radio-group", "switch"]);
+  assert.deepEqual(base.entries.filter(entry => entry.coverage === "preview-ready").map(entry => entry.id), ["accordion", "dialog", "radio-group", "switch", "tabs"]);
   assert.deepEqual(radix.entries.filter(entry => entry.coverage === "preview-ready").map(entry => entry.id), ["accordion", "dialog", "switch"]);
 });
 

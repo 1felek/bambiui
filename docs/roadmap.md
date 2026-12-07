@@ -1,6 +1,6 @@
 # bambiui — Headless styling studio roadmap
 
-Updated 2026-12-06. The [product contract](product-contract.md) targets all 37 eligible stable visual families of `@base-ui/react@1.8.0` only; the MVP has no public library selector. #1–#9 are merged: the transitional Studio, foundation v1, generic style engine, native catalog pipeline and internal specimen host are implemented. Four Base UI specimens and three internal Radix regression fixtures are preview-ready, not fully accepted. See [Sprint 1 evidence](sprint-1-acceptance.md) and the [Sprint 2 acceptance candidate](sprint-2-acceptance.md). Issue status is authoritative; this roadmap is not a deployment or acceptance record.
+Updated 2026-12-06. The [product contract](product-contract.md) targets all 37 eligible stable visual families of `@base-ui/react@1.8.0` only; the MVP has no public library selector. #1–#14 are merged. The integrated Studio and standalone export are implemented; the #15 candidate adds Tabs. Five Base UI specimens and three internal Radix regression fixtures are preview-ready in the candidate, not fully accepted. See [Sprint 1 evidence](sprint-1-acceptance.md) and the [Sprint 2 acceptance candidate](sprint-2-acceptance.md). Issue status is authoritative; this roadmap is not a deployment or acceptance record.
 
 ## Sprint 1 — Product reset
 
@@ -28,13 +28,13 @@ Exit: verify the reusable engines, deterministic catalog, seven native specimens
 - #12 [Metadata-driven anatomy matrix and style inspector](style-inspector.md) on the four preview-ready Base UI families. The catalog coverage totals are unchanged.
 - #13 [Native playground](native-playground.md) using validated temporary prop controls and the existing specimen host for the four preview-ready families.
 - #14 [Standalone export](export-contract.md): foundation CSS/JSON and scoped component CSS with native TSX examples for the four preview-ready Base UI families.
-- #15 Base UI Studio and export acceptance, including extension proof (after #11–#14).
+- #15 [Integrated Studio and export acceptance candidate](sprint-3-acceptance.md), including the Tabs extension.
 
 Exit: derive Base UI editing controls, matrix and exports from validated descriptors. Verify preview/consumer parity on representative specimens without component-specific Studio editors.
 
 ## Sprint 4 — Base UI catalog and MVP release candidate
 
-- #16 Complete all 37 eligible Base UI stable visual families using the accepted pipeline (after #15).
+- #16 Complete all 37 eligible Base UI stable visual families using the accepted pipeline, starting from the [Sprint 3 handoff](sprint-3-acceptance.md#handoff-to-16) after #15 merges and merged-main CI passes.
 - #18 Clean Base UI consumer and accessibility checks (after #15/#16).
 - #19 Base UI landing, documentation and coverage (after #15/#16/#18).
 - [#20](https://github.com/1felek/bambiui/issues/20) Independent Base UI MVP acceptance (after #16/#18/#19). Reconcile Base UI coverage; verify deferred production cache/routing, retired endpoints, actual hosted recovery and canonical social metadata; complete comprehensive manual accessibility checks.

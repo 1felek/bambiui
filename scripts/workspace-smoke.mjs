@@ -91,8 +91,8 @@ try {
     await wait(`location.pathname === '/studio' && ${status(emptyStatus)}`);
     assert.equal(await evaluate(`${q(specimen)}.dataset.previewInstance`), ssrScope);
     assert.deepEqual(await evaluate("audit.calls"), [["getItem", storageKey]]);
-    assert.deepEqual(await evaluate(`[...${q(select)}.options].map(e=>e.value)`), ["accordion", "dialog", "radio-group", "switch"]);
-    assert.match(await evaluate("document.body.innerText"), /37 eligible families · 4 available previews · 33 unavailable/);
+    assert.deepEqual(await evaluate(`[...${q(select)}.options].map(e=>e.value)`), ["accordion", "dialog", "radio-group", "switch", "tabs"]);
+    assert.match(await evaluate("document.body.innerText"), /37 eligible families · 5 available previews · 32 unavailable/);
     assert.doesNotMatch(await evaluate("document.body.innerText"), /radix/i);
 
     await choose("switch");

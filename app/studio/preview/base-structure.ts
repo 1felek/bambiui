@@ -16,9 +16,20 @@ const rules = {
   radioGroup: "display: grid;",
   radio: "display: grid; place-items: center; flex: none;",
   portal: "position: relative;",
+  tabs: "display: grid; min-width: 0;",
+  tabList: "display: flex; flex-wrap: wrap;",
+  tab: "border: 0;",
 } as const;
 
 export type BaseStructure = keyof typeof rules;
+const focusOutline = [":focus-visible", "outline-style: solid;"] as const;
+const variants: Partial<Record<BaseStructure, readonly (readonly [when: string, declarations: string])[]>> = {
+  track: [["[data-checked]", "justify-content: flex-end;"], focusOutline],
+  trigger: [focusOutline],
+  radio: [focusOutline],
+  tabList: [['[data-orientation="vertical"]', "flex-direction: column; align-items: start;"]],
+  tab: [focusOutline],
+};
 const className = (key: BaseStructure) => `bui-structure-${key}`;
 
 export function baseStructureAttributes(key: BaseStructure, scope: string) {
@@ -33,8 +44,7 @@ export function emitBaseStructure(keys: readonly BaseStructure[], scope: string)
     if (!Object.hasOwn(rules, key)) throw new Error("Unknown Base UI structural target");
     const selector = `.${className(key)}`;
     result.push(`${selector}:where(${guard}) { ${rules[key]} }`);
-    if (key === "track") result.push(`${selector}:where(${guard}[data-checked]) { justify-content: flex-end; }`);
-    if (key === "track" || key === "trigger" || key === "radio") result.push(`${selector}:where(${guard}:focus-visible) { outline-style: solid; }`);
+    for (const [when, declarations] of variants[key] ?? []) result.push(`${selector}:where(${guard}${when}) { ${declarations} }`);
   }
   return result.length ? `${result.join("\n")}\n` : "";
 }
@@ -44,4 +54,5 @@ export const baseStructure = Object.freeze({
   accordion: ["accordion", "trigger"],
   dialog: ["trigger", "backdrop", "viewport", "popup", "note", "portal"],
   radio: ["row", "radioGroup", "radio"],
+  tabs: ["tabs", "tabList", "tab"],
 } as const satisfies Record<string, readonly BaseStructure[]>);

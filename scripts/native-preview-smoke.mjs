@@ -52,7 +52,7 @@ await withSourceBrowser({ outDir }, async ({ send, evaluate, wait, click, origin
   assert.equal(response.status, 200);
   const html = await response.text();
   const rendered = [...html.matchAll(/ data-preview-instance="([a-z0-9-]+)"/g)].map(result => result[1]);
-  assert.equal(rendered.length, 10, "static HTML includes every available probe and three isolation specimens");
+  assert.equal(rendered.length, 11, "static HTML includes every available probe and three isolation specimens");
   assert.equal(new Set(rendered).size, rendered.length);
   assert.match(html, /<meta name="robots" content="noindex, nofollow"/);
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `
@@ -66,12 +66,12 @@ await withSourceBrowser({ outDir }, async ({ send, evaluate, wait, click, origin
     }
   ` });
   await send("Page.navigate", { url: origin + route });
-  await wait(`document.querySelectorAll('[data-probe]').length === 7 && document.readyState === 'complete'`);
+  await wait(`document.querySelectorAll('[data-probe]').length === 8 && document.readyState === 'complete'`);
   assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-preview-instance]')].map(e => e.dataset.previewInstance)"), rendered);
   assert.equal(await evaluate("document.querySelectorAll('[role=dialog]').length"), 0);
   await click(`${probe(radix, "switch")} [data-change-mode]`);
   await expect(attr(`${probe(radix, "switch")} [role=switch]`, "data-bui-mode"), "dark");
-  pass(`${route}: static markup, hydration, seven discovered bindings and stable scope IDs`);
+  pass(`${route}: static markup, hydration, eight discovered bindings and stable scope IDs`);
 
   const renderedSheets = await evaluate(`[...document.querySelectorAll('[data-probe]')].map(card => {
     const instance = card.querySelector('[data-preview-instance]');
@@ -79,13 +79,13 @@ await withSourceBrowser({ outDir }, async ({ send, evaluate, wait, click, origin
     return { library, component, scope: instance.dataset.previewInstance, css: instance.querySelector('style').textContent };
   })`);
   assert.deepEqual(renderedSheets.map(({ library, component }) => `${library}/${component}`).sort(), [
-    "base-ui/accordion", "base-ui/dialog", "base-ui/radio-group", "base-ui/switch",
+    "base-ui/accordion", "base-ui/dialog", "base-ui/radio-group", "base-ui/switch", "base-ui/tabs",
     "radix-primitives/accordion", "radix-primitives/dialog", "radix-primitives/switch",
   ]);
   for (const { css, ...selection } of renderedSheets) {
     assert.equal(css, emitScopedCss(styleEngine, selection), `Standalone CSS parity: ${selection.library}/${selection.component}`);
   }
-  pass("All seven live stylesheets match the standalone shared emitter byte for byte");
+  pass("All eight live stylesheets match the standalone shared emitter byte for byte");
 
   for (const library of [base, radix]) {
     const card = probe(library, "switch");
@@ -225,6 +225,25 @@ await withSourceBrowser({ outDir }, async ({ send, evaluate, wait, click, origin
     await expect(attr(disabled, "aria-checked"), "false");
     await expect(value(form, "speed"), "express");
     pass("Base UI Radio Group: multi-import native anatomy, keyboard, focus, selection, indicator styles and form data");
+  }
+
+  {
+    const card = probe(base, "tabs");
+    const first = `${card} [role=tab]:nth-of-type(1)`, second = `${card} [role=tab]:nth-of-type(2)`;
+    const disabled = `${card} [role=tab]:nth-of-type(3)`;
+    await expect(attr(disabled, "aria-disabled"), "true");
+    await expect(computed(disabled, "opacity"), "0.55");
+    await expect(attr(first, "aria-selected"), "true");
+    await tabInto(card, first);
+    await expect(computed(first, "outline-style"), "solid");
+    await key("ArrowRight");
+    await wait(focus(second));
+    await expect(attr(second, "aria-selected"), "false");
+    await key("Enter");
+    await expect(attr(second, "aria-selected"), "true");
+    await expect(computed(second, "background-color"), colors.light);
+    await expect(`${q(`${card} [role=tabpanel]`)}?.textContent`, "See recent project changes.");
+    pass("Base UI Tabs: manual activation, native keyboard focus, active/disabled appearance and associated panel");
   }
 
   {

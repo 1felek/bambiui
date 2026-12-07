@@ -64,7 +64,7 @@ try {
     })()` });
     await send("Page.navigate", { url: origin + "/studio" });
     await wait("location.pathname==='/studio' && document.body?.innerText.includes('No saved workspace yet')");
-    assert.deepEqual(await evaluate(options("Native specimen")), ["accordion", "dialog", "radio-group", "switch"]);
+    assert.deepEqual(await evaluate(options("Native specimen")), ["accordion", "dialog", "radio-group", "switch", "tabs"]);
     assert.equal(await evaluate(`${q(inspector)}.querySelectorAll('tbody tr').length`), 5);
     await click("Accordion.Panel: open");
     assert.deepEqual(await evaluate(options("Style property")), ["padding-block"]);

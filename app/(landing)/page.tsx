@@ -32,7 +32,7 @@ export default function LandingPage() {
       <section className={`${styles.wrap} ${styles.grid} ${styles.hero}`} aria-labelledby="hero-title">
         <h1 id="hero-title">Design foundations for headless UI.</h1>
         <div className={styles.heroText}>
-          <p>Edit color, spacing, shape and typography in a local Base UI-only workspace. Four native previews are available; full catalog support is planned.</p>
+          <p>Edit color, spacing, shape and typography in a local Base UI-only workspace. Five native previews are available; full catalog support is planned.</p>
           <div className={styles.heroActions}>
             <Link href="/studio" className={styles.button}>Open Studio</Link>
           </div>
