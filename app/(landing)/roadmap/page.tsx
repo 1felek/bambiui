@@ -24,6 +24,7 @@ export default function LandingPage() {
         <nav className={styles.nav} aria-label="Sections">
           {sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
           <a href="https://github.com/1felek/bambiui" rel="noreferrer" target="_blank">GitHub</a>
+          <a href="https://www.npmjs.com/package/bambiui" rel="noreferrer" target="_blank">npm</a>
         </nav>
         <Link href="/workspace" className={styles.button}>Open Studio</Link>
       </div>
@@ -58,6 +59,7 @@ export default function LandingPage() {
         <span className={styles.wordmark}><BrandMark size={16} />bambiui</span>
         <span className={styles.footerLinks}>
           <a href="https://github.com/1felek/bambiui" rel="noreferrer" target="_blank">GitHub</a>
+          <a href="https://www.npmjs.com/package/bambiui" rel="noreferrer" target="_blank">npm</a>
           <Link href="/workspace">Open Studio</Link>
         </span>
       </div>

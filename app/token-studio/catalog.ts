@@ -728,7 +728,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-kbd[data-size="large"] { min-width: var(--bui-kbd-large-height); height: var(--bui-kbd-large-height); }
 .bui-kbd-group { display: inline-flex; align-items: center; gap: var(--bui-kbd-gap); vertical-align: middle; }
 .bui-kbd-hidden { ${hidden} }` },
-{ id: "button-group", name: "Button group", needs: ["button", "input", "menu"], docs: ["https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/group_role", "ARIA group role on MDN"], tokens: [
+{ id: "button-group", name: "Button group", wide: true, needs: ["button", "input", "menu"], docs: ["https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/group_role", "ARIA group role on MDN"], tokens: [
   space("groupGap", "spacing.md"), size("smallHeight", 32, 20, 56), size("largeHeight", 48, 32, 80), color("divider", "color.onPrimary"), size("dividerWidth", 1, 0, 6), color("textBg", "color.muted"), color("text", "color.foreground"), space("textPaddingX", "spacing.md"),
 ], edge: { border: "color.border" }, css: `
 .bui-button-group { display: inline-flex; align-items: stretch; max-width: 100%; }

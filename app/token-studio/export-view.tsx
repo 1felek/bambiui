@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { byId, decode, encode, files, groups, list, type Design } from "./core.ts";
 import { Segmented } from "./controls";
-import { edit, replaceDesign, show, type OutputFile, useStudio } from "./store";
+import { addSystem, edit, replaceDesign, show, type OutputFile, useStudio } from "./store";
 import styles from "./studio.module.css";
 
 const outputs: [OutputFile, string, string][] = [
@@ -10,7 +11,7 @@ const outputs: [OutputFile, string, string][] = [
   ["tokens", "tokens.css", "CSS variables only, no styles."],
   ["tsx", "TSX", "Every variant of one component."],
   ["tailwind", "tailwind.css", "Tailwind v4 theme. Use it with bambiui.css."],
-  ["json", "bambiui.json", "The editable source. The CLI will read this."],
+  ["json", "bambiui.json", "The editable source. The CLI reads this too."],
   ["dtcg", "tokens.json", "W3C Design Tokens format, for design tools."],
 ];
 
@@ -22,14 +23,20 @@ function download(filename: string, text: string) {
 
 function LoadDesign() {
   const [text, setText] = useState(""), [message, setMessage] = useState("");
-  const load = () => {
-    try { replaceDesign(decode(text)); setText(""); setMessage("Design loaded."); }
+  const load = (asNew: boolean) => {
+    try {
+      const design = decode(text);
+      if (asNew) setMessage(`Loaded as “${addSystem("Loaded system", design)}”.`);
+      else { replaceDesign(design); setMessage("Design loaded."); }
+      setText("");
+    }
     catch (error) { setMessage(`Could not load this. Check that you copied the whole code. Details: ${(error as Error).message}`); }
   };
   return <>
     <label htmlFor="import">Load a design code or bambiui.json</label>
     <textarea id="import" className={styles.import} spellCheck={false} value={text} onChange={e => setText(e.target.value)} />
-    <button type="button" className={styles.btn} onClick={load}>Load</button>
+    <button type="button" className={styles.btn} onClick={() => load(false)}>Load</button>{" "}
+    <button type="button" className={styles.btn} onClick={() => load(true)}>Load as new system</button>
     <p className={styles.message} role="status">{message}</p>
   </>;
 }
@@ -52,6 +59,7 @@ export function ExportView({ sources, copy }: { sources: Record<string, string>;
   return <section className={styles.export}>
     <div className={styles.pane}>
       <h2>Take it to your project</h2>
+      <p className={styles.hint}>By hand, with the files here. The CLI does it for you: see Design code below.</p>
       <ol>
         <li>Install Base UI: <code>npm i @base-ui/react</code>. The interactive Table also needs <code>@tanstack/react-table</code>.</li>
         <li>Save <code>bambiui.css</code> and import it once, in your root layout.</li>
@@ -59,7 +67,7 @@ export function ExportView({ sources, copy }: { sources: Record<string, string>;
         <li>For dark mode, set <code>data-bui-mode=&quot;dark&quot;</code> on <code>&lt;html&gt;</code>. It also works on one part of the page, but popups render at the end of <code>&lt;body&gt;</code>, so give their <code>Portal</code> a <code>container</code> inside that part.</li>
       </ol>
       <h3>Design code</h3>
-      <p className={styles.hint}>The whole design in one line. The bambiui CLI will read this same code; it isn&apos;t out yet.</p>
+      <p className={styles.hint}>The whole design in one line. To add it to a project, run <code>npx bambiui init</code> with this code. <Link href="/docs">Read the docs</Link></p>
       <p><button type="button" className={styles.btn} onClick={() => copy(encode(design), "Design code copied")}>Copy design code</button></p>
       <LoadDesign />
       <h3>Components in the output</h3>

@@ -12,6 +12,7 @@ import * as tabs from "./examples/tabs";
 import * as toggleGroup from "./examples/toggle-group";
 import { LiveStyles } from "./live-styles";
 import { Mark } from "./mark";
+import { SiteFooter, SiteHeader } from "./site-nav";
 import { setBrandColor, show, useStudio } from "./store";
 import page from "./studio.module.css";
 import styles from "./landing.module.css";
@@ -37,11 +38,7 @@ export function Landing({ fontClassName }: { fontClassName: string }) {
   const colors = useMemo(() => resolve(design).light, [design]);
   return <div className={`${page.page} ${fontClassName}`} style={{ "--p": colors["color.primary"], "--on": colors["color.onPrimary"] } as React.CSSProperties}>
     <LiveStyles design={design} />
-    <header className={styles.header}>
-      <Link href="/" aria-label="bambiui home"><Mark className={page.logo} />bambiui</Link>
-      <a href="https://github.com/1felek/bambiui">GitHub</a>
-      <Link href="/studio">Studio</Link>
-    </header>
+    <SiteHeader />
     <main>
       <div className={styles.hero}><div className={styles.wrap}>
         <Mark className={styles.deer} />
@@ -67,6 +64,6 @@ export function Landing({ fontClassName }: { fontClassName: string }) {
         </ol>
       </div></section>
     </main>
-    <footer className={styles.footer}><div className={styles.wrap}><span>bambiui</span><Link href="/roadmap">Roadmap</Link><Link href="/pages">Recover saved browser data</Link><a href="https://github.com/1felek/bambiui">GitHub</a><a href="https://base-ui.com">Base UI</a></div></footer>
+    <SiteFooter />
   </div>;
 }

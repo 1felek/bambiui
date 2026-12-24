@@ -1,16 +1,34 @@
 # Token studio
 
-The landing page (`/`) and the token studio (`/studio`) live in `app/token-studio/`. One foundation (`bambiui.foundation` v1, see [foundation engine](foundation-engine.md)) feeds the tokens of 37 Base UI families and of 15 basics Base UI does not have, such as Card, Badge and Table.
+The landing page (`/`), the token studio (`/studio`) and a short getting started page (`/docs`) live in `app/token-studio/`. One foundation (`bambiui.foundation` v1, see [foundation engine](foundation-engine.md)) feeds the tokens of 37 Base UI families and of 15 basics Base UI does not have, such as Card, Badge and Table.
 
 ## Parts
 
 - `catalog.ts`: every component with its tokens and the CSS that reads them. `core.ts`: the design document, validation and output. Neither uses the DOM or React, so the CLI can run the same files.
 - `examples/*.tsx`: the variants of each component. The studio renders these files and shows the same text as the TSX output, read at build time. `examples.ts` registers them.
-- `store.ts`: the design, undo history and view, saved in this browser under `bambiui.token-studio.v1`. It never reads or writes the legacy records or the `/workspace` document.
-- `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`: the interface. The panel is derived from the catalog; there is no editor per component.
+- `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the legacy records or the `/workspace` document.
+- `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems.
+- `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`, `docs.tsx`: the interface. `site-nav.tsx` is the header and footer the landing page and docs share. The panel is derived from the catalog; there is no editor per component.
 - `preview.css` undoes Tailwind's reset inside previews, so examples look as they do in a project without Tailwind.
 
 To add a component: one entry and its group in `catalog.ts`, one file in `examples/` with a `Default` export, one line in `examples.ts`. One that is not in Base UI also sets `docs` to a page about it, or to `null`; without it the studio links to a Base UI page of the same name.
+
+## Saved design systems
+
+The studio keeps several named design systems in this browser. One is open; every edit, "Reset all", the export and the landing page's brand color work on that one. Each has its own undo history, which lasts until the page is reloaded. The name is studio metadata and is not part of the design code or `bambiui.json`. The Export screen can load a design into the open system (undoable) or as a new one.
+
+| `localStorage` key | Holds |
+| --- | --- |
+| `bambiui.token-studio.system.v1.<id>` | One system: `name`, `created`, `design`, and `catalog`, the number of components when it was saved |
+| `bambiui.token-studio.view.v1` | The open system, component, preview mode and output file. Also in `sessionStorage`, so a reload keeps each tab on its own system |
+| `bambiui.token-studio.v1` | The only design, from before there were several. Read as the first system when no system can be read; never written or removed |
+
+- A browser starts with three systems from `starters.ts`: Fawn (the defaults), Moss (soft and roomy) and Flint (sharp and dense). They are stored the first time the studio, landing page or docs open, next to any design already there, and `bambiui.token-studio.starters.v1` records that, so a deleted one stays away. "Reset all" takes a starter back to its own design, other systems to the defaults.
+- After that, nothing is written until something changes. A `design.include` as long as `catalog` means "everything" and grows with the catalog, per system.
+- There is no index to fall out of step: the list is whatever system records exist. Tabs on different systems never write the same record.
+- A tab takes in what other tabs saved when it happens, and looks again right before each change. When another tab changed the open system, this tab shows that version and drops its undo history for it, so undo can't take back the other tab's work. When another tab deleted it, this tab moves to another system, and a change meant for the deleted one is dropped.
+- A record that can't be read stays as it is. The menu says how many there are.
+- If storage is full or blocked, work goes on in this tab and the menu says it isn't saved.
 
 ## Output
 
@@ -24,9 +42,9 @@ Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode
 
 `cli/` turns a design code or `bambiui.json` into files in a project; see its [README](../cli/README.md). `pnpm build:cli` bundles it with the catalog and every example into `cli/dist/bambiui.mjs`, so one release always matches one catalog. It adds an `output` object with paths to `bambiui.json`, which the studio ignores.
 
-It is a new program under the existing npm name `bambiui` (last published: 0.2.1) and shares nothing with the retired CLI. The npm package is MIT licensed; [licensing](licensing.md#bambiui-cli-03-and-later) has the exact scope.
+It is a new program under the existing npm name `bambiui` and shares nothing with the retired CLI. The npm package is MIT licensed; [licensing](licensing.md#bambiui-cli-03-and-later) has the exact scope.
 
-To release: set the version in `cli/package.json`, merge, then run `npm publish` in `cli/` on `main` after `pnpm install`. It builds the bundle first. Only the owner publishes. The Export screen's note about the CLI follows the first release, because until then `npx bambiui` runs 0.2.1.
+To release: set the version in `cli/package.json`, merge, then run `npm publish` in `cli/` on `main` after `pnpm install`. It builds the bundle first. Only the owner publishes. `docs.tsx` describes what the CLI does, so change it in the same PR as the commands or their output. Its commands carry the design saved in the reader's browser.
 
 ## Components Base UI does not have
 
@@ -47,4 +65,4 @@ The metadata-driven workspace moved from `/studio` to `/workspace`, and the earl
 
 ## Checks
 
-`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs both pages in jsdom, including every variant in light and dark. Neither looks at appearance; no browser smoke covers these two pages yet. The site-wide social image and description still carry the earlier product copy.
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. Neither looks at appearance; no browser smoke covers these pages yet. The site-wide social image and description still carry the earlier product copy.
