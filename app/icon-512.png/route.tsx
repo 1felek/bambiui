@@ -1,4 +1,4 @@
-import { appIconResponse } from "../studio/brand-images";
+import { appIconResponse } from "../brand/brand-images";
 
 // Web app manifest icon, prerendered at build time.
 export const dynamic = "force-static";

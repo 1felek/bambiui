@@ -7,14 +7,11 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const out = resolve(root, 'out');
 const retained = new Map([
-  ['/', 'Design systems for Base UI'], ['/colors', 'Colors'], ['/typography', 'Typography'],
-  ['/spacing', 'Shape &amp; spacing'], ['/examples/page-editor', 'Local data recovery'],
-  ['/docs', 'Get started'], ['/architecture-preview', 'Native preview architecture'], ['/studio', 'Token studio'], ['/workspace', 'Base UI Studio'],
+  ['/', 'Design systems for Base UI'], ['/docs', 'Get started'], ['/studio', 'Token studio'], ['/examples/page-editor', 'Recover saved browser data'],
 ]);
-const owned = ['button', 'input', 'switch', 'checkbox', 'badge', 'card', 'text'];
 const retired = [
-  ...owned.map(slug => `/${slug}`), '/develop', ...[...owned, 'colors', 'typography', 'spacing'].map(slug => `/develop/${slug}`),
-  '/examples/account-settings', '/roadmap', '/pages', '/pages/nested', '/qa-unknown-route',
+  ...['button', 'input', 'card', 'colors', 'typography', 'spacing', 'develop', 'workspace', 'roadmap', 'architecture-preview'].map(slug => `/${slug}`),
+  '/develop/button', '/examples/account-settings', '/pages', '/pages/nested', '/qa-unknown-route',
 ];
 const distribution = [
   '/registry', '/registry.json', '/registry/index.json', '/registry/releases.json', '/bambiui-source',

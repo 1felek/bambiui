@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useMemo, type ComponentType } from "react";
 import { productDescription, productTitle } from "../product-copy";
-import { fontFamilyCss } from "../studio/foundation/schema.ts";
+import { fontFamilyCss } from "./foundation/schema.ts";
 import { byId, resolve, stops } from "./core.ts";
 import { ColorPicker, DraftText, parseHex } from "./controls";
 import * as button from "./examples/button";
@@ -65,7 +65,7 @@ export function Landing({ fontClassName }: { fontClassName: string }) {
         <h2>Real components, your tokens</h2>
         <div className={styles.grid}>{samples.map(([id, examples]) => <div key={id} className={byId.get(id)!.wide ? styles.wide : undefined}>
           <Link className={styles.name} href="/studio" aria-label={`${byId.get(id)!.name}: open in the studio`} onClick={() => show({ sel: id })}>{byId.get(id)!.name}</Link>
-          <div className={styles.examples}>{examples.map((Example, i) => <div key={i} data-bui-preview className={examples.length > 1 || id === "toggle-group" ? undefined : styles.fill}><Example /></div>)}</div>
+          <div className={styles.examples}>{examples.map((Example, i) => <div key={i} className={examples.length > 1 || id === "toggle-group" ? undefined : styles.fill}><Example /></div>)}</div>
         </div>)}</div>
       </div></section>
       <section className={styles.how}><div className={styles.wrap}>

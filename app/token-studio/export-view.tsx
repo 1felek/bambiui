@@ -11,7 +11,7 @@ const outputs: [OutputFile, string, string][] = [
   ["tokens", "tokens.css", "CSS variables only, no styles."],
   ["tsx", "TSX", "Every variant of one component."],
   ["tailwind", "tailwind.css", "Tailwind v4 theme. Use it with bambiui.css."],
-  ["json", "bambiui.json", "The editable source. The CLI reads this too."],
+  ["json", "bambiui.json", "The editable source. The CLI reads and writes this file."],
   ["dtcg", "tokens.json", "W3C Design Tokens format, for design tools."],
 ];
 
@@ -59,7 +59,11 @@ export function ExportView({ sources, copy }: { sources: Record<string, string>;
   return <section className={styles.export}>
     <div className={styles.pane}>
       <h2>Take it to your project</h2>
-      <p className={styles.hint}>By hand, with the files here. The CLI does it for you: see Design code below.</p>
+      <h3>With the CLI</h3>
+      <p className={styles.hint}>Run this in your project folder. It writes <code>bambiui.css</code> with this design and tells you what to import and install.</p>
+      <p><button type="button" className={`${styles.btn} ${styles.main}`} onClick={() => copy(`npx bambiui@latest init ${encode(design)}`, "Command copied")}>Copy init command</button></p>
+      <p className={styles.hint}>Then <code>npx bambiui add button</code> copies the examples of a component. After a design change, run <code>npx bambiui update</code> with the new design code.</p>
+      <h3>By hand</h3>
       <ol>
         <li>Install Base UI: <code>npm i @base-ui/react</code>. The interactive Table also needs <code>@tanstack/react-table</code>.</li>
         <li>Save <code>bambiui.css</code> and import it once, in your root layout.</li>
@@ -67,7 +71,7 @@ export function ExportView({ sources, copy }: { sources: Record<string, string>;
         <li>For dark mode, set <code>data-bui-mode=&quot;dark&quot;</code> on <code>&lt;html&gt;</code>. It also works on one part of the page, but popups render at the end of <code>&lt;body&gt;</code>, so give their <code>Portal</code> a <code>container</code> inside that part.</li>
       </ol>
       <h3>Design code</h3>
-      <p className={styles.hint}>The whole design in one line. To add it to a project, run <code>npx bambiui init</code> with this code. <Link href="/docs">Read the docs</Link></p>
+      <p className={styles.hint}>The whole design in one line, for the CLI or to load it here again. <Link href="/docs">Read the docs</Link></p>
       <p><button type="button" className={styles.btn} onClick={() => copy(encode(design), "Design code copied")}>Copy design code</button></p>
       <LoadDesign />
       <h3>Components in the output</h3>

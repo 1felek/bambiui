@@ -12,7 +12,7 @@ type System = { id: string; name: string; created: number; design: Design; past:
 type State = View & Pick<System, "design" | "past" | "future"> & { id: string; systems: System[]; unreadable: number; unsaved: boolean };
 
 /**
- * Browser-local. Not part of the legacy recovery allowlist, and never reads or writes those records.
+ * Browser-local. Separate from the records of earlier versions, which only /examples/page-editor reads.
  * Each system has a record of its own, so tabs working on different systems never write the same one.
  * `storageKey` held the only design before there were several. It is read as the first system and never written.
  */

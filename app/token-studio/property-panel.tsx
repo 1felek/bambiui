@@ -1,7 +1,7 @@
 "use client";
 import { Fragment } from "react";
-import { colorTokenKeys, type ColorTokenKey } from "../studio/foundation/color-engine.ts";
-import type { FontFamily } from "../studio/foundation/schema.ts";
+import { colorTokenKeys, type ColorTokenKey } from "./foundation/color-engine.ts";
+import type { FontFamily } from "./foundation/schema.ts";
 import { byId, contrastRatio, fontList, literal, refs, section, sections, shadowLimits, value, type Component, type Design, type Mode, type Resolved, type Shadow, type Token, type TokenValue } from "./core.ts";
 import { BackButton, ColorPicker, DraftText, NumberInput, NumberRow, parseHex, Slider } from "./controls";
 import { edit, show, useStudio } from "./store";

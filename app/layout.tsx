@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { productDescription as description } from "./product-copy";
-import { brandColor } from "./studio/brand";
+import { brandColor } from "./brand/brand";
 import "./globals.css";
 
 const title = "bambiui";

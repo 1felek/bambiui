@@ -8,16 +8,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Active product scope
+## Working on bambiui
 
-- Product name: `bambiui` (lowercase).
-- Owner decision 2026-12-24: `app/token-studio/` ([docs](docs/token-studio.md)) is the landing page and `/studio`, may include components Base UI lacks, and has a CLI in `cli/` (only the owner publishes it). It overrides conflicting scope rules below; the metadata-driven workspace stays at `/workspace`.
-- Read `docs/product-contract.md`, `docs/roadmap.md` and the assigned issue before edits. These supersede legacy component/CLI/System-first implementation directives for new product work; existing code may still rely on them until retirement.
-- The MVP targets only `@base-ui/react@1.8.0` and all 37 eligible stable visual families. No public library selector. Keep the pinned Radix Primitives inventory and three internal regression specimens; #17 is post-MVP and requires separate owner authorization. Read pinned-version official documentation for any relevant primitive and use documented native APIs, parts, states and selectors. `docs/base-ui.md` is a version-sensitive reference, not a mandate to use legacy styling or wrappers.
-- No new bambiui-owned public component API, CLI, active registry or page builder. Internal Studio UI is not a distributed library. No unsupported universal prop API.
-- Follow `docs/metadata-driven-architecture.md`: keep the typed style engine, catalog pipeline and native specimen host generic across libraries. New components enter through metadata, native composition and necessary structural CSS; do not fork inspector/matrix/export per component. Maintain explicit coverage and exclusions; generated metadata is a candidate until verified against pinned types/docs.
-- Keep foundations independent of adapters, adapter styles explicit and preview/export on one resolver. Preserve native accessibility, scope including portals, and independent temporary playground state.
-- Do not clear browser data, silently discard legacy records, unpublish old packages or revoke existing license grants. Follow #2 inventory for data preservation and the #3 decision to retire all legacy CLI and registry assets without compatibility serving.
-- Only expose fields consumed by rendered styles/export; test inheritance, reset, round-trip, state/part scope and focus behavior. Keep contrast claims bounded to tested pairs.
-- One issue per scoped PR; record exact head SHA, test commands/results, unresolved blockers and independent review. Agent A is the sole active implementation owner, one issue at a time; GitHub Codex provides independent review, and the coordinator owns merges and integration. Do not start dependent work before merged prerequisite verification. No automatic publish/deploy.
-- Preserve unrelated changes; use Conventional Commits (lowercase imperative). Update active docs when behavior changes; historical evidence must not be rewritten as current results.
+- Product name: `bambiui` (lowercase). The site and the CLI are in English.
+- Read [docs/token-studio.md](docs/token-studio.md) before edits. Everything is in `app/token-studio/` and `cli/`; both run the same catalog, so the CSS the CLI writes is the CSS the studio shows.
+- `@base-ui/react` is pinned to 1.8.0. Read that version's documentation and types for any primitive, and use its own parts, states and selectors. Examples are plain Base UI composition with `bui-*` classes, without a wrapper API.
+- A component is one entry in `catalog.ts`, one file in `examples/` and one line in `examples.ts`. Do not add an editor per component. Components Base UI lacks go in the `Beyond Base UI` group.
+- `bui1_` codes and `bambiui.json` files are already in people's projects. Keep old ones loading: add a migration in `normalize` when a component or token is renamed, and treat both as untrusted input.
+- Keep `/examples/page-editor`: it lets people download what earlier versions saved in their browser. Never clear browser data.
+- Only the owner publishes the CLI. Do not unpublish old packages or revoke license grants.
+- Use Conventional Commits (lowercase imperative). Update the docs when behavior changes.

@@ -7,30 +7,19 @@
     "dev": "next dev",
     "build": "next build",
     "build:cli": "node scripts/build-cli.mjs",
-    "catalog:generate": "node scripts/catalog/run.mjs --write",
-    "catalog:check": "node scripts/catalog/run.mjs --check",
-    "test:browser-process": "node --test scripts/disposable-browser-process.test.mjs",
-    "test:landing": "node scripts/landing-smoke.mjs",
-    "test:native-preview": "node scripts/native-preview-smoke.mjs",
-    "test:workspace": "node scripts/workspace-smoke.mjs",
-    "test:inspector": "node scripts/inspector-smoke.mjs",
-    "test:playground": "node scripts/playground-smoke.mjs",
-    "test:export": "node scripts/export-smoke.mjs",
-    "test:system-only": "node scripts/studio-system-only-smoke.mjs",
-    "test:hosted-recovery": "node --test --test-reporter=spec scripts/hosted-recovery-regression.mjs",
     "test:static": "node scripts/check-static-export.mjs",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test",
+    "test:browser": "node scripts/browser-smoke.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.8.0",
     "@tanstack/react-table": "9.3.7",
     "next": "16.3.6",
-    "radix-ui": "1.8.2",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -38,7 +27,6 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.6",
     "jsdom": "31.3.0",
-    "tailwindcss": "^4",
     "typescript": "^5"
   }
 }

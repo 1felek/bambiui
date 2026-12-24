@@ -1,4 +1,4 @@
-import { appIconResponse } from "./studio/brand-images";
+import { appIconResponse } from "./brand/brand-images";
 
 export const dynamic = "force-static";
 export const size = { width: 180, height: 180 };

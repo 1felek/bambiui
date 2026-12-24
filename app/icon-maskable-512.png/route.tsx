@@ -1,4 +1,4 @@
-import { appIconResponse } from "../studio/brand-images";
+import { appIconResponse } from "../brand/brand-images";
 
 // Maskable manifest icon: the mark stays inside the safe zone when cropped.
 export const dynamic = "force-static";

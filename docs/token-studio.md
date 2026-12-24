@@ -1,15 +1,14 @@
 # Token studio
 
-The landing page (`/`), the token studio (`/studio`) and a short getting started page (`/docs`) live in `app/token-studio/`. One foundation (`bambiui.foundation` v1, see [foundation engine](foundation-engine.md)) feeds the tokens of 37 Base UI families and of 15 basics Base UI does not have, such as Card, Badge and Table.
+The landing page (`/`), the token studio (`/studio`) and a short getting started page (`/docs`) live in `app/token-studio/`. One foundation (`bambiui.foundation` v1, see `foundation/`) feeds the tokens of 37 Base UI families and of 15 basics Base UI does not have, such as Card, Badge and Table.
 
 ## Parts
 
 - `catalog.ts`: every component with its tokens and the CSS that reads them. `core.ts`: the design document, validation and output. Neither uses the DOM or React, so the CLI can run the same files.
 - `examples/*.tsx`: the variants of each component. The studio renders these files and shows the same text as the TSX output, read at build time. `examples.ts` registers them.
-- `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the legacy records or the `/workspace` document.
+- `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the records of earlier versions.
 - `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems.
 - `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`, `docs.tsx`: the interface. `site-nav.tsx` is the header and footer the landing page and docs share. The panel is derived from the catalog; there is no editor per component.
-- `preview.css` undoes Tailwind's reset inside previews, so examples look as they do in a project without Tailwind.
 
 `app/product-copy.ts` holds the product title and description used by the landing page, the social previews and the manifest.
 
@@ -61,10 +60,10 @@ Not built, because each needs a package the owner has to approve first: Calendar
 
 A design code names its components only when some are left out. CLI 0.4.0 knows all of them. 0.3.0 does not know the 14 added after it, so it refuses a partial list or a changed token that names one of them, and any new `bambiui.json`. A code with everything included and no change to the new components works there, without their CSS.
 
-## Earlier screens
+## Data of earlier versions
 
-The metadata-driven workspace moved from `/studio` to `/workspace`, its code and saved browser data unchanged. On 2026-12-25 the owner had `/roadmap` (the earlier landing page with its roadmap board) and `/pages` removed. Records from before stay in the browser: `/examples/page-editor` still downloads the legacy ones, and suggestions saved on the roadmap board (`bambiui.roadmap-submissions.v1`) are kept but no page shows them.
+Earlier studios saved their data in the browser. Their code is gone, but `/examples/page-editor` still downloads those records as one file, without changing them. The keys are in `legacy-keys.ts` next to that page. On 2026-12-25 the owner had `/pages`, where this used to be, removed. No page links to the download.
 
 ## Checks
 
-`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. Neither looks at appearance; no browser smoke covers these pages yet.
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, and data recovery. CI keeps its screenshots as the `browser-review` artifact; a person still has to look at them.
