@@ -107,7 +107,7 @@ export default function Studio({ foundation }: { foundation: FoundationId }) {
     <main id="foundation-main" tabIndex={-1} className={styles.main}>
       <p className={styles.kicker}>Foundation studio · transition preview</p>
       <h1>{foundationLabels[foundation]}</h1>
-      <p>These previews are temporary and reset on navigation or reload. Legacy records are not loaded or changed. Use the <Link href="/studio" prefetch={false}>Base UI workspace</Link> to save a design and try native specimens.</p>
+      <p>These previews are temporary and reset on navigation or reload. Legacy records are not loaded or changed. Use the <Link href="/workspace" prefetch={false}>Base UI workspace</Link> to save a design and try native specimens.</p>
       <Panel key={reset} />
       <Button type="button" onClick={() => setReset(count => count + 1)}>Reset preview</Button>
     </main>

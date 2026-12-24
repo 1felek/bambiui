@@ -82,7 +82,7 @@ try {
       await wait(`document.activeElement?.textContent===${JSON.stringify(label)}`);
     }
 
-    await send("Page.navigate", { url: `${origin}/` });
+    await send("Page.navigate", { url: `${origin}/roadmap` });
     await ready();
     await evaluate(`localStorage.setItem(${JSON.stringify(legacyKey)},${JSON.stringify(legacyRaw)})`);
     const storageBefore = await evaluate("JSON.stringify({...localStorage})");
@@ -97,7 +97,7 @@ try {
       assert.ok(await evaluate(`!${q('[data-ds-component], [data-ds-theme], #tokens, #export')}`));
       assert.equal(await evaluate(`${q('main a[href="/pages"]')}?.textContent`), "Recover saved browser data");
       for (const id of ["color", "roadmap"]) assert.ok(await evaluate(`!!${q('#'+id+' h2')}`));
-      assert.equal(await evaluate(`${q('header a[href="/studio"]')}.textContent`), "Open Studio");
+      assert.equal(await evaluate(`${q('header a[href="/workspace"]')}.textContent`), "Open Studio");
       assert.ok(await evaluate(`!${q('#cli, a[href="#cli"]')}`), "retired install section is not rendered or linked");
       assert.ok(await evaluate("!document.body.textContent.includes('npx bambiui')"), "no CLI install command remains");
       assert.equal(await evaluate("document.querySelectorAll('#color tbody tr').length"), 7);
@@ -332,8 +332,8 @@ try {
     });
     await check("Open Studio enters the Base UI workspace", async () => {
       await viewport(390);
-      await click('header a[href="/studio"]');
-      await wait(`location.pathname==='/studio' && ${q('h1')}?.textContent==='Base UI Studio'`);
+      await click('header a[href="/workspace"]');
+      await wait(`location.pathname==='/workspace' && ${q('h1')}?.textContent==='Base UI Studio'`);
       assert.equal(await evaluate(`!!${q('[aria-label="Page canvas"], #project-inspector')}`), false);
     });
   });

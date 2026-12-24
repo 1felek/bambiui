@@ -1,0 +1,110 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { byId, contrastRatio, create, families, groups, resolve, stops, type Mode, type Resolved } from "./core.ts";
+import { ColorPicker, Segmented } from "./controls";
+import { ExportView } from "./export-view";
+import { Mark } from "./mark";
+import { LiveStyles } from "./live-styles";
+import { Stages } from "./preview";
+import { PropertyPanel } from "./property-panel";
+import { foundations, redo, replaceDesign, setBrandColor, show, undo, useStudio } from "./store";
+import styles from "./studio.module.css";
+
+const views = [["design", "Design"], ["export", "Export"]] as const;
+const previewModes = [["light", "Light"], ["dark", "Dark"], ["both", "Both"]] as const;
+const catalog = groups.map(([group, ids]) => [group, ids.map(id => [id, byId.get(id)!.name] as const)] as const);
+const sections = [["Foundations", foundations], ...catalog] as const;
+
+function Navigation({ sel }: { sel: string }) {
+  const current = useRef<HTMLButtonElement>(null);
+  useEffect(() => { current.current?.scrollIntoView({ block: "nearest" }); }, [sel]);
+  return <nav className={styles.side} aria-label="Foundations and components">
+    {sections.map(([group, rows]) => <div key={group}><h2>{group}</h2>{rows.map(([id, name]) =>
+      <button type="button" key={id} ref={id === sel ? current : undefined} aria-current={id === sel || undefined} onClick={() => show({ sel: id })}>{name}</button>)}</div>)}
+  </nav>;
+}
+
+function About({ sel, count }: { sel: string; count: number }) {
+  const component = byId.get(sel);
+  if (!component) return <p>{sel === "color" ? "Click a step to copy its CSS variable" : "Pick one to see its variants"}</p>;
+  const [url, label] = component.docs ?? [`https://base-ui.com/react/components/${sel}`, "Base UI docs"];
+  return <p>{count} variants, <a href={url}>{label}</a></p>;
+}
+
+function Palette({ colors, copy }: { colors: Resolved; copy: (text: string, done: string) => void }) {
+  return <div className={styles.palette}><div className={styles.families}>
+    {families.map(family => <div className={styles.fam} key={family}><span>{family}</span><div>
+      {stops.map(stop => {
+        const hex = colors.light[`colorScale.${family}.${stop}`], variable = `--bui-color-scale-${family}-${stop}`;
+        return <button type="button" key={stop} title={`${family} ${stop}: ${hex}`} aria-label={`${family} ${stop}, ${hex}`}
+          style={{ background: hex, color: contrastRatio("#ffffff", hex) > 4.5 ? "#fff" : "#000" }} onClick={() => copy(`var(${variable})`, `${variable} copied`)}>{stop}</button>;
+      })}
+    </div></div>)}
+  </div></div>;
+}
+
+/** `sources` is the TSX text of every example, read at build time, so the code shown is the code that runs. */
+export function TokenStudio({ sources, fontClassName }: { sources: Record<string, string>; fontClassName: string }) {
+  const { design, sel, mode, past, future } = useStudio();
+  const [view, setView] = useState<"design" | "export">("design");
+  const [note, setNote] = useState("");
+  const colors = useMemo(() => resolve(design), [design]);
+  // Variants keep the order they have in the file.
+  const variants = useMemo(() => Object.fromEntries(Object.entries(sources).map(([id, text]) => [id, [...text.matchAll(/^export (?:const|function) (\w+)/gm)].map(match => match[1])])), [sources]);
+
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => setNote(""), 1800);
+    return () => clearTimeout(timer);
+  }, [note]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLInputElement;
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || /^(text|number|url|password|date)$|area/.test(target.type ?? "")) return;
+      e.preventDefault();
+      if (e.shiftKey) redo(); else undo();
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
+  const copy = (text: string, done: string) => {
+    navigator.clipboard.writeText(text).then(() => setNote(done), () => setNote("Copy failed. Select the text and copy it yourself."));
+  };
+  const modes: Mode[] = mode === "both" ? ["light", "dark"] : [mode];
+
+  return <div className={`${styles.page} ${styles.screen} ${fontClassName}`} style={{ "--p": colors.light["color.primary"], "--on": colors.light["color.onPrimary"] } as React.CSSProperties}>
+    <LiveStyles design={design} />
+    <header className={styles.header}>
+      <h1 className={styles.hidden}>Token studio</h1>
+      <Link href="/" className={styles.home} aria-label="bambiui home"><Mark className={styles.logo} />bambiui</Link>
+      <Segmented label="Screens" options={views} value={view} onChange={setView} />
+      <div className={styles.seed}><label htmlFor="brand">Brand color</label><ColorPicker id="brand" value={design.foundation.color.source} onChange={setBrandColor} /></div>
+      <div className={styles.acts}>
+        <button type="button" disabled={!past.length} onClick={undo}>Undo</button>
+        <button type="button" disabled={!future.length} onClick={redo}>Redo</button>
+        <button type="button" onClick={() => { replaceDesign(create()); setNote("Reset. Undo brings it back."); }}>Reset all</button>
+        <a href="https://github.com/1felek/bambiui">GitHub</a>
+      </div>
+    </header>
+    <main>
+      {view === "export" ? <ExportView sources={sources} copy={copy} /> : <section className={styles.design}>
+        <Navigation sel={sel} />
+        <div className={styles.mid}>
+          <div className={styles.top}>
+            <h2>{byId.get(sel)?.name ?? "All components"}</h2>
+            <About sel={sel} count={variants[sel]?.length ?? 0} />
+            <select className={styles.jump} aria-label="Foundation or component" value={sel} onChange={e => show({ sel: e.target.value })}>
+              {sections.map(([group, rows]) => <optgroup key={group} label={group}>{rows.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup>)}
+            </select>
+            <Segmented label="Preview mode" options={previewModes} value={mode} onChange={next => show({ mode: next })} />
+          </div>
+          {sel === "color" && <Palette colors={colors} copy={copy} />}
+          <Stages sel={sel} modes={modes} variants={variants} />
+        </div>
+        <PropertyPanel colors={colors} />
+      </section>}
+    </main>
+    <div className={styles.note} role="status">{note}</div>
+  </div>;
+}

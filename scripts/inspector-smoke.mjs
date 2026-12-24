@@ -46,7 +46,7 @@ try {
     const options = name => `[...(${field(name, "select")}).options].map(x=>x.value)`;
     const setLiteral = async value => { await change("Literal value", value, "input"); await click("Apply override"); };
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
-      if (location.pathname !== '/studio') return;
+      if (location.pathname !== '/workspace') return;
       const {getItem, setItem} = Storage.prototype;
       const legacy = ${JSON.stringify(legacy)};
       if (!sessionStorage.seeded) {
@@ -62,8 +62,8 @@ try {
         };
       }
     })()` });
-    await send("Page.navigate", { url: origin + "/studio" });
-    await wait("location.pathname==='/studio' && document.body?.innerText.includes('No saved workspace yet')");
+    await send("Page.navigate", { url: origin + "/workspace" });
+    await wait("location.pathname==='/workspace' && document.body?.innerText.includes('No saved workspace yet')");
     assert.deepEqual(await evaluate(options("Native specimen")), ["accordion", "dialog", "radio-group", "switch"]);
     assert.equal(await evaluate(`${q(inspector)}.querySelectorAll('tbody tr').length`), 5);
     await click("Accordion.Panel: open");

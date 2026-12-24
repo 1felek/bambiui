@@ -1,0 +1,33 @@
+# Token studio
+
+The landing page (`/`) and the token studio (`/studio`) live in `app/token-studio/`. One foundation (`bambiui.foundation` v1, see [foundation engine](foundation-engine.md)) feeds the tokens of 37 Base UI families and one component Base UI does not have, a Table.
+
+## Parts
+
+- `catalog.ts`: every component with its tokens and the CSS that reads them. `core.ts`: the design document, validation and output. Neither uses the DOM or React, so the CLI can run the same files.
+- `examples/*.tsx`: the variants of each component. The studio renders these files and shows the same text as the TSX output, read at build time. `examples.ts` registers them.
+- `store.ts`: the design, undo history and view, saved in this browser under `bambiui.token-studio.v1`. It never reads or writes the legacy records or the `/workspace` document.
+- `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`: the interface. The panel is derived from the catalog; there is no editor per component.
+- `preview.css` undoes Tailwind's reset inside previews, so examples look as they do in a project without Tailwind.
+
+To add a component: one entry and its group in `catalog.ts`, one file in `examples/` with a `Default` export, one line in `examples.ts`.
+
+## Output
+
+Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode="dark"` switches a page or any part of it. A component token points at a foundation token (`color.primary`, `spacing.md`) or holds its own value.
+
+- `bambiui.css` (tokens and styles), `tokens.css`, `tailwind.css` (Tailwind v4 theme), `tokens.json` (W3C Design Tokens), and TSX per component.
+- `bambiui.json`: `{ format: "bambiui.design", version: 1, foundation, components, include }`. `components` holds changed tokens only.
+- Design code: `bui1_` and base64url JSON of what differs from the defaults. `decode` in `core.ts` reads both and treats them as untrusted input.
+
+## Components Base UI does not have
+
+The `Beyond Base UI` group uses native markup with the same token and class conventions, plus a headless package where behavior is needed. Table uses `@tanstack/react-table` for its interactive variants; the plain ones need no package.
+
+## Earlier screens
+
+The metadata-driven workspace moved from `/studio` to `/workspace`, and the earlier landing page with its color demo and roadmap board moved from `/` to `/roadmap`. Their code and saved browser data are unchanged.
+
+## Checks
+
+`core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs both pages in jsdom, including every variant in light and dark. Neither looks at appearance; no browser smoke covers these two pages yet. The site-wide social image and description still carry the earlier product copy.

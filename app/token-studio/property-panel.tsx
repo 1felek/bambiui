@@ -1,0 +1,136 @@
+"use client";
+import { Fragment } from "react";
+import { colorTokenKeys, type ColorTokenKey } from "../studio/foundation/color-engine.ts";
+import type { FontFamily } from "../studio/foundation/schema.ts";
+import { byId, contrastRatio, fontList, literal, refs, section, sections, shadowLimits, value, type Component, type Design, type Mode, type Resolved, type Shadow, type Token, type TokenValue } from "./core.ts";
+import { BackButton, ColorPicker, DraftText, NumberInput, NumberRow, parseHex, Slider } from "./controls";
+import { edit, show, useStudio } from "./store";
+import styles from "./studio.module.css";
+
+const textPairs: [ColorTokenKey, ColorTokenKey][] = [
+  ["foreground", "background"], ["mutedForeground", "muted"], ["onPrimary", "primary"], ["onSecondary", "secondary"],
+  ["onSuccess", "success"], ["onWarning", "warning"], ["onDanger", "danger"], ["onInfo", "info"],
+];
+
+function ColorPanel({ design, colors, mode }: { design: Design; colors: Resolved; mode: Mode }) {
+  const overrides = design.foundation.color.overrides[mode];
+  const change = (key: ColorTokenKey, color: string) => edit(d => { d.foundation.color.overrides[mode][key] = color; }, `${mode}.${key}`);
+  return <>
+    <h2>Color, {mode} mode</h2>
+    <p className={styles.hint}>Generated from the brand color. A color you change applies to {mode} mode only.</p>
+    {colorTokenKeys.map(key => <div className={styles.row} key={`${mode}.${key}`}>
+      <label htmlFor={`c-${key}`}>{key}</label>
+      <span className={styles.ctl}>
+        {key in overrides && <BackButton name={key} title="Back to generated" onClick={() => edit(d => { delete d.foundation.color.overrides[mode][key]; })} />}
+        <ColorPicker label={`${key} picker`} value={colors[mode][`color.${key}`]} onChange={color => change(key, color)} />
+        <DraftText id={`c-${key}`} value={colors[mode][`color.${key}`]} maxLength={7} parse={parseHex} onCommit={color => change(key, color)} />
+      </span>
+    </div>)}
+    <h2>Contrast</h2>
+    <p className={styles.hint}>Text should reach at least 4.5:1.</p>
+    {textPairs.map(([text, fill]) => {
+      const ratio = contrastRatio(colors[mode][`color.${text}`], colors[mode][`color.${fill}`]), low = ratio < 4.5;
+      return <div className={styles.contrast} data-low={low || undefined} key={text}><span>{text} / {fill}</span><b>{(Math.floor(ratio * 100) / 100).toFixed(2)} {low ? "too low" : "ok"}</b></div>;
+    })}
+  </>;
+}
+
+function SizePanel({ design, domain, title, hint, max }: { design: Design; domain: "spacing" | "shape"; title: string; hint: string; max: number }) {
+  return <>
+    <h2>{title}</h2><p className={styles.hint}>{hint}</p>
+    {(["sm", "md", "lg"] as const).map(key => <NumberRow key={key} id={`f-${key}`} label={key} value={design.foundation[domain][key]} min={0} max={max}
+      onChange={next => edit(d => { d.foundation[domain][key] = next; }, `${domain}.${key}`)} />)}
+  </>;
+}
+
+const typeLimits = [["fontSize", 10, 32, 1], ["fontWeight", 100, 900, 100], ["lineHeight", 0.8, 3, 0.05], ["letterSpacing", -5, 10, 0.1]] as const;
+
+function TypePanel({ design }: { design: Design }) {
+  const type = design.foundation.typography;
+  return <>
+    <h2>Type</h2><p className={styles.hint}>The base every component starts from.</p>
+    <div className={styles.row}><label htmlFor="f-family">fontFamily</label><span className={styles.ctl}>
+      <select id="f-family" value={type.fontFamily} onChange={e => edit(d => { d.foundation.typography.fontFamily = e.target.value as FontFamily; })}>
+        {["system", "serif", "mono"].map(name => <option key={name}>{name}</option>)}
+      </select></span></div>
+    {typeLimits.map(([key, min, max, step]) => <NumberRow key={key} id={`f-${key}`} label={key} value={type[key]} min={min} max={max} step={step}
+      onChange={next => { if (key !== "fontWeight" || Number.isInteger(next)) edit(d => { d.foundation.typography[key] = next; }, `type.${key}`); }} />)}
+  </>;
+}
+
+function ShadowFields({ id, shadow, onChange }: { id: string; shadow: Shadow; onChange: (shadow: Shadow) => void }) {
+  return <div className={styles.sub}>
+    {Object.entries(shadowLimits).map(([key, [min, max]]) => <NumberRow key={key} id={`${id}-${key}`} label={key} value={shadow[key as keyof typeof shadowLimits]} min={min} max={max}
+      onChange={next => onChange({ ...shadow, [key]: next })} />)}
+    <div className={styles.row}><label htmlFor={`${id}-color`}>color</label><span className={styles.ctl}><ColorPicker id={`${id}-color`} value={shadow.color} onChange={color => onChange({ ...shadow, color })} /></span></div>
+  </div>;
+}
+
+function TokenRow({ component, token, design, colors, mode }: { component: Component; token: Token; design: Design; colors: Resolved; mode: Mode }) {
+  const { key, type } = token, id = `t-${key}`, current = value(design, component.id, key);
+  const change = (next: TokenValue) => edit(d => { (d.components[component.id] ??= {})[key] = next; }, `${component.id}.${key}`);
+  const back = key in (design.components[component.id] ?? {}) && <BackButton name={key} title="Back to default" onClick={() => edit(d => {
+    const own = d.components[component.id];
+    delete own[key];
+    if (!Object.keys(own).length) delete d.components[component.id];
+  })} />;
+  const limits = { min: token.min ?? 0, max: token.max ?? 100, step: token.step ?? 1 };
+  if (type === "size") return <NumberRow id={id} label={key} value={current as number} {...limits} onChange={change} back={back} />;
+
+  const options = refs[type], custom = typeof current !== "string" || !options.includes(current);
+  const numeric = custom && typeof current === "number";
+  return <>
+    <div className={styles.row}>
+      <label htmlFor={id}>{key}</label>
+      <span className={styles.ctl}>
+        {back}
+        {type === "color" && (custom
+          ? <ColorPicker label={`${key} picker`} value={current as string} onChange={change} />
+          : <i className={styles.dot} style={current === "transparent" ? undefined : { background: colors[mode][current as string] }} />)}
+        {numeric && <NumberInput label={`${key} value`} value={current} {...limits} onChange={change} />}
+        <select id={id} data-narrow={numeric || undefined} value={custom ? "custom" : current as string}
+          onChange={e => change(e.target.value === "custom" ? literal(design, current, mode, type) : e.target.value)}>
+          {options.map(ref => <option key={ref}>{ref}</option>)}
+          {type !== "line" && <option value="custom">Custom</option>}
+        </select>
+      </span>
+    </div>
+    {numeric && <div className={styles.row}><Slider label={key} value={current} {...limits} onChange={change} /></div>}
+    {custom && type === "font" && <div className={styles.row}><DraftText className={styles.font} label={`${key} names`} value={current as string} maxLength={120}
+      parse={text => fontList.test(text.trim()) ? text.trim() : null} onCommit={change} /></div>}
+    {custom && type === "shadow" && <ShadowFields id={id} shadow={current as Shadow} onChange={change} />}
+  </>;
+}
+
+function ComponentPanel({ component, closed, ...context }: { component: Component; closed: string[]; design: Design; colors: Resolved; mode: Mode }) {
+  const own = context.design.components[component.id] ?? {}, needs = component.needs ?? [];
+  return <>
+    <h2>{component.name} properties</h2>
+    {component.library && <p className={styles.hint}>Base UI has no {component.name.toLowerCase()}. The plain variants are only markup and classes, the interactive ones also use <code>{component.library}</code>.</p>}
+    {needs.length > 0 && <p className={styles.hint}>Uses {needs.map((id, i) => <Fragment key={id}>{i > 0 && (i === needs.length - 1 ? " and " : ", ")}<b>{byId.get(id)!.name}</b></Fragment>)}. Change {needs.length > 1 ? "those on their" : "that on its"} own page.</p>}
+    {Object.keys(own).length > 0
+      ? <p><button type="button" className={styles.btn} onClick={() => edit(d => { delete d.components[component.id]; })}>Reset {component.name}</button></p>
+      : <p className={styles.hint}>Changes apply to every variant.</p>}
+    {sections.map(name => {
+      const tokens = component.tokens.filter(token => section(token) === name), changed = tokens.filter(({ key }) => key in own).length;
+      if (!tokens.length) return null;
+      const open = !closed.includes(name);
+      return <details key={name} open={open}>
+        <summary onClick={e => { e.preventDefault(); show({ closed: open ? [...closed, name] : closed.filter(other => other !== name) }); }}>{name}{changed > 0 && <i>{changed} changed</i>}</summary>
+        <div>{tokens.map(token => <TokenRow key={token.key} component={component} token={token} {...context} />)}</div>
+      </details>;
+    })}
+  </>;
+}
+
+export function PropertyPanel({ colors }: { colors: Resolved }) {
+  const { design, sel, mode: preview, closed } = useStudio();
+  const mode = preview === "dark" ? "dark" : "light", component = byId.get(sel);
+  return <div className={styles.props} key={sel}>
+    {component ? <ComponentPanel component={component} closed={closed} design={design} colors={colors} mode={mode} />
+      : sel === "color" ? <ColorPanel design={design} colors={colors} mode={mode} />
+      : sel === "spacing" ? <SizePanel design={design} domain="spacing" title="Spacing" hint="Padding and gaps in components come from these three steps, in px." max={64} />
+      : sel === "shape" ? <SizePanel design={design} domain="shape" title="Corners" hint="sm is for controls, md for popups, lg for dialogs, in px." max={48} />
+      : <TypePanel design={design} />}
+  </div>;
+}

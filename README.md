@@ -2,7 +2,11 @@
 
 A visual styling studio for headless React UI libraries.
 
-Open `/studio` to edit a shared Color, Spacing, Shape and Typography foundation, try it on native Base UI components in Light and Dark, and import or download workspace JSON. Designs are saved locally in the browser; undo and redo are session-only. See the [workspace contract](docs/workspace-contract.md) for the storage and recovery rules.
+Open `/` for the landing page and `/studio` for the [token studio](docs/token-studio.md): change the design tokens of all 37 Base UI families and a Table on live examples, then export CSS, Tailwind v4, JSON or W3C design tokens with TSX examples. A CLI that adds this output to a project is planned next.
+
+The rest of this file describes the earlier metadata-driven workspace and its rules. It moved from `/studio` to `/workspace`, and its landing page to `/roadmap`.
+
+Open `/workspace` to edit a shared Color, Spacing, Shape and Typography foundation, try it on native Base UI components in Light and Dark, and import or download workspace JSON. Designs are saved locally in the browser; undo and redo are session-only. See the [workspace contract](docs/workspace-contract.md) for the storage and recovery rules.
 
 The MVP targets all 37 eligible families of `@base-ui/react@1.8.0` only. Four native previews are available (Switch, Accordion, Dialog and Radio Group); the other 33 are discovered-only, and none is fully accepted. The [anatomy matrix and style inspector](docs/style-inspector.md) customize supported parts and states on those four specimens. The [native playground](docs/native-playground.md) offers temporary, specimen-specific props for those same families. [Standalone exports](docs/export-contract.md) include foundation CSS/JSON and scoped component CSS with native TSX examples for those four families. The internal Radix regression fixtures are not a product surface.
 

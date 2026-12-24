@@ -66,7 +66,7 @@ try {
 
     const legacy = recoveryFixture();
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
-      if (location.pathname !== '/studio') return;
+      if (location.pathname !== '/workspace') return;
       const { getItem, setItem } = Storage.prototype;
       const entries = ${JSON.stringify(legacy)};
       if (!sessionStorage.seeded) {
@@ -84,11 +84,11 @@ try {
       const length = Object.getOwnPropertyDescriptor(Storage.prototype, 'length');
       Object.defineProperty(Storage.prototype,'length',{...length,get(){if(this===localStorage)audit.calls.push(['length']);return length.get.call(this);}});
     })()` });
-    const html = await (await fetch(origin + "/studio", { signal: AbortSignal.timeout(5000) })).text();
+    const html = await (await fetch(origin + "/workspace", { signal: AbortSignal.timeout(5000) })).text();
     const ssrScope = html.match(/ data-preview-instance="([^"]+)"/)?.[1];
     assert.ok(ssrScope);
-    await send("Page.navigate", { url: origin + "/studio" });
-    await wait(`location.pathname === '/studio' && ${status(emptyStatus)}`);
+    await send("Page.navigate", { url: origin + "/workspace" });
+    await wait(`location.pathname === '/workspace' && ${status(emptyStatus)}`);
     assert.equal(await evaluate(`${q(specimen)}.dataset.previewInstance`), ssrScope);
     assert.deepEqual(await evaluate("audit.calls"), [["getItem", storageKey]]);
     assert.deepEqual(await evaluate(`[...${q(select)}.options].map(e=>e.value)`), ["accordion", "dialog", "radio-group", "switch"]);
