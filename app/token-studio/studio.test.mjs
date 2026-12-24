@@ -71,7 +71,7 @@ after(() => window?.close());
 
 test("landing: changes the brand color, saves it and links to the studio", async () => {
   await open("landing");
-  assert.equal($("h1").textContent, "Design tokens for Base UI");
+  assert.equal($("h1").textContent, "Design systems for Base UI");
   assert.deepEqual(Object.keys({ ...window.localStorage }), [startersKey], "a later visit alone writes nothing");
   await click($('[aria-label="Use #2563eb"]'));
   assert.equal($("#brand").value, "#2563eb");

@@ -11,6 +11,8 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 - `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`, `docs.tsx`: the interface. `site-nav.tsx` is the header and footer the landing page and docs share. The panel is derived from the catalog; there is no editor per component.
 - `preview.css` undoes Tailwind's reset inside previews, so examples look as they do in a project without Tailwind.
 
+`app/product-copy.ts` holds the product title and description used by the landing page, the social previews and the manifest.
+
 To add a component: one entry and its group in `catalog.ts`, one file in `examples/` with a `Default` export, one line in `examples.ts`. One that is not in Base UI also sets `docs` to a page about it, or to `null`; without it the studio links to a Base UI page of the same name.
 
 ## Saved design systems
@@ -65,4 +67,4 @@ The metadata-driven workspace moved from `/studio` to `/workspace`, and the earl
 
 ## Checks
 
-`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. Neither looks at appearance; no browser smoke covers these pages yet. The site-wide social image and description still carry the earlier product copy.
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. Neither looks at appearance; no browser smoke covers these pages yet.

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { productDescription } from "../../product-copy";
+import { workspaceDescription } from "../../product-copy";
 import { BrandMark } from "../../studio/icons";
 import { ColorDemo } from "../_landing/demos";
 import { SectionHead } from "../_landing/section-head";
@@ -10,7 +10,7 @@ import styles from "../_landing/landing.module.css";
 
 export const metadata: Metadata = {
   title: "bambiui — headless styling studio",
-  description: productDescription,
+  description: workspaceDescription,
 };
 
 const sections = [["color", "Color"], ["roadmap", "Roadmap"]] as const;

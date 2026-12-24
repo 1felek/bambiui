@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { withSourceBrowser } from "./source-browser-session.mjs";
+import { productDescription, workspaceDescription } from "../app/product-copy.ts";
 import { SUBMISSIONS_KEY } from "../app/(landing)/_landing/roadmap-data.ts";
 
 assert.ok(process.argv.slice(2).every(arg => arg === "--screenshots"), "Use --screenshots for visual review captures");
@@ -108,12 +109,8 @@ try {
 
     await check("static metadata, branding assets and root 404 are present in the export", async () => {
       const meta = (selector) => evaluate(`${q(selector)}?.content`);
-      for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
-        const description = await meta(selector);
-        assert.match(description, /local Base UI-only workspace/);
-        assert.match(description, /Four native previews are available; full catalog support is planned/);
-        assert.doesNotMatch(description, /Radix/i);
-      }
+      assert.equal(await meta('meta[name="description"]'), workspaceDescription);
+      for (const selector of ['meta[property="og:description"]', 'meta[name="twitter:description"]']) assert.equal(await meta(selector), productDescription, "social previews describe the product");
       const pngSize = async (url, width, height) => {
         const image = await readFile(join(outDir, new URL(url, origin).pathname));
         assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
@@ -122,13 +119,12 @@ try {
       for (const [attribute, name] of [["property", "og"], ["name", "twitter"]]) {
         const url = await meta(`meta[${attribute}="${name}:image"]`);
         assert.match(url, /^https?:/);
-        assert.match(await meta(`meta[${attribute}="${name}:image:alt"]`), /Base UI foundation workspace with four native previews/);
+        assert.match(await meta(`meta[${attribute}="${name}:image:alt"]`), /Design systems for Base UI/);
         await pngSize(url, 1200, 630);
       }
       const manifestPath = await evaluate(`${q('link[rel="manifest"]')}.href`);
       const manifest = JSON.parse(await readFile(join(outDir, new URL(manifestPath).pathname), "utf8"));
-      assert.match(manifest.description, /local Base UI-only workspace/);
-      assert.doesNotMatch(manifest.description, /Radix/i);
+      assert.equal(manifest.description, productDescription);
       assert.equal(manifest.name, "bambiui");
       assert.equal(manifest.icons.find(icon => icon.purpose === "maskable")?.src, "/icon-maskable-512.png");
       for (const icon of manifest.icons) {

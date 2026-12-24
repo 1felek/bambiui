@@ -3,7 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { byId, create, decode, files, groups, normalize, type Design } from "../app/token-studio/core.ts";
 
-export const help = `bambiui: design tokens for Base UI, in your project
+export const help = `bambiui: design systems for Base UI, in your project
 
   bambiui init [design]          Write bambiui.json and the CSS. Without a design, the defaults.
   bambiui update [design]        Write the CSS again, after a new design or an edit to bambiui.json.

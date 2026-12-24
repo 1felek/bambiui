@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const out = resolve(root, 'out');
 const retained = new Map([
-  ['/', 'Design tokens for Base UI'], ['/roadmap', 'Design foundations for headless UI.'], ['/colors', 'Colors'], ['/typography', 'Typography'],
+  ['/', 'Design systems for Base UI'], ['/roadmap', 'Design foundations for headless UI.'], ['/colors', 'Colors'], ['/typography', 'Typography'],
   ['/spacing', 'Shape &amp; spacing'], ['/pages', 'Local data recovery'], ['/examples/page-editor', 'Local data recovery'],
   ['/docs', 'Get started'], ['/architecture-preview', 'Native preview architecture'], ['/studio', 'Token studio'], ['/workspace', 'Base UI Studio'],
 ]);

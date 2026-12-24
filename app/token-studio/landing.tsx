@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, type ComponentType } from "react";
+import { productDescription, productTitle } from "../product-copy";
 import { fontFamilyCss } from "../studio/foundation/schema.ts";
 import { byId, resolve, stops } from "./core.ts";
 import { ColorPicker, DraftText, parseHex } from "./controls";
@@ -53,8 +54,8 @@ export function Landing({ fontClassName }: { fontClassName: string }) {
     <main>
       <div className={styles.hero}><div className={styles.wrap}>
         <Mark className={styles.deer} />
-        <h1>Design tokens for Base UI</h1>
-        <p>Pick a design system and a brand color, set the spacing, corners and type, and see the result on real Base UI components.</p>
+        <h1>{productTitle}</h1>
+        <p>{productDescription}</p>
         <Systems />
         <BrandColor value={design.foundation.color.source} />
         <Link className={styles.go} href="/studio">Open the studio</Link>

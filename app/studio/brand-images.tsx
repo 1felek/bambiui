@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { socialPreviewStatus } from "../product-copy";
+import { productTitle, socialPreviewStatus } from "../product-copy";
 import { brandColor, brandSvgDataUri } from "./brand";
 
 /*
@@ -49,7 +49,7 @@ const swatches = [brandColor, "#326343", "#795017", "#b42323", "#315582"];
 const foundations = ["Color", "Spacing", "Shape", "Typography"];
 
 export const socialImageSize = { width: 1200, height: 630 };
-export const socialImageAlt = `bambiui — design foundations for headless UI. ${socialPreviewStatus}`;
+export const socialImageAlt = `bambiui — ${productTitle}. ${socialPreviewStatus}`;
 
 /** 1200 × 630 Open Graph / Twitter card. */
 export async function socialImageResponse() {
@@ -93,7 +93,7 @@ export async function socialImageResponse() {
               letterSpacing: -2.5,
             }}
           >
-            Design foundations for headless UI.
+            {productTitle}
           </div>
           <div
             style={{

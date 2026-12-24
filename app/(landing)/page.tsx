@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { productDescription, productTitle } from "../product-copy";
 import { Landing } from "../token-studio/landing";
 import { landingFont } from "./_landing/fonts";
 
 export const metadata: Metadata = {
-  title: "bambiui — design tokens for Base UI",
-  description: "Pick a brand color, tune every Base UI component and take the tokens and styles to your project.",
+  title: `bambiui — ${productTitle}`,
+  description: productDescription,
 };
 
 export default function LandingPage() {

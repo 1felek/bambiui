@@ -1,6 +1,6 @@
 # bambiui
 
-A visual styling studio for headless React UI libraries.
+Design systems for Base UI: pick a starting point, tune it on live examples, and take the CSS and React examples to your project.
 
 Open `/` for the landing page and `/studio` for the [token studio](docs/token-studio.md): change the design tokens of all 37 Base UI families, and of basics Base UI lacks such as Card, Badge and Table, on live examples, then export CSS, Tailwind v4, JSON or W3C design tokens with TSX examples. The [CLI](cli/README.md) adds this output to a project; it is MIT licensed, and 0.3.0 is the first release to come from it.
 
