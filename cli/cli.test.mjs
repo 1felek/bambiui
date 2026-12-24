@@ -114,7 +114,7 @@ test("clear errors, no writes outside the project, and a dry run writes nothing"
   p.write("bambiui.json", JSON.stringify({ ...JSON.parse(p.read("bambiui.json")), output: { css: "../../x.css" } }));
   assert.match(p.run("update").err, /inside the project/);
   assert.match(p.run("--version").out, /^\d+\.\d+\.\d+\n$/);
-  assert.match(p.run("list").out, /Beyond Base UI\n {2}table/);
+  assert.match(p.run("list").out, /Beyond Base UI\n {2}card, item, table, /);
 });
 
 test("every example typechecks and bundles in a project of its own", async () => {

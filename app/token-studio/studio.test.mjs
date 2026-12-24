@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { JSDOM, VirtualConsole } from "jsdom";
-import { files, list } from "./core.ts";
+import { create, files, groups, list } from "./core.ts";
 import { storageKey } from "./store.ts";
 
 const here = fileURLToPath(new URL("./", import.meta.url)), folder = new URL("./examples/", import.meta.url);
@@ -136,6 +136,17 @@ test("studio: popups open with the mode of the preview they belong to", async ()
     await wait(100);
   }
   errors.length = 0;
+});
+
+test("studio: a design saved with the smaller catalog loads, and only a full one gains the new components", async () => {
+  const added = groups.at(-1)[1].filter(id => id !== "table"), old = list.map(({ id }) => id).filter(id => !added.includes(id)), design = include => ({ foundation: create().foundation, components: { button: { height: 44 } }, include });
+  for (const [include, expected] of [[old, list.length], [["button", "table"], 2]]) {
+    await open("studio", { design: design(include), sel: "table", catalog: old.length });
+    assert.match(css(), /--bui-button-height: 44px/);
+    await click(button("Card", "nav"));
+    assert.equal(saved().design.include.length, expected);
+  }
+  assert.deepEqual(errors.splice(0), []);
 });
 
 test("export: files, design code and component ticks", async () => {

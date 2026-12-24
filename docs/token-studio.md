@@ -1,6 +1,6 @@
 # Token studio
 
-The landing page (`/`) and the token studio (`/studio`) live in `app/token-studio/`. One foundation (`bambiui.foundation` v1, see [foundation engine](foundation-engine.md)) feeds the tokens of 37 Base UI families and one component Base UI does not have, a Table.
+The landing page (`/`) and the token studio (`/studio`) live in `app/token-studio/`. One foundation (`bambiui.foundation` v1, see [foundation engine](foundation-engine.md)) feeds the tokens of 37 Base UI families and of 15 basics Base UI does not have, such as Card, Badge and Table.
 
 ## Parts
 
@@ -10,7 +10,7 @@ The landing page (`/`) and the token studio (`/studio`) live in `app/token-studi
 - `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`: the interface. The panel is derived from the catalog; there is no editor per component.
 - `preview.css` undoes Tailwind's reset inside previews, so examples look as they do in a project without Tailwind.
 
-To add a component: one entry and its group in `catalog.ts`, one file in `examples/` with a `Default` export, one line in `examples.ts`.
+To add a component: one entry and its group in `catalog.ts`, one file in `examples/` with a `Default` export, one line in `examples.ts`. One that is not in Base UI also sets `docs` to a page about it, or to `null`; without it the studio links to a Base UI page of the same name.
 
 ## Output
 
@@ -30,7 +30,16 @@ To release: set the version in `cli/package.json`, merge, then run `npm publish`
 
 ## Components Base UI does not have
 
-The `Beyond Base UI` group uses native markup with the same token and class conventions, plus a headless package where behavior is needed. Table uses `@tanstack/react-table` for its interactive variants; the plain ones need no package.
+The `Beyond Base UI` group uses native markup with the same token and class conventions, plus a headless package where behavior is needed. Table uses `@tanstack/react-table` for its interactive variants; the plain ones need no package. The list follows [shadcn/ui](https://ui.shadcn.com/docs/components), checked on 2026-12-25:
+
+- Card, Item, Badge, Kbd, Alert, Empty, Skeleton, Spinner, Breadcrumb, Pagination, Button group, Input group, Textarea and Native select. None needs a package beyond `@base-ui/react`.
+- They reuse other families through `needs` where they can: Textarea, Native select and Input group take their look from the Input tokens, and Button group from Button.
+- Sizes, variants and tones are attributes (`data-size`, `data-variant`, `data-tone`), like the variants of Button. Tones read the foundation's role colors.
+- Under `prefers-reduced-motion`, Skeleton and Spinner stand still, so a Spinner needs text that says what is happening. Alerts have no role unless they appear later; the examples show both.
+
+Not built, because each needs a package the owner has to approve first: Calendar and Date picker (`react-day-picker`, `date-fns`), Carousel (`embla-carousel-react`), Chart (`recharts`), Command (`cmdk`), Resizable (`react-resizable-panels`), highlighted Code block (`shiki`). Sidebar needs no package but is a large behavior of its own.
+
+A design code names its components only when some are left out. CLI 0.3.0 does not know the 14 added after it, so it refuses a partial list or a changed token that names one of them, and any new `bambiui.json`. A code with everything included and no change to the new components works there, without their CSS. The next CLI release removes this limit.
 
 ## Earlier screens
 

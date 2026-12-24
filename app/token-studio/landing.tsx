@@ -62,7 +62,7 @@ export function Landing({ fontClassName }: { fontClassName: string }) {
         <h2>From one color to your project</h2>
         <ol>
           <li><b>Set the foundations.</b> One brand color generates light and dark palettes. Spacing, corners and type are three steps each.</li>
-          <li><b>Tune each component.</b> Typography, spacing, corners, border and shadow, for all 37 Base UI component families and a Table that Base UI doesn&apos;t have.</li>
+          <li><b>Tune each component.</b> Typography, spacing, corners, border and shadow, for all 37 Base UI component families and for basics Base UI doesn&apos;t have, such as Card, Badge and Table.</li>
           <li><b>Take the files.</b> CSS, Tailwind v4, JSON or W3C design tokens, with a React example of every variant.</li>
         </ol>
       </div></section>

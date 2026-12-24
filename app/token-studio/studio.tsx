@@ -30,8 +30,8 @@ function Navigation({ sel }: { sel: string }) {
 function About({ sel, count }: { sel: string; count: number }) {
   const component = byId.get(sel);
   if (!component) return <p>{sel === "color" ? "Click a step to copy its CSS variable" : "Pick one to see its variants"}</p>;
-  const [url, label] = component.docs ?? [`https://base-ui.com/react/components/${sel}`, "Base UI docs"];
-  return <p>{count} variants, <a href={url}>{label}</a></p>;
+  const docs = component.docs === undefined ? [`https://base-ui.com/react/components/${sel}`, "Base UI docs"] : component.docs;
+  return <p>{count} variants{docs && <>, <a href={docs[0]}>{docs[1]}</a></>}</p>;
 }
 
 /** Drawn on the background of the previewed mode, not on the studio's own, which follows the system. */
