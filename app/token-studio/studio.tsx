@@ -86,7 +86,9 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
       <Segmented label="Screens" options={views} value={view} onChange={setView} />
       <div className={styles.seed}><label htmlFor="brand">Brand color</label><ColorPicker id="brand" value={design.foundation.color.source} onChange={setBrandColor} /></div>
       <div className={styles.acts}>
+        <Link href="/docs">Docs</Link>
         <a href="https://github.com/1felek/bambiui">GitHub</a>
+        <a href="https://www.npmjs.com/package/bambiui">npm</a>
       </div>
     </header>
     <main>
