@@ -4,7 +4,7 @@ Design systems for Base UI: pick a starting point, tune it on live examples, and
 
 Open `/` for the landing page and `/studio` for the [token studio](docs/token-studio.md): change the design tokens of all 37 Base UI families, and of basics Base UI lacks such as Card, Badge and Table, on live examples, then export CSS, Tailwind v4, JSON or W3C design tokens with TSX examples. The [CLI](cli/README.md) adds this output to a project; it is MIT licensed, and 0.3.0 is the first release to come from it.
 
-The rest of this file describes the earlier metadata-driven workspace and its rules. It moved from `/studio` to `/workspace`, and its landing page to `/roadmap`.
+The rest of this file describes the earlier metadata-driven workspace and its rules. It moved from `/studio` to `/workspace`; its landing page and roadmap board are gone.
 
 Open `/workspace` to edit a shared Color, Spacing, Shape and Typography foundation, try it on native Base UI components in Light and Dark, and import or download workspace JSON. Designs are saved locally in the browser; undo and redo are session-only. See the [workspace contract](docs/workspace-contract.md) for the storage and recovery rules.
 
@@ -12,9 +12,9 @@ The MVP targets all 37 eligible families of `@base-ui/react@1.8.0` only. Four na
 
 ## Transitional Studio (#4)
 
-Open `/colors`, `/typography`, or `/spacing` (which includes shape). Foundation edits are browser-only and in memory; reloading discards them. There is no saved-System picker or typed legacy reader, native adapter, design import/export, or Studio persistence. The landing roadmap board keeps its separate browser-local suggestions; they are not GitHub issues and are not part of the recovery file.
+Open `/colors`, `/typography`, or `/spacing` (which includes shape). Foundation edits are browser-only and in memory; reloading discards them. There is no saved-System picker or typed legacy reader, native adapter, design import/export, or Studio persistence.
 
-Follow the legacy recovery link in Studio, or open `/pages` or `/examples/page-editor` on the original site origin and in the browser profile that holds the data. These are read-only recovery pages, not editors. The explicit download copies matching raw local storage records without parsing or changing them. It is not a restore or migration tool. See [recovery limits and exclusions](docs/studio-acceptance.md#raw-recovery-boundary) before relying on the download.
+Follow the legacy recovery link in Studio, or open `/examples/page-editor` on the original site origin and in the browser profile that holds the data. It is a read-only recovery page, not an editor. The explicit download copies matching raw local storage records without parsing or changing them. It is not a restore or migration tool. See [recovery limits and exclusions](docs/studio-acceptance.md#raw-recovery-boundary) before relying on the download.
 
 ## Target workflow
 

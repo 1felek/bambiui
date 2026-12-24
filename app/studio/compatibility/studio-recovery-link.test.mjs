@@ -5,5 +5,5 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { StudioRecoveryLink } from "./studio-recovery-link.ts";
 
 test("Studio recovery entry is a native same-origin keyboard-reachable link", () => {
-  assert.equal(renderToStaticMarkup(createElement(StudioRecoveryLink)), '<a href="/pages">Recover legacy local data</a>');
+  assert.equal(renderToStaticMarkup(createElement(StudioRecoveryLink)), '<a href="/examples/page-editor">Recover legacy local data</a>');
 });

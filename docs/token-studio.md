@@ -63,7 +63,7 @@ A design code names its components only when some are left out. CLI 0.3.0 does n
 
 ## Earlier screens
 
-The metadata-driven workspace moved from `/studio` to `/workspace`, and the earlier landing page with its color demo and roadmap board moved from `/` to `/roadmap`. Their code and saved browser data are unchanged.
+The metadata-driven workspace moved from `/studio` to `/workspace`, its code and saved browser data unchanged. On 2026-12-25 the owner had `/roadmap` (the earlier landing page with its roadmap board) and `/pages` removed. Records from before stay in the browser: `/examples/page-editor` still downloads the legacy ones, and suggestions saved on the roadmap board (`bambiui.roadmap-submissions.v1`) are kept but no page shows them.
 
 ## Checks
 

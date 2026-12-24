@@ -1,6 +1,6 @@
 # Base UI foundation workspace (#11)
 
-`/studio` is the local-first foundation workspace. `/colors`, `/spacing` and `/typography` remain separate transitional demos; they do not own or copy the workspace design. `/pages` and `/examples/page-editor` retain their raw-only recovery behavior.
+`/studio` is the local-first foundation workspace. `/colors`, `/spacing` and `/typography` remain separate transitional demos; they do not own or copy the workspace design. `/examples/page-editor` retains its raw-only recovery behavior.
 
 ## Authored data and selection
 

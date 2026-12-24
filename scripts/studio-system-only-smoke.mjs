@@ -10,19 +10,19 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawnDisposableBrowser, stopDisposableBrowser } from './disposable-browser-process.mjs';
 import { loadHostedExport } from './hosted-recovery-export.mjs';
-import { keys, recoveryFixture, recoveryRecords, roadmapCanary } from './studio-system-only-fixtures.mjs';
+import { keys, recoveryFixture, recoveryRecords } from './studio-system-only-fixtures.mjs';
 
 const root = fileURLToPath(new URL('../out/', import.meta.url));
 const fixturePath = '/__system_only_fixture__.html';
 const fixtureHtml = '<!doctype html><title>Disposable QA storage setup</title>';
 const recoveryName = 'bambiui-local-recovery.json';
 const foundations = { '/colors': 'Colors', '/typography': 'Typography', '/spacing': 'Shape & spacing' };
-const recoveryPaths = ['/pages', '/examples/page-editor'];
-const retained = ['/', '/roadmap', ...Object.keys(foundations), ...recoveryPaths];
+const recoveryPaths = ['/examples/page-editor'];
+const retained = ['/', ...Object.keys(foundations), ...recoveryPaths];
 const owned = ['button', 'input', 'switch', 'checkbox', 'badge', 'card', 'text'];
 const retired = ['/develop', ...[...owned, 'colors', 'typography', 'spacing'].map(slug => `/develop/${slug}`),
   ...owned.map(slug => `/${slug}`), '/examples/account-settings'];
-const missing = [...retired, '/pages/nested', '/qa-unknown-route'];
+const missing = [...retired, '/roadmap', '/pages', '/pages/nested', '/qa-unknown-route'];
 const oldDom = '[data-component-matrix], [data-component-playground], .system-switcher, .view-switch, '
   + '[aria-label="New project name"], [aria-label="Page canvas"], [aria-label="Interactive frame canvas"], '
   + '#project-inspector, [aria-label="Project layers and assets"], [aria-label="Insert palette"]';
@@ -180,7 +180,7 @@ async function key(session, name, modifiers = 0, commands) {
   await session.send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, windowsVirtualKeyCode, modifiers });
 }
 async function startLocalServer() {
-  for (const file of ['index.html', 'colors.html', 'typography.html', 'spacing.html', 'pages.html', 'examples/page-editor.html', '404.html']) await stat(resolve(root, file));
+  for (const file of ['index.html', 'colors.html', 'typography.html', 'spacing.html', 'examples/page-editor.html', '404.html']) await stat(resolve(root, file));
   const realRoot = await realpath(root);
   const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
   server = createServer(async (req, res) => {
@@ -395,9 +395,7 @@ async function readAuditSinceCheckpoint(session) {
 
 async function noLegacyReads(session, expectedWorkspaceReads = []) {
   const unread = await readAuditSinceCheckpoint(session);
-  const outsideLanding = unread.filter(({ operation, key, path }) =>
-    !(operation === 'getItem' && key === keys.roadmap && path === '/roadmap'));
-  assert.deepEqual(outsideLanding.map(({ operation, key, path }) => ({ operation, key, path })), expectedWorkspaceReads,
+  assert.deepEqual(unread.map(({ operation, key, path }) => ({ operation, key, path })), expectedWorkspaceReads,
     'No localStorage reads or enumeration outside explicit recovery and the dedicated product keys');
 }
 
@@ -672,11 +670,11 @@ async function hostedRecovery(main) {
   }
   await check('hosted Studio recovery link is visible, keyboard-operable, and read-only before download', async () => {
     await activate(main, named('a', 'Recover legacy local data'), 'Recover legacy local data');
-    await recovery(main, '/pages');
+    await recovery(main, recoveryPaths[0]);
     await unchanged(main, entries);
   });
   assert.equal(downloadStarts.length, recoveryPaths.length, 'No unsolicited downloads');
-  assert.equal(downloads.length, recoveryPaths.length, 'Only the two explicit completed downloads');
+  assert.equal(downloads.length, recoveryPaths.length, 'Only the explicit completed downloads');
 }
 
 async function browserFlow(main) {
@@ -686,13 +684,9 @@ async function browserFlow(main) {
     await studio(main, '/colors');
     await unchanged(main, {});
   });
-  await check('seeded landing and keyboard navigation into foundation Studio are read-only', async () => {
+  await check('seeded workspace and navigation into foundation Studio are read-only', async () => {
     await seed(main, entries);
-    await navigate(main, '/roadmap');
-    await wait(main, `${q('#roadmap')}?.textContent.includes(${JSON.stringify(roadmapCanary)})`, 'local roadmap canary hydrates');
-    await noAuthoring(main);
-    await unchanged(main, entries);
-    await activate(main, q('a[href="/workspace"]'), 'landing link to Studio');
+    await navigate(main, '/workspace');
     await wait(main, `location.pathname === '/workspace' && ${q('h1')}?.textContent === 'Base UI Studio' && ${q('[role="status"]')}?.textContent.includes('No saved workspace yet')`, 'workspace hydrated');
     await noAuthoring(main);
     await unchanged(main, entries, [{ operation: 'getItem', key: 'bambiui.studio.workspace.v1', path: '/workspace' }]);
@@ -761,7 +755,7 @@ async function browserFlow(main) {
     await crossTab(main, entries);
     await studio(main, '/spacing');
   });
-  await check('both direct recovery bookmarks download exact raw records by keyboard and return to Studio', async () => {
+  await check('the direct recovery bookmark downloads exact raw records by keyboard and returns to Studio', async () => {
     for (const path of recoveryPaths) await directRecovery(main, path, entries);
   });
   await check('Studio recovery link, blocked read without a partial, and keyboard retry preserve damaged originals', async () => {
@@ -773,14 +767,14 @@ async function browserFlow(main) {
     await studio(main, '/colors');
     await unchanged(main, damaged);
     await activate(main, named('a', 'Recover legacy local data'), 'Recover legacy local data');
-    await recovery(main, '/pages');
+    await recovery(main, recoveryPaths[0]);
     await unchanged(main, damaged);
     await blockedCapture(main, damaged);
     await download(main, damaged);
     await activate(main, named('a', 'Open foundation studio'), 'Open foundation studio');
     await studio(main, '/colors');
     await main.evaluate('history.back()');
-    await recovery(main, '/pages');
+    await recovery(main, recoveryPaths[0]);
     await unchanged(main, damaged);
     await main.evaluate('history.forward()');
     await studio(main, '/colors');
@@ -792,8 +786,8 @@ async function browserFlow(main) {
     await noAuthoring(main);
     assert.equal(await main.evaluate(`!!(${named('h1', 'Colors')}) || !!(${recoveryButton})`), false);
     await unchanged(main, recoveryFixture({ damaged: true }));
-    assert.equal(downloadStarts.length, 3, 'No unsolicited downloads');
-    assert.equal(downloads.length, 3, 'Only three explicit completed downloads');
+    assert.equal(downloadStarts.length, 2, 'No unsolicited downloads');
+    assert.equal(downloads.length, 2, 'Only two explicit completed downloads');
   });
 }
 

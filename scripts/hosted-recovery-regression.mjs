@@ -12,7 +12,7 @@ const run = promisify(execFile);
 const out = resolve(fileURLToPath(new URL('../out/', import.meta.url)));
 const smoke = fileURLToPath(new URL('./studio-system-only-smoke.mjs', import.meta.url));
 const canary = 'synthetic-hosted-request-canary';
-const query = `/pages?unexpected=${canary}`;
+const query = `/examples/page-editor?unexpected=${canary}`;
 const unknownScript = `/_next/static/chunks/${canary}.js`;
 const mime = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain',
@@ -46,7 +46,7 @@ async function servedExport(attack, task, { script = smoke, redirect, duringLoad
       for (const path of [file, `${file}.html`, join(file, 'index.html')]) {
         if (!(await stat(path).catch(() => null))?.isFile()) continue;
         let body = await readFile(path);
-        if (attack && url.pathname === '/pages' && path.endsWith('.html')) {
+        if (attack && url.pathname === '/examples/page-editor' && path.endsWith('.html')) {
           // Only the disposable response is changed. Adversarial cases run on keyboard activation.
           const invoke = `(${attack})();`;
           const injected = duringLoad ? invoke : `addEventListener('click', (event) => {
@@ -96,7 +96,7 @@ test('same-origin popup form POST is denied before it reaches the server', async
     const popup = window.open('about:blank', '_blank');
     if (!popup) throw new Error('Expected disposable popup');
     const form = popup.document.createElement('form');
-    form.action = location.origin + '/pages';
+    form.action = location.origin + '/examples/page-editor';
     form.method = 'POST';
     const field = popup.document.createElement('input');
     field.name = 'probe';
@@ -139,7 +139,7 @@ test('undeclared JavaScript is denied even under a real static chunk directory',
 for (const [name, path] of [
   ['CSS asset', `/_next/static/chunks/${canary}.css`],
   ['font asset', `/_next/static/media/${canary}.woff2`],
-  ['extra parameter on a known payload', `/pages/__next._tree.txt?_rsc=0000000000000000&unexpected=${canary}`],
+  ['extra parameter on a known payload', `/examples/page-editor/__next._tree.txt?_rsc=0000000000000000&unexpected=${canary}`],
   ['percent-encoded alias for a declared file', '/%69con.svg'],
   ['ambiguous duplicate separator on a declared path', '/examples//page-editor'],
 ]) {
