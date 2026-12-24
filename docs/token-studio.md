@@ -59,7 +59,7 @@ The `Beyond Base UI` group uses native markup with the same token and class conv
 
 Not built, because each needs a package the owner has to approve first: Calendar and Date picker (`react-day-picker`, `date-fns`), Carousel (`embla-carousel-react`), Chart (`recharts`), Command (`cmdk`), Resizable (`react-resizable-panels`), highlighted Code block (`shiki`). Sidebar needs no package but is a large behavior of its own.
 
-A design code names its components only when some are left out. CLI 0.3.0 does not know the 14 added after it, so it refuses a partial list or a changed token that names one of them, and any new `bambiui.json`. A code with everything included and no change to the new components works there, without their CSS. The next CLI release removes this limit.
+A design code names its components only when some are left out. CLI 0.4.0 knows all of them. 0.3.0 does not know the 14 added after it, so it refuses a partial list or a changed token that names one of them, and any new `bambiui.json`. A code with everything included and no change to the new components works there, without their CSS.
 
 ## Earlier screens
 

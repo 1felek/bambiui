@@ -1,6 +1,6 @@
 {
   "name": "bambiui",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Design systems for Base UI: adds your bambiui tokens, component CSS and React examples to a project.",
   "keywords": ["base-ui", "design-tokens", "css-variables", "tailwindcss", "react", "cli"],
   "license": "MIT",
