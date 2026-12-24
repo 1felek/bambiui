@@ -47,9 +47,9 @@ try {
     const { send, evaluate, wait, origin, waitForDownload } = session;
     const { activate } = activation(session);
     await send("Browser.grantPermissions", { origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
-    await send("Page.addScriptToEvaluateOnNewDocument", { source: `if(location.pathname==='/studio') localStorage.setItem(${JSON.stringify(workspaceStorageKey)}, ${JSON.stringify(JSON.stringify(authored))});` });
-    await send("Page.navigate", { url: origin + "/studio" });
-    await wait("location.pathname==='/studio' && document.body?.innerText.includes('Design saved in this browser.')");
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: `if(location.pathname==='/workspace') localStorage.setItem(${JSON.stringify(workspaceStorageKey)}, ${JSON.stringify(JSON.stringify(authored))});` });
+    await send("Page.navigate", { url: origin + "/workspace" });
+    await wait("location.pathname==='/workspace' && document.body?.innerText.includes('Design saved in this browser.')");
     await activate(summary("Standalone exports"));
     await wait(`Boolean(${button('Copy Foundation CSS')})`);
     const download = async (label, expected) => {

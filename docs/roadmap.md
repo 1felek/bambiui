@@ -2,6 +2,8 @@
 
 Updated 2026-12-06. The [product contract](product-contract.md) targets all 37 eligible stable visual families of `@base-ui/react@1.8.0` only; the MVP has no public library selector. #1–#9 are merged: the transitional Studio, foundation v1, generic style engine, native catalog pipeline and internal specimen host are implemented. Four Base UI specimens and three internal Radix regression fixtures are preview-ready, not fully accepted. See [Sprint 1 evidence](sprint-1-acceptance.md) and the [Sprint 2 acceptance candidate](sprint-2-acceptance.md). Issue status is authoritative; this roadmap is not a deployment or acceptance record.
 
+**Owner decision, 2026-12-24:** the [token studio](token-studio.md) is now the landing page and `/studio`. It covers all 37 families plus a Table that Base UI does not have, and [a CLI](token-studio.md#cli) adds its output to a project. Where the text below says no CLI, Base UI only or `/studio` for the metadata-driven workspace (now `/workspace`), this decision wins.
+
 ## Sprint 1 — Product reset
 
 - #1 Freeze product contract and active docs.

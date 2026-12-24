@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import test from "node:test";
+import { contrastRatio, create, decode, encode, files, groups, kebab, list, normalize, resolve } from "./core.ts";
+import { createFoundation } from "../studio/foundation/schema.ts";
+
+const inventory = JSON.parse(readFileSync(new URL("../studio/catalog/generated/inventory.json", import.meta.url), "utf8"));
+const folder = new URL("./examples/", import.meta.url);
+const example = id => readFileSync(new URL(`${id}.tsx`, folder), "utf8");
+const defined = css => new Set([...css.matchAll(/(--bui-[\w-]+):/g)].map(m => m[1]));
+const used = css => new Set([...css.matchAll(/var\((--bui-[\w-]+)\)/g)].map(m => m[1]));
+
+test("catalog: every eligible Base UI family once, plus the ones Base UI lacks", () => {
+  const eligible = inventory.libraries.find(({ id }) => id === "base-ui").entries.filter(({ classification }) => classification === "eligible").map(({ id }) => id);
+  const beyond = groups.at(-1)[1];
+  assert.deepEqual(beyond, ["table"]);
+  assert.deepEqual(list.map(({ id }) => id).sort(), [...eligible, ...beyond].sort());
+  assert.deepEqual(groups.flatMap(([, ids]) => ids).sort(), [...eligible, ...beyond].sort());
+  assert.deepEqual(readdirSync(folder).map(name => name.replace(".tsx", "")).sort(), [...eligible, ...beyond].sort());
+});
+
+test("css: each component exports alone with every variable defined, and every token is read", () => {
+  const all = files(create()).css, read = used(all);
+  for (const { id, tokens } of list) {
+    const { css } = files({ ...create(), include: [id] });
+    assert.deepEqual([...used(css)].filter(name => !defined(css).has(name)), [], id);
+    for (const { key } of tokens) assert.ok(read.has(`--bui-${id}-${kebab(key)}`), `${id}.${key} is never read`);
+    for (const [, value] of example(id).matchAll(/className="([^"]+)"/g)) for (const name of value.split(" ")) {
+      if (!["bui-progress-label", "bui-meter-label", "bui-drawer-content"].includes(name)) assert.ok(css.includes(`.${name}`), `${id} uses .${name}, which its own export lacks`);
+    }
+    assert.match(example(id), /^export (const|function) Default\b/m, `${id} has a Default variant`);
+  }
+});
+
+test("design code and bambiui.json round-trip", () => {
+  const design = create();
+  design.foundation.color.source = "#2563eb";
+  design.foundation.color.overrides.dark.primary = "#aabbcc";
+  design.components = { button: { radius: "full", height: 44, bg: "#112233", shadow: { x: 0, y: 1, blur: 2, spread: 0, color: "#000000", opacity: 20 } }, toast: { gap: 10 } };
+  design.include = ["button", "menu"];
+  assert.deepEqual(decode(encode(design)), design);
+  assert.deepEqual(decode(files(design).json), design);
+  assert.deepEqual(decode(encode(create())), create());
+  assert.deepEqual(decode(JSON.stringify(createFoundation())), create(), "a bare foundation is accepted");
+});
+
+test("untrusted input is refused, and names from the first version still load", () => {
+  const document = components => JSON.stringify({ format: "bambiui.design", version: 1, foundation: createFoundation(), components });
+  for (const bad of ["x", "bui1_zz", "{}", '{"format":"bambiui.design","version":1}', document({ button: { bg: "red;}" } }), document({ button: { fontFamily: 'a"; }' } }), document({ button: { height: 9999 } }), document({ nope: {} , button: { nope: 1 } })]) {
+    assert.throws(() => decode(bad), undefined, bad);
+  }
+  const old = normalize({ foundation: createFoundation(), components: { field: { height: 44 }, radio: { size: 22 } }, include: ["radio"] });
+  assert.deepEqual([old.components, old.include], [{ input: { height: 44 }, "radio-group": { size: 22 } }, ["radio-group"]]);
+});
+
+test("generated text pairs reach 4.5:1 for a spread of brand colors", () => {
+  const pairs = [["foreground", "background"], ["onPrimary", "primary"], ["onPrimary", "primaryHover"], ["onPrimarySubtle", "primarySubtle"], ["mutedForeground", "muted"], ["danger", "background"], ["onDanger", "danger"]];
+  for (const source of ["#e8673c", "#2563eb", "#7a3cc8", "#0f8a6d", "#ffee00", "#000000", "#ffffff"]) {
+    const design = create();
+    design.foundation.color.source = source;
+    for (const [mode, colors] of Object.entries(resolve(design))) for (const [text, fill] of pairs) {
+      assert.ok(contrastRatio(colors[`color.${text}`], colors[`color.${fill}`]) >= 4.5, `${source} ${mode} ${text} on ${fill}`);
+    }
+  }
+});

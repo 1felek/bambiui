@@ -18,7 +18,7 @@ const fixtureHtml = '<!doctype html><title>Disposable QA storage setup</title>';
 const recoveryName = 'bambiui-local-recovery.json';
 const foundations = { '/colors': 'Colors', '/typography': 'Typography', '/spacing': 'Shape & spacing' };
 const recoveryPaths = ['/pages', '/examples/page-editor'];
-const retained = ['/', ...Object.keys(foundations), ...recoveryPaths];
+const retained = ['/', '/roadmap', ...Object.keys(foundations), ...recoveryPaths];
 const owned = ['button', 'input', 'switch', 'checkbox', 'badge', 'card', 'text'];
 const retired = ['/develop', ...[...owned, 'colors', 'typography', 'spacing'].map(slug => `/develop/${slug}`),
   ...owned.map(slug => `/${slug}`), '/examples/account-settings'];
@@ -396,7 +396,7 @@ async function readAuditSinceCheckpoint(session) {
 async function noLegacyReads(session, expectedWorkspaceReads = []) {
   const unread = await readAuditSinceCheckpoint(session);
   const outsideLanding = unread.filter(({ operation, key, path }) =>
-    !(operation === 'getItem' && key === keys.roadmap && path === '/'));
+    !(operation === 'getItem' && key === keys.roadmap && path === '/roadmap'));
   assert.deepEqual(outsideLanding.map(({ operation, key, path }) => ({ operation, key, path })), expectedWorkspaceReads,
     'No localStorage reads or enumeration outside explicit recovery and the dedicated product keys');
 }
@@ -688,14 +688,14 @@ async function browserFlow(main) {
   });
   await check('seeded landing and keyboard navigation into foundation Studio are read-only', async () => {
     await seed(main, entries);
-    await navigate(main, '/');
+    await navigate(main, '/roadmap');
     await wait(main, `${q('#roadmap')}?.textContent.includes(${JSON.stringify(roadmapCanary)})`, 'local roadmap canary hydrates');
     await noAuthoring(main);
     await unchanged(main, entries);
-    await activate(main, q('a[href="/studio"]'), 'landing link to Studio');
-    await wait(main, `location.pathname === '/studio' && ${q('h1')}?.textContent === 'Base UI Studio' && ${q('[role="status"]')}?.textContent.includes('No saved workspace yet')`, 'workspace hydrated');
+    await activate(main, q('a[href="/workspace"]'), 'landing link to Studio');
+    await wait(main, `location.pathname === '/workspace' && ${q('h1')}?.textContent === 'Base UI Studio' && ${q('[role="status"]')}?.textContent.includes('No saved workspace yet')`, 'workspace hydrated');
     await noAuthoring(main);
-    await unchanged(main, entries, [{ operation: 'getItem', key: 'bambiui.studio.workspace.v1', path: '/studio' }]);
+    await unchanged(main, entries, [{ operation: 'getItem', key: 'bambiui.studio.workspace.v1', path: '/workspace' }]);
     await navigate(main, '/colors');
     await studio(main, '/colors');
     await unchanged(main, entries);

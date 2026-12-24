@@ -48,7 +48,7 @@ try {
       await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 10, y: 10, button: "left", buttons: 0, clickCount: 1 });
     };
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
-      if (location.pathname !== '/studio') return;
+      if (location.pathname !== '/workspace') return;
       const {getItem,setItem} = Storage.prototype;
       for (const [name, raw] of Object.entries(${JSON.stringify(legacy)})) setItem.call(localStorage, name, raw);
       setItem.call(localStorage, ${JSON.stringify(workspaceStorageKey)}, ${JSON.stringify(JSON.stringify({ ...initial, styles: { ...initial.styles, overrides: [authoredStyle] } }))});
@@ -61,8 +61,8 @@ try {
         };
       }
     })()` });
-    await send("Page.navigate", { url: origin + "/studio" });
-    await wait("location.pathname === '/studio' && document.body?.innerText.includes('Design saved in this browser.')");
+    await send("Page.navigate", { url: origin + "/workspace" });
+    await wait("location.pathname === '/workspace' && document.body?.innerText.includes('Design saved in this browser.')");
 
     // Establish both undo and redo entries before exercising any temporary controls.
     const palette = field("Palette source");

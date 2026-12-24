@@ -1,0 +1,13 @@
+{
+  "name": "bambiui",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Add bambiui design tokens and styles for Base UI to your project.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bin": { "bambiui": "dist/bambiui.mjs" },
+  "files": ["dist"],
+  "engines": { "node": ">=20" },
+  "repository": { "type": "git", "url": "git+https://github.com/1felek/bambiui.git", "directory": "cli" },
+  "homepage": "https://bambiui.com"
+}

@@ -1,0 +1,11 @@
+/*
+ * Undo Tailwind's reset where examples render, so they look the way they do in a project without Tailwind.
+ * Zero specificity: every bui-* rule still wins. Popups are portaled to <body>, outside the preview.
+ */
+:where([data-bui-preview], [data-base-ui-portal]) :where(:not(svg, svg *)) {
+  all: revert;
+}
+:where([data-bui-preview], [data-base-ui-portal]) :where(svg) {
+  display: revert;
+  vertical-align: revert;
+}
