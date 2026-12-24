@@ -14,3 +14,9 @@ npx bambiui update bui1_…    # after changing the design
 - `list` shows every component. `--dry-run` shows what would change. `--help` lists the path options, which are kept in `bambiui.json` under `output`.
 
 Generated CSS is replaced on every run, so change the design rather than that file. A file bambiui did not write is never replaced without `--overwrite`, and if one file is refused, none are written.
+
+Version 0.3 is a new program. It does not read projects set up with bambiui 0.2 or earlier.
+
+## License
+
+MIT, for the CLI, the CSS it generates and the examples it copies. Your designs are yours.

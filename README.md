@@ -2,7 +2,7 @@
 
 A visual styling studio for headless React UI libraries.
 
-Open `/` for the landing page and `/studio` for the [token studio](docs/token-studio.md): change the design tokens of all 37 Base UI families and a Table on live examples, then export CSS, Tailwind v4, JSON or W3C design tokens with TSX examples. The [CLI](cli/README.md) adds this output to a project; it is not published yet.
+Open `/` for the landing page and `/studio` for the [token studio](docs/token-studio.md): change the design tokens of all 37 Base UI families and a Table on live examples, then export CSS, Tailwind v4, JSON or W3C design tokens with TSX examples. The [CLI](cli/README.md) adds this output to a project; it is MIT licensed, and 0.3.0 is the first release to come from it.
 
 The rest of this file describes the earlier metadata-driven workspace and its rules. It moved from `/studio` to `/workspace`, and its landing page to `/roadmap`.
 

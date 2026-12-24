@@ -9,4 +9,8 @@ Decision: 2026-10-15. The retirement of active source distribution does not chan
 - Historically distributed CLI, static registry and manual source packages carry the same MIT text and a scope notice with the provided software and integration templates. Keep those notices when redistributing substantial portions of the software.
 - No license to other repository files is granted by the [root scope notice](../LICENSE). Studio editor, canvas, inspector and composer code outside that explicit list is not open-sourced by the legacy distribution.
 
+## bambiui CLI 0.3 and later
+
+Owner decision, 2026-12-24: MIT, with the text in [cli/LICENSE](../cli/LICENSE). It covers `cli/`, `scripts/build-cli.mjs`, and the code bundled into the published package: `app/token-studio/catalog.ts`, `core.ts` and `examples/`, and the foundation engine files they import (`schema.ts`, `units.ts`, `color-engine.ts` and `color-math.ts` in `app/studio/foundation/`). It also covers the CSS and examples that the CLI or the studio gives a user. The rest of the application, including the studio's interface, is not covered.
+
 User-authored System JSON, designs, token values, project data and content are not relicensed by bambiui. MIT is the license of the supplied software, not a claim over user work. Trademark rights in the bambiui name/logos are separate. Fonts and third-party dependencies keep their own licenses; font files and third-party package implementations were not bundled into the CLI.

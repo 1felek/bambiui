@@ -24,7 +24,9 @@ Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode
 
 `cli/` turns a design code or `bambiui.json` into files in a project; see its [README](../cli/README.md). `pnpm build:cli` bundles it with the catalog and every example into `cli/dist/bambiui.mjs`, so one release always matches one catalog. It adds an `output` object with paths to `bambiui.json`, which the studio ignores.
 
-It is a new program under the existing npm name `bambiui` (last published: 0.2.1) and shares nothing with the retired CLI. `cli/package.json` is `private` and has no license yet: choosing the license for the CLI, the generated CSS and the examples, and publishing, are owner decisions.
+It is a new program under the existing npm name `bambiui` (last published: 0.2.1) and shares nothing with the retired CLI. The npm package is MIT licensed; [licensing](licensing.md#bambiui-cli-03-and-later) has the exact scope.
+
+To release: set the version in `cli/package.json`, merge, then run `npm publish` in `cli/` on `main` after `pnpm install`. It builds the bundle first. Only the owner publishes. The Export screen's note about the CLI follows the first release, because until then `npx bambiui` runs 0.2.1.
 
 ## Components Base UI does not have
 
