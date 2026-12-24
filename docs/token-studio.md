@@ -26,7 +26,7 @@ Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode
 
 It is a new program under the existing npm name `bambiui` (last published: 0.2.1) and shares nothing with the retired CLI. The npm package is MIT licensed; [licensing](licensing.md#bambiui-cli-03-and-later) has the exact scope.
 
-To release: set the version in `cli/package.json`, merge, then run `npm publish` in `cli/` on `main` after `pnpm install`. It builds the bundle first. Only the owner publishes. The Export screen's note about the CLI follows the first release, because until then `npx bambiui` runs 0.2.1.
+To release: set the version in `cli/package.json`, merge, then run `npm publish` in `cli/` on `main` after `pnpm install`. It builds the bundle first. Only the owner publishes.
 
 ## Components Base UI does not have
 
