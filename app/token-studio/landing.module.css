@@ -1,11 +1,17 @@
 .wrap{max-width:1240px;margin-inline:auto;padding-inline:max(16px,4vw)}
 .hero{background:var(--p);color:var(--on);overflow:hidden}
 .hero .wrap{position:relative;padding-block:clamp(28px,6vh,72px) clamp(36px,7vh,80px)}
-.hero :is(h1,p,.go,.seed){position:relative;z-index:1}
+.hero :is(h1,p,.go,.seed,.systems){position:relative;z-index:1}
 .hero h1{margin:0 0 12px;font-size:clamp(38px,6vw,76px);line-height:1;letter-spacing:-.045em;font-weight:600;max-width:9em;text-wrap:balance}
-.hero p{margin:0;max-width:44ch;font-size:clamp(17px,1.5vw,20px)}
-.deer{position:absolute;right:max(16px,4vw);bottom:-9%;height:88%;width:auto}
-.seed{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:26px 0 18px}
+.hero p{margin:0;max-width:min(44ch,100%);font-size:clamp(17px,1.5vw,20px)}
+.deer{position:absolute;right:max(16px,4vw);bottom:-44px;width:min(38%,445px);height:auto}
+.systems{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px;max-width:560px}
+.systems>span{flex-basis:100%;font-weight:600}
+.systems button{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:220px;min-height:40px;padding:0 14px 0 11px;border:1px solid;background:var(--p);color:inherit;font-weight:600;cursor:pointer}
+.systems button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.systems button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--p)}
+.systems i{flex:none;width:16px;height:16px;border:2px solid #fff;border-radius:50%}
+.seed{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:20px 0 18px}
 .seed label{flex-basis:100%;font-weight:600}
 .seed :is(input[type=color],button){appearance:none;flex:none;width:28px;height:28px;padding:0;border:2px solid #fff;border-radius:4px;background:none;cursor:pointer}
 .seed input[type=color]::-webkit-color-swatch-wrapper{padding:0}
@@ -32,4 +38,5 @@
 .name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .examples{display:flex;flex-wrap:wrap;gap:12px}
 .fill{flex:1 1 100%;min-width:0}
-@media(max-width:640px){.header{column-gap:12px}.footer span{flex-basis:100%}.deer{opacity:.16}.seed input[type=text]{width:88px;font-size:16px}}
+@media(min-width:641px){.hero :is(p,.systems,.seed){max-width:min(560px,56%)}}
+@media(max-width:640px){.header{column-gap:12px}.footer span{flex-basis:100%}.deer{bottom:-9%;width:auto;height:88%;opacity:.16}.seed input[type=text]{width:88px;font-size:16px}}

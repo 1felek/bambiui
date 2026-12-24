@@ -84,6 +84,21 @@ test("landing: changes the brand color, saves it and links to the studio", async
   assert.deepEqual(errors.splice(0), []);
 });
 
+test("landing: picks a design system, and the brand color then edits that one", async () => {
+  await open("landing", { [startersKey]: "" });
+  const pressed = () => $$('[role="group"] [aria-pressed="true"]').map(e => e.textContent).filter(name => ["Fawn", "Moss", "Flint"].includes(name));
+  assert.deepEqual(pressed(), ["Fawn"]);
+  await click(button("Flint", "[aria-labelledby=systems]"));
+  assert.deepEqual(pressed(), ["Flint"]);
+  assert.match(css(), /--bui-button-height: 32px/);
+  await click($('[aria-label="Use #2563eb"]'));
+  assert.equal(stored().Flint.design.foundation.color.source, "#2563eb");
+  assert.equal(stored().Fawn.design.foundation.color.source, create().foundation.color.source);
+  await open("studio", { ...window.localStorage });
+  assert.equal(trigger().textContent, "Flint", "the studio opens the picked system");
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test("studio: every variant of every component renders in light and dark", async () => {
   await open("studio");
   assert.equal($$("header input").length, 1, "the top bar has only the color picker");

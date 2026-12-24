@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, type ComponentType } from "react";
+import { fontFamilyCss } from "../studio/foundation/schema.ts";
 import { byId, resolve, stops } from "./core.ts";
 import { ColorPicker, DraftText, parseHex } from "./controls";
 import * as button from "./examples/button";
@@ -13,7 +14,7 @@ import * as toggleGroup from "./examples/toggle-group";
 import { LiveStyles } from "./live-styles";
 import { Mark } from "./mark";
 import { SiteFooter, SiteHeader } from "./site-nav";
-import { setBrandColor, show, useStudio } from "./store";
+import { openSystem, setBrandColor, show, useStudio } from "./store";
 import page from "./studio.module.css";
 import styles from "./landing.module.css";
 
@@ -23,6 +24,16 @@ const samples: [id: string, examples: ComponentType[]][] = [
   ["button", [button.Default, button.Soft, button.Outline]], ["tabs", [tabs.Default]], ["select", [select.Multiple]], ["slider", [slider.WithLabelAndValue]],
   ["switch", [switches.Default, switches.Off]], ["toggle-group", [toggleGroup.Default]], ["table", [table.SelectableRows]],
 ];
+
+/** Every saved system, each drawn with its own color, corners and font. */
+function Systems() {
+  const { id, systems } = useStudio();
+  return <div className={styles.systems} role="group" aria-labelledby="systems">
+    <span id="systems">Design system</span>
+    {systems.map(({ id: own, name, design: { foundation: { color, shape, typography } } }) => <button type="button" key={own} aria-pressed={own === id} title={name} onClick={() => openSystem(own)}
+      style={{ borderRadius: Math.min(shape.md, 20), fontFamily: typography.fontFamily === "system" ? undefined : fontFamilyCss[typography.fontFamily] }}><i style={{ background: color.source }} /><span>{name}</span></button>)}
+  </div>;
+}
 
 function BrandColor({ value }: { value: string }) {
   return <div className={styles.seed}>
@@ -43,7 +54,8 @@ export function Landing({ fontClassName }: { fontClassName: string }) {
       <div className={styles.hero}><div className={styles.wrap}>
         <Mark className={styles.deer} />
         <h1>Design tokens for Base UI</h1>
-        <p>Pick a brand color, set the spacing, corners and type, and see the result on real Base UI components.</p>
+        <p>Pick a design system and a brand color, set the spacing, corners and type, and see the result on real Base UI components.</p>
+        <Systems />
         <BrandColor value={design.foundation.color.source} />
         <Link className={styles.go} href="/studio">Open the studio</Link>
       </div></div>

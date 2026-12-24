@@ -15,7 +15,7 @@ To add a component: one entry and its group in `catalog.ts`, one file in `exampl
 
 ## Saved design systems
 
-The studio keeps several named design systems in this browser. One is open; every edit, "Reset all", the export and the landing page's brand color work on that one. Each has its own undo history, which lasts until the page is reloaded. The name is studio metadata and is not part of the design code or `bambiui.json`. The Export screen can load a design into the open system (undoable) or as a new one.
+The studio keeps several named design systems in this browser. One is open; every edit, "Reset all", the export and the landing page's brand color work on that one. The landing page can switch between them too. Each has its own undo history, which lasts until the page is reloaded. The name is studio metadata and is not part of the design code or `bambiui.json`. The Export screen can load a design into the open system (undoable) or as a new one.
 
 | `localStorage` key | Holds |
 | --- | --- |
