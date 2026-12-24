@@ -2,7 +2,7 @@
 
 Status: target product contract from #1, revised by the metadata-driven decision of 2026-12-05 and the Base UI-only MVP decision of 2026-12-06 ([#10](https://github.com/1felek/bambiui/issues/10)). See the [architecture decision](metadata-driven-architecture.md). The [Base UI foundation workspace](workspace-contract.md) implements shared foundations, local design data and four native previews. The full native-adapter MVP has not shipped.
 
-**Owner decision, 2026-12-24:** the [token studio](token-studio.md) is now the landing page and `/studio`. It covers all 37 families plus a Table that Base UI does not have, and a CLI that adds its output to a project is planned next. Where the text below says no CLI, Base UI only or `/studio` for the metadata-driven workspace (now `/workspace`), this decision wins.
+**Owner decision, 2026-12-24:** the [token studio](token-studio.md) is now the landing page and `/studio`. It covers all 37 families plus a Table that Base UI does not have, and [a CLI](token-studio.md#cli) adds its output to a project. Where the text below says no CLI, Base UI only or `/studio` for the metadata-driven workspace (now `/workspace`), this decision wins.
 
 ## Product boundary
 

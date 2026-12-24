@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:cli": "node scripts/build-cli.mjs",
     "catalog:generate": "node scripts/catalog/run.mjs --write",
     "catalog:check": "node scripts/catalog/run.mjs --check",
     "test:browser-process": "node --test scripts/disposable-browser-process.test.mjs",

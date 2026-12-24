@@ -20,6 +20,12 @@ Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode
 - `bambiui.json`: `{ format: "bambiui.design", version: 1, foundation, components, include }`. `components` holds changed tokens only.
 - Design code: `bui1_` and base64url JSON of what differs from the defaults. `decode` in `core.ts` reads both and treats them as untrusted input.
 
+## CLI
+
+`cli/` turns a design code or `bambiui.json` into files in a project; see its [README](../cli/README.md). `pnpm build:cli` bundles it with the catalog and every example into `cli/dist/bambiui.mjs`, so one release always matches one catalog. It adds an `output` object with paths to `bambiui.json`, which the studio ignores.
+
+It is a new program under the existing npm name `bambiui` (last published: 0.2.1) and shares nothing with the retired CLI. `cli/package.json` is `private` and has no license yet: choosing the license for the CLI, the generated CSS and the examples, and publishing, are owner decisions.
+
 ## Components Base UI does not have
 
 The `Beyond Base UI` group uses native markup with the same token and class conventions, plus a headless package where behavior is needed. Table uses `@tanstack/react-table` for its interactive variants; the plain ones need no package.
@@ -30,4 +36,4 @@ The metadata-driven workspace moved from `/studio` to `/workspace`, and the earl
 
 ## Checks
 
-`core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs both pages in jsdom, including every variant in light and dark. Neither looks at appearance; no browser smoke covers these two pages yet. The site-wide social image and description still carry the earlier product copy.
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs both pages in jsdom, including every variant in light and dark. Neither looks at appearance; no browser smoke covers these two pages yet. The site-wide social image and description still carry the earlier product copy.
