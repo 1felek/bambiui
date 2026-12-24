@@ -113,6 +113,17 @@ try {
         if ([390, 900, 1440].includes(width)) await capture(`landing-${width}`);
       });
     }
+    await check("the logo stays clear of the hero text, up to very wide screens", async () => {
+      for (const width of [700, 1000, 1440, 1920, 2560, 3840]) {
+        await viewport(width);
+        const gap = await evaluate(`(()=>{
+          const range=document.createRange(),right=e=>{range.selectNodeContents(e);return Math.max(range.getBoundingClientRect().right,e.matches('button,input')?e.getBoundingClientRect().right:0)};
+          const hero=${q('h1')}.parentElement;
+          return hero.querySelector('svg').getBoundingClientRect().left-Math.max(...[...hero.querySelectorAll('h1,p,button,input')].map(right));
+        })()`);
+        assert.ok(gap > 0, `${width}px: the logo covers ${-gap}px of the text`);
+      }
+    });
     await check("picking a system restyles the page; the brand color then edits it and an invalid hex is dropped", async () => {
       const height = () => evaluate("getComputedStyle(document.querySelector('.bui-button')).height");
       const source = () => evaluate(`${q('#brand')}.value`);
