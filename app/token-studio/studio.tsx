@@ -11,6 +11,7 @@ import { Stages } from "./preview";
 import { PropertyPanel } from "./property-panel";
 import { foundations, redo, replaceDesign, setBrandColor, show, undo, useStudio } from "./store";
 import styles from "./studio.module.css";
+import { SystemSwitcher } from "./system-switcher";
 
 const views = [["design", "Design"], ["export", "Export"]] as const;
 const previewModes = [["light", "Light"], ["dark", "Dark"], ["both", "Both"]] as const;
@@ -81,6 +82,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
     <header className={styles.header}>
       <h1 className={styles.hidden}>Token studio</h1>
       <Link href="/" className={styles.home} aria-label="bambiui home"><Mark className={styles.logo} />bambiui</Link>
+      <SystemSwitcher />
       <Segmented label="Screens" options={views} value={view} onChange={setView} />
       <div className={styles.seed}><label htmlFor="brand">Brand color</label><ColorPicker id="brand" value={design.foundation.color.source} onChange={setBrandColor} /></div>
       <div className={styles.acts}>

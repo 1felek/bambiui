@@ -6,11 +6,28 @@ The landing page (`/`) and the token studio (`/studio`) live in `app/token-studi
 
 - `catalog.ts`: every component with its tokens and the CSS that reads them. `core.ts`: the design document, validation and output. Neither uses the DOM or React, so the CLI can run the same files.
 - `examples/*.tsx`: the variants of each component. The studio renders these files and shows the same text as the TSX output, read at build time. `examples.ts` registers them.
-- `store.ts`: the design, undo history and view, saved in this browser under `bambiui.token-studio.v1`. It never reads or writes the legacy records or the `/workspace` document.
+- `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the legacy records or the `/workspace` document.
+- `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems.
 - `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`: the interface. The panel is derived from the catalog; there is no editor per component.
 - `preview.css` undoes Tailwind's reset inside previews, so examples look as they do in a project without Tailwind.
 
 To add a component: one entry and its group in `catalog.ts`, one file in `examples/` with a `Default` export, one line in `examples.ts`.
+
+## Saved design systems
+
+The studio keeps several named design systems in this browser. One is open; every edit, "Reset all", the export and the landing page's brand color work on that one. Each has its own undo history, which lasts until the page is reloaded. The name is studio metadata and is not part of the design code or `bambiui.json`. The Export screen can load a design into the open system (undoable) or as a new one.
+
+| `localStorage` key | Holds |
+| --- | --- |
+| `bambiui.token-studio.system.v1.<id>` | One system: `name`, `created`, `design`, and `catalog`, the number of components when it was saved |
+| `bambiui.token-studio.view.v1` | The open system, component, preview mode and output file. Also in `sessionStorage`, so a reload keeps each tab on its own system |
+| `bambiui.token-studio.v1` | The only design, from before there were several. Read as the first system when no system can be read; never written or removed |
+
+- Nothing is written until something changes. A `design.include` as long as `catalog` means "everything" and grows with the catalog, per system.
+- There is no index to fall out of step: the list is whatever system records exist. Tabs on different systems never write the same record.
+- A tab takes in what other tabs saved when it happens, and looks again right before each change. When another tab changed the open system, this tab shows that version and drops its undo history for it, so undo can't take back the other tab's work. When another tab deleted it, this tab moves to another system, and a change meant for the deleted one is dropped.
+- A record that can't be read stays as it is. The menu says how many there are.
+- If storage is full or blocked, work goes on in this tab and the menu says it isn't saved.
 
 ## Output
 
@@ -38,4 +55,4 @@ The metadata-driven workspace moved from `/studio` to `/workspace`, and the earl
 
 ## Checks
 
-`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs both pages in jsdom, including every variant in light and dark. Neither looks at appearance; no browser smoke covers these two pages yet. The site-wide social image and description still carry the earlier product copy.
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs both pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. Neither looks at appearance; no browser smoke covers these two pages yet. The site-wide social image and description still carry the earlier product copy.
