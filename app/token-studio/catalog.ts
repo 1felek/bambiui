@@ -171,12 +171,13 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
   size("size", 20, 14, 32), radius("radius", "shape.sm"), space("gap", "spacing.md"), color("bg", "color.background"), color("border", "color.border"), color("checkedBg", "color.primary"), color("checkedIcon", "color.onPrimary"),
 ], css: `
 .bui-checkbox-label { display: flex; align-items: center; gap: var(--bui-checkbox-gap); color: var(--bui-color-foreground); ${text} }
-.bui-checkbox { box-sizing: border-box; display: inline-flex; flex: none; width: var(--bui-checkbox-size); height: var(--bui-checkbox-size); margin: 0; padding: 0; @edge; border-radius: var(--bui-checkbox-radius); background: var(--bui-checkbox-bg); color: var(--bui-checkbox-checked-icon); cursor: pointer; }
+.bui-checkbox { box-sizing: border-box; display: inline-flex; flex: none; vertical-align: middle; width: var(--bui-checkbox-size); height: var(--bui-checkbox-size); margin: 0; padding: 0; @edge; border-radius: var(--bui-checkbox-radius); background: var(--bui-checkbox-bg); color: var(--bui-checkbox-checked-icon); cursor: pointer; }
 .bui-checkbox:is([data-checked], [data-indeterminate]) { border-color: var(--bui-checkbox-checked-bg); background: var(--bui-checkbox-checked-bg); }
 .bui-checkbox[data-invalid] { border-color: var(--bui-color-danger); }
 .bui-checkbox:focus-visible { ${focusRing} }
 .bui-checkbox[data-disabled] { opacity: 0.5; cursor: not-allowed; }
 .bui-checkbox-indicator { display: flex; width: 100%; height: 100%; }
+.bui-checkbox-indicator svg { display: block; width: 100%; height: 100%; }
 .bui-checkbox-indicator[data-unchecked] { display: none; }` },
 { id: "radio-group", name: "Radio group", tokens: [
   size("size", 20, 14, 32), size("dotSize", 8, 4, 20), size("optionsGap", 12, 0, 48), radius("radius", "full"), space("gap", "spacing.md"), color("bg", "color.background"), color("border", "color.border"), color("checkedBg", "color.primary"), color("checkedDot", "color.onPrimary"),
