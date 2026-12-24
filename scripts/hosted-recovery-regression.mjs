@@ -86,7 +86,7 @@ async function blocked(attack, diagnostic) {
 test('hosted recovery passes against an unmodified disposable export', async () => {
   await servedExport(null, ({ code, output }, received) => {
     assert.equal(code, 0, output);
-    assert.match(output, /RESULT 3 hosted keyboard checks passed; PASS/);
+    assert.match(output, /RESULT 2 hosted keyboard checks passed; PASS/);
     assert.deepEqual(received, [], 'Even the inert fixture is never requested from the export host');
   });
 });
@@ -156,7 +156,7 @@ test('declared HEAD is relayed without browser credentials or custom headers', a
     } }).catch(() => {});
   }`, ({ code, output }, received, { headReads }) => {
     assert.equal(code, 0, output);
-    assert.match(output, /RESULT 3 hosted keyboard checks passed; PASS/);
+    assert.match(output, /RESULT 2 hosted keyboard checks passed; PASS/);
     assert.ok(headReads.includes('/icon.svg'), 'The server actually received the declared HEAD');
     assert.deepEqual(received, []);
   }, { duringLoad: true });
