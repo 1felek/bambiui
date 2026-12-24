@@ -23,7 +23,8 @@ The studio keeps several named design systems in this browser. One is open; ever
 | `bambiui.token-studio.view.v1` | The open system, component, preview mode and output file. Also in `sessionStorage`, so a reload keeps each tab on its own system |
 | `bambiui.token-studio.v1` | The only design, from before there were several. Read as the first system when no system can be read; never written or removed |
 
-- Nothing is written until something changes. A `design.include` as long as `catalog` means "everything" and grows with the catalog, per system.
+- A browser starts with three systems from `starters.ts`: Fawn (the defaults), Moss (soft and roomy) and Flint (sharp and dense). They are stored the first time the studio, landing page or docs open, next to any design already there, and `bambiui.token-studio.starters.v1` records that, so a deleted one stays away. "Reset all" takes a starter back to its own design, other systems to the defaults.
+- After that, nothing is written until something changes. A `design.include` as long as `catalog` means "everything" and grows with the catalog, per system.
 - There is no index to fall out of step: the list is whatever system records exist. Tabs on different systems never write the same record.
 - A tab takes in what other tabs saved when it happens, and looks again right before each change. When another tab changed the open system, this tab shows that version and drops its undo history for it, so undo can't take back the other tab's work. When another tab deleted it, this tab moves to another system, and a change meant for the deleted one is dropped.
 - A record that can't be read stays as it is. The menu says how many there are.

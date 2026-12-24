@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { byId, contrastRatio, create, families, groups, resolve, stops, type Mode, type Resolved } from "./core.ts";
+import { byId, contrastRatio, families, groups, resolve, stops, type Mode, type Resolved } from "./core.ts";
 import { ColorPicker, Segmented } from "./controls";
 import { ExportView } from "./export-view";
 import { BothIcon, DarkIcon, LightIcon, RedoIcon, UndoIcon } from "./icons";
@@ -9,7 +9,7 @@ import { Mark } from "./mark";
 import { LiveStyles } from "./live-styles";
 import { Stages } from "./preview";
 import { PropertyPanel } from "./property-panel";
-import { foundations, redo, replaceDesign, setBrandColor, show, undo, useStudio } from "./store";
+import { foundations, redo, resetDesign, setBrandColor, show, undo, useStudio } from "./store";
 import styles from "./studio.module.css";
 import { SystemSwitcher } from "./system-switcher";
 
@@ -102,7 +102,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
               {sections.map(([group, rows]) => <optgroup key={group} label={group}>{rows.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup>)}
             </select>
             <div className={styles.tools}>
-              <button type="button" onClick={() => { replaceDesign(create()); setNote("Reset. Undo brings it back."); }}>Reset all</button>
+              <button type="button" onClick={() => { resetDesign(); setNote("Reset. Undo brings it back."); }}>Reset all</button>
               <div role="group" aria-label="History">
                 <button type="button" aria-label="Undo" title="Undo" disabled={!past.length} onClick={undo}><UndoIcon /></button>
                 <button type="button" aria-label="Redo" title="Redo" disabled={!future.length} onClick={redo}><RedoIcon /></button>

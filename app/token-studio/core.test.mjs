@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { contrastRatio, create, decode, encode, files, groups, kebab, list, normalize, resolve } from "./core.ts";
+import { starters } from "./starters.ts";
 import { createFoundation } from "../studio/foundation/schema.ts";
 
 const inventory = JSON.parse(readFileSync(new URL("../studio/catalog/generated/inventory.json", import.meta.url), "utf8"));
@@ -60,6 +61,17 @@ test("generated text pairs reach 4.5:1 for a spread of brand colors", () => {
     design.foundation.color.source = source;
     for (const [mode, colors] of Object.entries(resolve(design))) for (const [text, fill] of pairs) {
       assert.ok(contrastRatio(colors[`color.${text}`], colors[`color.${fill}`]) >= 4.5, `${source} ${mode} ${text} on ${fill}`);
+    }
+  }
+});
+
+test("starters: valid designs whose text pairs reach 4.5:1", () => {
+  const pairs = [["foreground", "background"], ["onPrimary", "primary"], ["onPrimary", "primaryHover"], ["onPrimarySubtle", "primarySubtle"], ["mutedForeground", "background"], ["mutedForeground", "muted"], ["foreground", "muted"]];
+  for (const { name, design } of starters) {
+    assert.deepEqual(normalize(design()), design(), name);
+    assert.deepEqual(decode(encode(design())), design(), name);
+    for (const [mode, colors] of Object.entries(resolve(design()))) for (const [text, fill] of pairs) {
+      assert.ok(contrastRatio(colors[`color.${text}`], colors[`color.${fill}`]) >= 4.5, `${name} ${mode} ${text} on ${fill}`);
     }
   }
 });

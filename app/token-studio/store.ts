@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { byId, create, list, normalize, sections, type Design, type FileKind } from "./core.ts";
+import { names, starters } from "./starters.ts";
 
 export const foundations = [["color", "Color"], ["spacing", "Spacing"], ["shape", "Corners"], ["typography", "Type"]] as const;
 export const isFoundation = (id: string) => foundations.some(([key]) => key === id);
@@ -16,8 +17,10 @@ type State = View & Pick<System, "design" | "past" | "future"> & { id: string; s
  * `storageKey` held the only design before there were several. It is read as the first system and never written.
  */
 export const storageKey = "bambiui.token-studio.v1", systemKey = "bambiui.token-studio.system.v1.", viewKey = "bambiui.token-studio.view.v1";
-const first: System = { id: "first", name: "Design system", created: 0, design: create(), past: [], future: [] };
-const initial: State = { design: first.design, past: first.past, future: first.future, id: first.id, systems: [first], unreadable: 0, unsaved: false, sel: "button", mode: "light", file: "css", tsx: "button", closed: [] };
+/** Set once the starters were added, so a deleted one stays away. */
+export const startersKey = "bambiui.token-studio.starters.v1";
+const begin: System[] = starters.map(({ id, name, design }, created) => ({ id, name, created, design: design(), past: [], future: [] })), [first] = begin;
+const initial: State = { design: first.design, past: first.past, future: first.future, id: first.id, systems: begin, unreadable: 0, unsaved: false, sel: "button", mode: "light", file: "css", tsx: "button", closed: [] };
 let state = initial;
 let loaded = false;
 let gesture = { key: "", at: 0 };
@@ -35,8 +38,7 @@ function set(next: Partial<State>) {
 }
 const change = (next: Partial<System>) => set({ systems: state.systems.map(system => system.id === state.id ? { ...system, ...next } : system) });
 
-function save() {
-  const { id, name, created, design } = current();
+function save({ id, name, created, design } = current()) {
   // `catalog` tells a design that included everything from one that left something out, after the catalog grows.
   const text = JSON.stringify({ name, created, design, catalog: list.length });
   let unsaved = false;
@@ -114,11 +116,23 @@ function load() {
     tsx: byId.has(view?.tsx) ? view.tsx : initial.tsx,
     closed: Array.isArray(view?.closed) ? sections.filter(name => view.closed.includes(name)) : [],
   };
-  const spare = { ...first, design: readDesign(old) ?? first.design };
+  const mine = readDesign(old), spare = mine ? { ...first, name: "My design", design: mine } : first;
   sync(spare);
   if (!state.systems.length) set({ systems: [spare], id: spare.id });
+  addStarters();
   addEventListener("storage", ({ key }) => { if (key === null || key.startsWith(systemKey)) sync(); });
   addEventListener("pageshow", () => sync());
+}
+
+/** Once per browser, next to what is already there. All of them are stored, or a reload would only find some. */
+function addStarters() {
+  try {
+    if (localStorage.getItem(startersKey)) return;
+    const extra = begin.slice(1).filter(({ id }) => localStorage.getItem(systemKey + id) === null);
+    set({ systems: [...state.systems, ...extra].sort((a, b) => a.created - b.created) });
+    for (const system of state.systems) if (!seen.has(system.id)) save(system);
+    if (!state.unsaved) localStorage.setItem(startersKey, "1");
+  } catch { /* storage is blocked: the starters aren't kept, so they aren't offered */ }
 }
 
 function subscribe(listener: () => void) {
@@ -173,8 +187,9 @@ export function openSystem(id: string) {
 }
 
 /** Adds a system and opens it. Returns its name, which gets a number when the wanted one is taken. */
-export function addSystem(wanted = first.name, design = create()) {
+export function addSystem(asked?: string, design = create()) {
   sync();
+  const wanted = asked ?? names.find(name => !state.systems.some(system => system.name === name)) ?? names[0];
   // The first system isn't stored until something changes. Once another one is, it has to be too.
   if (!seen.has(state.id)) save();
   let name = wanted;
@@ -201,4 +216,6 @@ export function deleteSystem() {
 }
 
 export const replaceDesign = (design: Design) => edit(current => { Object.assign(current, design); });
+/** A starter goes back to how it came, any other system to the defaults. */
+export const resetDesign = () => replaceDesign((starters.find(({ id }) => id === state.id)?.design ?? create)());
 export const setBrandColor = (color: string) => edit(design => { design.foundation.color.source = color; }, "brand");
