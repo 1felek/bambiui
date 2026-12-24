@@ -14,7 +14,7 @@ To add a component: one entry and its group in `catalog.ts`, one file in `exampl
 
 ## Output
 
-Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode="dark"` switches a page or any part of it. A component token points at a foundation token (`color.primary`, `spacing.md`) or holds its own value.
+Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode="dark"` switches a page, or one part of it. Popups are portaled to `<body>` and take its mode, so inside a part with its own mode their `Portal` needs a `container` in that part. The studio does this for its side-by-side previews by giving `<body>` the mode of the preview in use. A component token points at a foundation token (`color.primary`, `spacing.md`) or holds its own value.
 
 - `bambiui.css` (tokens and styles), `tokens.css`, `tailwind.css` (Tailwind v4 theme), `tokens.json` (W3C Design Tokens), and TSX per component.
 - `bambiui.json`: `{ format: "bambiui.design", version: 1, foundation, components, include }`. `components` holds changed tokens only.

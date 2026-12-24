@@ -56,7 +56,7 @@ export function ExportView({ sources, copy }: { sources: Record<string, string>;
         <li>Install Base UI: <code>npm i @base-ui/react</code>. The interactive Table also needs <code>@tanstack/react-table</code>.</li>
         <li>Save <code>bambiui.css</code> and import it once, in your root layout.</li>
         <li>Add the <code>bui-*</code> classes to the Base UI parts. The TSX tab shows them for each component.</li>
-        <li>For dark mode, set <code>data-bui-mode=&quot;dark&quot;</code> on <code>&lt;html&gt;</code> or on any part of the page.</li>
+        <li>For dark mode, set <code>data-bui-mode=&quot;dark&quot;</code> on <code>&lt;html&gt;</code>. It also works on one part of the page, but popups render at the end of <code>&lt;body&gt;</code>, so give their <code>Portal</code> a <code>container</code> inside that part.</li>
       </ol>
       <h3>Design code</h3>
       <p className={styles.hint}>The whole design in one line. The bambiui CLI will read this same code; it isn&apos;t out yet.</p>

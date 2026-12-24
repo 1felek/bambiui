@@ -18,7 +18,7 @@ Options
   --tailwind <path>     Where the Tailwind v4 theme goes. --no-tailwind leaves it out.
   --overwrite           Replace files that bambiui did not write, or examples you have
   --dry-run             Say what would change and write nothing
-  --cwd <path>          Project folder, if not this one
+  --cwd <path>          Project folder, if not this one. Other paths start there.
   -h, --help   -v, --version
 `;
 
@@ -61,10 +61,10 @@ function defaults(root: string): Output {
   return { css, components: `${existsSync(join(root, "src")) ? "src/" : ""}components/bui`, ...(tailwind && { tailwind: css.replace(/\.css$/, ".tailwind.css") }) };
 }
 
-function readDesign(input: string, cwd: string): Design {
+function readDesign(input: string, root: string): Design {
   let text = input;
   if (!input.startsWith("bui1_")) {
-    const path = resolve(cwd, input);
+    const path = resolve(root, input);
     if (!existsSync(path)) throw new CliError(`"${input}" is neither a design code nor a file. A design code starts with bui1_.`);
     text = readFileSync(path, "utf8").replace(/^\uFEFF/, "");
   }
@@ -141,7 +141,7 @@ export function run(args: string[], { cwd, version, examples, print }: Context) 
   for (const key of Object.keys(output) as (keyof Output)[]) output[key] = inside(root, output[key]!, key);
   if (output.tailwind === output.css) throw new CliError("The CSS and the Tailwind theme need two different files.");
 
-  let design = command !== "add" && rest[0] ? readDesign(rest[0], cwd) : current;
+  let design = command !== "add" && rest[0] ? readDesign(rest[0], root) : current;
   const names = command === "add" ? [...new Set(rest)] : [];
   if (command === "add") {
     if (!names.length) throw new CliError('Name at least one component, such as "npx bambiui add button". See npx bambiui list.');
@@ -163,6 +163,6 @@ export function run(args: string[], { cwd, version, examples, print }: Context) 
   if (missing.length) print(`\nInstall what the components use:\n  ${installCommand(root, missing)}`);
   if (command === "init") {
     print(`\nImport the CSS once, in your root layout or entry file:\n  ${[output.css, output.tailwind].filter(Boolean).join("\n  ")}${output.tailwind ? "\nThe Tailwind theme goes in your main CSS file, after tailwindcss." : ""}`);
-    print('\nThen add a component:\n  npx bambiui add button\n\nFor dark mode, set data-bui-mode="dark" on <html> or any part of the page.');
+    print('\nThen add a component:\n  npx bambiui add button\n\nFor dark mode, set data-bui-mode="dark" on <html>. On one part of the page,\npopups also need a container inside that part: <Dialog.Portal container={element}>.');
   }
 }

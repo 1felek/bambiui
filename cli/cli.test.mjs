@@ -80,6 +80,16 @@ test("never replaces someone's file without --overwrite, and then writes nothing
   assert.equal(p.read("src/components/bui/button.tsx"), "// mine");
 });
 
+test("--cwd works as if started in that folder, design file included", () => {
+  const outer = project(), inner = join(outer.dir, "web");
+  mkdirSync(inner);
+  writeFileSync(join(inner, "package.json"), "{}");
+  writeFileSync(join(inner, "design.json"), files(design).json);
+  assert.equal(outer.run("init", "design.json", "--cwd", "web").code, 0);
+  assert.match(outer.read("web/bambiui.css"), /--bui-button-height: 44px/);
+  assert.ok(!outer.has("bambiui.json"));
+});
+
 test("add brings a left-out component into the CSS", () => {
   const p = project();
   p.run("init", encode({ ...create(), include: ["button"] }));
