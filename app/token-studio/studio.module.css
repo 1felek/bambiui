@@ -18,9 +18,14 @@
 .header .seg button[aria-pressed=true]{background:var(--on);color:var(--p)}
 .seed{margin-left:auto;display:flex;align-items:center;gap:6px}
 .acts{display:flex;gap:2px}
-.acts button,.acts a{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;border:0;border-radius:4px;background:none;color:inherit;font-weight:600;text-decoration:none;cursor:pointer}
-.acts :is(button:not(:disabled),a):hover{text-decoration:underline;text-underline-offset:4px}
-.acts button:disabled{opacity:.45;cursor:default}
+.acts a,.tools button{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;border:0;border-radius:4px;background:none;color:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+.acts a:hover{text-decoration:underline;text-underline-offset:4px}
+.tools{display:flex;align-items:center;gap:4px 10px;margin-left:auto}
+.tools [role=group]{display:flex;gap:2px}
+.tools [role=group] button{justify-content:center;width:40px;padding:0}
+.tools button:not(:disabled,[aria-pressed=true]):hover{background:var(--sunk)}
+.tools button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.tools button:disabled{opacity:.45;cursor:default}
 .palette{padding:10px 16px;border-bottom:1px solid var(--bui-color-border-subtle);background:var(--bui-color-background);color:var(--bui-color-foreground)}
 .design{display:grid;grid-template-columns:200px minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr)}
 .side,.props,.canvas,.pane{min-height:0;overflow-y:auto;overscroll-behavior:contain}
@@ -33,7 +38,6 @@
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 16px;border-bottom:1px solid var(--rule)}
 .top h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.015em}
 .top p{margin:0;color:var(--ink2)}.top a{color:inherit}
-.top .seg{margin-left:auto}
 .jump{display:none}
 .canvas{display:flex;flex:1}
 .stage{flex:1 0 0;min-width:0;min-height:100%;height:max-content;position:relative;padding:20px;background:var(--bui-color-background);color:var(--bui-color-foreground);font-family:var(--bui-typography-font-family)}

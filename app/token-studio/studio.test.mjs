@@ -16,7 +16,7 @@ let script, window, clipboard;
 const $ = selector => window.document.querySelector(selector);
 const $$ = selector => [...window.document.querySelectorAll(selector)];
 const wait = ms => new Promise(done => setTimeout(done, ms));
-const button = (text, root = "") => $$(`${root} button`).find(e => e.textContent === text);
+const button = (text, root = "") => $$(`${root} button`).find(e => (e.getAttribute("aria-label") ?? e.textContent) === text);
 const css = () => $("style").textContent;
 const saved = () => JSON.parse(window.localStorage.getItem(storageKey));
 async function click(element) {

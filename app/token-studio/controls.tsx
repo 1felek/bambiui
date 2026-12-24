@@ -58,8 +58,9 @@ export function BackButton({ name, title, onClick }: { name: string; title: stri
   return <button type="button" className={styles.x} aria-label={`${name}: ${title}`} title={title} onClick={onClick}>×</button>;
 }
 
-export function Segmented<T extends string>({ label, options, value, onChange }: { label: string; options: readonly (readonly [T, string, ...unknown[]])[]; value: T; onChange: (value: T) => void }) {
+/** With `icons`, each option shows its icon and its text becomes the name and the tooltip. */
+export function Segmented<T extends string>({ label, options, icons, value, onChange }: { label: string; options: readonly (readonly [T, string, ...unknown[]])[]; icons?: Record<T, React.ReactNode>; value: T; onChange: (value: T) => void }) {
   return <div className={styles.seg} role="group" aria-label={label}>
-    {options.map(([key, text]) => <button type="button" key={key} aria-pressed={key === value} onClick={() => onChange(key)}>{text}</button>)}
+    {options.map(([key, text]) => <button type="button" key={key} aria-pressed={key === value} aria-label={icons && text} title={icons && text} onClick={() => onChange(key)}>{icons?.[key] ?? text}</button>)}
   </div>;
 }

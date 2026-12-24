@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { byId, contrastRatio, create, families, groups, resolve, stops, type Mode, type Resolved } from "./core.ts";
 import { ColorPicker, Segmented } from "./controls";
 import { ExportView } from "./export-view";
+import { BothIcon, DarkIcon, LightIcon, RedoIcon, UndoIcon } from "./icons";
 import { Mark } from "./mark";
 import { LiveStyles } from "./live-styles";
 import { Stages } from "./preview";
@@ -13,6 +14,7 @@ import styles from "./studio.module.css";
 
 const views = [["design", "Design"], ["export", "Export"]] as const;
 const previewModes = [["light", "Light"], ["dark", "Dark"], ["both", "Both"]] as const;
+const modeIcons = { light: <LightIcon />, dark: <DarkIcon />, both: <BothIcon /> };
 const catalog = groups.map(([group, ids]) => [group, ids.map(id => [id, byId.get(id)!.name] as const)] as const);
 const sections = [["Foundations", foundations], ...catalog] as const;
 
@@ -82,9 +84,6 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
       <Segmented label="Screens" options={views} value={view} onChange={setView} />
       <div className={styles.seed}><label htmlFor="brand">Brand color</label><ColorPicker id="brand" value={design.foundation.color.source} onChange={setBrandColor} /></div>
       <div className={styles.acts}>
-        <button type="button" disabled={!past.length} onClick={undo}>Undo</button>
-        <button type="button" disabled={!future.length} onClick={redo}>Redo</button>
-        <button type="button" onClick={() => { replaceDesign(create()); setNote("Reset. Undo brings it back."); }}>Reset all</button>
         <a href="https://github.com/1felek/bambiui">GitHub</a>
       </div>
     </header>
@@ -98,7 +97,14 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
             <select className={styles.jump} aria-label="Foundation or component" value={sel} onChange={e => show({ sel: e.target.value })}>
               {sections.map(([group, rows]) => <optgroup key={group} label={group}>{rows.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup>)}
             </select>
-            <Segmented label="Preview mode" options={previewModes} value={mode} onChange={next => show({ mode: next })} />
+            <div className={styles.tools}>
+              <button type="button" onClick={() => { replaceDesign(create()); setNote("Reset. Undo brings it back."); }}>Reset all</button>
+              <div role="group" aria-label="History">
+                <button type="button" aria-label="Undo" title="Undo" disabled={!past.length} onClick={undo}><UndoIcon /></button>
+                <button type="button" aria-label="Redo" title="Redo" disabled={!future.length} onClick={redo}><RedoIcon /></button>
+              </div>
+              <Segmented label="Preview mode" options={previewModes} icons={modeIcons} value={mode} onChange={next => show({ mode: next })} />
+            </div>
           </div>
           {sel === "color" && <Palette colors={colors} mode={modes[0]} copy={copy} />}
           <Stages sel={sel} modes={modes} variants={variants} />
