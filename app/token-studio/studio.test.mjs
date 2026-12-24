@@ -144,6 +144,8 @@ test("export: files, design code and component ticks", async () => {
   assert.equal($("pre").textContent, files(saved()?.design ?? (await import("./core.ts")).create()).css);
   await click(button("TSX"));
   assert.equal($("pre").textContent, sources.button);
+  await click(button("Copy init command"));
+  assert.match(clipboard, /^npx bambiui@latest init bui1_[\w-]+$/);
   await click(button("Copy design code"));
   const code = clipboard;
   assert.match(code, /^bui1_/);

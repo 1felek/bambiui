@@ -63,7 +63,7 @@ export function Landing({ fontClassName }: { fontClassName: string }) {
         <ol>
           <li><b>Set the foundations.</b> One brand color generates light and dark palettes. Spacing, corners and type are three steps each.</li>
           <li><b>Tune each component.</b> Typography, spacing, corners, border and shadow, for all 37 Base UI component families and a Table that Base UI doesn&apos;t have.</li>
-          <li><b>Take the files.</b> CSS, Tailwind v4, JSON or W3C design tokens, with a React example of every variant.</li>
+          <li><b>Take the files.</b> CSS, Tailwind v4, JSON or W3C design tokens, with a React example of every variant. <code>npx bambiui</code> adds them for you.</li>
         </ol>
       </div></section>
     </main>
