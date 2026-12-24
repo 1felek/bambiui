@@ -98,6 +98,7 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .code .seg{flex-wrap:wrap}
 .fhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fhead .hint{flex:1 1 200px;margin:0}
 .code pre{margin:0;overflow:auto;background:#17110f;color:#f7ece8;padding:16px;border-radius:4px;font:13px/1.55 ui-monospace,Menlo,monospace;tab-size:2}
+.pane .hint a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .pane ol{margin:12px 0 0;padding-left:20px;list-style:decimal}.pane ol li{margin:0 0 8px}
 .page code{font:.92em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .import{width:100%;height:76px;padding:8px;border:1px solid var(--rule2);border-radius:4px;background:var(--paper);font:13px/1.5 ui-monospace,Menlo,monospace;resize:vertical;display:block;margin:4px 0 8px}

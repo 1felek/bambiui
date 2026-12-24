@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { JSDOM, VirtualConsole } from "jsdom";
-import { files, list } from "./core.ts";
+import { create, encode, files, list } from "./core.ts";
 import { storageKey } from "./store.ts";
 
 const here = fileURLToPath(new URL("./", import.meta.url)), folder = new URL("./examples/", import.meta.url);
@@ -57,8 +57,8 @@ before(async () => {
     b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ resolveDir: here, loader: "jsx", contents: 'import * as React from "react"; export default props => <a {...props} />;' }));
   } };
   const result = await build({
-    stdin: { resolveDir: here, loader: "tsx", contents: `import { createRoot } from "react-dom/client"; import { Landing } from "./landing"; import { TokenStudio } from "./studio";
-      window.start = (page, sources) => createRoot(document.getElementById("root")).render(page === "landing" ? <Landing fontClassName="" /> : <TokenStudio sources={sources} fontClassName="" />);` },
+    stdin: { resolveDir: here, loader: "tsx", contents: `import { createRoot } from "react-dom/client"; import { Landing } from "./landing"; import { TokenStudio } from "./studio"; import { Docs } from "./docs";
+      window.start = (page, sources) => createRoot(document.getElementById("root")).render(page === "landing" ? <Landing fontClassName="" /> : page === "docs" ? <Docs fontClassName="" /> : <TokenStudio sources={sources} fontClassName="" />);` },
     bundle: true, write: false, outdir: here, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' }, plugins: [link], logLevel: "error",
   });
   script = result.outputFiles.find(({ path }) => path.endsWith(".js")).text;
@@ -136,6 +136,15 @@ test("studio: popups open with the mode of the preview they belong to", async ()
     await wait(100);
   }
   errors.length = 0;
+});
+
+test("docs: the init command carries the saved design", async () => {
+  const design = create();
+  design.foundation.color.source = "#2563eb";
+  await open("docs", { design });
+  await click(button("Copy init command"));
+  assert.equal(clipboard, `npx bambiui init ${encode(design)}`);
+  assert.deepEqual(errors.splice(0), []);
 });
 
 test("export: files, design code and component ticks", async () => {
