@@ -44,14 +44,10 @@ jobs:
         run: pnpm lint
       - name: TypeScript
         run: pnpm exec tsc --noEmit --incremental false
-      - name: Verify pinned native catalog and generated artifacts
-        run: pnpm catalog:check
       - name: Node tests
-        run: pnpm exec node --test --test-reporter=spec
+        run: pnpm test --test-reporter=spec
       - name: Static routes, metadata and retired artifacts
         run: pnpm test:static
-      - name: Browser process tests
-        run: pnpm test:browser-process
       - name: Install pinned Chromium and Linux runtime libraries
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/bambiui-chromium
@@ -61,19 +57,14 @@ jobs:
           test "${#chrome[@]}" -eq 1 && test -x "${chrome[0]}"
           "${chrome[0]}" --version
           echo "CHROME_PATH=${chrome[0]}" >> "$GITHUB_ENV"
-      - name: Landing browser smoke
-        run: pnpm test:landing
-      - name: Native specimen browser smoke
-        run: pnpm test:native-preview
-      - name: Base UI workspace browser smoke
-        run: pnpm test:workspace
-      - name: Metadata-driven style inspector browser smoke
-        run: pnpm test:inspector
-      - name: Native playground browser smoke
-        run: pnpm test:playground
-      - name: Standalone CSS and native export consumer smoke
-        run: pnpm test:export
-      - name: System-only browser smoke
-        run: pnpm test:system-only
-      - name: Hosted recovery isolation on loopback
-        run: pnpm test:hosted-recovery
+      - name: Browser smoke
+        run: pnpm test:browser --screenshots
+      - name: Screenshots for review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-review
+          path: .next/browser-review
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

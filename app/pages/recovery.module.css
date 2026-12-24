@@ -1,0 +1,3 @@
+.recovery{min-height:100dvh;padding:clamp(32px,10vh,96px) max(16px,calc(50vw - 300px));font-size:17px}
+.recovery h1{margin:0 0 20px;font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.03em}
+.recovery a{color:inherit}

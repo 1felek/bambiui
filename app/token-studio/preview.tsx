@@ -32,15 +32,15 @@ function Stage({ sel, mode, variants }: { sel: string; mode: Mode; variants: Rec
     onClickCapture={e => { if ((e.target as Element).closest('a[href^="#"]')) e.preventDefault(); /* example links go nowhere */ }}>
     {component
       ? <div className={styles.grid} key={sel}>
-        {openPopups[sel] && <div className={styles.wide}><div className={styles.name}>Popup, drawn open</div><div className={styles.open} aria-hidden data-bui-preview>{openPopups[sel]}</div></div>}
+        {openPopups[sel] && <div className={styles.wide}><div className={styles.name}>Popup, drawn open</div><div className={styles.open} aria-hidden>{openPopups[sel]}</div></div>}
         {variants[sel].map(name => <div key={name} className={component.wide ? styles.wide : undefined} data-variant-name={name}>
-          <div className={styles.name}>{words(name)}</div><div data-bui-preview><Live id={sel} name={name} /></div>
+          <div className={styles.name}>{words(name)}</div><div><Live id={sel} name={name} /></div>
         </div>)}
       </div>
       : groups.map(([group, ids]) => <section key={group}><h3>{group}</h3><div className={styles.board}>
         {ids.map(id => <div key={id} className={styles.spec}>
           <button type="button" className={styles.name} aria-label={`${byId.get(id)!.name}: show variants`} onClick={() => show({ sel: id })}>{byId.get(id)!.name}</button>
-          <div data-bui-preview><Live id={id} name="Default" /></div>
+          <div><Live id={id} name="Default" /></div>
         </div>)}
       </div></section>)}
   </div>;
