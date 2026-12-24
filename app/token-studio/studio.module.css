@@ -21,7 +21,7 @@
 .acts button,.acts a{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;border:0;border-radius:4px;background:none;color:inherit;font-weight:600;text-decoration:none;cursor:pointer}
 .acts :is(button:not(:disabled),a):hover{text-decoration:underline;text-underline-offset:4px}
 .acts button:disabled{opacity:.45;cursor:default}
-.palette{padding:10px 16px;border-bottom:1px solid var(--rule)}
+.palette{padding:10px 16px;border-bottom:1px solid var(--bui-color-border-subtle);background:var(--bui-color-background);color:var(--bui-color-foreground)}
 .design{display:grid;grid-template-columns:200px minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr)}
 .side,.props,.canvas,.pane{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .side{border-right:1px solid var(--rule);padding:14px 8px 24px}

@@ -32,8 +32,9 @@ function About({ sel, count }: { sel: string; count: number }) {
   return <p>{count} variants, <a href={url}>{label}</a></p>;
 }
 
-function Palette({ colors, copy }: { colors: Resolved; copy: (text: string, done: string) => void }) {
-  return <div className={styles.palette}><div className={styles.families}>
+/** Drawn on the background of the previewed mode, not on the studio's own, which follows the system. */
+function Palette({ colors, mode, copy }: { colors: Resolved; mode: Mode; copy: (text: string, done: string) => void }) {
+  return <div className={styles.palette} data-bui-mode={mode}><div className={styles.families}>
     {families.map(family => <div className={styles.fam} key={family}><span>{family}</span><div>
       {stops.map(stop => {
         const hex = colors.light[`colorScale.${family}.${stop}`], variable = `--bui-color-scale-${family}-${stop}`;
@@ -99,7 +100,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
             </select>
             <Segmented label="Preview mode" options={previewModes} value={mode} onChange={next => show({ mode: next })} />
           </div>
-          {sel === "color" && <Palette colors={colors} copy={copy} />}
+          {sel === "color" && <Palette colors={colors} mode={modes[0]} copy={copy} />}
           <Stages sel={sel} modes={modes} variants={variants} />
         </div>
         <PropertyPanel colors={colors} />
