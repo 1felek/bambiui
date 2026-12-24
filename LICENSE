@@ -12,6 +12,10 @@ The MIT License in licenses/legacy-distribution/LICENSE continues to apply to:
    through the CLI, static registry, or manual source package, accompanied by
    that MIT License and the distribution notice preserved in licenses/legacy-distribution/NOTICE.md.
 
+4. bambiui CLI 0.3 and later, the sources bundled into it and the CSS and
+   examples it delivers, as listed in docs/licensing.md. The MIT text for these
+   is in cli/LICENSE.
+
 No license to other repository files is granted by this notice. In particular,
 Studio application/editor/canvas/inspector code outside the explicit allowlist
 is not made open source by the CLI's MIT license. The private Next application

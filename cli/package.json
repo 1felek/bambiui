@@ -1,13 +1,15 @@
 {
   "name": "bambiui",
   "version": "0.3.0",
-  "private": true,
   "description": "Add bambiui design tokens and styles for Base UI to your project.",
-  "license": "UNLICENSED",
+  "keywords": ["base-ui", "design-tokens", "css-variables", "tailwindcss", "react", "cli"],
+  "license": "MIT",
   "type": "module",
   "bin": { "bambiui": "dist/bambiui.mjs" },
   "files": ["dist"],
   "engines": { "node": ">=20" },
+  "scripts": { "prepublishOnly": "node ../scripts/build-cli.mjs" },
   "repository": { "type": "git", "url": "git+https://github.com/1felek/bambiui.git", "directory": "cli" },
-  "homepage": "https://bambiui.com"
+  "homepage": "https://bambiui.com",
+  "publishConfig": { "access": "public" }
 }

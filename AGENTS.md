@@ -11,7 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Active product scope
 
 - Product name: `bambiui` (lowercase).
-- Owner decision 2026-12-24: `app/token-studio/` ([docs](docs/token-studio.md)) is the landing page and `/studio`, may include components Base UI lacks, and has a CLI in `cli/` (not published; publishing needs the owner). It overrides conflicting scope rules below; the metadata-driven workspace stays at `/workspace`.
+- Owner decision 2026-12-24: `app/token-studio/` ([docs](docs/token-studio.md)) is the landing page and `/studio`, may include components Base UI lacks, and has a CLI in `cli/` (only the owner publishes it). It overrides conflicting scope rules below; the metadata-driven workspace stays at `/workspace`.
 - Read `docs/product-contract.md`, `docs/roadmap.md` and the assigned issue before edits. These supersede legacy component/CLI/System-first implementation directives for new product work; existing code may still rely on them until retirement.
 - The MVP targets only `@base-ui/react@1.8.0` and all 37 eligible stable visual families. No public library selector. Keep the pinned Radix Primitives inventory and three internal regression specimens; #17 is post-MVP and requires separate owner authorization. Read pinned-version official documentation for any relevant primitive and use documented native APIs, parts, states and selectors. `docs/base-ui.md` is a version-sensitive reference, not a mandate to use legacy styling or wrappers.
 - No new bambiui-owned public component API, CLI, active registry or page builder. Internal Studio UI is not a distributed library. No unsupported universal prop API.
