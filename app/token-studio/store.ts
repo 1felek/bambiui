@@ -8,7 +8,7 @@ export type OutputFile = FileKind | "tsx";
 type View = { sel: string; mode: PreviewMode; file: OutputFile; tsx: string; closed: string[] };
 type State = View & { design: Design; past: Design[]; future: Design[] };
 
-/** Browser-local. Not part of the legacy recovery allowlist, and never reads or writes those records. */
+/** Browser-local, and separate from the records of earlier versions, which only /pages reads. */
 export const storageKey = "bambiui.token-studio.v1";
 const initial: State = { design: create(), sel: "button", mode: "light", file: "css", tsx: "button", closed: [], past: [], future: [] };
 let state = initial;

@@ -1,5 +1,5 @@
 /* The studio's own look. Preview colors come from the generated --bui-* variables; see preview.css. */
-.page{color-scheme:light dark;--paper:light-dark(#fff,#141312);--ink:light-dark(#0b0b0b,#f6f3f1);--ink2:light-dark(#5c5855,#b5aeaa);--rule:light-dark(#e4e0dd,#35312f);--rule2:light-dark(#8d8783,#847d79);--sunk:light-dark(#f6f3f1,#1e1c1b);--bad:light-dark(#b3231b,#ff9d94);--ok:light-dark(#1c6b2c,#8bd79a);background:var(--paper);color:var(--ink);font:15px/1.45 var(--font-landing),system-ui,sans-serif}
+.page{color-scheme:light dark;--paper:light-dark(#fff,#141312);--ink:light-dark(#0b0b0b,#f6f3f1);--ink2:light-dark(#5c5855,#b5aeaa);--rule:light-dark(#e4e0dd,#35312f);--rule2:light-dark(#8d8783,#847d79);--sunk:light-dark(#f6f3f1,#1e1c1b);--bad:light-dark(#b3231b,#ff9d94);--ok:light-dark(#1c6b2c,#8bd79a);background:var(--paper);color:var(--ink);font:15px/1.45 var(--font-geist),system-ui,sans-serif}
 .screen{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;overflow:hidden}
 :is(.header,.side,.top,.props,.palette,.export) :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .screen main{min-height:0}
@@ -37,12 +37,12 @@
 .jump{display:none}
 .canvas{display:flex;flex:1}
 .stage{flex:1 0 0;min-width:0;min-height:100%;height:max-content;position:relative;padding:20px;background:var(--bui-color-background);color:var(--bui-color-foreground);font-family:var(--bui-typography-font-family)}
-.stage>section>h3{margin:0 0 10px;font:600 17px/1.2 var(--font-landing),system-ui,sans-serif}
+.stage>section>h3{margin:0 0 10px;font:600 17px/1.2 var(--font-geist),system-ui,sans-serif}
 .board{columns:250px;column-gap:28px;margin-bottom:22px}
 .board .spec{break-inside:avoid;padding-bottom:24px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:26px 28px;align-items:start}
 .wide{grid-column:1/-1}
-.name{display:flex;align-items:center;width:100%;min-height:32px;margin:0 0 12px;padding:0;border:0;border-bottom:1px solid var(--bui-color-border-subtle);background:none;color:var(--bui-color-muted-foreground);font:400 13px var(--font-landing),system-ui,sans-serif;text-align:start}
+.name{display:flex;align-items:center;width:100%;min-height:32px;margin:0 0 12px;padding:0;border:0;border-bottom:1px solid var(--bui-color-border-subtle);background:none;color:var(--bui-color-muted-foreground);font:400 13px var(--font-geist),system-ui,sans-serif;text-align:start}
 button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .open{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;--anchor-width:220px;--available-width:600px;--transform-origin:center;--toast-index:0;--toast-swipe-movement-x:0px;--toast-swipe-movement-y:0px}
 .open>*{position:static!important;margin:0!important;transform:none!important;max-width:100%}
@@ -87,6 +87,7 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .export{display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .pane{padding:16px 20px 24px;border-right:1px solid var(--rule)}
 .pane h3{margin:18px 0 4px;font-size:16px;font-weight:600}
+.pane label[for]{display:block;margin-top:14px}
 .chips h4{margin:12px 0 2px;font-size:13px;font-weight:400;color:var(--ink2)}
 .chips label{display:inline-flex;align-items:center;gap:6px;min-height:32px;margin-right:14px;cursor:pointer}
 .chips input{width:16px;height:16px;accent-color:var(--ink);margin:0}

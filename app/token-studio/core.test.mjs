@@ -2,16 +2,19 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { contrastRatio, create, decode, encode, files, groups, kebab, list, normalize, resolve } from "./core.ts";
-import { createFoundation } from "../studio/foundation/schema.ts";
+import { createFoundation } from "./foundation/schema.ts";
 
-const inventory = JSON.parse(readFileSync(new URL("../studio/catalog/generated/inventory.json", import.meta.url), "utf8"));
+// Everything @base-ui/react exports except providers, hooks, utilities and Radio, which is a part of Radio group.
+const { exports: baseUi } = JSON.parse(readFileSync(new URL("../../node_modules/@base-ui/react/package.json", import.meta.url), "utf8"));
+const notFamilies = ["csp-provider", "direction-provider", "merge-props", "radio", "types", "unstable-use-media-query", "use-render"];
+const eligible = Object.keys(baseUi).filter(path => /^\.\/[a-z-]+$/.test(path)).map(path => path.slice(2)).filter(id => !notFamilies.includes(id));
 const folder = new URL("./examples/", import.meta.url);
 const example = id => readFileSync(new URL(`${id}.tsx`, folder), "utf8");
 const defined = css => new Set([...css.matchAll(/(--bui-[\w-]+):/g)].map(m => m[1]));
 const used = css => new Set([...css.matchAll(/var\((--bui-[\w-]+)\)/g)].map(m => m[1]));
 
 test("catalog: every eligible Base UI family once, plus the ones Base UI lacks", () => {
-  const eligible = inventory.libraries.find(({ id }) => id === "base-ui").entries.filter(({ classification }) => classification === "eligible").map(({ id }) => id);
+  assert.equal(eligible.length, 37);
   const beyond = groups.at(-1)[1];
   assert.deepEqual(beyond, ["table"]);
   assert.deepEqual(list.map(({ id }) => id).sort(), [...eligible, ...beyond].sort());

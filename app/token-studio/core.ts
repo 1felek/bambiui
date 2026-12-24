@@ -2,8 +2,8 @@
  * The design document, its validation and the output writers. The one-line design code and
  * bambiui.json made here are the input of the CLI, so both must stay readable across versions.
  */
-import { colorTokenKeys, contrastRatio, deriveRoleColors, generatePalette, mixColors } from "../studio/foundation/color-engine.ts";
-import { createFoundation, fontFamilyCss, validateFoundation, type FoundationDocument } from "../studio/foundation/schema.ts";
+import { colorTokenKeys, contrastRatio, deriveRoleColors, generatePalette, mixColors } from "./foundation/color-engine.ts";
+import { createFoundation, fontFamilyCss, validateFoundation, type FoundationDocument } from "./foundation/schema.ts";
 import { byId, cap, derived, families, kebab, list, modes, refs, roles, semantic, shadowLimits, shadows, stops, textSteps, variable, type Shadow, type Token, type TokenType, type TokenValue } from "./catalog.ts";
 
 export * from "./catalog.ts";

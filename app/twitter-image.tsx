@@ -2,7 +2,7 @@ import {
   socialImageAlt,
   socialImageResponse,
   socialImageSize,
-} from "./studio/brand-images";
+} from "./brand/brand-images";
 
 export const dynamic = "force-static";
 export const alt = socialImageAlt;

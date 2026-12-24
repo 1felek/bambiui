@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// Drives the production build in Chromium: pnpm build, then CHROME_PATH=… pnpm test:browser [--screenshots]
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { list } from "../app/token-studio/core.ts";
+import { withSourceBrowser } from "./source-browser-session.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url)), shots = join(root, ".next/browser-review");
+const screenshots = process.argv.includes("--screenshots");
+if (screenshots) await mkdir(shots, { recursive: true });
+const downloads = await mkdtemp(join(tmpdir(), "bambiui-downloads-"));
+const q = selector => `document.querySelector(${JSON.stringify(selector)})`;
+
+try {
+  await withSourceBrowser({ outDir: join(root, "out"), downloads }, async ({ send, evaluate, wait, click, origin, waitForDownload }) => {
+    const frame = () => evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))");
+    const check = async (name, task) => { await task(); console.log(`PASS ${name}`); };
+    const size = async (width, height = 900) => { await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await frame(); };
+    const open = async (path, ready) => { await send("Page.navigate", { url: origin + path }); await wait(`location.pathname === ${JSON.stringify(path)} && document.readyState === "complete" && ${ready}`); await evaluate("document.fonts.ready.then(() => true)"); await frame(); };
+    const shot = async name => { if (screenshots) { await frame(); await writeFile(join(shots, `${name}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64")); } };
+    /** Clicks the visible control with this exact text or accessible label. */
+    const press = async (text, scope = "body") => {
+      await evaluate(`(() => { document.querySelector("[data-smoke]")?.removeAttribute("data-smoke");
+        const e = [...document.querySelectorAll(${JSON.stringify(`${scope} button, ${scope} a, ${scope} [role=combobox]`)})].find(e => (e.textContent.trim() === ${JSON.stringify(text)} || e.getAttribute("aria-label") === ${JSON.stringify(text)}) && e.checkVisibility());
+        if (!e) throw Error("No control: " + ${JSON.stringify(text)}); e.setAttribute("data-smoke", ""); })()`);
+      await click("[data-smoke]");
+      await frame();
+    };
+    const noSideScroll = async label => assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"), `${label}: no sideways scroll`);
+
+    await check("landing: local requests only, fits phones, brand color recolors the hero", async () => {
+      await open("/", `${q("h1")}?.textContent === "Design tokens for Base UI"`);
+      await shot("landing");
+      assert.deepEqual(await evaluate("performance.getEntriesByType('resource').map(e => e.name).filter(name => !name.startsWith(location.origin))"), []);
+      const hero = `getComputedStyle(${q("h1")}.parentElement.parentElement).backgroundColor`, before = await evaluate(hero);
+      await press("Use #2563eb");
+      await wait(`${hero} !== ${JSON.stringify(before)}`);
+      await size(390, 844);
+      await noSideScroll("landing");
+      await shot("landing-phone");
+      await size(1440);
+      await press("Open the studio");
+      await wait(`location.pathname === "/studio" && ${q("#brand")}?.value === "#2563eb"`);
+    });
+
+    await check("studio: one screen without page scroll, on desktop, tablet and phone", async () => {
+      for (const [width, height] of [[1440, 900], [820, 1100], [390, 844]]) {
+        await size(width, height);
+        assert.ok(await evaluate("document.documentElement.scrollHeight <= innerHeight"), `${width}: page does not scroll`);
+        await noSideScroll(`studio ${width}`);
+        await shot(`studio-${width}`);
+      }
+      await size(1440);
+    });
+
+    await check("studio: every component paints in light and dark", async () => {
+      await press("Both");
+      for (const { id, name } of list) {
+        await press(name, "nav");
+        await wait(`${q("header ~ main h2")} && [...document.querySelectorAll("h2")].some(e => e.textContent === ${JSON.stringify(name)})`);
+        const empty = await evaluate(`[...document.querySelectorAll("[data-variant-name]")].filter(e => { const r = e.lastElementChild.getBoundingClientRect(); return !r.width || !r.height; }).map(e => e.dataset.variantName)`);
+        assert.deepEqual(empty, [], `${id}: variants without a size`);
+        if (["button", "select", "dialog", "table", "otp-field", "navigation-menu"].includes(id)) await shot(`component-${id}`);
+      }
+    });
+
+    await check("studio: a popup opens above the page with its preview's mode", async () => {
+      await press("Dialog", "nav");
+      const trigger = `[data-bui-mode="dark"] [data-variant-name="Default"] button`;
+      await click(trigger);
+      await wait(`${q("body > [data-base-ui-portal] .bui-dialog-popup")} && !${q(".bui-dialog-popup[data-starting-style]")}`);
+      const dark = await evaluate(`getComputedStyle(${q('[data-bui-mode="dark"]')}).getPropertyValue("--bui-color-background") === getComputedStyle(${q("body > [data-base-ui-portal] .bui-dialog-popup")}).getPropertyValue("--bui-color-background")`);
+      assert.ok(dark, "popup uses the dark tokens");
+      await shot("dialog-open-dark");
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await wait(`!${q("body > [data-base-ui-portal] .bui-dialog-popup")}`);
+    });
+
+    await check("studio: a token edit reaches the component and the export", async () => {
+      await press("Light");
+      await press("Button", "nav");
+      await evaluate(`(() => { const e = ${q("#t-height")}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, "52"); e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+      await wait(`${q('[data-variant-name="Default"] .bui-button')}.getBoundingClientRect().height === 52`);
+      await press("Color", "nav");
+      await shot("studio-color");
+      await press("Export", "header");
+      await wait(`${q("pre")}?.textContent.includes("--bui-button-height: 52px")`);
+      await shot("export");
+      await press("Download");
+      const { suggestedFilename, guid } = await waitForDownload();
+      assert.equal(suggestedFilename, "bambiui.css");
+      assert.ok(guid);
+      assert.match(await readFile(join(downloads, "bambiui.css"), "utf8"), /--bui-button-height: 52px/);
+    });
+
+    await check("recovery: downloads the records of earlier versions and changes none", async () => {
+      await evaluate(`localStorage.setItem("bambiui.systems.v1", "raw system"); localStorage.setItem("bambiui.studio.workspace.v1", "raw workspace")`);
+      const stored = "JSON.stringify(Object.entries({ ...localStorage }).sort())", before = await evaluate(stored);
+      await open("/pages", `${q("h1")}?.textContent === "Recover saved browser data"`);
+      await shot("recovery");
+      await press("Download saved data");
+      assert.equal((await waitForDownload()).suggestedFilename, "bambiui-local-recovery.json");
+      const { records } = JSON.parse(await readFile(join(downloads, "bambiui-local-recovery.json"), "utf8"));
+      assert.deepEqual(records.map(({ raw }) => raw), ["raw workspace", "raw system"]);
+      assert.equal(await evaluate(stored), before);
+    });
+  });
+} finally { await rm(downloads, { recursive: true, force: true }); }

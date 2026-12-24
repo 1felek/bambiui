@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { productDescription } from "./product-copy";
-import { brandColor } from "./studio/brand";
+import { brandColor } from "./brand/brand";
 
 export const dynamic = "force-static";
 

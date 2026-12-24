@@ -2,7 +2,7 @@
  * The component catalog: every token a component has, and the CSS that reads it.
  * No DOM and no React, so the studio and the CLI can run the same file.
  */
-import { colorScaleRoles, colorTokenKeys } from "../studio/foundation/color-engine.ts";
+import { colorScaleRoles, colorTokenKeys } from "./foundation/color-engine.ts";
 
 export type TokenType = "color" | "radius" | "space" | "font" | "fontSize" | "weight" | "leading" | "tracking" | "line" | "shadow" | "size";
 export type Shadow = { x: number; y: number; blur: number; spread: number; color: string; opacity: number };
