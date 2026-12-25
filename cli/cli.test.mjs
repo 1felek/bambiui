@@ -1,9 +1,9 @@
 /* Builds the CLI and runs it as a person would, in throwaway projects. */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -11,7 +11,7 @@ import ts from "typescript";
 import { create, encode, files, list } from "../app/token-studio/core.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url)), bin = join(root, "cli/dist/bambiui.mjs");
-const work = mkdtempSync(join(tmpdir(), "bambiui-cli-"));
+const work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-cli-")));
 let count = 0;
 function project(extra = {}, folders = ["src"]) {
   const dir = join(work, `p${count++}`);
@@ -115,6 +115,208 @@ test("clear errors, no writes outside the project, and a dry run writes nothing"
   assert.match(p.run("update").err, /inside the project/);
   assert.match(p.run("--version").out, /^\d+\.\d+\.\d+\n$/);
   assert.match(p.run("list").out, /Beyond Base UI\n {2}card, item, table, /);
+});
+
+/* ---------- links and collisions. None of these may be skipped: a system that cannot make a link fails the test. ---------- */
+/** Everything below a folder, with links as links. */
+const tree = dir => Object.fromEntries(readdirSync(dir).sort().flatMap(name => {
+  const path = join(dir, name), stat = lstatSync(path);
+  return stat.isSymbolicLink() ? [[path, `link to ${readlinkSync(path)}`]] : stat.isDirectory() ? [[path, "folder"], ...Object.entries(tree(path))] : [[path, readFileSync(path, "utf8")]];
+}));
+// A junction on Windows, which needs no rights, and a plain link elsewhere.
+const linkFolder = (target, path) => symlinkSync(target, path, "junction");
+const linkFile = (target, path) => symlinkSync(target, path, "file");
+const flagSets = [["--overwrite"], [], ["--dry-run"], ["--dry-run", "--overwrite"]];
+/** Runs with every flag. Files are compared first, so a failure shows what was written and where. */
+function refuses(p, args, message, watched = [p.dir]) {
+  const before = watched.map(tree);
+  for (const flags of flagSets) {
+    const { code, out, err } = p.run(...args, ...flags), shown = `bambiui ${[...args, ...flags].join(" ")}\nexit ${code}\n${out}${err}`;
+    assert.deepEqual(watched.map(tree), before, `something was written by ${shown}`);
+    assert.equal(code, 1, shown);
+    assert.equal(err.trimEnd().split("\n").length, 1, `one line from ${shown}`);
+    for (const part of [message].flat()) assert.ok(part instanceof RegExp ? part.test(err) : err.includes(part), `${part} in ${shown}`);
+  }
+}
+/** A project that is set up, with its CSS, Tailwind theme and examples in folders of their own, beside a folder that is not part of it. */
+function linked() {
+  const p = project(), outside = join(work, `outside${count++}`);
+  mkdirSync(outside);
+  assert.equal(p.run("init", "--css", "css/a.css", "--tailwind", "tw/a.css", "--components", "ui").code, 0);
+  assert.equal(p.run("add", "button").code, 0);
+  return { ...p, outside };
+}
+const outputs = [["css", "css/a.css"], ["tailwind", "tw/a.css"], ["example", "ui/button.tsx"], ["bambiui.json", "bambiui.json"]];
+const command = what => (what === "example" ? ["add", "button"] : ["update", encode(design)]);
+
+for (const [what, path] of outputs) {
+  test(`links: refuses ${what} through a link to an existing file outside`, () => {
+    const p = linked(), target = join(p.outside, "theirs");
+    // The CLI's own older text, which it would replace without --overwrite.
+    writeFileSync(target, what === "example" ? "// theirs" : p.read(path) + (what === "bambiui.json" ? "" : "/* older */"));
+    rmSync(join(p.dir, path));
+    linkFile(target, join(p.dir, path));
+    refuses(p, command(what), [target, "--cwd"], [p.outside, p.dir]);
+  });
+  test(`links: refuses ${what} through a dangling link to the outside`, () => {
+    const p = linked(), target = join(p.outside, "new", "file");
+    mkdirSync(dirname(target));
+    rmSync(join(p.dir, path));
+    linkFile(target, join(p.dir, path));
+    if (what === "bambiui.json") refuses(p, ["init"], [target, "--cwd"], [p.outside, p.dir]);
+    refuses(p, command(what), [target, "--cwd"], [p.outside, p.dir]);
+  });
+  test(`links: refuses ${what} at a link loop with one line`, () => {
+    const p = linked(), full = join(p.dir, path);
+    rmSync(full);
+    linkFile(`${full}.b`, full);
+    linkFile(full, `${full}.b`);
+    refuses(p, command(what), [path, /back to itself/]);
+  });
+  if (what === "bambiui.json") continue;
+  const folder = dirname(path);
+  test(`junctions: refuses ${what} in a linked folder outside`, () => {
+    const p = linked();
+    rmSync(join(p.dir, folder), { recursive: true });
+    linkFolder(p.outside, join(p.dir, folder));
+    refuses(p, command(what), [p.outside, "--cwd"], [p.outside, p.dir]);
+  });
+  test(`junctions: refuses ${what} in a dangling linked folder`, () => {
+    const p = linked(), target = join(p.outside, "missing");
+    rmSync(join(p.dir, folder), { recursive: true });
+    linkFolder(target, join(p.dir, folder));
+    refuses(p, command(what), [target, "--cwd"], [p.outside, p.dir]);
+  });
+  test(`junctions: refuses ${what} in a folder loop with one line`, () => {
+    const p = linked(), full = join(p.dir, folder);
+    rmSync(full, { recursive: true });
+    linkFolder(`${full}-b`, full);
+    linkFolder(full, `${full}-b`);
+    refuses(p, command(what), [folder, /back to itself/]);
+  });
+}
+
+test("junctions: refuses init in a linked src, and a linked folder above missing ones", () => {
+  const p = project({}, []), outside = join(work, `outside${count++}`);
+  mkdirSync(outside);
+  linkFolder(outside, join(p.dir, "src"));
+  refuses(p, ["init"], [outside, "--cwd"], [outside, p.dir]);
+  refuses(p, ["init", "--css", "src/a/b/c.css", "--components", "ui"], [outside, "--cwd"], [outside, p.dir]);
+  // A components folder outside is no reason to refuse the CSS, only the examples.
+  assert.equal(p.run("init", "--css", "a.css", "--components", "src/ui").code, 0);
+  refuses(p, ["add", "button"], [outside, "--cwd"], [outside, p.dir]);
+});
+
+test("links: a dangling link cannot hide its target behind a missing or linked folder", () => {
+  const p = linked(), path = join(p.dir, "css/a.css");
+  rmSync(path);
+  linkFile(join("missing", "..", "b.css"), path);
+  linkFile(join(p.outside, "b.css"), join(p.dir, "css/b.css"));
+  refuses(p, ["update"], [join(p.outside, "b.css"), "--cwd"], [p.outside, p.dir]);
+  // Windows drops "sub/.." before it looks at the link and stays inside; other systems go through it. Neither may write outside.
+  mkdirSync(join(p.outside, "deep"));
+  linkFolder(join(p.outside, "deep"), join(p.dir, "css/sub"));
+  rmSync(path);
+  symlinkSync("sub/../c.css", path, "file");
+  const before = tree(p.outside);
+  p.run("update", "--overwrite");
+  assert.deepEqual(tree(p.outside), before);
+});
+
+test("links and junctions that stay inside keep working and stay links", () => {
+  const p = linked(), at = path => join(p.dir, path);
+  mkdirSync(at("shared/config"), { recursive: true });
+  writeFileSync(at("shared/config/b.json"), p.read("bambiui.json"));
+  writeFileSync(at("shared/t.css"), p.read("tw/a.css"));
+  for (const path of ["css", "ui", "bambiui.json", "tw/a.css"]) rmSync(at(path), { recursive: true });
+  linkFolder(at("shared"), at("css"));
+  linkFolder(at("shared"), at("ui"));
+  linkFile(at("shared/t.css"), at("tw/a.css"));
+  linkFile(join("shared", "config", "b.json"), at("bambiui.json"));
+  const { code, out, err } = p.run("add", "button", "dialog");
+  assert.equal(code, 0, err);
+  assert.match(out, /created {2}ui\/button\.tsx/);
+  assert.equal(p.run("update", encode(design)).code, 0);
+  for (const path of ["css", "ui", "bambiui.json", "tw/a.css"]) assert.ok(lstatSync(at(path)).isSymbolicLink(), path);
+  assert.match(p.read("shared/a.css"), /--bui-button-height: 44px/);
+  assert.ok(p.has("shared/dialog.tsx") && p.read("shared/t.css").includes("@theme inline"));
+  assert.equal(JSON.parse(p.read("shared/config/b.json")).components.button.height, 44);
+});
+
+test("junctions: a project reached through a link works, and a design may come from outside", () => {
+  const p = project(), link = join(work, `link${count++}`), elsewhere = join(work, `design${count++}.json`);
+  linkFolder(p.dir, link);
+  writeFileSync(elsewhere, files(design).json);
+  const run = (cwd, ...args) => { const r = spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  assert.match(run(work, "init", "--cwd", link), /created {2}src\/bambiui\.css/);
+  assert.match(run(link, "update", elsewhere), /updated {2}src\/bambiui\.css/);
+  assert.match(run(link, "add", "button", "--cwd", "."), /created {2}src\/components\/bui\/button\.tsx/);
+  assert.match(p.read("src/bambiui.css"), /--bui-button-height: 44px/);
+  linkFile(elsewhere, join(p.dir, "linked-design.json"));
+  assert.match(run(p.dir, "update", "linked-design.json"), /unchanged {2}src\/bambiui\.css/);
+});
+
+const accented = ["caf\u00e9.css", "cafe\u0301.css"];
+for (const [name, ...args] of [
+  ["CSS and theme that differ in case", "--css", "src/Theme.css", "--tailwind", "src/theme.css"],
+  ["folders that differ in case", "--css", "src/New/a.css", "--tailwind", "src/new/a.css"],
+  ["CSS and theme that differ in Unicode form", "--css", accented[0], "--tailwind", accented[1]],
+  ["the same path twice", "--css", "a.css", "--tailwind", "./a.css"],
+  ["CSS as bambiui.json", "--css", "bambiui.json"], ["CSS as BAMBIUI.json", "--css", "BAMBIUI.json"], ["theme as bambiui.json", "--tailwind", "bambiui.json"],
+  ["CSS as package.json", "--css", "package.json"], ["theme as Package.json", "--tailwind", "Package.json"],
+  ["CSS inside bambiui.json", "--css", "bambiui.json/a.css"], ["CSS inside package.json", "--css", "package.json/a.css"],
+  ["the theme inside the CSS file", "--css", "a.css", "--tailwind", "a.css/b.css"], ["the CSS inside the theme file", "--css", "a.css/b/c.css", "--tailwind", "A.css"],
+  ["components as the CSS", "--css", "a.css", "--components", "a.css"], ["components inside the CSS file", "--css", "a.css", "--components", "a.css/ui"],
+  ["components as package.json", "--components", "package.json"], ["components inside bambiui.json", "--components", "bambiui.json/ui"],
+]) test(`collisions: refuses ${name}`, () => {
+  refuses(project(), ["init", ...args], /is the same file as|lies inside/);
+  // The same from bambiui.json, where the files of an earlier run exist.
+  const p = project();
+  p.run("init");
+  const config = JSON.parse(p.read("bambiui.json"));
+  for (let i = 0; i < args.length; i += 2) config.output[args[i].slice(2)] = args[i + 1];
+  p.write("bambiui.json", JSON.stringify(config));
+  refuses(p, ["update", encode(design)], /is the same file as|lies inside/);
+});
+
+test("collisions: refuses one file under two names, by hard link", () => {
+  const p = project();
+  p.run("init", "--css", "a.css", "--tailwind", "b.css");
+  rmSync(join(p.dir, "b.css"));
+  linkSync(join(p.dir, "a.css"), join(p.dir, "b.css"));
+  refuses(p, ["update", encode(design)], /tailwind path b\.css is the same file as the css path a\.css/);
+});
+
+test("collisions: refuses two paths that meet through a link inside the project", () => {
+  const p = project();
+  linkFolder(join(p.dir, "src"), join(p.dir, "alias"));
+  refuses(p, ["init", "--css", "src/t.css", "--tailwind", "alias/T.css"], /same file/);
+  linkFile(join(p.dir, "package.json"), join(p.dir, "src/t.css"));
+  refuses(p, ["init", "--css", "src/t.css"], /same file as package\.json/);
+});
+
+test("collisions: CSS may lie in the components folder, but not be an example of the run", () => {
+  const p = project();
+  assert.equal(p.run("init", "--css", "ui/dialog.tsx", "--tailwind", "ui/theme.css", "--components", "ui").code, 0);
+  assert.equal(p.run("add", "button").code, 0);
+  assert.equal(p.run("update", encode(design)).code, 0);
+  assert.ok(p.has("ui/button.tsx") && p.read("ui/dialog.tsx").includes("--bui-button-height: 44px"));
+  refuses(p, ["add", "table", "dialog"], /same file as the dialog example/);
+  refuses(p, ["add", "table", "--css", "UI/Table.tsx"], /same file as the table example/);
+});
+
+test("control characters: refused in output paths and escaped in every path that is printed", () => {
+  const p = project(), raw = /[^\P{Cc}\n]/u, forged = "src/a\u001b[2K\rcreated.css";
+  p.run("init");
+  for (const path of [forged, "src/a\nb.css", "src/a\u009b2K.css"]) for (const key of ["css", "tailwind", "components"]) refuses(p, ["update", `--${key}`, path], /control characters: src\/a\\u00/);
+  p.write("bambiui.json", JSON.stringify({ ...JSON.parse(p.read("bambiui.json")), output: { css: forged } }));
+  refuses(p, ["update"], /control characters/);
+  const outside = join(work, "out\u009bside");
+  mkdirSync(outside);
+  linkFolder(outside, join(p.dir, "out"));
+  const shown = [["update"], ["update", "--css", "out/a.css"], ["update", "--css", "a.css", forged], ["update", "--cwd", forged]].map(args => p.run(...args));
+  for (const { code, out, err } of shown) assert.ok(code === 1 && !raw.test(out + err), JSON.stringify(err));
+  assert.match(shown[1].err, /out\\u009bside/);
 });
 
 test("every example typechecks and bundles in a project of its own", async () => {
