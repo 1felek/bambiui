@@ -30,8 +30,8 @@
 .panel input{width:100%;height:40px;padding:0 8px;border:1px solid var(--rule2);border-radius:4px;background:var(--paper)}
 .panel>div{display:flex;gap:6px;margin-top:10px}
 .panel .btn{display:inline-flex;align-items:center;gap:6px;padding:0 10px}
-.panel .btn:last-child{margin-left:auto}
-.panel .btn:disabled{opacity:.45;cursor:default}
+.panel .btn[aria-label=Delete]{margin-left:auto}
+.panel h2{margin:0 0 2px;padding:0 11px;font-size:13px;font-weight:600;color:var(--ink2)}
 .panel p{margin:10px 0 0;font-size:13px;color:var(--ink2)}
 .seed{margin-left:auto;display:flex;align-items:center;gap:6px}
 .acts{display:flex;gap:2px}

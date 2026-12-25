@@ -6,12 +6,14 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { create, encode, files, groups, list } from "./core.ts";
+import { starters } from "./starters.ts";
 import { startersKey, storageKey, systemKey, viewKey } from "./store.ts";
 
 const here = fileURLToPath(new URL("./", import.meta.url)), folder = new URL("./examples/", import.meta.url);
 const sources = Object.fromEntries(readdirSync(folder).sort().map(name => [name.replace(".tsx", ""), readFileSync(new URL(name, folder), "utf8")]));
 const names = id => [...sources[id].matchAll(/^export (?:const|function) (\w+)/gm)].map(match => match[1]);
 const errors = [];
+const starterNames = starters.map(({ name }) => name);
 let script, window, clipboard;
 const $ = selector => window.document.querySelector(selector);
 const $$ = selector => [...window.document.querySelectorAll(selector)];
@@ -48,8 +50,7 @@ async function open(page, storage = {}) {
   window.Element.prototype.getAnimations = () => [];
   window.structuredClone = value => window.JSON.parse(JSON.stringify(value));
   window.navigator.clipboard = { writeText: async text => { clipboard = text; } };
-  // The starters are left out unless a test asks for them with `[startersKey]: ""`.
-  for (const [key, value] of Object.entries({ [startersKey]: "1", ...storage })) window.localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
+  for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
   window.eval(script);
   window.start(page, sources);
   await wait(300);
@@ -69,33 +70,48 @@ before(async () => {
 });
 after(() => window?.close());
 
-test("landing: changes the brand color, saves it and links to the studio", async () => {
+test("landing: a brand color is only tried out until the studio opens", async () => {
   await open("landing");
   assert.equal($("h1").textContent, "Design systems for Base UI");
-  assert.deepEqual(Object.keys({ ...window.localStorage }), [startersKey], "a later visit alone writes nothing");
   await click($('[aria-label="Use #2563eb"]'));
   assert.equal($("#brand").value, "#2563eb");
   await type($('[aria-label="Brand color hex"]'), "0f8a6d", true);
-  assert.equal(saved().design.foundation.color.source, "#0f8a6d");
+  assert.equal($("#brand").value, "#0f8a6d");
   await type($('[aria-label="Brand color hex"]'), "nope", true);
   assert.equal($('[aria-label="Brand color hex"]').value, "#0f8a6d", "an invalid color is dropped");
+  assert.deepEqual(Object.keys({ ...window.localStorage }), [], "trying writes nothing");
   await click($('[aria-label="Table: open in the studio"]'));
   assert.equal(saved().sel, "table");
+  assert.deepEqual(Object.keys(stored()), ["Fawn copy"]);
+  await reload("studio");
+  assert.equal(trigger().textContent, "Fawn copy");
+  assert.equal($("#brand").value, "#0f8a6d");
   assert.deepEqual(errors.splice(0), []);
 });
 
-test("landing: picks a design system, and the brand color then edits that one", async () => {
-  await open("landing", { [startersKey]: "" });
-  const pressed = () => $$('[role="group"] [aria-pressed="true"]').map(e => e.textContent).filter(name => ["Fawn", "Moss", "Flint"].includes(name));
+test("landing: offers only the starters and leaves the reader's own systems alone", async () => {
+  const design = create(), key = `${systemKey}mine`, buttons = () => $$("[aria-labelledby=systems] button"), pressed = () => buttons().filter(e => e.getAttribute("aria-pressed") === "true").map(e => e.textContent);
+  design.foundation.color.source = "#111111";
+  const mine = { [key]: JSON.stringify({ name: "Mine", created: 1, design, catalog: list.length }), [viewKey]: { active: "mine", sel: "table" } };
+  await open("landing", mine);
+  assert.deepEqual(buttons().map(e => e.textContent), starterNames);
   assert.deepEqual(pressed(), ["Fawn"]);
+  assert.equal($("#brand").value, create().foundation.color.source);
+  await click($$("a").find(e => e.textContent === "Open the studio"));
+  await reload("studio");
+  assert.equal(trigger().textContent, "Mine", "without a pick the studio opens where it was");
+  assert.equal($("nav [aria-current]").textContent, "Table");
+  await reload("landing");
+  await click($('[aria-label="Use #2563eb"]'));
   await click(button("Flint", "[aria-labelledby=systems]"));
   assert.deepEqual(pressed(), ["Flint"]);
   assert.match(css(), /--bui-button-height: 32px/);
-  await click($('[aria-label="Use #2563eb"]'));
-  assert.equal(stored().Flint.design.foundation.color.source, "#2563eb");
-  assert.equal(stored().Fawn.design.foundation.color.source, create().foundation.color.source);
-  await open("studio", { ...window.localStorage });
-  assert.equal(trigger().textContent, "Flint", "the studio opens the picked system");
+  assert.equal($("#brand").value, starters[2].design().foundation.color.source, "another starter comes with its own color");
+  await click($$("a").find(e => e.textContent === "Open the studio"));
+  await reload("studio");
+  assert.equal(trigger().textContent, "Flint", "a pick alone makes no copy");
+  assert.deepEqual(Object.keys(stored()), ["Mine"]);
+  assert.equal(window.localStorage.getItem(key), mine[key]);
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -201,7 +217,7 @@ test("export: files, design code and component ticks", async () => {
 
 const reload = page => open(page, { ...window.localStorage });
 const trigger = () => $("header button[aria-expanded]");
-const openPanel = async () => { if (!$("#system-name")) await click(trigger()); };
+const openPanel = async () => { if (trigger().getAttribute("aria-expanded") !== "true") await click(trigger()); };
 const systemNames = () => $$("header li button").map(e => e.textContent);
 const brand = color => type($("#brand"), color);
 async function choose(name) { await openPanel(); await click(button(name, "header li")); }
@@ -213,7 +229,7 @@ function otherTab(key, value, silent = false) {
   return wait(30);
 }
 
-test("systems: the design saved before there were several becomes the first one", async () => {
+test("systems: the design saved before there were several becomes the reader's own", async () => {
   const design = create();
   design.foundation.color.source = "#2563eb";
   design.include = ["button"];
@@ -234,7 +250,7 @@ test("systems: the design saved before there were several becomes the first one"
   await click(button("Delete", "header"));
   await reload("studio");
   await openPanel();
-  assert.deepEqual(systemNames(), ["Second"], "a deleted first system does not come back from the old record");
+  assert.deepEqual(systemNames(), [...starterNames, "Second"], "a deleted first system does not come back from the old record");
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -254,10 +270,9 @@ test("systems: create, rename, duplicate, switch, delete, and all of it after a 
   assert.equal(trigger().getAttribute("aria-label"), "Design system: Fawn");
   await brand("#111111");
   await openPanel();
-  assert.ok(button("Delete", "header").disabled, "the last system can't be deleted");
   await click(button("New", "header"));
   assert.equal(window.document.activeElement.id, "system-name", "a new system can be named right away");
-  assert.deepEqual(systemNames(), ["Fawn", "Birch"]);
+  assert.deepEqual(systemNames(), [...starterNames, "Fawn copy", "Birch"]);
   await type($("#system-name"), "Acme", true);
   await type($("#system-name"), "  ", true);
   assert.equal($("#system-name").value, "Acme", "an empty name is dropped");
@@ -282,22 +297,19 @@ test("systems: create, rename, duplicate, switch, delete, and all of it after a 
   window.confirm = () => true;
   await click(button("Delete", "header"));
   assert.equal(trigger().textContent, "Acme");
-  await reload("landing");
-  await click($('[aria-label="Use #2563eb"]'));
-  assert.equal(stored().Acme.design.foundation.color.source, "#2563eb", "the landing page edits the open system");
-  assert.equal(stored()["Fawn"].design.foundation.color.source, "#111111");
+  assert.equal(stored()["Fawn copy"].design.foundation.color.source, "#111111");
   assert.deepEqual(errors.splice(0), []);
 });
 
 test("systems: Escape drops an unfinished name, Enter keeps it", async () => {
   await open("studio");
   const key = name => { $("#system-name").dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true })); return wait(30); };
-  await openPanel();
+  await make("Draft");
   $("#system-name").focus();
   await type($("#system-name"), "Nope");
   await key("Escape");
   assert.equal($("#system-name"), null);
-  assert.equal(trigger().textContent, "Fawn");
+  assert.equal(trigger().textContent, "Draft");
   await openPanel();
   $("#system-name").focus();
   await type($("#system-name"), "Yes");
@@ -315,10 +327,10 @@ test("systems: undo and redo stay inside one system", async () => {
   await brand("#222222");
   await click(button("Undo"));
   assert.equal($("#brand").value, create().foundation.color.source, "a quick change to the same token in the next system is its own step");
-  await choose("Fawn");
+  await choose("Fawn copy");
   assert.ok(button("Redo").disabled);
   await click(button("Undo"));
-  assert.equal(stored()["Fawn"].design.foundation.color.source, create().foundation.color.source);
+  assert.equal(stored()["Fawn copy"].design.foundation.color.source, create().foundation.color.source);
   await click(button("Redo"));
   assert.equal($("#brand").value, "#111111");
   await choose("Second");
@@ -332,7 +344,7 @@ test("systems: damaged and unknown records are kept, not listed and not overwrit
   await brand("#111111");
   await make("Second");
   assert.match($("header").textContent, /2 saved systems can't be read\. Nothing was deleted\./);
-  assert.deepEqual(systemNames(), ["Fawn", "Second"]);
+  assert.deepEqual(systemNames(), [...starterNames, "Fawn copy", "Second"]);
   for (const [key, text] of Object.entries(broken)) if (key !== viewKey) assert.equal(window.localStorage.getItem(key), text);
   assert.deepEqual(errors.splice(0), []);
 });
@@ -356,7 +368,7 @@ test("systems: changes made in another tab are taken in, never overwritten", asy
   await brand("#121212");
   await otherTab(c, record("C", "#333333", 3));
   await openPanel();
-  assert.deepEqual(systemNames(), ["A", "B", "C"]);
+  assert.deepEqual(systemNames(), [...starterNames, "A", "B", "C"]);
   assert.ok(!button("Undo").disabled, "news about other systems leaves this one's history alone");
   await otherTab(a, record("A", "#444444", 1));
   assert.equal($("#brand").value, "#444444");
@@ -372,9 +384,9 @@ test("systems: changes made in another tab are taken in, never overwritten", asy
   assert.deepEqual(stored().B.design.components, {}, "a change to a deleted system does not land on the next one");
   await otherTab(b, null);
   await otherTab(c, null);
-  assert.equal(trigger().textContent, "C", "one system always stays");
+  assert.equal(trigger().textContent, "Fawn", "the starters always stay");
   await brand("#666666");
-  assert.equal(source("C"), "#666666");
+  assert.equal(source("Fawn copy"), "#666666");
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -389,40 +401,66 @@ test("export: a design code can replace the open system or become a new one", as
   assert.equal($("#brand").value, "#2563eb");
   await choose("Fawn");
   assert.equal($("#brand").value, create().foundation.color.source);
+  assert.equal(button("Load"), undefined, "a starter can't be replaced");
+  await make("Mine");
   await type($("textarea"), encode(design));
   await click(button("Load"));
-  assert.equal(stored()["Fawn"].design.foundation.color.source, "#2563eb");
+  assert.equal(stored().Mine.design.foundation.color.source, "#2563eb");
   await click(button("Design"));
   await click(button("Undo"));
   assert.equal($("#brand").value, create().foundation.color.source);
   assert.deepEqual(errors.splice(0), []);
 });
 
-test("systems: the starters come once, differ, and reset to their own design", async () => {
-  await open("studio", { [startersKey]: "" });
+test("starters: the first real change makes a copy, and the starter stays", async () => {
+  await open("studio");
   await openPanel();
-  assert.deepEqual(systemNames(), ["Fawn", "Moss", "Flint"]);
-  assert.equal(trigger().textContent, "Fawn");
+  assert.deepEqual(systemNames(), starterNames);
+  assert.equal($("#system-name"), null, "a starter can't be renamed");
+  assert.ok(!button("Delete", "header") && !button("Reset all"));
   await choose("Flint");
   assert.match(css(), /--bui-button-height: 32px/);
   const color = $("#brand").value;
+  await brand(color);
+  assert.deepEqual(stored(), {}, "setting the same value is no change");
+  for (const value of ["33", "34", "35"]) await type($("#t-height"), value);
+  assert.equal(trigger().textContent, "Flint copy");
+  assert.match($$('[role="status"]').at(-1).textContent, /Created “Flint copy”\. Flint stays as it was\./);
+  assert.deepEqual(Object.keys(stored()), ["Flint copy"], "one drag makes one copy");
+  assert.match(css(), /--bui-button-height: 35px/);
+  await click(button("Undo"));
+  assert.match(css(), /--bui-button-height: 32px/, "one drag is one undo step");
   await brand("#111111");
+  await make("Mine", "Duplicate");
+  await reload("studio");
   await click(button("Reset all"));
+  assert.equal($("#brand").value, color, "a copy of a copy resets to the starter too");
+  await choose("Flint");
   assert.equal($("#brand").value, color);
-  await choose("Moss");
-  assert.match(css(), /--bui-button-height: 48px/);
+  await brand("#222222");
+  assert.equal(trigger().textContent, "Flint copy 2");
   await openPanel();
-  window.confirm = () => true;
-  await click(button("Delete", "header"));
+  assert.deepEqual(systemNames(), [...starterNames, "Flint copy", "Mine", "Flint copy 2"]);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("starters: records of when they were editable are kept if changed, hidden if not", async () => {
+  const record = ({ was, name, design }, created, change = () => {}) => { const d = design(); change(d); return [systemKey + was, JSON.stringify({ name, created, design: d, catalog: list.length })]; };
+  const [fawn, moss, flint] = starters;
+  const old = Object.fromEntries([record(fawn, 0), record(moss, 1, d => { d.foundation.color.source = "#2563eb"; }), record(flint, 2)]);
+  await open("studio", { ...old, [startersKey]: "1", [viewKey]: { active: "flint" } });
+  assert.equal(trigger().textContent, "Flint", "an untouched one opens as the starter");
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "Moss copy"]);
+  for (const [key, text] of Object.entries(old)) assert.equal(window.localStorage.getItem(key), text, "nothing is rewritten by a visit");
+  await choose("Moss copy");
+  assert.equal($("#brand").value, "#2563eb");
+  await click(button("Reset all"));
+  assert.equal($("#brand").value, moss.design().foundation.color.source);
   await reload("studio");
-  await openPanel();
-  assert.deepEqual(systemNames(), ["Fawn", "Flint"], "a deleted starter stays away");
-  const design = create();
-  design.foundation.color.source = "#2563eb";
-  await open("studio", { [startersKey]: "", [storageKey]: { design } });
-  assert.equal($("#brand").value, "#2563eb", "an earlier design stays open");
-  await reload("studio");
-  await openPanel();
-  assert.deepEqual(systemNames(), ["My design", "Moss", "Flint"]);
+  assert.equal(trigger().textContent, "Moss copy");
+  await open("studio", { ...Object.fromEntries([record(fawn, 0, d => { d.components.button = { height: 44 }; })]), [startersKey]: "1" });
+  assert.equal(trigger().textContent, "Fawn copy", "the work of someone who never switched is open");
+  assert.match(css(), /--bui-button-height: 44px/);
   assert.deepEqual(errors.splice(0), []);
 });

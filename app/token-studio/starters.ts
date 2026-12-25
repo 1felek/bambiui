@@ -46,9 +46,13 @@ const flint = () => design("#2f4bff", {
   table: { rowHeight: 30, compactRowHeight: 24, border: "color.foreground", headerWeight: 700, headerText: "color.foreground" },
 });
 
-/** The systems a browser starts with. An id is for good: a deleted starter doesn't come back. */
-export const starters: { id: string; name: string; design: () => Design }[] = [
-  { id: "first", name: "Fawn", design: create }, { id: "moss", name: "Moss", design: moss }, { id: "flint", name: "Flint", design: flint },
+/**
+ * Read-only: they come from here, are never stored, and the first edit of one goes to a copy.
+ * `was` is the id an editable starter had in storage before that. An untouched record is told apart by comparing it with
+ * the design here, so when a starter changes, keep its earlier design for that comparison.
+ */
+export const starters: { id: string; was: string; name: string; design: () => Design }[] = [
+  { id: "starter-fawn", was: "first", name: "Fawn", design: create }, { id: "starter-moss", was: "moss", name: "Moss", design: moss }, { id: "starter-flint", was: "flint", name: "Flint", design: flint },
 ];
 /** Names for new systems, in turn. */
 export const names = ["Birch", "Fern", "Hazel", "Wren", "Clover", "Aspen", "Juniper", "Sorrel"];

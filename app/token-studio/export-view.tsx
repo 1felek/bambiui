@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { byId, decode, encode, files, groups, list, type Design } from "./core.ts";
 import { Segmented } from "./controls";
-import { addSystem, edit, replaceDesign, show, type OutputFile, useStudio } from "./store";
+import { addSystem, edit, isStarter, replaceDesign, show, type OutputFile, useStudio } from "./store";
 import styles from "./studio.module.css";
 
 const outputs: [OutputFile, string, string][] = [
@@ -22,6 +22,7 @@ function download(filename: string, text: string) {
 }
 
 function LoadDesign() {
+  const starter = isStarter(useStudio().id);
   const [text, setText] = useState(""), [message, setMessage] = useState("");
   const load = (asNew: boolean) => {
     try {
@@ -35,7 +36,7 @@ function LoadDesign() {
   return <>
     <label htmlFor="import">Load a design code or bambiui.json</label>
     <textarea id="import" className={styles.import} spellCheck={false} value={text} onChange={e => setText(e.target.value)} />
-    <button type="button" className={styles.btn} onClick={() => load(false)}>Load</button>{" "}
+    {!starter && <><button type="button" className={styles.btn} onClick={() => load(false)}>Load</button>{" "}</>}
     <button type="button" className={styles.btn} onClick={() => load(true)}>Load as new system</button>
     <p className={styles.message} role="status">{message}</p>
   </>;

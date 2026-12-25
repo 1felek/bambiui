@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, type ComponentType } from "react";
+import { useMemo, useState, type ComponentType } from "react";
 import { productDescription, productTitle } from "../product-copy";
 import { fontFamilyCss } from "./foundation/schema.ts";
 import { byId, resolve, stops } from "./core.ts";
@@ -15,7 +15,8 @@ import * as toggleGroup from "./examples/toggle-group";
 import { LiveStyles } from "./live-styles";
 import { Mark } from "./mark";
 import { SiteFooter, SiteHeader } from "./site-nav";
-import { openSystem, setBrandColor, show, useStudio } from "./store";
+import { starters } from "./starters.ts";
+import { startWith } from "./store";
 import page from "./studio.module.css";
 import styles from "./landing.module.css";
 
@@ -26,27 +27,31 @@ const samples: [id: string, examples: ComponentType[]][] = [
   ["switch", [switches.Default, switches.Off]], ["toggle-group", [toggleGroup.Default]], ["table", [table.SelectableRows]],
 ];
 
-/** Every saved system, each drawn with its own color, corners and font. */
-function Systems() {
-  const { id, systems } = useStudio();
+const designs = starters.map(({ id, name, design }) => ({ id, name, design: design() }));
+
+/** The starters, each drawn with its own color, corners and font. The reader's own systems are in the studio. */
+function Systems({ id, onPick }: { id: string; onPick: (id: string) => void }) {
   return <div className={styles.systems} role="group" aria-labelledby="systems">
     <span id="systems">Design system</span>
-    {systems.map(({ id: own, name, design: { foundation: { color, shape, typography } } }) => <button type="button" key={own} aria-pressed={own === id} title={name} onClick={() => openSystem(own)}
+    {designs.map(({ id: own, name, design: { foundation: { color, shape, typography } } }) => <button type="button" key={own} aria-pressed={own === id} title={name} onClick={() => onPick(own)}
       style={{ borderRadius: Math.min(shape.md, 20), fontFamily: typography.fontFamily === "system" ? undefined : fontFamilyCss[typography.fontFamily] }}><i style={{ background: color.source }} /><span>{name}</span></button>)}
   </div>;
 }
 
-function BrandColor({ value }: { value: string }) {
+function BrandColor({ value, onChange }: { value: string; onChange: (color: string) => void }) {
   return <div className={styles.seed}>
     <label htmlFor="brand">Brand color</label>
-    <ColorPicker id="brand" value={value} onChange={setBrandColor} />
-    <DraftText label="Brand color hex" value={value} maxLength={7} parse={parseHex} onCommit={setBrandColor} />
-    {seeds.map(seed => <button type="button" key={seed} style={{ background: seed }} aria-label={`Use ${seed}`} title={seed} onClick={() => setBrandColor(seed)} />)}
+    <ColorPicker id="brand" value={value} onChange={onChange} />
+    <DraftText label="Brand color hex" value={value} maxLength={7} parse={parseHex} onCommit={onChange} />
+    {seeds.map(seed => <button type="button" key={seed} style={{ background: seed }} aria-label={`Use ${seed}`} title={seed} onClick={() => onChange(seed)} />)}
   </div>;
 }
 
 export function Landing({ fontClassName }: { fontClassName: string }) {
-  const { design } = useStudio();
+  // Only tried out here. Nothing is saved or copied until a link takes it to the studio.
+  const [pick, setPick] = useState<{ id: string; color?: string } | null>(null);
+  const { id, design: base } = designs.find(starter => starter.id === pick?.id) ?? designs[0], color = pick?.color ?? base.foundation.color.source;
+  const design = useMemo(() => ({ ...base, foundation: { ...base.foundation, color: { ...base.foundation.color, source: color } } }), [base, color]);
   const colors = useMemo(() => resolve(design).light, [design]);
   return <div className={`${page.page} ${fontClassName}`} style={{ "--p": colors["color.primary"], "--on": colors["color.onPrimary"] } as React.CSSProperties}>
     <LiveStyles design={design} />
@@ -56,15 +61,15 @@ export function Landing({ fontClassName }: { fontClassName: string }) {
         <Mark className={styles.deer} />
         <h1>{productTitle}</h1>
         <p>{productDescription}</p>
-        <Systems />
-        <BrandColor value={design.foundation.color.source} />
-        <Link className={styles.go} href="/studio">Open the studio</Link>
+        <Systems id={id} onPick={id => setPick({ id })} />
+        <BrandColor value={color} onChange={color => setPick({ id, color })} />
+        <Link className={styles.go} href="/studio" onClick={() => startWith(pick)}>Open the studio</Link>
       </div></div>
       <div className={styles.ramp} aria-hidden>{stops.map(stop => <i key={stop} style={{ background: colors[`colorScale.primary.${stop}`] }} />)}</div>
       <section className={styles.sample} data-bui-mode="light"><div className={styles.wrap}>
         <h2>Real components, your tokens</h2>
         <div className={styles.grid}>{samples.map(([id, examples]) => <div key={id} className={byId.get(id)!.wide ? styles.wide : undefined}>
-          <Link className={styles.name} href="/studio" aria-label={`${byId.get(id)!.name}: open in the studio`} onClick={() => show({ sel: id })}>{byId.get(id)!.name}</Link>
+          <Link className={styles.name} href="/studio" aria-label={`${byId.get(id)!.name}: open in the studio`} onClick={() => startWith(pick, id)}>{byId.get(id)!.name}</Link>
           <div className={styles.examples}>{examples.map((Example, i) => <div key={i} className={examples.length > 1 || id === "toggle-group" ? undefined : styles.fill}><Example /></div>)}</div>
         </div>)}</div>
       </div></section>

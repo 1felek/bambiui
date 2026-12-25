@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { byId, create, list, normalize, sections, type Design, type FileKind } from "./core.ts";
+import { byId, create, encode, list, normalize, sections, type Design, type FileKind } from "./core.ts";
 import { names, starters } from "./starters.ts";
 
 export const foundations = [["color", "Color"], ["spacing", "Spacing"], ["shape", "Corners"], ["typography", "Type"]] as const;
@@ -7,20 +7,21 @@ export const isFoundation = (id: string) => foundations.some(([key]) => key === 
 export type PreviewMode = "light" | "dark" | "both";
 export type OutputFile = FileKind | "tsx";
 type View = { sel: string; mode: PreviewMode; file: OutputFile; tsx: string; closed: string[] };
-/** A named design with its own undo history, so undo can't carry one system's state into another. */
-type System = { id: string; name: string; created: number; design: Design; past: Design[]; future: Design[] };
-type State = View & Pick<System, "design" | "past" | "future"> & { id: string; systems: System[]; unreadable: number; unsaved: boolean };
+/** A named design with its own undo history, so undo can't carry one system's state into another. `from` is the starter it was copied from. */
+type System = { id: string; name: string; created: number; from?: string; design: Design; past: Design[]; future: Design[] };
+type State = View & Pick<System, "design" | "past" | "future"> & { id: string; systems: System[]; unreadable: number; unsaved: boolean; copied: { name: string; from: string } | null };
 
 /**
  * Browser-local. Separate from the records of earlier versions, which only /examples/page-editor reads.
  * Each system has a record of its own, so tabs working on different systems never write the same one.
- * `storageKey` held the only design before there were several. It is read as the first system and never written.
+ * `storageKey` held the only design before there were several. It is taken in once as "My design" and never written.
  */
 export const storageKey = "bambiui.token-studio.v1", systemKey = "bambiui.token-studio.system.v1.", viewKey = "bambiui.token-studio.view.v1";
-/** Set once the starters were added, so a deleted one stays away. */
+/** Set once the design in `storageKey` was taken in, so it stays away when deleted. Earlier versions set it when they stored the starters, after the same step. */
 export const startersKey = "bambiui.token-studio.starters.v1";
 const begin: System[] = starters.map(({ id, name, design }, created) => ({ id, name, created, design: design(), past: [], future: [] })), [first] = begin;
-const initial: State = { design: first.design, past: first.past, future: first.future, id: first.id, systems: begin, unreadable: 0, unsaved: false, sel: "button", mode: "light", file: "css", tsx: "button", closed: [] };
+export const isStarter = (id: string) => starters.some(starter => starter.id === id);
+const initial: State = { design: first.design, past: first.past, future: first.future, id: first.id, systems: begin, unreadable: 0, unsaved: false, copied: null, sel: "button", mode: "light", file: "css", tsx: "button", closed: [] };
 let state = initial;
 let loaded = false;
 let gesture = { key: "", at: 0 };
@@ -38,9 +39,9 @@ function set(next: Partial<State>) {
 }
 const change = (next: Partial<System>) => set({ systems: state.systems.map(system => system.id === state.id ? { ...system, ...next } : system) });
 
-function save({ id, name, created, design } = current()) {
+function save({ id, name, created, from, design } = current()) {
   // `catalog` tells a design that included everything from one that left something out, after the catalog grows.
-  const text = JSON.stringify({ name, created, design, catalog: list.length });
+  const text = JSON.stringify({ name, created, from, design, catalog: list.length });
   let unsaved = false;
   try { localStorage.setItem(systemKey + id, text); seen.set(id, text); } catch { unsaved = true; /* private mode or a full disk: keep working in memory */ }
   if (unsaved !== state.unsaved) set({ unsaved });
@@ -66,7 +67,7 @@ function readDesign(saved: { design?: Record<string, unknown>; catalog?: unknown
 }
 
 /** Takes in what other tabs saved. It runs before every change, so a change starts from the newest copy. Unreadable records stay as they are. */
-function sync(spare = current()) {
+function sync() {
   const texts = new Map<string, string>();
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -75,21 +76,30 @@ function sync(spare = current()) {
     }
   } catch { return; }
   // A system storage never took lives on in this tab. One that was stored and is gone was deleted in another tab.
-  const systems = state.systems.filter(({ id }) => !seen.has(id) && !texts.has(id));
+  const own = state.systems.filter(({ id }) => !isStarter(id) && !seen.has(id) && !texts.has(id));
   let unreadable = 0;
   for (const [id, text] of texts) {
+    if (isStarter(id)) continue;
     const mine = state.systems.find(system => system.id === id);
-    if (mine && seen.get(id) === text) { systems.push(mine); continue; }
+    if (mine && seen.get(id) === text) { own.push(mine); continue; }
     const saved = parse(text), design = readDesign(saved);
     if (!design) { unreadable++; continue; }
+    // A starter stored when they were still editable. Untouched, it is the one in the code; changed, it is the reader's own.
+    const starter = starters.find(({ was }) => was === id);
+    let name = typeof saved.name === "string" && saved.name.trim() || "Untitled";
+    if (starter && starter.name === name) {
+      if (encode(design) === encode(starter.design())) continue;
+      name += " copy";
+    }
     seen.set(id, text);
-    systems.push({ id, name: typeof saved.name === "string" && saved.name.trim() || "Untitled", created: Number(saved.created) || 0, design, past: [], future: [] });
+    const from = starters.find(({ id }) => id === saved.from) ?? (saved.name === starter?.name ? starter : undefined);
+    own.push({ id, name, created: Number(saved.created) || 0, from: from?.id, design, past: [], future: [] });
   }
-  if (!systems.length) { seen.delete(spare.id); systems.push(texts.has(spare.id) ? { ...spare, id: newId() } : spare); }
-  systems.sort((a, b) => a.created - b.created || (a.id < b.id ? -1 : 1));
+  own.sort((a, b) => a.created - b.created || (a.id < b.id ? -1 : 1));
+  const systems = [...begin, ...own];
   if (unreadable === state.unreadable && systems.length === state.systems.length && systems.every((system, i) => system === state.systems[i])) return;
   gesture = { key: "", at: 0 };
-  set({ systems, unreadable, id: (systems.find(({ id }) => id === state.id) ?? systems[0]).id });
+  set({ systems, unreadable, id: (systems.find(({ id }) => id === state.id) ?? own[0] ?? first).id });
 }
 
 /** False when the open system was deleted in another tab: a change meant for it must not land on the next one. */
@@ -108,31 +118,35 @@ function load() {
   } catch { /* storage is blocked */ }
   const known = (id: unknown) => typeof id === "string" && (byId.has(id) || isFoundation(id));
   state = {
-    ...state, systems: [],
-    id: typeof view?.active === "string" ? view.active : initial.id,
+    ...state,
     sel: known(view?.sel) ? view.sel : initial.sel,
     mode: ["light", "dark", "both"].includes(view?.mode) ? view.mode : initial.mode,
     file: ["css", "tokens", "tsx", "tailwind", "json", "dtcg"].includes(view?.file) ? view.file : initial.file,
     tsx: byId.has(view?.tsx) ? view.tsx : initial.tsx,
     closed: Array.isArray(view?.closed) ? sections.filter(name => view.closed.includes(name)) : [],
   };
-  const mine = readDesign(old), spare = mine ? { ...first, name: "My design", design: mine } : first;
-  sync(spare);
-  if (!state.systems.length) set({ systems: [spare], id: spare.id });
-  addStarters();
+  sync();
+  const mine = readDesign(old), active = view?.active, find = (id: unknown) => state.systems.find(system => system.id === id);
+  const taken = mine && takeIn(mine);
+  const open = find(active) ?? find(starters.find(({ was }) => was === active)?.id) ?? taken ?? state.systems[begin.length] ?? first;
+  set({ id: open.id });
   addEventListener("storage", ({ key }) => { if (key === null || key.startsWith(systemKey)) sync(); });
   addEventListener("pageshow", () => sync());
 }
 
-/** Once per browser, next to what is already there. All of them are stored, or a reload would only find some. */
-function addStarters() {
+/** The design from before there were several becomes a system, once per browser and only when no other was saved since. */
+function takeIn(design: Design) {
   try {
     if (localStorage.getItem(startersKey)) return;
-    const extra = begin.slice(1).filter(({ id }) => localStorage.getItem(systemKey + id) === null);
-    set({ systems: [...state.systems, ...extra].sort((a, b) => a.created - b.created) });
-    for (const system of state.systems) if (!seen.has(system.id)) save(system);
+    let system: System | undefined;
+    if (state.systems.length === begin.length) {
+      system = { id: localStorage.getItem(systemKey + "first") === null ? "first" : newId(), name: "My design", created: 0, design, past: [], future: [] };
+      set({ systems: [...state.systems, system] });
+      save(system);
+    }
     if (!state.unsaved) localStorage.setItem(startersKey, "1");
-  } catch { /* storage is blocked: the starters aren't kept, so they aren't offered */ }
+    return system;
+  } catch { /* storage is blocked, so there was no design to read either */ }
 }
 
 function subscribe(listener: () => void) {
@@ -148,16 +162,24 @@ export function show(view: Partial<View>) {
   saveView();
 }
 
-/** Change a copy of the design. Changes with the same key in quick succession, like a slider drag, are one undo step. */
+/** Change the open system. A starter stays as it is: the change goes to a new copy, which opens. Changes with the same key in quick succession, like a slider drag, are one undo step. */
 export function edit(apply: (design: Design) => void, key = "") {
   if (!ready()) return;
-  const now = Date.now(), same = key !== "" && gesture.key === key && now - gesture.at < 800;
-  gesture = { key, at: now };
   const design = structuredClone(state.design);
   apply(design);
+  if (isStarter(state.id)) {
+    if (JSON.stringify(design) === JSON.stringify(state.design)) return;
+    const from = current().name, copied = { name: addSystem(`${from} copy`, state.design, state.id), from };
+    set({ copied });
+    setTimeout(() => { if (state.copied === copied) set({ copied: null }); }, 5000);
+  }
+  const now = Date.now(), same = key !== "" && gesture.key === key && now - gesture.at < 800;
+  gesture = { key, at: now };
   change({ design, future: [], past: same ? state.past : [...state.past, state.design].slice(-100) });
   save();
 }
+
+export const copiedNote = (copied: State["copied"]) => copied && `Created “${copied.name}”. ${copied.from} stays as it was.`;
 
 export function undo() {
   const design = ready() && state.past.at(-1);
@@ -186,36 +208,48 @@ export function openSystem(id: string) {
   if (state.systems.some(system => system.id === id)) activate(id);
 }
 
-/** Adds a system and opens it. Returns its name, which gets a number when the wanted one is taken. */
-export function addSystem(asked?: string, design = create()) {
+/** Adds a system and opens it. `from` is the starter "Reset all" takes it back to. Returns its name, which gets a number when the wanted one is taken. */
+export function addSystem(asked?: string, design = create(), from?: string) {
   sync();
   const wanted = asked ?? names.find(name => !state.systems.some(system => system.name === name)) ?? names[0];
-  // The first system isn't stored until something changes. Once another one is, it has to be too.
-  if (!seen.has(state.id)) save();
   let name = wanted;
   for (let n = 2; state.systems.some(system => system.name === name); n++) name = `${wanted} ${n}`;
-  const system = { id: newId(), name, created: Date.now(), design: structuredClone(design), past: [], future: [] };
+  const system = { id: newId(), name, created: Date.now(), from, design: structuredClone(design), past: [], future: [] };
   activate(system.id, [...state.systems, system]);
   save();
   return name;
 }
 
+/** A copy of the open system. */
+export function duplicateSystem() {
+  const { id, name, from, design } = current();
+  return addSystem(`${name} copy`, design, isStarter(id) ? id : from);
+}
+
 export function renameSystem(name: string) {
-  if (!ready()) return;
+  if (!ready() || isStarter(state.id)) return;
   change({ name });
   save();
 }
 
-/** Deletes the open system and opens its neighbor. The last one stays. */
+/** Deletes the open system and opens its neighbor, or a starter when it was the last one. */
 export function deleteSystem() {
-  if (!ready() || state.systems.length < 2) return;
-  const { id } = state, at = state.systems.findIndex(system => system.id === id), systems = state.systems.filter(system => system.id !== id);
+  if (!ready() || isStarter(state.id)) return;
+  const { id, from } = current(), own = state.systems.slice(begin.length), at = own.findIndex(system => system.id === id), left = own.filter(system => system.id !== id);
   try { localStorage.removeItem(systemKey + id); } catch { /* storage is blocked, so it was never stored */ }
   seen.delete(id);
-  activate(systems[Math.max(0, at - 1)].id, systems);
+  activate((left[Math.max(0, at - 1)] ?? begin.find(starter => starter.id === from) ?? first).id, [...begin, ...left]);
 }
 
 export const replaceDesign = (design: Design) => edit(current => { Object.assign(current, design); });
-/** A starter goes back to how it came, any other system to the defaults. */
-export const resetDesign = () => replaceDesign((starters.find(({ id }) => id === state.id)?.design ?? create)());
+/** A copy of a starter goes back to that starter, any other system to the defaults. */
+export const resetDesign = () => replaceDesign((starters.find(({ id }) => id === current().from)?.design ?? create)());
 export const setBrandColor = (color: string) => edit(design => { design.foundation.color.source = color; }, "brand");
+
+/** Takes what was tried on the landing page to the studio. Without a pick, the studio opens where it was. */
+export function startWith(pick: { id: string; color?: string } | null, sel?: string) {
+  if (!loaded) load();
+  if (pick) openSystem(pick.id);
+  if (pick?.color) setBrandColor(pick.color);
+  if (sel) show({ sel });
+}

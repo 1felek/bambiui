@@ -7,7 +7,7 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 - `catalog.ts`: every component with its tokens and the CSS that reads them. `core.ts`: the design document, validation and output. Neither uses the DOM or React, so the CLI can run the same files.
 - `examples/*.tsx`: the variants of each component. The studio renders these files and shows the same text as the TSX output, read at build time. `examples.ts` registers them.
 - `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the records of earlier versions.
-- `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems.
+- `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems, with the read-only starters in a group of their own.
 - `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`, `docs.tsx`: the interface. `site-nav.tsx` is the header and footer the landing page and docs share. The panel is derived from the catalog; there is no editor per component.
 
 `app/product-copy.ts` holds the product title and description used by the landing page, the social previews and the manifest.
@@ -16,18 +16,26 @@ To add a component: one entry and its group in `catalog.ts`, one file in `exampl
 
 ## Saved design systems
 
-The studio keeps several named design systems in this browser. One is open; every edit, "Reset all", the export and the landing page's brand color work on that one. The landing page can switch between them too. Each has its own undo history, which lasts until the page is reloaded. The name is studio metadata and is not part of the design code or `bambiui.json`. The Export screen can load a design into the open system (undoable) or as a new one.
+The studio keeps several named design systems in this browser. One is open; every edit, "Reset all", the export and the docs page's command work on that one.
+
+The landing page is separate: it offers only the starters and always begins with Fawn. A starter or brand color picked there is only tried out, and nothing is saved. "Open the studio" and the component names take it along: a starter opens as it is, a changed color makes a copy. Without a pick, and through any other link, the studio opens where it was.
+
+Each has its own undo history, which lasts until the page is reloaded. The name is studio metadata and is not part of the design code or `bambiui.json`. The Export screen can load a design into the open system (undoable) or as a new one; with a starter open, only as a new one.
 
 | `localStorage` key | Holds |
 | --- | --- |
-| `bambiui.token-studio.system.v1.<id>` | One system: `name`, `created`, `design`, and `catalog`, the number of components when it was saved |
+| `bambiui.token-studio.system.v1.<id>` | One system: `name`, `created`, `design`, `from` (the starter it was copied from, if any), and `catalog`, the number of components when it was saved |
 | `bambiui.token-studio.view.v1` | The open system, component, preview mode and output file. Also in `sessionStorage`, so a reload keeps each tab on its own system |
-| `bambiui.token-studio.v1` | The only design, from before there were several. Read as the first system when no system can be read; never written or removed |
+| `bambiui.token-studio.v1` | The only design, from before there were several. Taken in once as "My design" when no system was saved since; never written or removed |
+| `bambiui.token-studio.starters.v1` | Set once that design was taken in, so it stays away when deleted |
 
-- A browser starts with three systems from `starters.ts`: Fawn (the defaults), Moss (soft and roomy) and Flint (sharp and dense). They are stored the first time the studio, landing page or docs open, next to any design already there, and `bambiui.token-studio.starters.v1` records that, so a deleted one stays away. "Reset all" takes a starter back to its own design, other systems to the defaults.
-- After that, nothing is written until something changes. A `design.include` as long as `catalog` means "everything" and grows with the catalog, per system.
+- Three starters come from `starters.ts`: Fawn (the defaults), Moss (soft and roomy) and Flint (sharp and dense). They are read-only, always listed and never stored, so a better starter reaches everyone. They can be exported and duplicated, not renamed, reset or deleted.
+- The controls stay active on a starter. The first change that differs from it makes a copy such as "Fawn copy", opens it and says so. The export's component ticks count as a change.
+- "Reset all" takes a copy, or a copy of a copy, back to its starter, and other systems to the defaults.
+- Starters used to be stored and editable, under the ids `first`, `moss` and `flint`. Those records stay in storage. A changed one is listed as the reader's own system, named "Moss copy" if it still had the starter's name; an untouched one is hidden. That is decided by comparing it with `starters.ts`, so when a starter changes, keep its earlier design for the comparison.
+- Nothing is written until something changes. A `design.include` as long as `catalog` means "everything" and grows with the catalog, per system.
 - There is no index to fall out of step: the list is whatever system records exist. Tabs on different systems never write the same record.
-- A tab takes in what other tabs saved when it happens, and looks again right before each change. When another tab changed the open system, this tab shows that version and drops its undo history for it, so undo can't take back the other tab's work. When another tab deleted it, this tab moves to another system, and a change meant for the deleted one is dropped.
+- A tab takes in what other tabs saved when it happens, and looks again right before each change. When another tab changed the open system, this tab shows that version and drops its undo history for it, so undo can't take back the other tab's work. When another tab deleted it, this tab moves to another system or a starter, and a change meant for the deleted one is dropped.
 - A record that can't be read stays as it is. The menu says how many there are.
 - If storage is full or blocked, work goes on in this tab and the menu says it isn't saved.
 

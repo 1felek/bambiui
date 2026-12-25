@@ -9,7 +9,7 @@ import { Mark } from "./mark";
 import { LiveStyles } from "./live-styles";
 import { Stages } from "./preview";
 import { PropertyPanel } from "./property-panel";
-import { foundations, redo, resetDesign, setBrandColor, show, undo, useStudio } from "./store";
+import { copiedNote, foundations, isStarter, redo, resetDesign, setBrandColor, show, undo, useStudio } from "./store";
 import styles from "./studio.module.css";
 import { SystemSwitcher } from "./system-switcher";
 
@@ -50,7 +50,7 @@ function Palette({ colors, mode, copy }: { colors: Resolved; mode: Mode; copy: (
 
 /** `sources` is the TSX text of every example, read at build time, so the code shown is the code that runs. */
 export function TokenStudio({ sources, fontClassName }: { sources: Record<string, string>; fontClassName: string }) {
-  const { design, sel, mode, past, future } = useStudio();
+  const { id, design, sel, mode, past, future, copied } = useStudio();
   const [view, setView] = useState<"design" | "export">("design");
   const [note, setNote] = useState("");
   const colors = useMemo(() => resolve(design), [design]);
@@ -102,7 +102,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
               {sections.map(([group, rows]) => <optgroup key={group} label={group}>{rows.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup>)}
             </select>
             <div className={styles.tools}>
-              <button type="button" onClick={() => { resetDesign(); setNote("Reset. Undo brings it back."); }}>Reset all</button>
+              {!isStarter(id) && <button type="button" onClick={() => { resetDesign(); setNote("Reset. Undo brings it back."); }}>Reset all</button>}
               <div role="group" aria-label="History">
                 <button type="button" aria-label="Undo" title="Undo" disabled={!past.length} onClick={undo}><UndoIcon /></button>
                 <button type="button" aria-label="Redo" title="Redo" disabled={!future.length} onClick={redo}><RedoIcon /></button>
@@ -116,6 +116,6 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
         <PropertyPanel colors={colors} />
       </section>}
     </main>
-    <div className={styles.note} role="status">{note}</div>
+    <div className={styles.note} role="status">{note || copiedNote(copied)}</div>
   </div>;
 }

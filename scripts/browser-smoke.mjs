@@ -71,6 +71,11 @@ try {
       await shot("landing-flint");
       await press("Open the studio");
       await wait(`location.pathname === "/studio" && ${q("header button[aria-expanded]")}?.textContent === "Flint"`);
+      await click("header button[aria-expanded]");
+      await shot("systems-starter");
+      await press("Duplicate", "header");
+      await wait(`${q("#system-name")}?.value === "Flint copy"`);
+      await shot("systems-copy");
     });
 
     await check("docs: fits desktop and phone", async () => {
