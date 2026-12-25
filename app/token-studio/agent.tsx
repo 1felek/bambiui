@@ -22,11 +22,26 @@ function parseLink(text: string | null): Address | null {
   return match && { port: match[1], key: match[2] };
 }
 
-/** Kept for this tab while connected, so a reload connects again without asking. */
+/**
+ * The reader agreed for this tab. `agreed` lasts while they move between pages of the site, and sessionStorage takes it across a reload.
+ * A tab opened or copied from this one gets the sessionStorage too, but it is not loaded by a reload, so it asks.
+ */
+let agreed: Address | null = null;
 const remember = (link: Address | null) => {
+  agreed = link;
   try { if (link) sessionStorage.setItem(linkKey, `${link.port}.${link.key}`); else sessionStorage.removeItem(linkKey); } catch { /* storage is blocked */ }
 };
-const remembered = () => { try { return parseLink(sessionStorage.getItem(linkKey)); } catch { return null; } };
+function remembered() {
+  if (agreed) return { link: agreed, ask: false };
+  try {
+    const link = parseLink(sessionStorage.getItem(linkKey)), loaded = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    // A page that was opened from the studio, reloaded and then left for the studio by a link is no reload of the studio.
+    const reloaded = loaded?.type === "reload" && new URL(loaded.name).pathname === location.pathname;
+    // Asked once: without this, reloading instead of answering would connect.
+    if (!reloaded) sessionStorage.removeItem(linkKey);
+    return link && { link, ask: !reloaded };
+  } catch { return null; /* storage is blocked */ }
+}
 
 type Command = { type?: unknown; system?: unknown; changes?: unknown; name?: unknown; code?: unknown };
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -122,7 +137,8 @@ function subscribe(listener: () => void) {
   if (listeners.size === 1) {
     addEventListener("hashchange", readAddress);
     const before = readAddress() ? null : remembered();
-    if (before) connect(before);
+    if (before?.ask) set({ link: before.link, status: "ask", last: null });
+    else if (before) connect(before.link);
   }
   return () => {
     listeners.delete(listener);

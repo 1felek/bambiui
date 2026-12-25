@@ -2,13 +2,13 @@
 // Drives the production build in Chromium: pnpm build and pnpm build:cli, then CHROME_PATH=… pnpm test:browser [--screenshots]
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { productTitle } from "../app/product-copy.ts";
-import { list } from "../app/token-studio/core.ts";
+import { create, list } from "../app/token-studio/core.ts";
 import { withSourceBrowser } from "./source-browser-session.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url)), shots = join(root, ".next/browser-review");
@@ -201,6 +201,7 @@ try {
         await shot("agent-ask");
         await press("Connect", '[aria-label="AI agent"]');
         await wait(`!${q('[aria-label="AI agent"]')} && ${q('header [aria-label="Agent connected"]')}`);
+        await call("get_design", { target: "studio" });
         await call("update_design", { target: "studio", changes: { components: { button: { height: 60, radius: "full" } } } });
         await wait(`${q('[data-variant-name="Default"] .bui-button')}?.getBoundingClientRect().height === 60`);
         assert.ok(await evaluate("document.documentElement.scrollHeight <= innerHeight"), "the page stays on one screen");
@@ -226,5 +227,86 @@ try {
       assert.deepEqual(records.map(({ raw }) => raw), ["raw workspace", "raw system"]);
       assert.equal(await evaluate(stored), before);
     });
+
+    // One agent and one tab for the last three checks. The tab that was frozen stays hidden and draws no more frames, so nothing follows.
+    const project = join(downloads, "project"), server = spawn(process.execPath, [join(root, "cli/dist/bambiui.mjs"), "mcp", "--no-open", "--studio", origin, "--cwd", project], { stdio: ["pipe", "pipe", "inherit"] });
+    try {
+      const waiting = new Map(), bar = q('[aria-label="AI agent"]'), connected = `Boolean(!${bar} && ${q('header [aria-label="Agent connected"]')})`;
+      createInterface({ input: server.stdout }).on("line", line => { const { id, result } = JSON.parse(line); waiting.get(id)({ failed: result.isError, text: result.content[0].text }); });
+      const call = (name, args) => new Promise(done => { const id = waiting.size; waiting.set(id, done); server.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } }) + "\n"); });
+      const read = () => call("get_design", { target: "studio" }), set = (id, n) => call("update_design", { target: "studio", changes: { components: { [id]: { height: n } } } });
+      /** Every stored system, by name, with the height of its button. */
+      const systems = () => evaluate(`Object.fromEntries(Object.entries({ ...localStorage }).filter(([key]) => key.startsWith("bambiui.token-studio.system.v1.")).map(([, text]) => JSON.parse(text)).map(({ name, design }) => [name, design.components.button?.height ?? null]))`);
+      const choose = async name => { await click("header button[aria-expanded]"); await press(name, "header"); await wait(`${q("header button[aria-expanded]")}.textContent === ${JSON.stringify(name)}`); };
+
+      await check("agent: a change and a copy to the project reach only the system the agent read", async () => {
+        await mkdir(project);
+        await writeFile(join(project, "package.json"), "{}");
+        const [link] = /http\S+#agent=\S+/.exec((await call("connect_studio", {})).text);
+        for (const name of ["Alpha", "Beta"]) await evaluate(`localStorage.setItem("bambiui.token-studio.system.v1.smoke-${name}", ${JSON.stringify(JSON.stringify({ name, created: 1, design: create(), catalog: list.length }))})`);
+        await open("/studio", q("nav"));
+        await choose("Beta");
+        await evaluate(`location.href = ${JSON.stringify(link)}`);
+        await wait(bar);
+        await press("Connect", '[aria-label="AI agent"]');
+        await wait(connected);
+        assert.match((await read()).text, /^“Beta”/);
+        await choose("Alpha");
+        for (let i = 0; i < 2; i++) {
+          const change = await set("button", 60), copy = await call("create_design", { target: "project", from: "studio" }), { Alpha, Beta } = await systems();
+          assert.deepEqual([Alpha, Beta, await readdir(project)], [null, null, ["package.json"]], "no system and no file changed");
+          for (const { failed, text } of [change, copy]) assert.ok(failed && text.includes("“Alpha”"), text);
+        }
+        await read();
+        assert.ok(!(await set("button", 60)).failed);
+        assert.equal((await systems()).Alpha, 60);
+
+        await choose("Moss");
+        await read();
+        const before = Object.keys(await systems()).length, answers = await Promise.all([set("button", 50), set("badge", 21), set("kbd", 22)]);
+        assert.ok(answers.every(({ failed }) => !failed), JSON.stringify(answers));
+        assert.equal(Object.keys(await systems()).length, before + 1, "three changes to a starter reach one copy");
+      });
+
+      await check("agent: a reload and links stay connected, a tab opened from the studio asks", async () => {
+        const answers = async () => assert.ok(!(await read()).failed);
+        await evaluate("window.before = true");
+        await send("Page.reload");
+        await wait(`!window.before && document.readyState === "complete" && ${connected}`);
+        await answers();
+        await evaluate("window.same = true");
+        await press("bambiui home", "header");
+        await wait(`location.pathname === "/" && ${q("h1")}`);
+        await press("Open the studio");
+        await wait(`location.pathname === "/studio" && ${connected}`);
+        assert.ok(await evaluate("window.same"), "without loading the page again");
+        await answers();
+
+        // The new tab starts with a copy of this one's sessionStorage.
+        await send("Runtime.evaluate", { expression: `window.opened = window.open("/studio"), 0`, userGesture: true });
+        const its = selector => `opened.document.querySelector(${JSON.stringify(selector)})`;
+        await wait(`opened.document.readyState === "complete" && ${its('[aria-label="AI agent"]')}?.textContent.includes("Connect only if you asked it to")`);
+        await answers();
+        assert.ok(await evaluate(connected), "the first tab keeps the agent");
+        await evaluate("opened.before = true, opened.location.reload()");
+        await wait(`!opened.before && opened.document.readyState === "complete" && ${its('header [aria-label="Connect agent"]')}`);
+        await answers();
+        assert.ok(await evaluate(connected), "reloading is no answer to the question");
+        await evaluate("opened.close()");
+      });
+
+      await check("agent: a command that timed out while the tab was frozen changes nothing when it wakes", async () => {
+        const before = await systems();
+        await send("Page.setWebLifecycleState", { state: "frozen" });
+        const { failed, text } = await call("create_design", { target: "studio", from: "defaults", name: "Late" });
+        await send("Page.setWebLifecycleState", { state: "active" });
+        assert.ok(failed && text.includes("did not answer"), text);
+        // The server takes the tab for gone until its first request after the thaw.
+        let answer;
+        for (let i = 0; i < 40 && (answer = await read()).failed; i++) await evaluate("new Promise(done => setTimeout(done, 100))");
+        assert.ok(!answer.failed, answer.text);
+        assert.deepEqual(await systems(), before);
+      });
+    } finally { server.kill(); }
   });
 } finally { await rm(downloads, { recursive: true, force: true }); }
