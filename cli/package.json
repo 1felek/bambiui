@@ -8,7 +8,7 @@
   "bin": { "bambiui": "dist/bambiui.mjs" },
   "files": ["dist"],
   "engines": { "node": ">=20" },
-  "scripts": { "prepublishOnly": "node ../scripts/build-cli.mjs" },
+  "scripts": { "prepublishOnly": "node ../scripts/prepublish-cli.mjs" },
   "repository": { "type": "git", "url": "git+https://github.com/1felek/bambiui.git", "directory": "cli" },
   "homepage": "https://bambiui.com",
   "publishConfig": { "access": "public" }
