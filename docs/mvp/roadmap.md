@@ -1,0 +1,123 @@
+# Roadmap
+
+Status: the plan was approved in principle by the owner on 2026-12-26. It continues the numbering of Sprints 1 to 4. Versions are targets, not commitments. Issue details: [issue-drafts.md](issue-drafts.md).
+
+## Review
+
+**APPROVE**, 2026-12-26, by an independent review agent that took no part in the audit or the writing. Its first pass asked for two changes, to the acceptance lines of BF-05 and BF-06; it approved after rereading them.
+
+It approves the plan, not any fix. It read the code behind the six mandatory findings, repeated the counts and the dependency graph with its own script, and ran the evidence for the CLI, the MCP server, the engine, BF-01, BF-02 and BF-20. It did not check Windows, Linux, the live site, GitHub settings, the historical claims, licenses of the SDK's indirect dependencies, or the remaining evidence sections.
+
+## Sprints
+
+| Sprint | Drafts | Ends when | Release target |
+| --- | --- | --- | --- |
+| 5 Architecture Reconciliation & Security | S5-01 to S5-06 | The 0.5.1 gate passes | 0.5.1 |
+| 6 Component & Design Engine Acceptance | S6-01 to S6-05 | No FAIL in the matrix; CI catches such defects | |
+| 7 Studio Experience & Accessibility | S7-01 to S7-04 | Studio P2 findings are closed | |
+| 8 CLI & Consumer Acceptance | S8-01, S8-02 | Real consumers render in CI | 0.6.0 |
+| 9 MCP Acceptance | S9-01 to S9-03 | SDK and named agents pass | 0.7.0-beta.1, published before S9-03 |
+| 10 Pilot & MVP Release | S10-01 to S10-03 | All gates pass | 0.7.0 |
+
+1.0.0 is a separate decision after the MVP.
+
+**The 0.5.1 gate:** BF-01, BF-02 and BF-04 to BF-07 are fixed, without waivers, each with a regression test that fails on `3706f4a`; the publishing checks and an independent review pass. All six drafts block it for their P1 and P2 scope, and S5-01 for its publishing checks. Details: [acceptance.md](acceptance.md#release-gate-for-051).
+
+**Changes from the starting hypothesis.** The broken first edit (BF-01) moves from Sprint 7 to 5, and command targeting (BF-02, with BF-03) from Sprint 9 to 5: BF-01 and BF-02 are the only P1s, and all three are live today. Publishing checks move from Sprint 10 to S5-01, so they cover every release. The format freeze comes before the component work that could otherwise change designs people already have.
+
+## Dependencies
+
+An arrow means "has to be finished first". Only direct predecessors are drawn, as in the drafts.
+
+```mermaid
+flowchart LR
+  S502[S5-02 Format freeze] --> S602[S6-02 States]
+  S502 --> S603[S6-03 Exports]
+  S503[S5-03 Safe paths] --> S504[S5-04 Reliable writes] --> S801[S8-01 Detection and guidance]
+  S505[S5-05 Agent targeting] --> S701[S7-01 Saving]
+  S505 --> S703[S7-03 Focus and errors]
+  S505 --> S901[S9-01 Honest answers]
+  S505 --> S902[S9-02 Protocol, P3 only]
+  S506[S5-06 First edit] --> S701 --> S702[S7-02 Small screens]
+  S506 --> S703
+  S602 --> S604[S6-04 Contrast]
+  S601[S6-01 Examples] --> S605[S6-05 Browser checks]
+  S602 --> S605
+  S601 --> S802[S8-02 Consumers in CI]
+  S602 --> S802
+  S801 --> S802
+  S901 --> S903[S9-03 Real clients]
+  S501[S5-01 Gate main and publishing] --> S1001[S10-01 Release and site]
+  S603 --> S1002[S10-02 Pilot]
+  S604 --> S1002
+  S605 --> S1002
+  S702 --> S1002
+  S703 --> S1002
+  S704[S7-04 Export details] --> S1002
+  S802 --> S1002
+  S903 --> S1002
+  S1001 --> S1002 --> S1003[S10-03 Release candidate]
+```
+
+**Critical path, by number of steps:** S5-03 → S5-04 → S8-01 → S8-02 → S10-02 → S10-03, six steps. Every other path has at most five. The pilot depends on people and is the least predictable step.
+
+S9-02 holds only P3 work, so nothing waits for it. The audit found no SDK client affected by BF-43.
+
+Sprint numbers order acceptance, not the start of work. Later engine, CLI, MCP and studio drafts can run in parallel along the arrows.
+
+## Suggested order for Sprint 5
+
+| Order | Draft | Why |
+| --- | --- | --- |
+| 1 | S5-01 | Covers every later merge. The other drafts can start on branches meanwhile, but nothing is published before it. |
+| 2, in parallel | S5-03 | Starts the critical path. It adds the Windows job to `ci.yml`, which S5-01 also changes, so it merges after S5-01. |
+| 2, in parallel | S5-06 | Small, live today, and changes `ts/store.ts` before S5-05 does. |
+| 2, in parallel | S5-02 | Only `ts/core.ts` and its tests. Merge before S5-04: both split BF-08, and S5-04 needs `normalize` to accept extra top-level fields. |
+| 3 | S5-04 | Needs the path check of S5-03. |
+| 4 | S5-05 | Can start with step 2. Merges last, because it shares `ts/store.ts` with S5-06, and in `cli/mcp.ts` the project handlers with S5-04. |
+
+Then the studio is deployed, published 0.5.0 is tried against it, and the owner publishes 0.5.1. The order is advice; only the arrows are requirements. Drafts that share a file merge one at a time: `cli/run.ts`, `cli/mcp.ts`, `ts/store.ts`, `ts/agent.tsx`, `ts/core.ts`, `ci.yml` and `scripts/browser-smoke.mjs`.
+
+## People and outside dependencies
+
+| Needed | For |
+| --- | --- |
+| Owner: apply the ruleset; later add the Windows job to the required checks | S5-01, S5-03 |
+| Owner: deploy the studio before the CLI | S5-05 |
+| Owner: approve the table of pressed styles (P3) | S6-02 |
+| Owner: decide BF-49 (P3) | Its part of S6-03 only |
+| Owner: hosting (BF-33, BF-65, BF-66) and npm deprecation (BF-64), in Sprint 10 | S10-01 |
+| Owner: publish 0.5.1, 0.6.0, 0.7.0-beta.1 and 0.7.0 | Each release |
+| A person with Claude Code, Codex, Cursor and VS Code | S9-03 |
+| A person with VoiceOver, NVDA, Windows, Safari, Firefox and phones | S10-02 |
+| 3 to 5 pilot users | S10-02 |
+
+## After the MVP
+
+BF-56 (option elements), Web Locks for BF-12, npm trusted publishing with provenance (part of BF-41), a full CSP (part of BF-65), and components that need packages.
+
+## Decision record
+
+**Approved by the owner on 2026-12-26**
+
+| # | Decision |
+| --- | --- |
+| 1 | [contract.md](contract.md) is the MVP product contract |
+| 2 | Refuse file paths that leave the project, symlinks and junctions included; document `--cwd` for monorepos |
+| 3 | Token defaults and compatibility are preserved within design format version 1. An unavoidable change needs a migration strategy and the owner's approval, case by case |
+| 4 | `main` requires a pull request and successful CI, with no required number of approvals. Independent review stays a documented development gate |
+| 5 | The active list option is marked with an outline |
+| 6 | The official MCP SDK may be a development dependency for tests, after its license and compatibility are checked, and never part of the published CLI. No other package is approved |
+
+**Deferred to Sprint 10 (S10-01)**
+
+| # | Decision |
+| --- | --- |
+| 7 | Hosting: production address, cache purge, `frame-ancestors`, HSTS, notices file (BF-33, BF-65, BF-66). Deploying the studio as usual is not part of this |
+| 8 | Deprecation notices on npm versions before 0.3.0 (BF-64) |
+
+**Open**
+
+| Question | State |
+| --- | --- |
+| BF-49: may the default of `avatar.lineHeight` change? | Not covered by decision 3. On hold until the owner approves it with a stated migration strategy. P3, and it blocks nothing |
