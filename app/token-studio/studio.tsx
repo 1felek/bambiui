@@ -1,16 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AgentBar } from "./agent";
+import { AgentBar, AgentButton } from "./agent";
 import { byId, contrastRatio, families, groups, resolve, stops, type Mode, type Resolved } from "./core.ts";
-import { ColorPicker, Segmented } from "./controls";
+import { Segmented } from "./controls";
 import { ExportView } from "./export-view";
 import { BothIcon, DarkIcon, LightIcon, RedoIcon, UndoIcon } from "./icons";
 import { Mark } from "./mark";
 import { LiveStyles } from "./live-styles";
 import { Stages } from "./preview";
 import { PropertyPanel } from "./property-panel";
-import { copiedNote, foundations, isStarter, redo, resetDesign, setBrandColor, show, undo, useStudio } from "./store";
+import { copiedNote, foundations, isStarter, redo, resetDesign, show, undo, useStudio } from "./store";
 import styles from "./studio.module.css";
 import { SystemSwitcher } from "./system-switcher";
 
@@ -91,19 +91,14 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
   };
   const modes: Mode[] = mode === "both" ? ["light", "dark"] : [mode];
 
-  return <div className={`${styles.page} ${styles.screen} ${fontClassName}`} style={{ "--p": colors.light["color.primary"], "--on": colors.light["color.onPrimary"] } as React.CSSProperties}>
+  return <div className={`${styles.page} ${styles.screen} ${fontClassName}`} style={{ "--p": colors.light["color.primary"] } as React.CSSProperties}>
     <LiveStyles design={design} />
     <header className={styles.header}>
       <h1 className={styles.hidden}>Token studio</h1>
-      <Link href="/" className={styles.home} aria-label="bambiui home"><Mark className={styles.logo} />bambiui</Link>
+      <Link href="/" className={styles.home} aria-label="bambiui home"><Mark className={styles.logo} /><span>bambiui</span></Link>
       <SystemSwitcher />
       <Segmented label="Screens" options={views} value={view} onChange={setView} />
-      <div className={styles.seed}><label htmlFor="brand">Brand color</label><ColorPicker id="brand" value={design.foundation.color.source} onChange={setBrandColor} /></div>
-      <div className={styles.acts}>
-        <Link href="/docs">Docs</Link>
-        <a href="https://github.com/1felek/bambiui">GitHub</a>
-        <a href="https://www.npmjs.com/package/bambiui">npm</a>
-      </div>
+      <AgentButton say={setNote} />
     </header>
     <main>
       {view === "export" ? <ExportView sources={sources} copy={copy} /> : <section className={styles.design}>

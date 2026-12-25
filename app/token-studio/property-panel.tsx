@@ -4,7 +4,7 @@ import { colorTokenKeys, type ColorTokenKey } from "./foundation/color-engine.ts
 import type { FontFamily } from "./foundation/schema.ts";
 import { byId, contrastRatio, fontList, literal, refs, section, sections, shadowLimits, value, type Component, type Design, type Mode, type Resolved, type Shadow, type Token, type TokenValue } from "./core.ts";
 import { BackButton, ColorPicker, DraftText, NumberInput, NumberRow, parseHex, Slider } from "./controls";
-import { edit, show, useStudio } from "./store";
+import { edit, setBrandColor, show, useStudio } from "./store";
 import styles from "./studio.module.css";
 
 const textPairs: [ColorTokenKey, ColorTokenKey][] = [
@@ -15,7 +15,17 @@ const textPairs: [ColorTokenKey, ColorTokenKey][] = [
 function ColorPanel({ design, colors, mode }: { design: Design; colors: Resolved; mode: Mode }) {
   const overrides = design.foundation.color.overrides[mode];
   const change = (key: ColorTokenKey, color: string) => edit(d => { d.foundation.color.overrides[mode][key] = color; }, `${mode}.${key}`);
+  const { source } = design.foundation.color;
   return <>
+    <h2>Brand color</h2>
+    <p className={styles.hint}>The other colors are generated from it, for light and dark.</p>
+    <div className={styles.row}>
+      <label htmlFor="brand-hex">source</label>
+      <span className={styles.ctl}>
+        <ColorPicker id="brand" label="Brand color" value={source} onChange={setBrandColor} />
+        <DraftText id="brand-hex" label="Brand color hex" value={source} maxLength={7} parse={parseHex} onCommit={setBrandColor} />
+      </span>
+    </div>
     <h2>Color, {mode} mode</h2>
     <p className={styles.hint}>Generated from the brand color. A color you change applies to {mode} mode only.</p>
     {colorTokenKeys.map(key => <div className={styles.row} key={`${mode}.${key}`}>

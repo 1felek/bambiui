@@ -49,7 +49,9 @@ try {
       await shot("landing-phone");
       await size(1440);
       await press("Open the studio");
-      await wait(`location.pathname === "/studio" && ${q("#brand")}?.value === "#2563eb"`);
+      await wait(`location.pathname === "/studio" && ${q("nav button")}`);
+      await press("Color", "nav");
+      await wait(`${q("#brand")}?.value === "#2563eb"`);
     });
 
     await check("landing: fits every width and the logo stays clear of the text", async () => {
@@ -155,7 +157,7 @@ try {
       await press("Color", "nav");
       await shot("studio-color");
       await press("Export", "header");
-      await wait(`${q("pre")}?.textContent.includes("--bui-button-height: 52px")`);
+      await wait(`${q("main pre")}?.textContent.includes("--bui-button-height: 52px")`);
       await shot("export");
       await press("Download");
       const { suggestedFilename, guid } = await waitForDownload();
@@ -164,14 +166,12 @@ try {
       assert.match(await readFile(join(downloads, "bambiui.css"), "utf8"), /--bui-button-height: 52px/);
     });
 
-    await check("agent: the corner button opens the guide, inside the screen, and Escape closes it", async () => {
+    await check("agent: the header button opens the guide, inside the screen, and Escape closes it", async () => {
       await open("/studio", q("nav"));
-      await press("Navigation menu", "nav"); // the longest name, and wider when selected
       const isOpen = `${q("#agent-help")}.matches(":popover-open")`;
       for (const [width, height] of [[1440, 900], [390, 844]]) {
         await size(width, height);
-        if (width > 1000) assert.ok(await evaluate(`(() => { const x = ${q('[popovertarget="agent-help"]')}.getBoundingClientRect().left, range = document.createRange(); return [...document.querySelectorAll('nav[aria-label="Foundations and components"] button')].every(e => { range.selectNodeContents(e); return range.getBoundingClientRect().right < x; }); })()`), "the button is clear of every name in the list");
-        await press("Use your AI agent");
+        await press("Connect agent", "header");
         await wait(isOpen);
         await shot(`agent-help-${width}`);
         await press("Cursor", "#agent-help");
@@ -200,16 +200,18 @@ try {
         await wait(q('[aria-label="AI agent"]'));
         await shot("agent-ask");
         await press("Connect", '[aria-label="AI agent"]');
-        await wait(`${q('[aria-label="AI agent"]')}.textContent.includes("Agent connected")`);
+        await wait(`!${q('[aria-label="AI agent"]')} && ${q('header [aria-label="Agent connected"]')}`);
         await call("update_design", { target: "studio", changes: { components: { button: { height: 60, radius: "full" } } } });
         await wait(`${q('[data-variant-name="Default"] .bui-button')}?.getBoundingClientRect().height === 60`);
-        assert.ok(await evaluate("document.documentElement.scrollHeight <= innerHeight"), "the bar keeps the page on one screen");
+        assert.ok(await evaluate("document.documentElement.scrollHeight <= innerHeight"), "the page stays on one screen");
+        await press("Agent connected", "header");
         await shot("agent-connected");
         await size(390, 844);
-        await noSideScroll("agent bar");
+        await noSideScroll("agent connected");
         await shot("agent-phone");
         await size(1440);
-        await press("Disconnect");
+        await press("Disconnect", "#agent-help");
+        await wait(`${q('header [aria-label="Connect agent"]')} && !${q("#agent-help")}.matches(":popover-open")`);
       } finally { agent.kill(); }
     });
 

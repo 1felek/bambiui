@@ -67,7 +67,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <ol>
         <li>Ask for a change and mention the studio, for example: “Open the bambiui studio and make my buttons fully round and 44 pixels high.”</li>
         <li>The studio opens in your browser. Choose Connect at the bottom of the page. If the browser asks to allow access to this device, allow it.</li>
-        <li>Each change shows on the live examples right away. Undo takes it back, and Disconnect ends the connection.</li>
+        <li>Each change shows on the live examples right away. Undo takes it back. To end the connection, choose Agent connected at the top of the page, then Disconnect.</li>
       </ol>
       <p>The agent works on the design system you have open. The starters stay as they are: the first change to one makes a copy.</p>
 

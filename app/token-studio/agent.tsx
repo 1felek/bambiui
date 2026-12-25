@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { agentCommand, agentConfig, Code, codexCommand } from "./code";
 import { Segmented } from "./controls";
 import { decode, encode } from "./core.ts";
@@ -71,8 +71,9 @@ async function serve({ port, key }: Address, signal: AbortSignal, on: (status: S
   }
 }
 
-type State = { link: Address | null; status: Status; last: string };
-const none: State = { link: null, status: "ask", last: "" };
+/** `last` is what the agent did last, a new object each time, so doing the same again is news too. */
+type State = { link: Address | null; status: Status; last: { text: string } | null };
+const none: State = { link: null, status: "ask", last: null };
 let state = none, stop: AbortController | null = null;
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach(notify => notify()); };
@@ -80,12 +81,12 @@ const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners
 function connect(link: Address) {
   stop?.abort();
   const { signal } = stop = new AbortController();
-  set({ link, status: "connecting", last: "" });
+  set({ link, status: "connecting", last: null });
   void serve(link, signal, status => {
     if (signal.aborted) return;
     remember(status === "on" ? link : null);
-    set({ status });
-  }, last => set({ last }));
+    set({ status, last: status === "on" ? { text: "connected" } : null });
+  }, text => set({ last: { text } }));
 }
 
 function close() {
@@ -100,11 +101,11 @@ function readAddress() {
   if (!link) return false;
   history.replaceState(null, "", location.pathname + location.search);
   stop?.abort();
-  set({ link, status: "ask", last: "" });
+  set({ link, status: "ask", last: null });
   return true;
 }
 
-/** Connected only while the bar is on screen, so an agent never works unseen. */
+/** Connected only while the button that says so is on screen, so an agent never works unseen. */
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (listeners.size === 1) {
@@ -123,42 +124,62 @@ function subscribe(listener: () => void) {
 
 const agents = [["claude", "Claude Code"], ["codex", "Codex"], ["cursor", "Cursor"], ["vscode", "VS Code"]] as const;
 
-/** How to set an agent up, behind a button in the corner. The browser's own popover closes it on Escape or a press outside. */
-function AgentHelp() {
+/** How to set an agent up. */
+function Guide() {
   const [agent, setAgent] = useState<(typeof agents)[number][0]>("claude");
   return <>
-    <button type="button" className={styles.plug} popoverTarget="agent-help" aria-label="Use your AI agent" title="Use your AI agent"><PlugIcon /></button>
+    <h2 id="agent-help-title">Use your AI agent</h2>
+    <p>Your agent can change this design while you watch, through the bambiui MCP server.</p>
+    <ol>
+      <li><b>Add the server.</b>
+        <Segmented label="Agent" options={agents} value={agent} onChange={setAgent} />
+        {agent === "claude" ? <><p>Run this in your project folder:</p><Code label="Claude Code command">{agentCommand}</Code></>
+          : agent === "codex" ? <><p>Run this in a terminal:</p><Code label="Codex command">{codexCommand}</Code></>
+          : <><p>Save this in your project as <code>{agent === "cursor" ? ".cursor/mcp.json" : ".mcp.json"}</code>:</p><Code label="MCP configuration">{agentConfig}</Code></>}
+      </li>
+      <li><b>Start a new session and ask.</b> For example: “Open the bambiui studio and make my buttons fully round.”</li>
+      <li><b>Choose Connect.</b> The agent opens the studio, which asks you first. You can undo each change.</li>
+    </ol>
+  </>;
+}
+
+const useAgent = () => useSyncExternalStore(subscribe, () => state, () => none);
+
+/**
+ * In the header: says if an agent is connected, and opens the guide, or the connection once there is one.
+ * The browser's own popover closes it on Escape or a press outside. `say` shows a short note.
+ */
+export function AgentButton({ say }: { say: (text: string) => void }) {
+  const { status, last } = useAgent(), on = status === "on";
+  const label = on ? "Agent connected" : status === "connecting" ? "Connecting" : "Connect agent";
+  useEffect(() => { if (last) say(`Agent ${last.text}.`); }, [last, say]);
+  return <>
+    <button type="button" className={styles.plug} data-on={on || undefined} popoverTarget="agent-help" aria-label={label} title={label}><PlugIcon /><span>{label}</span></button>
     <div id="agent-help" popover="auto" className={styles.help} role="dialog" aria-labelledby="agent-help-title">
-      <h2 id="agent-help-title">Use your AI agent</h2>
-      <p>Your agent can change this design while you watch, through the bambiui MCP server.</p>
-      <ol>
-        <li><b>Add the server.</b>
-          <Segmented label="Agent" options={agents} value={agent} onChange={setAgent} />
-          {agent === "claude" ? <><p>Run this in your project folder:</p><Code label="Claude Code command">{agentCommand}</Code></>
-            : agent === "codex" ? <><p>Run this in a terminal:</p><Code label="Codex command">{codexCommand}</Code></>
-            : <><p>Save this in your project as <code>{agent === "cursor" ? ".cursor/mcp.json" : ".mcp.json"}</code>:</p><Code label="MCP configuration">{agentConfig}</Code></>}
-        </li>
-        <li><b>Start a new session and ask.</b> For example: “Open the bambiui studio and make my buttons fully round.”</li>
-        <li><b>Choose Connect.</b> The agent opens the studio, which asks you first. You can undo each change.</li>
-      </ol>
-      <p><Link href="/docs#agent">Full guide and troubleshooting</Link></p>
+      {on ? <>
+        <h2 id="agent-help-title">Agent connected</h2>
+        <p>It works on the design system you have open. You can undo each change.</p>
+        {last && <p>Last: {last.text}.</p>}
+        <p><button type="button" className={styles.btn} onClick={e => { e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover(); close(); }}>Disconnect</button></p>
+      </> : <Guide />}
+      <p className={styles.links}><Link href="/docs#agent">Full guide and troubleshooting</Link><Link href="/docs">All docs</Link></p>
     </div>
   </>;
 }
 
+/** What needs the reader's answer or attention: the question before connecting, and a connection that failed. */
 export function AgentBar() {
-  const { link, status, last } = useSyncExternalStore(subscribe, () => state, () => none);
-  if (!link) return <AgentHelp />;
+  const { link, status } = useAgent();
+  if (!link || status === "on") return null;
   const text = {
     ask: "An AI agent on this computer wants to see and change your design systems. Connect only if you asked it to.",
     connecting: "Connecting to your agent. Your browser may ask to allow access to this device.",
-    on: last ? `Agent connected. It ${last}.` : "Agent connected. You can undo what it changes.",
     lost: "No connection to the agent. It may have stopped, or this browser blocks local connections, as Safari can.",
     replaced: "The agent is now connected to another studio tab.",
   }[status];
   return <div className={styles.agent} role="region" aria-label="AI agent">
     <p role="status">{text}</p>
     {(status === "ask" || status === "lost") && <button type="button" className={`${styles.btn} ${styles.main}`} onClick={() => connect(link)}>{status === "ask" ? "Connect" : "Try again"}</button>}
-    <button type="button" className={styles.btn} onClick={close}>{status === "ask" ? "Not now" : status === "on" || status === "connecting" ? "Disconnect" : "Close"}</button>
+    <button type="button" className={styles.btn} onClick={close}>{status === "ask" ? "Not now" : status === "connecting" ? "Cancel" : "Close"}</button>
   </div>;
 }

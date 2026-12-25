@@ -9,7 +9,7 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 - `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the records of earlier versions.
 - `studio.tsx`: the studio's frame and the list of foundations and components, by the groups of `catalog.ts`. The search above the list matches names and groups; Enter opens the first match and Escape clears it. Narrow screens have one select for everything instead.
 - `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems, with the read-only starters in a group of their own.
-- `agent.tsx`: the bar that connects the studio to the reader's own AI agent; see [agents](#agents).
+- `agent.tsx`: the button in the studio's header, and the bar that asks first, which connect the studio to the reader's own AI agent; see [agents](#agents).
 - `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`, `docs.tsx`: the interface. `site-nav.tsx` is the header and footer the landing page and docs share, `code.tsx` their copyable code and the command that adds the MCP server. The panel is derived from the catalog; there is no editor per component.
 
 `app/product-copy.ts` holds the product title and description used by the landing page, the social previews and the manifest.
@@ -65,9 +65,9 @@ To release: set the version in `cli/package.json`, merge, then run `npm publish`
 - Every tool that reads or writes a design names its target: `studio` or `project`. There is no fallback from one to the other, so a closed tab gives an error instead of an edit in the wrong place.
 - `patch` in `core.ts` applies the changes, in the studio and in the CLI. It checks them like any untrusted design, reports every problem at once and applies all or nothing. A new token or component needs no work here; tool answers come from the catalog.
 - `cli/bridge.ts` and `app/token-studio/agent.tsx` are the two ends of the studio link. The server listens on a free port of `127.0.0.1` and opens `/studio#agent=<port>.<key>`. The studio takes the key out of the address and contacts nothing until the reader presses Connect. Then the tab holds one request open; the answer is a command, and the next request brings its result. The server checks the origin and the key. The newest tab takes over.
-- An agent's change is an ordinary `edit`: one undo step, saved, and on a starter it goes to a copy. The bar shows the last one.
+- An agent's change is an ordinary `edit`: one undo step, saved, and on a starter it goes to a copy. A note and the popover of the header button show the last one.
 - The key stays in `sessionStorage` (`bambiui.token-studio.agent.v1`) while connected, so a reload connects again.
-- The reader's instructions are on the docs page under `#agent`, with a shorter version on the landing page, behind the button in the studio's lower left corner and in `cli/README.md`. Where each agent keeps its MCP settings was checked on 2026-12-25.
+- The reader's instructions are on the docs page under `#agent`, with a shorter version on the landing page, behind the button in the studio's header and in `cli/README.md`. Where each agent keeps its MCP settings was checked on 2026-12-25.
 - The commands (`read`, `patch`, `create`) are a contract between the published CLI and the deployed studio. Keep old ones working in the studio, and publish a CLI before the docs page mentions what it adds.
 - Try it against a local site with `node cli/dist/bambiui.mjs mcp --studio http://localhost:3000`.
 

@@ -19,7 +19,8 @@ const $ = selector => window.document.querySelector(selector);
 const $$ = selector => [...window.document.querySelectorAll(selector)];
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const button = (text, root = "") => $$(`${root} button`).find(e => (e.getAttribute("aria-label") ?? e.textContent) === text);
-const css = () => $("style").textContent;
+/** The studio's own style element: Base UI adds some of its own to the head. */
+const css = () => $$("style").find(e => e.textContent.includes("--bui-color-background:")).textContent;
 const read = key => JSON.parse(window.localStorage.getItem(key));
 const stored = () => Object.fromEntries(Object.entries({ ...window.localStorage }).filter(([key]) => key.startsWith(systemKey)).map(([key, text]) => [JSON.parse(text).name, { ...JSON.parse(text), key }]));
 /** The view and the open system, as saved. */
@@ -48,6 +49,7 @@ async function open(page, storage = {}) {
   window.PointerEvent ??= window.MouseEvent;
   window.scrollTo = window.Element.prototype.scrollIntoView = window.Element.prototype.scrollTo = () => {};
   window.Element.prototype.getAnimations = () => [];
+  window.HTMLElement.prototype.hidePopover ??= () => {};
   window.structuredClone = value => window.JSON.parse(JSON.stringify(value));
   window.navigator.clipboard = { writeText: async text => { clipboard = text; } };
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
@@ -74,9 +76,9 @@ test("landing: a brand color is only tried out until the studio opens", async ()
   await open("landing");
   assert.equal($("h1").textContent, "Design systems for Base UI");
   await click($('[aria-label="Use #2563eb"]'));
-  assert.equal($("#brand").value, "#2563eb");
+  assert.equal(await source(), "#2563eb");
   await type($('[aria-label="Brand color hex"]'), "0f8a6d", true);
-  assert.equal($("#brand").value, "#0f8a6d");
+  assert.equal(await source(), "#0f8a6d");
   await type($('[aria-label="Brand color hex"]'), "nope", true);
   assert.equal($('[aria-label="Brand color hex"]').value, "#0f8a6d", "an invalid color is dropped");
   await click(button("Copy Claude Code command"));
@@ -87,7 +89,7 @@ test("landing: a brand color is only tried out until the studio opens", async ()
   assert.deepEqual(Object.keys(stored()), ["Fawn copy"]);
   await reload("studio");
   assert.equal(trigger().textContent, "Fawn copy");
-  assert.equal($("#brand").value, "#0f8a6d");
+  assert.equal(await source(), "#0f8a6d");
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -98,7 +100,7 @@ test("landing: offers only the starters and leaves the reader's own systems alon
   await open("landing", mine);
   assert.deepEqual(buttons().map(e => e.textContent), starterNames);
   assert.deepEqual(pressed(), ["Fawn"]);
-  assert.equal($("#brand").value, create().foundation.color.source);
+  assert.equal(await source(), create().foundation.color.source);
   await click($$("a").find(e => e.textContent === "Open the studio"));
   await reload("studio");
   assert.equal(trigger().textContent, "Mine", "without a pick the studio opens where it was");
@@ -108,7 +110,7 @@ test("landing: offers only the starters and leaves the reader's own systems alon
   await click(button("Flint", "[aria-labelledby=systems]"));
   assert.deepEqual(pressed(), ["Flint"]);
   assert.match(css(), /--bui-button-height: 32px/);
-  assert.equal($("#brand").value, starters[2].design().foundation.color.source, "another starter comes with its own color");
+  assert.equal(await source(), starters[2].design().foundation.color.source, "another starter comes with its own color");
   await click($$("a").find(e => e.textContent === "Open the studio"));
   await reload("studio");
   assert.equal(trigger().textContent, "Flint", "a pick alone makes no copy");
@@ -119,7 +121,7 @@ test("landing: offers only the starters and leaves the reader's own systems alon
 
 test("studio: every variant of every component renders in light and dark", async () => {
   await open("studio");
-  assert.equal($$("header input").length, 1, "the top bar has only the color picker");
+  assert.equal($$("header input").length, 0, "the brand color is under Foundations, Color");
   await click(button("Both"));
   for (const { id, name } of list) {
     await click(button(name, "nav"));
@@ -231,9 +233,9 @@ test("docs: the init command carries the saved design", async () => {
 test("export: files, design code and component ticks", async () => {
   await open("studio");
   await click($$("header button").find(e => e.textContent === "Export"));
-  assert.equal($("pre").textContent, files(create()).css);
+  assert.equal($("main pre").textContent, files(create()).css);
   await click(button("TSX"));
-  assert.equal($("pre").textContent, sources.button);
+  assert.equal($("main pre").textContent, sources.button);
   await click(button("Copy init command"));
   assert.match(clipboard, /^npx bambiui@latest init bui1_[\w-]+$/);
   await click(button("Copy design code"));
@@ -246,16 +248,29 @@ test("export: files, design code and component ticks", async () => {
   assert.equal(saved().design.include.length, list.length);
   await type($("textarea"), "broken");
   await click(button("Load"));
-  assert.match($('[role="status"]').textContent, /Could not load this/);
+  assert.match($('main [role="status"]').textContent, /Could not load this/);
   assert.deepEqual(errors.splice(0), []);
 });
 
 const reload = page => open(page, { ...window.localStorage });
 const trigger = () => $("header button[aria-expanded]");
 const openPanel = async () => { if (trigger().getAttribute("aria-expanded") !== "true") await click(trigger()); };
-const systemNames = () => $$("header li button").map(e => e.textContent);
-const brand = color => type($("#brand"), color);
-async function choose(name) { await openPanel(); await click(button(name, "header li")); }
+const systemNames = () => $$("header ul button").map(e => e.textContent);
+/** Runs with the brand color's input, which is under Foundations, Color, then goes back to where the test was. */
+async function atBrand(run) {
+  if ($("#brand")) return run($("#brand")); // already open, or the landing page
+  const exporting = !$("nav button");
+  if (exporting) await click(button("Design", "header"));
+  const before = $("nav [aria-current]").textContent;
+  if (before !== "Color") await click(button("Color", "nav"));
+  const result = await run($("#brand"));
+  if (before !== "Color") await click(button(before, "nav"));
+  if (exporting) await click(button("Export", "header"));
+  return result;
+}
+const source = () => atBrand(input => input.value);
+const brand = color => atBrand(input => type(input, color));
+async function choose(name) { await openPanel(); await click(button(name, "header ul")); }
 async function make(name, from = "New") { await openPanel(); await click(button(from, "header")); await type($("#system-name"), name, true); }
 /** What another tab does: change storage, then this tab hears about it unless `silent`. */
 function otherTab(key, value, silent = false) {
@@ -270,13 +285,13 @@ test("systems: the design saved before there were several becomes the reader's o
   design.include = ["button"];
   const old = JSON.stringify({ design, sel: "table", mode: "dark", catalog: list.length });
   await open("studio", { [storageKey]: old });
-  assert.equal($("#brand").value, "#2563eb");
+  assert.equal(await source(), "#2563eb");
   assert.equal($("nav [aria-current]").textContent, "Table");
   await make("Second");
-  assert.equal($("#brand").value, create().foundation.color.source, "a new system starts from the defaults");
+  assert.equal(await source(), create().foundation.color.source, "a new system starts from the defaults");
   await reload("studio");
   await choose("My design");
-  assert.equal($("#brand").value, "#2563eb");
+  assert.equal(await source(), "#2563eb");
   assert.deepEqual(saved().design.include, ["button"]);
   await brand("#111111");
   assert.equal(window.localStorage.getItem(storageKey), old, "the old record is never written");
@@ -313,18 +328,18 @@ test("systems: create, rename, duplicate, switch, delete, and all of it after a 
   assert.equal($("#system-name").value, "Acme", "an empty name is dropped");
   await brand("#222222");
   await make("Acme dark", "Duplicate");
-  assert.equal($("#brand").value, "#222222");
+  assert.equal(await source(), "#222222");
   await brand("#333333");
   await choose("Acme");
   assert.equal($("#system-name"), null, "switching closes the panel");
   assert.equal(window.document.activeElement, trigger());
-  assert.equal($("#brand").value, "#222222");
+  assert.equal(await source(), "#222222");
   await click(button("Reset all"));
   await reload("studio");
   assert.equal(trigger().textContent, "Acme", "a reload stays on the open system");
-  assert.equal($("#brand").value, create().foundation.color.source);
+  assert.equal(await source(), create().foundation.color.source);
   await choose("Acme dark");
-  assert.equal($("#brand").value, "#333333", "reset leaves other systems alone");
+  assert.equal(await source(), "#333333", "reset leaves other systems alone");
   await openPanel();
   window.confirm = () => false;
   await click(button("Delete", "header"));
@@ -361,16 +376,16 @@ test("systems: undo and redo stay inside one system", async () => {
   assert.ok(button("Undo").disabled && button("Redo").disabled);
   await brand("#222222");
   await click(button("Undo"));
-  assert.equal($("#brand").value, create().foundation.color.source, "a quick change to the same token in the next system is its own step");
+  assert.equal(await source(), create().foundation.color.source, "a quick change to the same token in the next system is its own step");
   await choose("Fawn copy");
   assert.ok(button("Redo").disabled);
   await click(button("Undo"));
   assert.equal(stored()["Fawn copy"].design.foundation.color.source, create().foundation.color.source);
   await click(button("Redo"));
-  assert.equal($("#brand").value, "#111111");
+  assert.equal(await source(), "#111111");
   await choose("Second");
   await click(button("Redo"));
-  assert.equal($("#brand").value, "#222222", "each system keeps its own history");
+  assert.equal(await source(), "#222222", "each system keeps its own history");
 });
 
 test("systems: damaged and unknown records are kept, not listed and not overwritten", async () => {
@@ -391,14 +406,14 @@ test("systems: a full disk keeps the work in this tab and says so", async () => 
   await brand("#222222");
   await choose("Fawn");
   await choose("Second");
-  assert.equal($("#brand").value, "#222222");
+  assert.equal(await source(), "#222222");
   await openPanel();
   assert.match($('header [role="alert"]').textContent, /Not saved/);
 });
 
 test("systems: changes made in another tab are taken in, never overwritten", async () => {
   const record = (name, color, created) => { const design = create(); design.foundation.color.source = color; return JSON.stringify({ name, created, design, catalog: list.length }); };
-  const a = `${systemKey}a`, b = `${systemKey}b`, c = `${systemKey}c`, source = name => stored()[name].design.foundation.color.source;
+  const a = `${systemKey}a`, b = `${systemKey}b`, c = `${systemKey}c`, savedColor = name => stored()[name].design.foundation.color.source;
   await open("studio", { [a]: record("A", "#111111", 1), [b]: record("B", "#222222", 2) });
   await brand("#121212");
   await otherTab(c, record("C", "#333333", 3));
@@ -406,12 +421,12 @@ test("systems: changes made in another tab are taken in, never overwritten", asy
   assert.deepEqual(systemNames(), [...starterNames, "A", "B", "C"]);
   assert.ok(!button("Undo").disabled, "news about other systems leaves this one's history alone");
   await otherTab(a, record("A", "#444444", 1));
-  assert.equal($("#brand").value, "#444444");
+  assert.equal(await source(), "#444444");
   assert.ok(button("Undo").disabled, "undo can't take back the other tab's work");
   // A frozen tab hears nothing, so the change itself has to look first.
   await otherTab(a, record("A renamed", "#555555", 1), true);
   await type($("#t-height"), "44");
-  assert.equal(source("A renamed"), "#555555");
+  assert.equal(savedColor("A renamed"), "#555555");
   assert.equal(stored()["A renamed"].design.components.button.height, 44);
   await otherTab(a, null, true);
   await type($("#t-height"), "45");
@@ -421,7 +436,7 @@ test("systems: changes made in another tab are taken in, never overwritten", asy
   await otherTab(c, null);
   assert.equal(trigger().textContent, "Fawn", "the starters always stay");
   await brand("#666666");
-  assert.equal(source("Fawn copy"), "#666666");
+  assert.equal(savedColor("Fawn copy"), "#666666");
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -429,7 +444,7 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
   await open("studio");
   assert.equal($('[aria-label="AI agent"]'), null);
   const help = $("#agent-help");
-  assert.equal(button("Use your AI agent").getAttribute("popovertarget"), help.id);
+  assert.equal(button("Connect agent", "header").getAttribute("popovertarget"), help.id);
   await click(button("Copy Claude Code command", "#agent-help"));
   assert.equal(clipboard, "claude mcp add bambiui -- npx -y bambiui@latest mcp");
   for (const [name, text] of [["Codex", "codex mcp add"], ["Cursor", ".cursor/mcp.json"], ["VS Code", "as .mcp.json"]]) {
@@ -447,22 +462,25 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
     if (request.hello) respond(204); else answer = respond;
   });
   const bar = () => $('[aria-label="AI agent"]')?.textContent;
+  const note = () => $$('[role="status"]').at(-1).textContent;
   const send = async command => { answer(200, { id: requests.length, command }); await wait(50); return requests.at(-1).done; };
 
   window.location.hash = "#agent=5123.0123456789abcdefKEY";
   await wait(50);
-  assert.equal($("#agent-help"), null, "the bar takes its place");
   assert.match(bar(), /Connect only if you asked it to/);
   assert.deepEqual([requests.length, window.location.hash], [0, ""], "nothing is contacted, and the key left the address");
   await click(button("Connect", '[aria-label="AI agent"]'));
-  assert.match(bar(), /Agent connected/);
+  assert.equal(bar(), undefined, "the question is answered");
+  assert.ok(button("Agent connected", "header"));
+  assert.equal(note(), "Agent connected.");
   assert.deepEqual([requests[0].url, requests[0].key], ["http://127.0.0.1:5123/", "Bearer 0123456789abcdefKEY"]);
 
   const { reply } = await send({ type: "patch", changes: { components: { badge: { height: 30 } } } });
   assert.deepEqual([reply.name, reply.changed.length], ["Fawn copy", 1], "a starter stays as it is");
   assert.match(css(), /--bui-badge-height: 30px/);
   assert.equal(saved().sel, "badge", "shows what changed");
-  assert.match(bar(), /It changed badge\.height/);
+  assert.equal(note(), "Agent changed badge.height.");
+  assert.match(help.textContent, /Last: changed badge\.height\./);
   await click(button("Undo"));
   assert.doesNotMatch(css(), /--bui-badge-height: 30px/);
 
@@ -477,7 +495,8 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
   assert.ok(stored().Calm && css().includes("--bui-button-height: 50px"));
 
   const kept = window.sessionStorage.length;
-  await click(button("Disconnect"));
+  await click(button("Disconnect", "#agent-help"));
+  assert.ok(button("Connect agent", "header"));
   assert.deepEqual([bar(), window.sessionStorage.length], [undefined, kept - 1]);
 });
 
@@ -489,9 +508,9 @@ test("export: a design code can replace the open system or become a new one", as
   await type($("textarea"), encode(design));
   await click(button("Load as new system"));
   assert.equal(trigger().textContent, "Loaded system");
-  assert.equal($("#brand").value, "#2563eb");
+  assert.equal(await source(), "#2563eb");
   await choose("Fawn");
-  assert.equal($("#brand").value, create().foundation.color.source);
+  assert.equal(await source(), create().foundation.color.source);
   assert.equal(button("Load"), undefined, "a starter can't be replaced");
   await make("Mine");
   await type($("textarea"), encode(design));
@@ -499,7 +518,7 @@ test("export: a design code can replace the open system or become a new one", as
   assert.equal(stored().Mine.design.foundation.color.source, "#2563eb");
   await click(button("Design"));
   await click(button("Undo"));
-  assert.equal($("#brand").value, create().foundation.color.source);
+  assert.equal(await source(), create().foundation.color.source);
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -511,7 +530,7 @@ test("starters: the first real change makes a copy, and the starter stays", asyn
   assert.ok(!button("Delete", "header") && !button("Reset all"));
   await choose("Flint");
   assert.match(css(), /--bui-button-height: 32px/);
-  const color = $("#brand").value;
+  const color = await source();
   await brand(color);
   assert.deepEqual(stored(), {}, "setting the same value is no change");
   for (const value of ["33", "34", "35"]) await type($("#t-height"), value);
@@ -525,9 +544,9 @@ test("starters: the first real change makes a copy, and the starter stays", asyn
   await make("Mine", "Duplicate");
   await reload("studio");
   await click(button("Reset all"));
-  assert.equal($("#brand").value, color, "a copy of a copy resets to the starter too");
+  assert.equal(await source(), color, "a copy of a copy resets to the starter too");
   await choose("Flint");
-  assert.equal($("#brand").value, color);
+  assert.equal(await source(), color);
   await brand("#222222");
   assert.equal(trigger().textContent, "Flint copy 2");
   await openPanel();
@@ -545,9 +564,9 @@ test("starters: records of when they were editable are kept if changed, hidden i
   assert.deepEqual(systemNames(), [...starterNames, "Moss copy"]);
   for (const [key, text] of Object.entries(old)) assert.equal(window.localStorage.getItem(key), text, "nothing is rewritten by a visit");
   await choose("Moss copy");
-  assert.equal($("#brand").value, "#2563eb");
+  assert.equal(await source(), "#2563eb");
   await click(button("Reset all"));
-  assert.equal($("#brand").value, moss.design().foundation.color.source);
+  assert.equal(await source(), moss.design().foundation.color.source);
   await reload("studio");
   assert.equal(trigger().textContent, "Moss copy");
   await open("studio", { ...Object.fromEntries([record(fawn, 0, d => { d.components.button = { height: 44 }; })]), [startersKey]: "1" });

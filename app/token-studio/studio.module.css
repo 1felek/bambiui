@@ -5,17 +5,17 @@
 .screen main{min-height:0}
 :is(.design,.export){height:100%}
 .hidden{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-:is(.header,.props) input[type=color]{appearance:none;width:40px;height:40px;padding:0;border:2px solid #fff;border-radius:4px;background:none;cursor:pointer;flex:none}
-:is(.header,.props) input[type=color]::-webkit-color-swatch-wrapper{padding:0}
-:is(.header,.props) input[type=color]::-webkit-color-swatch{border:0;border-radius:2px}
-:is(.header,.props) input[type=color]::-moz-color-swatch{border:0}
-.header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;background:var(--p);color:var(--on)}
+.props input[type=color]{appearance:none;width:40px;height:40px;padding:0;border:2px solid #fff;border-radius:4px;background:none;cursor:pointer;flex:none}
+.props input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.props input[type=color]::-webkit-color-swatch{border:0;border-radius:2px}
+.props input[type=color]::-moz-color-swatch{border:0}
+/* Dark in both modes, with the dark values of .page, so it never competes with the design's own colors. */
+.header{color-scheme:dark;--paper:#141312;--ink:#f6f3f1;--ink2:#b5aeaa;--rule:#35312f;--rule2:#847d79;--sunk:#1e1c1b;--ok:#8bd79a;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px;border-bottom:1px solid var(--rule);background:var(--paper);color:var(--ink)}
 .home{display:flex;color:inherit;text-decoration:none;align-items:center;gap:9px;min-height:40px;padding:0;border:0;background:none;font-size:18px;font-weight:600;letter-spacing:-.01em;cursor:pointer}
 .logo{width:26px;height:26px}
 .seg{display:flex;gap:2px}
 .seg button{min-height:40px;padding:0 12px;border:0;border-radius:4px;background:none;font-weight:600;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-.header .seg button[aria-pressed=true]{background:var(--on);color:var(--p)}
 .systems{position:relative;min-width:0}
 .current{display:flex;align-items:center;gap:6px;max-width:220px;min-height:40px;padding:0 8px 0 12px;border:1px solid;border-radius:4px;background:none;color:inherit;font-weight:600;cursor:pointer}
 .current span,.panel li button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -33,10 +33,7 @@
 .panel .btn[aria-label=Delete]{margin-left:auto}
 .panel h2{margin:0 0 2px;padding:0 11px;font-size:13px;font-weight:600;color:var(--ink2)}
 .panel p{margin:10px 0 0;font-size:13px;color:var(--ink2)}
-.seed{margin-left:auto;display:flex;align-items:center;gap:6px}
-.acts{display:flex;gap:2px}
-.acts a,.tools button{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;border:0;border-radius:4px;background:none;color:inherit;font-weight:600;text-decoration:none;cursor:pointer}
-.acts a:hover{text-decoration:underline;text-underline-offset:4px}
+.tools button{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;border:0;border-radius:4px;background:none;color:inherit;font-weight:600;text-decoration:none;cursor:pointer}
 .tools{display:flex;align-items:center;gap:4px 10px;margin-left:auto}
 .tools [role=group]{display:flex;gap:2px}
 .tools [role=group] button{justify-content:center;width:40px;padding:0}
@@ -54,7 +51,7 @@
 .group{padding-bottom:12px}
 .group+.group{border-top:1px solid var(--rule)}
 .side h2{position:sticky;z-index:1;top:56px;margin:0;padding:10px 8px 6px;background:var(--paper);font-size:13px;font-weight:600;color:var(--ink2)}
-.side button{scroll-margin:96px 0 76px}
+.side button{scroll-margin:96px 0 24px}
 .side button{display:block;width:100%;min-height:32px;padding:4px 8px;border:0;border-radius:4px;background:none;text-align:start;cursor:pointer}
 .side button:hover{background:var(--sunk)}
 .side button[aria-current=true]{background:var(--ink);color:var(--paper);font-weight:600}
@@ -134,12 +131,11 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .agent p{flex:1 1 220px;margin:0;overflow-wrap:anywhere}
 .agent :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .agent~.note{bottom:80px}
-.plug{position:fixed;left:16px;bottom:16px;z-index:40;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--paper);box-shadow:0 0 0 2px var(--paper),0 4px 14px rgb(0 0 0/.3);cursor:pointer}
-/* Beside the names of the list, not on them. */
-@media(min-width:1001px){.plug{left:144px}}
-.plug svg{width:22px;height:22px}
-.plug:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
-.help{position:fixed;inset:auto auto 72px 16px;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 96px);margin:0;padding:18px 20px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--rule2);border-radius:4px;background:var(--paper);color:var(--ink);box-shadow:0 8px 24px rgb(0 0 0/.18)}
+.plug{display:flex;align-items:center;gap:8px;min-height:40px;margin-left:auto;padding:0 12px;border:1px solid var(--rule2);border-radius:4px;background:none;color:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+.plug:hover{background:var(--sunk)}
+.plug svg{flex:none;width:20px;height:20px}
+.plug[data-on]::after{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok)}
+.help{position:fixed;inset:66px 16px auto auto;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 82px);margin:0;padding:18px 20px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--rule2);border-radius:4px;background:var(--paper);color:var(--ink);box-shadow:0 8px 24px rgb(0 0 0/.18)}
 .help h2{margin:0 0 4px;font-size:18px;font-weight:600;letter-spacing:-.01em}
 .help p{margin:0 0 10px}.help>p:last-child{margin:0}
 .help ol{margin:0 0 12px;padding-left:20px;list-style:decimal}.help li{margin:0 0 10px}
@@ -147,7 +143,8 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .help pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .help a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .help :focus-visible{outline:2px solid currentColor;outline-offset:2px}
-:is(.side,.pane){padding-bottom:76px}
+.links{display:flex;flex-wrap:wrap;gap:4px 16px}
 
-@media(max-width:1000px){.design{grid-template-columns:minmax(0,1fr) 310px}.side{display:none}.jump{display:block;max-width:100%}.top h2,.top p{display:none}.stage{padding-bottom:76px}}
-@media(max-width:640px){.header{padding:8px 12px}.seed{margin-left:0}.seed label{position:absolute;clip-path:inset(50%)}.acts{gap:0;margin-left:auto}.acts a{padding:0 5px}.header{position:relative;column-gap:8px}.systems{position:static}.current{max-width:200px}.panel{left:12px;right:12px;width:auto}.panel input{font-size:16px}.design{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,11fr) minmax(0,10fr)}.props{border-left:0;border-top:2px solid var(--ink)}.canvas{flex-direction:column}.stage{flex:none;min-height:auto;width:100%;padding:16px}.canvas .stage:only-child{min-height:100%}.props,.export pre{padding-bottom:76px}.export{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.pane{border-right:0;border-bottom:1px solid var(--rule)}.fam{grid-template-columns:62px minmax(0,1fr);font-size:13px}.fam button{height:14px;font-size:0}:is(.top,.props,.export) :is(input,select,textarea){font-size:16px!important}}
+@media(max-width:1000px){.design{grid-template-columns:minmax(0,1fr) 310px}.side{display:none}.jump{display:block;max-width:100%}.top h2,.top p{display:none}}
+@media(max-width:760px){.plug{padding:0 9px}.plug span{display:none}}
+@media(max-width:640px){.header{position:relative;flex-wrap:nowrap;column-gap:8px;padding:8px 12px}.home span{display:none}.systems{position:static}.current{max-width:100%}.header>.seg button{padding:0 10px}.help{inset:auto 12px 12px;width:auto;max-height:calc(100dvh - 80px)}.panel{left:12px;right:12px;width:auto}.panel input{font-size:16px}.design{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,11fr) minmax(0,10fr)}.props{border-left:0;border-top:2px solid var(--ink)}.canvas{flex-direction:column}.stage{flex:none;min-height:auto;width:100%;padding:16px}.canvas .stage:only-child{min-height:100%}.export{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.pane{border-right:0;border-bottom:1px solid var(--rule)}.fam{grid-template-columns:62px minmax(0,1fr);font-size:13px}.fam button{height:14px;font-size:0}:is(.top,.props,.export) :is(input,select,textarea){font-size:16px!important}}
