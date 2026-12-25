@@ -68,3 +68,26 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
+
+  # The CLI writes into projects on Windows too, where folder links are junctions. A required check: keep the name.
+  windows:
+    name: Windows CLI
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      # The examples in the bundle keep the line endings of the checkout, and releases have LF.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0; reads packageManager
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:cli
+      # Hosted Windows runners are administrators, so file links work there; no test is skipped when one cannot be made.
+      - name: CLI and MCP tests, with links, junctions and collisions
+        run: node --test --test-reporter=spec cli/cli.test.mjs cli/mcp.test.mjs
