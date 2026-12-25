@@ -39,7 +39,7 @@ jobs:
           pnpm --version
           pnpm install --frozen-lockfile
       - name: Production build
-        run: pnpm build
+        run: pnpm build && pnpm build:cli
       - name: ESLint
         run: pnpm lint
       - name: TypeScript

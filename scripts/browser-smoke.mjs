@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Drives the production build in Chromium: pnpm build, then CHROME_PATH=… pnpm test:browser [--screenshots]
+// Drives the production build in Chromium: pnpm build and pnpm build:cli, then CHROME_PATH=… pnpm test:browser [--screenshots]
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { productTitle } from "../app/product-copy.ts";
 import { list } from "../app/token-studio/core.ts";
@@ -35,6 +37,9 @@ try {
     await check("landing: local requests only, fits phones, brand color recolors the hero", async () => {
       await open("/", `${q("h1")}?.textContent === ${JSON.stringify(productTitle)}`);
       await shot("landing");
+      await evaluate(`${q('[aria-labelledby="agent"]')}.scrollIntoView({ block: "end", behavior: "instant" })`);
+      await shot("landing-agent");
+      await evaluate("scrollTo(0, 0)");
       assert.deepEqual(await evaluate("performance.getEntriesByType('resource').map(e => e.name).filter(name => !name.startsWith(location.origin))"), []);
       const hero = `getComputedStyle(${q("h1")}.parentElement.parentElement).backgroundColor`, before = await evaluate(hero);
       await press("Use #2563eb");
@@ -81,6 +86,8 @@ try {
     await check("docs: fits desktop and phone", async () => {
       await open("/docs", `${q("h1")}?.textContent === "Get started"`);
       await shot("docs");
+      await evaluate(`${q("#agent")}.scrollIntoView({ behavior: "instant" })`);
+      await shot("docs-agent");
       await size(390, 844);
       await noSideScroll("docs");
       await size(1440);
@@ -136,6 +143,35 @@ try {
       assert.equal(suggestedFilename, "bambiui.css");
       assert.ok(guid);
       assert.match(await readFile(join(downloads, "bambiui.css"), "utf8"), /--bui-button-height: 52px/);
+    });
+
+    await check("agent: connects through the real server, and its edit shows on the component", async () => {
+      const agent = spawn(process.execPath, [join(root, "cli/dist/bambiui.mjs"), "mcp", "--no-open", "--studio", origin], { stdio: ["pipe", "pipe", "inherit"] });
+      try {
+        const answers = createInterface({ input: agent.stdout })[Symbol.asyncIterator]();
+        const call = async (name, args = {}) => {
+          agent.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) + "\n");
+          const { result } = JSON.parse((await answers.next()).value);
+          assert.ok(!result.isError, result.content[0].text);
+          return result.content[0].text;
+        };
+        const [link] = /http\S+#agent=\S+/.exec(await call("connect_studio"));
+        await open("/studio", q("nav"));
+        await evaluate(`location.href = ${JSON.stringify(link)}`);
+        await wait(q('[aria-label="AI agent"]'));
+        await shot("agent-ask");
+        await press("Connect", '[aria-label="AI agent"]');
+        await wait(`${q('[aria-label="AI agent"]')}.textContent.includes("Agent connected")`);
+        await call("update_design", { target: "studio", changes: { components: { button: { height: 60, radius: "full" } } } });
+        await wait(`${q('[data-variant-name="Default"] .bui-button')}?.getBoundingClientRect().height === 60`);
+        assert.ok(await evaluate("document.documentElement.scrollHeight <= innerHeight"), "the bar keeps the page on one screen");
+        await shot("agent-connected");
+        await size(390, 844);
+        await noSideScroll("agent bar");
+        await shot("agent-phone");
+        await size(1440);
+        await press("Disconnect");
+      } finally { agent.kill(); }
     });
 
     await check("recovery: downloads the records of earlier versions and changes none", async () => {

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { byId, create, encode, list, normalize, sections, type Design, type FileKind } from "./core.ts";
+import { byId, create, encode, list, normalize, patch, sections, type Design, type FileKind } from "./core.ts";
 import { names, starters } from "./starters.ts";
 
 export const foundations = [["color", "Color"], ["spacing", "Spacing"], ["shape", "Corners"], ["typography", "Type"]] as const;
@@ -245,6 +245,25 @@ export const replaceDesign = (design: Design) => edit(current => { Object.assign
 /** A copy of a starter goes back to that starter, any other system to the defaults. */
 export const resetDesign = () => replaceDesign((starters.find(({ id }) => id === current().from)?.design ?? create)());
 export const setBrandColor = (color: string) => edit(design => { design.foundation.color.source = color; }, "brand");
+
+/** The open system as it is right now, for an agent. */
+export function openedSystem() {
+  sync();
+  const { name, design } = current();
+  return { name, design };
+}
+
+/** An agent's changes to the open system: one undo step, and like any edit a starter gets a copy. Shows a component it changed. Throws when a change is not valid. */
+export function patchSystem(changes: unknown) {
+  if (!ready()) throw new Error("the open system was deleted in another tab, and another one is open now");
+  const { design, changed } = patch(state.design, changes);
+  if (!changed.length) return changed;
+  gesture = { key: "", at: 0 };
+  replaceDesign(design);
+  const touched = Object.keys((changes as { components?: object }).components ?? {});
+  if (touched.length && !touched.includes(state.sel)) show({ sel: touched[0] });
+  return changed;
+}
 
 /** Takes what was tried on the landing page to the studio. Without a pick, the studio opens where it was. */
 export function startWith(pick: { id: string; color?: string } | null, sel?: string) {

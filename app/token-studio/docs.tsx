@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { agentCommand, Code } from "./code";
 import { encode, resolve } from "./core.ts";
 import { SiteFooter, SiteHeader } from "./site-nav";
 import { useStudio } from "./store";
@@ -14,21 +15,16 @@ export default function Page() {
 }`;
 const theme = `@import "tailwindcss";
 @import "./bambiui.tailwind.css";`;
+const agentConfig = `{
+  "mcpServers": {
+    "bambiui": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "bambiui@latest", "mcp"]
+    }
+  }
+}`;
 const themed = `<div className="rounded-md bg-primary p-bui-md text-on-primary">Hello</div>`;
-
-function Code({ label, children }: { label: string; children: string }) {
-  const [note, setNote] = useState("");
-  useEffect(() => {
-    if (!note) return;
-    const timer = setTimeout(() => setNote(""), 1800);
-    return () => clearTimeout(timer);
-  }, [note]);
-  return <div className={styles.code}>
-    <pre tabIndex={0} aria-label={label}>{children}</pre>
-    <button type="button" aria-label={`Copy ${label}`} onClick={() => navigator.clipboard.writeText(children).then(() => setNote("Copied"), () => setNote("Copy failed"))}>{note || "Copy"}</button>
-    <span className={page.hidden} role="status">{note}</span>
-  </div>;
-}
 
 export function Docs({ fontClassName }: { fontClassName: string }) {
   const { design } = useStudio();
@@ -63,6 +59,47 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <p>Copy the new code from the studio and run:</p>
       <Code label="update command">{`npx bambiui update ${code}`}</Code>
       <p>You can also edit <code>bambiui.json</code> and run <code>npx bambiui update</code>. Don&apos;t edit <code>bambiui.css</code>: every run writes it again. Your copied examples stay as they are.</p>
+
+      <h2 id="agent">Use your AI agent</h2>
+      <p>Tell your own agent what you want, and it creates design systems and changes the tokens of any component. It does that through the bambiui MCP server, which runs on your computer and is part of the CLI. It needs Node 20 or later.</p>
+
+      <h3 id="agent-add">Add the server</h3>
+      <p>In Claude Code, run this in your project folder:</p>
+      <Code label="Claude Code command">{agentCommand}</Code>
+      <p>In Codex:</p>
+      <Code label="Codex command">codex mcp add bambiui -- npx -y bambiui@latest mcp</Code>
+      <p>For Cursor, save this as <code>.cursor/mcp.json</code> in your project. For VS Code, save it as <code>.mcp.json</code>. Many other agents take the same text in their MCP settings.</p>
+      <Code label="MCP configuration">{agentConfig}</Code>
+      <p>Start a new session with your agent afterwards, so it finds the server.</p>
+
+      <h3 id="agent-studio">Work in the studio</h3>
+      <ol>
+        <li>Ask for a change and mention the studio, for example: “Open the bambiui studio and make my buttons fully round and 44 pixels high.”</li>
+        <li>The studio opens in your browser. Choose Connect at the bottom of the page. If the browser asks to allow access to this device, allow it.</li>
+        <li>Each change shows on the live examples right away. Undo takes it back, and Disconnect ends the connection.</li>
+      </ol>
+      <p>The agent works on the design system you have open. The starters stay as they are: the first change to one makes a copy.</p>
+
+      <h3 id="agent-project">Work in your project</h3>
+      <p>Without the studio, the agent changes <code>bambiui.json</code> in your project and writes the CSS again. It can also copy a design between the studio and your project, and add component examples.</p>
+
+      <h3 id="agent-ask">What you can ask for</h3>
+      <ul>
+        <li>“Create a calm, dense design system around #0f8a6d and show it in the studio.”</li>
+        <li>“Make the corners smaller everywhere, but keep the badges round.”</li>
+        <li>“Which tokens does the dialog have? Give it more padding and a softer shadow.”</li>
+        <li>“Is any text hard to read in dark mode? Fix it.”</li>
+        <li>“Copy the studio&apos;s design to this project and add button and dialog.”</li>
+      </ul>
+      <p>The agent has the same tokens and limits as the studio. A value outside them is refused, and then nothing changes.</p>
+
+      <h3 id="agent-help">If it doesn&apos;t work</h3>
+      <ul>
+        <li>The agent doesn&apos;t find bambiui: start a new session. In Claude Code, <code>claude mcp list</code> shows if the server runs.</li>
+        <li>The studio can&apos;t connect: use Chrome, Edge or Firefox, since Safari can block it. If you refused access before, allow it in the browser&apos;s settings for this site. The studio and the agent have to be on the same computer.</li>
+        <li>The studio tab was closed: ask the agent to connect to the studio again.</li>
+        <li>The agent finds no project: add <code>&quot;--cwd&quot;</code> and the path of your project folder after <code>&quot;mcp&quot;</code>.</li>
+      </ul>
 
       <h2 id="dark">Dark mode</h2>
       <p>Set <code>data-bui-mode</code> on <code>&lt;html&gt;</code>. Without it, the page is light; it does not follow the system setting by itself.</p>

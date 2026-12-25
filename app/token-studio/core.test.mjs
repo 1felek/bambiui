@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { contrastRatio, create, decode, encode, files, groups, kebab, list, normalize, resolve } from "./core.ts";
+import { contrastRatio, create, decode, encode, files, groups, kebab, list, normalize, patch, resolve } from "./core.ts";
 import { starters } from "./starters.ts";
 import { createFoundation } from "./foundation/schema.ts";
 
@@ -66,6 +66,37 @@ test("untrusted input is refused, and names from the first version still load", 
   }
   const old = normalize({ foundation: createFoundation(), components: { field: { height: 44 }, radio: { size: 22 } }, include: ["radio"] });
   assert.deepEqual([old.components, old.include], [{ input: { height: 44 }, "radio-group": { size: 22 } }, ["radio-group"]]);
+});
+
+test("patch: changes only what is named, null goes back, and the input stays as it was", () => {
+  const design = create();
+  design.components = { button: { radius: "full", height: 44 }, badge: { bg: "#112233" } };
+  design.foundation.color.overrides.dark.primary = "#aabbcc";
+  const before = structuredClone(design);
+  const { design: next, changed } = patch(design, {
+    foundation: { color: { source: "#2563EB", overrides: { light: { danger: "#aa0000" }, dark: { primary: null } } }, shape: { md: 8 }, typography: { fontFamily: "mono" } },
+    components: { button: { radius: null, bg: "color.info", height: 44 }, badge: null }, include: ["badge", "button"],
+  });
+  assert.deepEqual(design, before);
+  assert.deepEqual(next.components, { button: { height: 44, bg: "color.info" } });
+  assert.deepEqual(next.include, ["button", "badge"], "in catalog order");
+  assert.deepEqual([next.foundation.color, next.foundation.shape, next.foundation.typography.fontFamily], [{ source: "#2563eb", overrides: { light: { danger: "#aa0000" }, dark: {} } }, { sm: 4, md: 8, lg: 24 }, "mono"]);
+  assert.deepEqual(decode(encode(next)), next, "a valid design");
+  assert.ok(changed.includes("button.radius: full → shape.sm") && changed.includes("color.overrides.dark.primary: #aabbcc → generated"));
+  assert.ok(!changed.some(line => line.startsWith("button.height")), "an equal value is no change");
+  const reset = patch(next, { foundation: { color: { source: null, overrides: null }, shape: { md: null }, typography: { fontFamily: null } }, components: { button: null }, include: null });
+  assert.deepEqual(reset.design, create());
+  assert.deepEqual(patch(design, {}), { design: before, changed: [] });
+});
+
+test("patch: every problem is reported at once, and hostile input is refused", () => {
+  const input = JSON.parse('{"foundation":{"spacing":{"md":999,"xl":4},"nope":{},"color":{"source":"red","overrides":{"dim":{}}}},"components":{"button":{"radius":"shape.xl","nope":1,"fontFamily":"a;}b"},"nope":{},"__proto__":{"height":1}},"include":["nope"],"extra":1}');
+  assert.throws(() => patch(create(), input), ({ message }) => {
+    for (const part of ["spacing.md", "spacing.xl", "foundation.nope", "color.source", "overrides.dim", "button.radius", "button has height, paddingX", "button.fontFamily", "components.nope", "components.__proto__", "include: unknown component nope", "extra: unknown field"]) assert.ok(message.includes(part), `${part} in:\n${message}`);
+    return true;
+  });
+  for (const bad of [null, [], "x", { components: [] }, { foundation: { shape: 4 } }, { include: "all" }, JSON.parse('{"foundation":{"shape":{"__proto__":{"md":1}}}}')]) assert.throws(() => patch(create(), bad), TypeError, JSON.stringify(bad));
+  assert.equal({}.height, undefined);
 });
 
 test("generated text pairs reach 4.5:1 for a spread of brand colors", () => {

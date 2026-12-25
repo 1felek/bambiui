@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AgentBar } from "./agent";
 import { byId, contrastRatio, families, groups, resolve, stops, type Mode, type Resolved } from "./core.ts";
 import { ColorPicker, Segmented } from "./controls";
 import { ExportView } from "./export-view";
@@ -116,6 +117,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
         <PropertyPanel colors={colors} />
       </section>}
     </main>
+    <AgentBar />
     <div className={styles.note} role="status">{note || copiedNote(copied)}</div>
   </div>;
 }

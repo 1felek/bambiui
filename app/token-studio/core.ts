@@ -84,6 +84,71 @@ export function normalize(input: unknown): Design {
   return out;
 }
 
+/* ---------- changes, as an agent sends them ---------- */
+const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+/**
+ * Applies changes shaped like the design: `{ foundation: { shape: { md: 8 } }, components: { button: { radius: "full", bg: null } }, include: [...] }`.
+ * Null goes back to the default; for a color override that is the generated color, for a whole component all of its tokens.
+ * What is not named stays. Every problem is reported at once, and then nothing is changed.
+ */
+export function patch(design: Design, input: unknown): { design: Design; changed: string[] } {
+  const next = structuredClone(design), base = create(), problems: string[] = [], changed: string[] = [];
+  const attempt = (task: () => void) => { try { task(); } catch (error) { problems.push((error as Error).message); } };
+  const entries = (v: unknown, where: string) => { if (plain(v)) return Object.entries(v); problems.push(`${where}: expected an object`); return []; };
+  const note = (where: string, before: unknown, after: unknown) => { if (JSON.stringify(before) !== JSON.stringify(after)) changed.push(`${where}: ${show(before)} → ${show(after)}`); };
+
+  /** Sets one foundation value and lets the foundation's own validation judge it. */
+  const foundation = (path: string[], v: unknown, fallback: unknown) => attempt(() => {
+    const draftOf = structuredClone(next.foundation), key = path.at(-1)!;
+    const parent = (f: Foundation) => path.slice(0, -1).reduce((o, k) => o[k] as Record<string, unknown>, f as unknown as Record<string, unknown>);
+    const target = parent(draftOf), before = target[key];
+    if (v !== null) target[key] = v; else if (fallback === undefined) delete target[key]; else target[key] = fallback;
+    next.foundation = draft(validateFoundation(draftOf));
+    note(path.join("."), before ?? "generated", parent(next.foundation)[key] ?? "generated");
+  });
+
+  for (const [part, value] of entries(input, "changes")) {
+    if (part === "foundation") for (const [domain, values] of entries(value, part)) {
+      if (!(domains as readonly string[]).includes(domain)) { problems.push(`foundation.${domain}: unknown field, expected ${domains.join(", ")}`); continue; }
+      for (const [key, v] of entries(values, `foundation.${domain}`)) {
+        if (domain !== "color" || key !== "overrides" || v === null) { foundation([domain, key], v, (base.foundation[domain as "color"] as Record<string, unknown>)[key]); continue; }
+        for (const [mode, colors] of entries(v, "foundation.color.overrides")) {
+          if (!(modes as readonly string[]).includes(mode)) { problems.push(`foundation.color.overrides.${mode}: expected light or dark`); continue; }
+          if (colors === null) { foundation(["color", "overrides", mode], null, {}); continue; }
+          for (const [name, hex] of entries(colors, `foundation.color.overrides.${mode}`)) foundation(["color", "overrides", mode, name], hex, undefined);
+        }
+      }
+    }
+    else if (part === "components") for (const [id, values] of entries(value, part)) {
+      const c = byId.get(id);
+      if (!c) { problems.push(`components.${id}: unknown component`); continue; }
+      const own = { ...next.components[id] };
+      for (const [key, v] of values === null ? Object.keys(own).map((k) => [k, null] as const) : entries(values, `components.${id}`)) {
+        const token = c.tokens.find((t) => t.key === key);
+        if (!token) { problems.push(`components.${id}.${key}: unknown token, ${id} has ${c.tokens.map((t) => t.key).join(", ")}`); continue; }
+        attempt(() => {
+          const before = own[key] ?? token.def;
+          if (v === null) delete own[key]; else own[key] = checkToken(id, token, v);
+          note(`${id}.${key}`, before, own[key] ?? token.def);
+        });
+      }
+      if (Object.keys(own).length) next.components[id] = own; else delete next.components[id];
+    }
+    else if (part === "include") {
+      const ids = value === null ? base.include : value;
+      if (!Array.isArray(ids)) { problems.push("include: expected a list of component ids, or null for all"); continue; }
+      const unknown = ids.filter((id) => !byId.has(id));
+      if (unknown.length) { problems.push(`include: unknown component ${unknown.join(", ")}`); continue; }
+      const before = next.include;
+      next.include = base.include.filter((id) => ids.includes(id));
+      note("include", before, next.include);
+    }
+    else problems.push(`${part}: unknown field, expected foundation, components or include`);
+  }
+  if (problems.length) throw new TypeError(problems.join("\n"));
+  return { design: next, changed };
+}
+
 /* ---------- resolving ---------- */
 export function resolve(design: Design): Resolved {
   const { color: { source, overrides } } = design.foundation, palette = generatePalette(source), out = { light: {}, dark: {} } as Resolved;

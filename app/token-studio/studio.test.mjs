@@ -79,6 +79,8 @@ test("landing: a brand color is only tried out until the studio opens", async ()
   assert.equal($("#brand").value, "#0f8a6d");
   await type($('[aria-label="Brand color hex"]'), "nope", true);
   assert.equal($('[aria-label="Brand color hex"]').value, "#0f8a6d", "an invalid color is dropped");
+  await click(button("Copy Claude Code command"));
+  assert.equal(clipboard, "claude mcp add bambiui -- npx -y bambiui@latest mcp");
   assert.deepEqual(Object.keys({ ...window.localStorage }), [], "trying writes nothing");
   await click($('[aria-label="Table: open in the studio"]'));
   assert.equal(saved().sel, "table");
@@ -190,6 +192,10 @@ test("docs: the init command carries the saved design", async () => {
   await open("docs", { [storageKey]: { design } });
   await click(button("Copy init command"));
   assert.equal(clipboard, `npx bambiui init ${encode(design)}`);
+  const config = JSON.parse($('[aria-label="MCP configuration"]').textContent).mcpServers.bambiui, command = [config.command, ...config.args].join(" ");
+  assert.equal(command, "npx -y bambiui@latest mcp");
+  for (const label of ["Claude Code command", "Codex command"]) assert.ok($(`[aria-label="${label}"]`).textContent.endsWith(`mcp add bambiui -- ${command}`), label);
+  assert.ok($("#agent"), "the landing page and the export link here");
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -388,6 +394,53 @@ test("systems: changes made in another tab are taken in, never overwritten", asy
   await brand("#666666");
   assert.equal(source("Fawn copy"), "#666666");
   assert.deepEqual(errors.splice(0), []);
+});
+
+test("agent: asks first, then carries out commands as undoable edits, and disconnects", async () => {
+  await open("studio");
+  assert.equal($('[aria-label="AI agent"]'), null);
+  // The agent's server: each request waits here until the test sends a command.
+  const requests = [];
+  let answer;
+  window.fetch = (url, { headers, body, signal }) => new Promise((done, fail) => {
+    const respond = (status, value) => done({ status, ok: status < 300, json: async () => window.JSON.parse(JSON.stringify(value)) });
+    signal.addEventListener("abort", () => fail(new Error("aborted")));
+    const request = { url, key: headers.Authorization, ...JSON.parse(body) };
+    requests.push(request);
+    if (request.hello) respond(204); else answer = respond;
+  });
+  const bar = () => $('[aria-label="AI agent"]')?.textContent;
+  const send = async command => { answer(200, { id: requests.length, command }); await wait(50); return requests.at(-1).done; };
+
+  window.location.hash = "#agent=5123.0123456789abcdefKEY";
+  await wait(50);
+  assert.match(bar(), /Connect only if you asked it to/);
+  assert.deepEqual([requests.length, window.location.hash], [0, ""], "nothing is contacted, and the key left the address");
+  await click(button("Connect", '[aria-label="AI agent"]'));
+  assert.match(bar(), /Agent connected/);
+  assert.deepEqual([requests[0].url, requests[0].key], ["http://127.0.0.1:5123/", "Bearer 0123456789abcdefKEY"]);
+
+  const { reply } = await send({ type: "patch", changes: { components: { badge: { height: 30 } } } });
+  assert.deepEqual([reply.name, reply.changed.length], ["Fawn copy", 1], "a starter stays as it is");
+  assert.match(css(), /--bui-badge-height: 30px/);
+  assert.equal(saved().sel, "badge", "shows what changed");
+  assert.match(bar(), /It changed badge\.height/);
+  await click(button("Undo"));
+  assert.doesNotMatch(css(), /--bui-badge-height: 30px/);
+
+  const before = css();
+  assert.match((await send({ type: "patch", changes: { components: { badge: { height: 9999 } } } })).error, /badge\.height/);
+  assert.match((await send({ type: "create", code: "bui1_zz" })).error, /damaged/);
+  assert.match((await send({ type: "nope" })).error, /does not know/);
+  assert.equal(css(), before);
+  const design = create();
+  design.components.button = { height: 50 };
+  assert.equal((await send({ type: "create", name: "Calm", code: encode(design) })).reply.name, "Calm");
+  assert.ok(stored().Calm && css().includes("--bui-button-height: 50px"));
+
+  const kept = window.sessionStorage.length;
+  await click(button("Disconnect"));
+  assert.deepEqual([bar(), window.sessionStorage.length], [undefined, kept - 1]);
 });
 
 test("export: a design code can replace the open system or become a new one", async () => {

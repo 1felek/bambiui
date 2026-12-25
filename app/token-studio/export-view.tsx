@@ -64,6 +64,8 @@ export function ExportView({ sources, copy }: { sources: Record<string, string>;
       <p className={styles.hint}>Run this in your project folder. It writes <code>bambiui.css</code> with this design and tells you what to import and install.</p>
       <p><button type="button" className={`${styles.btn} ${styles.main}`} onClick={() => copy(`npx bambiui@latest init ${encode(design)}`, "Command copied")}>Copy init command</button></p>
       <p className={styles.hint}>Then <code>npx bambiui add button</code> copies the examples of a component. After a design change, run <code>npx bambiui update</code> with the new design code.</p>
+      <h3>With your AI agent</h3>
+      <p className={styles.hint}>Your agent can change tokens here while you watch, and write the result to your project. <Link href="/docs#agent">Set it up</Link></p>
       <h3>By hand</h3>
       <ol>
         <li>Install Base UI: <code>npm i @base-ui/react</code>. The interactive Table also needs <code>@tanstack/react-table</code>.</li>

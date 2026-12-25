@@ -1,0 +1,294 @@
+/**
+ * `bambiui mcp`: lets the reader's own AI agent edit designs, over the Model Context Protocol on stdin and stdout.
+ * A design is either the one open in the studio, through bridge.ts, or this project's bambiui.json. Each call names which,
+ * so a closed tab is an error and never an edit of the other one.
+ * Written against revision 2026-07-28, which has no handshake; clients of earlier revisions start with `initialize`.
+ */
+import { spawn } from "node:child_process";
+import { resolve as resolvePath } from "node:path";
+import { createInterface } from "node:readline";
+import { parseArgs } from "node:util";
+import { byId, cap, contrastRatio, create, decode, derived, encode, groups, list, modes, patch, refs, resolve, roles, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
+import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
+import { Bridge } from "./bridge.ts";
+import { CliError, readConfig, run } from "./run.ts";
+
+const modern = "2026-07-28", legacy = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const meta = "io.modelcontextprotocol/";
+type Arguments = Record<string, unknown>;
+type Target = "studio" | "project";
+export type McpContext = { cwd: string; version: string; examples: Record<string, string> };
+
+const instructions = `bambiui makes design systems for Base UI React components: a foundation (brand color, spacing, corners, type) and tokens per component that point at it.
+Every call names its target. "studio" is the design system open in the user's browser, where they see each change at once and can undo it; call connect_studio first. "project" is bambiui.json in this project, and its generated CSS.
+Prefer the studio when the user wants to look and adjust, and copy the result with create_design (target "project", from "studio") when they want it in their code.
+Look tokens up with get_component before changing them. Prefer foundation changes for a change of the whole look, and references such as color.primary or shape.md over fixed values, so light mode, dark mode and later changes keep working. Read the contrast warnings a change returns.`;
+
+/* ---------- tool definitions ---------- */
+const range = ({ min, max }: { min: number; max: number }, description?: string) => ({ type: ["number", "null"], minimum: min, maximum: max, ...(description && { description }) });
+const sizes = (field: { min: number; max: number }, description: string) => ({ type: "object", description, properties: { sm: range(field), md: range(field), lg: range(field) }, additionalProperties: false });
+const hex = { type: ["string", "null"], pattern: "^#[0-9a-fA-F]{6}$" };
+const overrides = { type: ["object", "null"], properties: Object.fromEntries(semantic.map(ref => [ref.slice(6), hex])), additionalProperties: false };
+const target = { type: "string", enum: ["studio", "project"], description: "studio: the system open in the connected studio tab. project: bambiui.json in the project folder." };
+const ids = { type: "array", items: { type: "string", enum: list.map(({ id }) => id) }, minItems: 1 };
+const object = (properties: object, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
+
+const tools = [
+  {
+    name: "connect_studio", title: "Connect the studio",
+    description: "Opens the bambiui studio in the user's browser and waits up to 45 seconds for them to press Connect there. After that, target \"studio\" works on the system they have open. If it is not connected in time, give the user the link and call this again.",
+    inputSchema: object({}), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "list_components", title: "List components",
+    description: "Every component id with its name, by group. Use the ids in the other tools.",
+    inputSchema: object({}), annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "get_component", title: "Read component tokens",
+    description: "The tokens of one or more components: current value, type, allowed range or references, and the resolved color in light and dark. Call it before changing a component, since token names differ between components.",
+    inputSchema: object({ target, ids, example: { type: "boolean", description: "Also return the React example, with the bui-* classes and data attributes of every variant." } }, ["target", "ids"]),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "get_design", title: "Read the design",
+    description: "The whole design: its foundation, the component tokens that differ from the defaults, the components left out, and text that is hard to read.",
+    inputSchema: object({ target }, ["target"]), annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "update_design", title: "Change the design",
+    description: "Changes foundation values, component tokens or the included components. Send only what changes; null goes back to the default. Either all changes apply or none, and errors say what is allowed. In the studio it is one undo step, and changing a starter (Fawn, Moss, Flint) makes a copy. In the project it writes bambiui.json and the CSS. Returns each value before and after.",
+    inputSchema: object({ target, changes: object({
+      foundation: object({
+        color: object({
+          source: { ...hex, description: "Brand color. All other colors are generated from it, for light and dark." },
+          overrides: { type: ["object", "null"], description: "Fixed colors in place of generated ones, per mode. Null goes back to the generated color.", properties: { light: overrides, dark: overrides }, additionalProperties: false },
+        }),
+        spacing: sizes(spacingField, "px"), shape: sizes(radiusField, "Corner radius in px"),
+        typography: object({
+          fontFamily: { type: ["string", "null"], enum: ["system", "serif", "mono", null], description: "For a named font, set the fontFamily token of components." },
+          fontSize: range(baseFontSizeField, "px. text.sm and text.lg follow it."),
+          fontWeight: { ...range(typographyNumericFields.fontWeight), type: ["integer", "null"] }, lineHeight: range(typographyNumericFields.lineHeight), letterSpacing: range(typographyNumericFields.letterSpacing, "px"),
+        }),
+      }),
+      components: { type: "object", description: "Component id to its changed tokens, such as {\"button\": {\"radius\": \"full\", \"height\": 44, \"bg\": null}}. Null for a component resets all of it. Token names and allowed values come from get_component.", additionalProperties: { type: ["object", "null"] } },
+      include: { type: ["array", "null"], items: ids.items, description: "Replaces the list of components in the CSS. Null includes all." },
+    }) }, ["target", "changes"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "create_design", title: "Create or copy a design",
+    description: "Starts a design, and copies one between the studio and the project. In the studio it adds a new system and opens it; the others stay. In the project it REPLACES the design in bambiui.json and writes the CSS, or sets both up when there is none yet.",
+    inputSchema: object({ target, from: { type: "string", description: "\"defaults\", \"studio\" (the open system), \"project\", or a design code that starts with bui1_." }, name: { type: "string", maxLength: 60, description: "Name of the new system in the studio. A project's design has no name." } }, ["target", "from"]),
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: "add_components", title: "Add component examples",
+    description: "Copies the React examples of components into the project, for the user to own and edit, and adds them to the CSS. Needs a bambiui.json; create_design makes one. Never replaces a file the user changed.",
+    inputSchema: object({ ids }, ["ids"]), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+];
+
+/* ---------- describing designs ---------- */
+const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+const tokenRange = ({ min = 0, max, unit = "px" }: Token) => `${min} to ${max}${unit}`;
+const sizeRefs = (type: Exclude<Token["type"], "size">) => refs[type].join(", ");
+const allowed: Record<Token["type"], string> = {
+  color: `#rrggbb, transparent, ${[...semantic, ...derived].join(", ")}, or colorScale.<neutral|primary>.<${stops.join("|")}>`,
+  radius: `${sizeRefs("radius")}, or a number`, space: `${sizeRefs("space")}, or a number`, fontSize: `${sizeRefs("fontSize")}, or a number`,
+  weight: `${sizeRefs("weight")}, or a number`, leading: `${sizeRefs("leading")}, or a number`, tracking: `${sizeRefs("tracking")}, or a number`,
+  font: `${sizeRefs("font")}, or font names such as "Inter, sans-serif" (loading the font is up to the project)`, line: sizeRefs("line"), size: "a number",
+  shadow: `${sizeRefs("shadow")}, or {${Object.entries(shadowLimits).map(([key, [min, max]]) => `${key}: ${min} to ${max}`).join(", ")}, color: #rrggbb}`,
+};
+const paint = (colors: Record<string, string>, v: TokenValue) => (v === "transparent" ? null : colors[String(v)] ?? String(v));
+
+function describe(design: Design, wanted: string[], examples: Record<string, string> | null) {
+  const colors = resolve(design), types = new Set<Token["type"]>();
+  const parts = wanted.map(id => {
+    const { name, tokens, needs } = byId.get(id)!;
+    const lines = tokens.map(token => {
+      types.add(token.type);
+      const v = value(design, id, token.key), numeric = token.max === undefined ? "" : `, ${tokenRange(token)}`;
+      const seen = token.type === "color" && v !== "transparent" ? `, light ${paint(colors.light, v)}, dark ${paint(colors.dark, v)}` : "";
+      return `  ${token.key}: ${show(v)} (${token.type}${numeric}${seen}${design.components[id]?.[token.key] === undefined ? "" : `, default ${show(token.def)}`})`;
+    });
+    return `${name} [${id}]${needs ? `, built on ${needs.join(", ")}` : ""}${design.include.includes(id) ? "" : ", left out of the CSS"}\n${lines.join("\n")}${examples ? `\n\nExample, ${id}.tsx:\n${examples[id]}` : ""}`;
+  });
+  return `${parts.join("\n\n")}\n\nAllowed values by type\n${[...types].map(type => `  ${type}: ${allowed[type]}`).join("\n")}`;
+}
+
+/** Text tokens and the token behind each. Without one, the text is on the page. */
+const behind: Record<string, string> = {
+  text: "bg", description: "bg", placeholder: "bg", link: "bg", contentText: "bg", label: "", legend: "", plainText: "", outlineText: "", softText: "softBg", pressedText: "pressedBg", itemHighlightText: "itemHighlight", chipText: "chipBg",
+  confirmText: "confirmBg", activeText: "activeBg", textActive: "tabActiveBg", headerText: "headerBg", mediaText: "mediaBg", currentText: "currentBg", addonText: "addonBg", onDanger: "danger",
+};
+export function lowContrast(design: Design) {
+  const colors = resolve(design), found: string[] = [];
+  for (const mode of modes) {
+    const page = colors[mode]["color.background"];
+    const check = (where: string, text: string | null, fill: string) => {
+      const ratio = text ? contrastRatio(text, fill) : 21;
+      if (ratio < 4.5) found.push(`${where} in ${mode} mode: ${text} on ${fill} is ${(Math.floor(ratio * 100) / 100).toFixed(2)}:1`);
+    };
+    for (const [text, fill] of [["foreground", "background"], ["mutedForeground", "background"], ["mutedForeground", "muted"], ...roles.map(role => [`on${cap(role)}`, role])]) check(`color.${text} on color.${fill}`, colors[mode][`color.${text}`], colors[mode][`color.${fill}`]);
+    for (const id of design.include) {
+      // An untouched component only repeats what the foundation says.
+      const own = design.components[id];
+      if (!own) continue;
+      const has = (key: string) => byId.get(id)!.tokens.some(token => token.key === key && token.type === "color");
+      for (const [text, fill] of Object.entries(behind)) if (has(text) && (text in own || fill in own)) {
+        check(`${id}.${text}${has(fill) ? ` on ${id}.${fill}` : ""}`, paint(colors[mode], value(design, id, text)), (has(fill) ? paint(colors[mode], value(design, id, fill)) : null) ?? page);
+      }
+    }
+  }
+  return found;
+}
+function warnings(design: Design) {
+  const found = lowContrast(design), rest = found.length - 12;
+  return found.length ? `\n\nHard to read, below 4.5:1:\n${found.slice(0, 12).map(line => `  ${line}`).join("\n")}${rest > 0 ? `\n  and ${rest} more` : ""}` : "";
+}
+
+/* ---------- tools ---------- */
+function openInBrowser(url: string) {
+  const [command, ...args] = process.platform === "darwin" ? ["open"] : process.platform === "win32" ? ["rundll32", "url.dll,FileProtocolHandler"] : ["xdg-open"];
+  const child = spawn(command, [...args, url], { stdio: "ignore", detached: true });
+  child.on("error", () => { /* the link is in the answer */ });
+  child.unref();
+}
+
+function createTools({ version, examples }: McpContext, root: string, bridge: Bridge, browser: boolean) {
+  const lines = (args: string[], design?: Design) => {
+    const out: string[] = [];
+    run(args, { cwd: root, version, examples, design, print: line => out.push(line) });
+    return out.join("\n");
+  };
+  const project = () => readConfig(root).design;
+  /** Writes the project's design, and sets the project up when it has none. */
+  const write = (design: Design) => {
+    let exists = true;
+    try { project(); } catch (error) { if (!(error instanceof CliError) || !error.message.startsWith("No bambiui.json")) throw error; exists = false; }
+    return lines([exists ? "update" : "init"], design);
+  };
+  const read = async (from: Target): Promise<{ design: Design; name: string }> => {
+    if (from === "project") return { design: project(), name: "bambiui.json" };
+    const { name, code } = await bridge.send({ type: "read" });
+    return { design: decode(code), name: `“${name}” in the studio` };
+  };
+  const targetOf = (args: Arguments): Target => {
+    if (args.target !== "studio" && args.target !== "project") throw new Error('target: expected "studio" or "project"');
+    return args.target;
+  };
+  const idsOf = (args: Arguments) => {
+    const wanted = Array.isArray(args.ids) ? [...new Set(args.ids.map(String))] : [], unknown = wanted.filter(id => !byId.has(id));
+    if (!wanted.length) throw new Error("ids: expected a list of component ids. list_components has them.");
+    if (unknown.length) throw new Error(`Unknown component: ${unknown.join(", ")}. list_components has the ids.`);
+    return wanted;
+  };
+  let opened = false;
+
+  const handlers: Record<string, (args: Arguments) => Promise<string> | string> = {
+    async connect_studio() {
+      const url = await bridge.link();
+      if (!bridge.connected) {
+        const first = !opened;
+        opened = true;
+        if (first && browser) openInBrowser(url);
+        // Without a browser to open, waiting would only keep the link from the user.
+        if (first && !browser || !await bridge.arrival(45_000)) return `Not connected yet. Ask the user to open this link on this computer and press Connect, then call connect_studio again:\n${url}\nIf their browser blocks it, as Safari can, Chrome, Edge or Firefox should work.`;
+      }
+      opened = false; // a tab that closes later is opened again
+      const { name, design } = await read("studio");
+      return `Connected. ${name} is open, with ${Object.keys(design.components).length} components changed from the defaults.`;
+    },
+    list_components: () => groups.map(([group, members]) => `${group}\n${members.map(id => `  ${id}: ${byId.get(id)!.name}`).join("\n")}`).join("\n"),
+    async get_component(args) {
+      const wanted = idsOf(args), { design } = await read(targetOf(args));
+      return describe(design, wanted, args.example === true ? examples : null);
+    },
+    async get_design(args) {
+      const { name, design } = await read(targetOf(args)), { color, spacing, shape, typography } = design.foundation;
+      const left = list.filter(({ id }) => !design.include.includes(id)).map(({ id }) => id), changed = Object.entries(design.components);
+      return `${name}\n\nFoundation\n${Object.entries({ color, spacing, shape, typography }).map(([key, v]) => `  ${key}: ${JSON.stringify(v)}`).join("\n")}\n\nComponent tokens that differ from the defaults${changed.length ? "" : ": none"}\n${changed.map(([id, v]) => `  ${id}: ${JSON.stringify(v)}`).join("\n")}\n\nLeft out of the CSS: ${left.join(", ") || "none"}${warnings(design)}`;
+    },
+    async update_design(args) {
+      if (targetOf(args) === "project") {
+        const { design, changed } = patch(project(), args.changes);
+        return changed.length ? `Changed\n${changed.map(line => `  ${line}`).join("\n")}\n\n${write(design)}${warnings(design)}` : "Nothing changed: the design already had these values.";
+      }
+      const { name, code, changed = [] } = await bridge.send({ type: "patch", changes: args.changes });
+      return changed.length ? `Changed in “${name}”\n${changed.map(line => `  ${line}`).join("\n")}${warnings(decode(code))}` : `Nothing changed: “${name}” already had these values.`;
+    },
+    async create_design(args) {
+      const to = targetOf(args), { from } = args;
+      if (typeof from !== "string") throw new Error('from: expected "defaults", "studio", "project" or a design code');
+      if (args.name !== undefined && (typeof args.name !== "string" || !args.name.trim() || args.name.length > 60)) throw new Error("name: expected 1 to 60 characters");
+      const source = from === "defaults" ? create() : from === "studio" || from === "project" ? (await read(from)).design : decode(from);
+      if (to === "project") return `${write(source)}${warnings(source)}`;
+      const { name } = await bridge.send({ type: "create", name: args.name as string | undefined, code: encode(source) });
+      return `Created “${name}” in the studio and opened it.${warnings(source)}`;
+    },
+    add_components: args => lines(["add", ...idsOf(args)]),
+  };
+  return handlers;
+}
+
+/* ---------- protocol ---------- */
+type Request = { id?: string | number | null; method?: unknown; params?: Arguments & { _meta?: Arguments } };
+class ProtocolError extends Error { code: number; data?: unknown; constructor(code: number, message: string, data?: unknown) { super(message); this.code = code; this.data = data; } }
+
+export async function mcp(args: string[], context: McpContext) {
+  let options;
+  try {
+    options = parseArgs({ args, options: { cwd: { type: "string", default: "." }, studio: { type: "string", default: "https://bambiui.com" }, "no-open": { type: "boolean", default: false } } }).values;
+    new URL(options.studio);
+  } catch (error) { throw new CliError((error as Error).message); }
+  const bridge = new Bridge(options.studio), handlers = createTools(context, resolvePath(context.cwd, options.cwd), bridge, !options["no-open"]);
+  const serverInfo = { name: "bambiui", title: "bambiui", version: context.version }, capabilities = { tools: {} };
+  const running = new Map<string | number, { cancelled: boolean }>(), work = new Set<Promise<void>>();
+  const write = (message: object) => { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n"); };
+
+  async function result(method: unknown, params: NonNullable<Request["params"]>): Promise<object> {
+    if (method === "initialize") return { protocolVersion: legacy.find(version => version === params.protocolVersion) ?? legacy[0], capabilities, serverInfo, instructions };
+    if (method === "server/discover") return { supportedVersions: [modern], capabilities, instructions };
+    if (method === "ping") return {};
+    if (method === "tools/list") return { tools };
+    if (method !== "tools/call") throw new ProtocolError(-32601, `Unknown method: ${method}`);
+    const { name, arguments: input = {} } = params;
+    if (typeof name !== "string" || !Object.hasOwn(handlers, name)) throw new ProtocolError(-32602, `Unknown tool: ${name}`);
+    if (input === null || typeof input !== "object" || Array.isArray(input)) throw new ProtocolError(-32602, "arguments: expected an object");
+    try { return { content: [{ type: "text", text: await handlers[name](input as Arguments) }], isError: false }; }
+    catch (error) { return { content: [{ type: "text", text: (error as Error).message }], isError: true }; }
+  }
+
+  async function handle(line: string) {
+    let message: Request;
+    try { message = JSON.parse(line); } catch { return write({ id: null, error: { code: -32700, message: "Not valid JSON" } }); }
+    if (message === null || typeof message !== "object" || Array.isArray(message) || typeof message.method !== "string") return write({ id: null, error: { code: -32600, message: "Expected one JSON-RPC request" } });
+    const { id, method } = message, params = message.params ?? {};
+    if (id === undefined || id === null) {
+      const job = method === "notifications/cancelled" && running.get(params.requestId as string | number);
+      if (job) job.cancelled = true;
+      return;
+    }
+    const job = { cancelled: false }, asked = params._meta?.[meta + "protocolVersion"];
+    running.set(id, job);
+    try {
+      if (asked !== undefined && asked !== modern) throw new ProtocolError(-32022, "Unsupported protocol version", { supported: [modern], requested: asked });
+      const value = await result(method, params);
+      // Earlier revisions do not know these fields.
+      if (!job.cancelled) write({ id, result: asked === undefined ? value : { resultType: "complete", ...value, ...((method === "server/discover" || method === "tools/list") && { ttlMs: 3_600_000, cacheScope: "public" }), _meta: { [meta + "serverInfo"]: serverInfo } } });
+    } catch (error) {
+      const { code = -32603, message, data } = error as Partial<ProtocolError> & Error;
+      if (!job.cancelled) write({ id, error: { code, message, ...(data !== undefined && { data }) } });
+    } finally { running.delete(id); }
+  }
+
+  for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+    if (!line.trim()) continue;
+    const task: Promise<void> = handle(line).finally(() => work.delete(task));
+    work.add(task);
+  }
+  // The client closed the input: stop waiting for the studio, answer what is left, and exit.
+  bridge.close();
+  await Promise.all(work);
+}

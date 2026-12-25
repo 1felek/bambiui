@@ -8,7 +8,8 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 - `examples/*.tsx`: the variants of each component. The studio renders these files and shows the same text as the TSX output, read at build time. `examples.ts` registers them.
 - `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the records of earlier versions.
 - `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems, with the read-only starters in a group of their own.
-- `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`, `docs.tsx`: the interface. `site-nav.tsx` is the header and footer the landing page and docs share. The panel is derived from the catalog; there is no editor per component.
+- `agent.tsx`: the bar that connects the studio to the reader's own AI agent; see [agents](#agents).
+- `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`, `docs.tsx`: the interface. `site-nav.tsx` is the header and footer the landing page and docs share, `code.tsx` their copyable code and the command that adds the MCP server. The panel is derived from the catalog; there is no editor per component.
 
 `app/product-copy.ts` holds the product title and description used by the landing page, the social previews and the manifest.
 
@@ -55,6 +56,20 @@ It is a new program under the existing npm name `bambiui` and shares nothing wit
 
 To release: set the version in `cli/package.json`, merge, then run `npm publish` in `cli/` on `main` after `pnpm install`. It builds the bundle first. Only the owner publishes. `docs.tsx` describes what the CLI does, so change it in the same PR as the commands or their output. Its commands carry the design saved in the reader's browser.
 
+## Agents
+
+`bambiui mcp` is an MCP server on stdin and stdout, for the reader's own agent. There is no hosted service: it is part of the CLI bundle and has no dependencies.
+
+- `cli/mcp.ts` has the tools and the protocol. It is written against revision 2026-07-28, which has no handshake, and also answers clients that start with `initialize` (2024-11-05 to 2025-11-25).
+- Every tool that reads or writes a design names its target: `studio` or `project`. There is no fallback from one to the other, so a closed tab gives an error instead of an edit in the wrong place.
+- `patch` in `core.ts` applies the changes, in the studio and in the CLI. It checks them like any untrusted design, reports every problem at once and applies all or nothing. A new token or component needs no work here; tool answers come from the catalog.
+- `cli/bridge.ts` and `app/token-studio/agent.tsx` are the two ends of the studio link. The server listens on a free port of `127.0.0.1` and opens `/studio#agent=<port>.<key>`. The studio takes the key out of the address and contacts nothing until the reader presses Connect. Then the tab holds one request open; the answer is a command, and the next request brings its result. The server checks the origin and the key. The newest tab takes over.
+- An agent's change is an ordinary `edit`: one undo step, saved, and on a starter it goes to a copy. The bar shows the last one.
+- The key stays in `sessionStorage` (`bambiui.token-studio.agent.v1`) while connected, so a reload connects again.
+- The reader's instructions are on the docs page under `#agent`, with a shorter version on the landing page and in `cli/README.md`. Where each agent keeps its MCP settings was checked on 2026-12-25.
+- The commands (`read`, `patch`, `create`) are a contract between the published CLI and the deployed studio. Keep old ones working in the studio, and publish a CLI before the docs page mentions what it adds.
+- Try it against a local site with `node cli/dist/bambiui.mjs mcp --studio http://localhost:3000`.
+
 ## Components Base UI does not have
 
 The `Beyond Base UI` group uses native markup with the same token and class conventions, plus a headless package where behavior is needed. Table uses `@tanstack/react-table` for its interactive variants; the plain ones need no package. The list follows [shadcn/ui](https://ui.shadcn.com/docs/components), checked on 2026-12-25:
@@ -66,7 +81,7 @@ The `Beyond Base UI` group uses native markup with the same token and class conv
 
 Not built, because each needs a package the owner has to approve first: Calendar and Date picker (`react-day-picker`, `date-fns`), Carousel (`embla-carousel-react`), Chart (`recharts`), Command (`cmdk`), Resizable (`react-resizable-panels`), highlighted Code block (`shiki`). Sidebar needs no package but is a large behavior of its own.
 
-A design code names its components only when some are left out. CLI 0.4.0 knows all of them. 0.3.0 does not know the 14 added after it, so it refuses a partial list or a changed token that names one of them, and any new `bambiui.json`. A code with everything included and no change to the new components works there, without their CSS.
+A design code names its components only when some are left out. CLI 0.4.0 and later know all of them. 0.3.0 does not know the 14 added after it, so it refuses a partial list or a changed token that names one of them, and any new `bambiui.json`. A code with everything included and no change to the new components works there, without their CSS.
 
 ## Data of earlier versions
 
@@ -74,4 +89,4 @@ Earlier studios saved their data in the browser. Their code is gone, but `/examp
 
 ## Checks
 
-`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, and data recovery. CI keeps its screenshots as the `browser-review` artifact; a person still has to look at them.
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, an agent's edit through the real server, and data recovery. CI keeps its screenshots as the `browser-review` artifact; a person still has to look at them.

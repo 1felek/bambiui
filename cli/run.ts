@@ -9,6 +9,7 @@ export const help = `bambiui: design systems for Base UI, in your project
   bambiui update [design]        Write the CSS again, after a new design or an edit to bambiui.json.
   bambiui add <component...>     Copy React examples, such as: bambiui add button dialog
   bambiui list                   Show every component.
+  bambiui mcp                    Let your AI agent edit designs. The agent starts it; see the README.
 
 A design is the code from "Copy design code" in the studio, or the path of a bambiui.json.
 
@@ -27,7 +28,7 @@ const configName = "bambiui.json";
 type Output = { css: string; components: string; tailwind?: string };
 type Config = { design: Design; output: Output };
 type Write = { path: string; text: string; kind: "config" | "generated" | "example" };
-export type Context = { cwd: string; version: string; examples: Record<string, string>; print: (line: string) => void };
+export type Context = { cwd: string; version: string; examples: Record<string, string>; print: (line: string) => void; /** Used by init and update in place of a design in `args`. */ design?: Design };
 
 /** A problem the person can fix. Its message is all they see. */
 export class CliError extends Error {}
@@ -71,7 +72,7 @@ function readDesign(input: string, root: string): Design {
   try { return decode(text); } catch (error) { throw new CliError(`Could not read the design: ${(error as Error).message}.`); }
 }
 
-function readConfig(root: string): Config {
+export function readConfig(root: string): Config {
   const path = join(root, configName);
   if (!existsSync(path)) throw new CliError(`No ${configName} here. Run "npx bambiui init" first.`);
   const document = json(path, configName), base = defaults(root);
@@ -114,7 +115,7 @@ function save(root: string, writes: Write[], { overwrite, dryRun, print }: { ove
   }
 }
 
-export function run(args: string[], { cwd, version, examples, print }: Context) {
+export function run(args: string[], { cwd, version, examples, print, design: given }: Context) {
   let parsed;
   try {
     parsed = parseArgs({ args, allowPositionals: true, options: {
@@ -141,7 +142,7 @@ export function run(args: string[], { cwd, version, examples, print }: Context) 
   for (const key of Object.keys(output) as (keyof Output)[]) output[key] = inside(root, output[key]!, key);
   if (output.tailwind === output.css) throw new CliError("The CSS and the Tailwind theme need two different files.");
 
-  let design = command !== "add" && rest[0] ? readDesign(rest[0], root) : current;
+  let design = command === "add" ? current : given ?? (rest[0] ? readDesign(rest[0], root) : current);
   const names = command === "add" ? [...new Set(rest)] : [];
   if (command === "add") {
     if (!names.length) throw new CliError('Name at least one component, such as "npx bambiui add button". See npx bambiui list.');

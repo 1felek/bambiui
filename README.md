@@ -4,6 +4,7 @@ Design systems for Base UI. Pick a starting point, tune it on live examples, and
 
 - [bambiui.com](https://bambiui.com) has the studio. It covers all 37 component families of `@base-ui/react` 1.8 and basics Base UI does not have, such as Card, Badge and Table.
 - `npx bambiui init` adds a design to a React project. See the [CLI](cli/README.md).
+- `npx bambiui mcp` lets your own AI agent edit designs, live in the studio or in your project. See [your AI agent](cli/README.md#your-ai-agent).
 
 ## Development
 
@@ -17,7 +18,7 @@ pnpm build:cli      # the CLI bundle in cli/dist/
 pnpm lint
 pnpm test           # Node tests
 pnpm test:static    # routes and metadata of a build
-pnpm test:browser   # the built pages in Chromium; set CHROME_PATH outside macOS
+pnpm test:browser   # the built pages and CLI in Chromium; set CHROME_PATH outside macOS
 ```
 
 [docs/token-studio.md](docs/token-studio.md) explains the code, the output formats, how to add a component and how to release the CLI.

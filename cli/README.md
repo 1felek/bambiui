@@ -15,7 +15,21 @@ npx bambiui update bui1_…    # after changing the design
 
 Generated CSS is replaced on every run, so change the design rather than that file. A file bambiui did not write is never replaced without `--overwrite`, and if one file is refused, none are written.
 
-Version 0.4 adds 14 components Base UI does not have, such as card, badge, alert and pagination. It reads projects set up with 0.3; run `npx bambiui@latest add card` to use one there. If 0.3 says "unknown component" about a design from the studio, use `npx bambiui@latest`.
+## Your AI agent
+
+`npx bambiui mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so your own agent can create design systems and change any token of any component. In Claude Code:
+
+```sh
+claude mcp add bambiui -- npx -y bambiui@latest mcp
+```
+
+Other agents take the same command in their MCP settings: `npx` with the arguments `-y`, `bambiui@latest`, `mcp`.
+
+- In the studio: the agent opens [the studio](https://bambiui.com/studio) in your browser and you press Connect. It then works on the design system you have open, and you see and can undo each change. The connection is a server on `127.0.0.1` with a key that changes on every start; it answers only the studio.
+- In the project: the agent changes `bambiui.json` and writes the CSS again. It can also copy a design from the studio to the project, or back.
+- `--cwd <path>` sets the project folder, `--no-open` prints the link instead of opening a browser, and `--studio <url>` connects to another copy of the studio.
+
+Version 0.5 adds the MCP server. Version 0.4 adds 14 components Base UI does not have, such as card, badge, alert and pagination. It reads projects set up with 0.3; run `npx bambiui@latest add card` to use one there. If 0.3 says "unknown component" about a design from the studio, use `npx bambiui@latest`.
 
 Version 0.3 was a new program. Projects set up with bambiui 0.2 or earlier are not read.
 

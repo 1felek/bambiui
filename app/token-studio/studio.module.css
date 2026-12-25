@@ -123,6 +123,10 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .message{min-height:1.5em;margin:8px 0 0}
 .note{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:4px;z-index:99}
 .note:empty{display:none}
+.agent{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--rule2);background:var(--sunk)}
+.agent p{flex:1 1 220px;margin:0;overflow-wrap:anywhere}
+.agent :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.agent~.note{bottom:80px}
 
 @media(max-width:1000px){.design{grid-template-columns:minmax(0,1fr) 310px}.side{display:none}.jump{display:block;max-width:100%}.top h2,.top p{display:none}}
 @media(max-width:640px){.header{padding:8px 12px}.seed{margin-left:0}.seed label{position:absolute;clip-path:inset(50%)}.acts{gap:0;margin-left:auto}.acts a{padding:0 5px}.header{position:relative;column-gap:8px}.systems{position:static}.current{max-width:200px}.panel{left:12px;right:12px;width:auto}.panel input{font-size:16px}.design{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,11fr) minmax(0,10fr)}.props{border-left:0;border-top:2px solid var(--ink)}.canvas{flex-direction:column}.stage{flex:none;min-height:auto;width:100%;padding:16px}.canvas .stage:only-child{min-height:100%}.export{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.pane{border-right:0;border-bottom:1px solid var(--rule)}.fam{grid-template-columns:62px minmax(0,1fr);font-size:13px}.fam button{height:14px;font-size:0}:is(.top,.props,.export) :is(input,select,textarea){font-size:16px!important}}

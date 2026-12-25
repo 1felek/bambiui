@@ -4,6 +4,7 @@ import { useMemo, useState, type ComponentType } from "react";
 import { productDescription, productTitle } from "../product-copy";
 import { fontFamilyCss } from "./foundation/schema.ts";
 import { byId, resolve, stops } from "./core.ts";
+import { agentCommand, Code } from "./code";
 import { ColorPicker, DraftText, parseHex } from "./controls";
 import * as button from "./examples/button";
 import * as select from "./examples/select";
@@ -80,6 +81,18 @@ export function Landing({ fontClassName }: { fontClassName: string }) {
           <li><b>Tune each component.</b> Typography, spacing, corners, border and shadow, for all 37 Base UI component families and for basics Base UI doesn&apos;t have, such as Card, Badge and Table.</li>
           <li><b>Take the files.</b> CSS, Tailwind v4, JSON or W3C design tokens, with a React example of every variant.</li>
         </ol>
+      </div></section>
+      <section className={styles.agent} aria-labelledby="agent"><div className={styles.wrap}>
+        <div>
+          <h2 id="agent">Or tell your AI agent</h2>
+          <p>Connect Claude Code, Codex, Cursor or another agent that supports MCP. Say what you want, watch it change in the studio, and undo what you don&apos;t like.</p>
+          <p>“Create a calm, dense design system around #0f8a6d and show it in the studio.”</p>
+        </div>
+        <div>
+          <h3>Add it to Claude Code</h3>
+          <Code label="Claude Code command">{agentCommand}</Code>
+          <p>It runs on your computer and changes nothing in the studio until you choose Connect. <Link href="/docs#agent">Other agents and how to use it</Link></p>
+        </div>
       </div></section>
     </main>
     <SiteFooter />
