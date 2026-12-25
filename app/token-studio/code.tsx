@@ -3,8 +3,18 @@ import { useEffect, useState } from "react";
 import page from "./studio.module.css";
 import styles from "./code.module.css";
 
-/** Adds the MCP server to Claude Code. On the landing page and in the docs. */
+/** These add the MCP server to the reader's agent. On the landing page, in the docs and in the studio. */
 export const agentCommand = "claude mcp add bambiui -- npx -y bambiui@latest mcp";
+export const codexCommand = "codex mcp add bambiui -- npx -y bambiui@latest mcp";
+export const agentConfig = `{
+  "mcpServers": {
+    "bambiui": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "bambiui@latest", "mcp"]
+    }
+  }
+}`;
 
 /** Text to copy, such as a command or a file. */
 export function Code({ label, children }: { label: string; children: string }) {

@@ -399,6 +399,14 @@ test("systems: changes made in another tab are taken in, never overwritten", asy
 test("agent: asks first, then carries out commands as undoable edits, and disconnects", async () => {
   await open("studio");
   assert.equal($('[aria-label="AI agent"]'), null);
+  const help = $("#agent-help");
+  assert.equal(button("Use your AI agent").getAttribute("popovertarget"), help.id);
+  await click(button("Copy Claude Code command", "#agent-help"));
+  assert.equal(clipboard, "claude mcp add bambiui -- npx -y bambiui@latest mcp");
+  for (const [name, text] of [["Codex", "codex mcp add"], ["Cursor", ".cursor/mcp.json"], ["VS Code", "as .mcp.json"]]) {
+    await click(button(name, "#agent-help"));
+    assert.ok(help.textContent.includes(text), name);
+  }
   // The agent's server: each request waits here until the test sends a command.
   const requests = [];
   let answer;
@@ -414,6 +422,7 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
 
   window.location.hash = "#agent=5123.0123456789abcdefKEY";
   await wait(50);
+  assert.equal($("#agent-help"), null, "the bar takes its place");
   assert.match(bar(), /Connect only if you asked it to/);
   assert.deepEqual([requests.length, window.location.hash], [0, ""], "nothing is contacted, and the key left the address");
   await click(button("Connect", '[aria-label="AI agent"]'));

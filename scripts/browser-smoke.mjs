@@ -145,6 +145,26 @@ try {
       assert.match(await readFile(join(downloads, "bambiui.css"), "utf8"), /--bui-button-height: 52px/);
     });
 
+    await check("agent: the corner button opens the guide, inside the screen, and Escape closes it", async () => {
+      await open("/studio", q("nav"));
+      await press("Navigation menu", "nav"); // the longest name, and wider when selected
+      const isOpen = `${q("#agent-help")}.matches(":popover-open")`;
+      for (const [width, height] of [[1440, 900], [390, 844]]) {
+        await size(width, height);
+        if (width > 1000) assert.ok(await evaluate(`(() => { const x = ${q('[popovertarget="agent-help"]')}.getBoundingClientRect().left, range = document.createRange(); return [...document.querySelectorAll('nav[aria-label="Foundations and components"] button')].every(e => { range.selectNodeContents(e); return range.getBoundingClientRect().right < x; }); })()`), "the button is clear of every name in the list");
+        await press("Use your AI agent");
+        await wait(isOpen);
+        await shot(`agent-help-${width}`);
+        await press("Cursor", "#agent-help");
+        assert.ok(await evaluate(`(() => { const r = ${q("#agent-help")}.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`), `${width}: inside the screen`);
+        await noSideScroll(`agent help ${width}`);
+        await press("Claude Code", "#agent-help");
+        for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await wait(`!${isOpen}`);
+      }
+      await size(1440);
+    });
+
     await check("agent: connects through the real server, and its edit shows on the component", async () => {
       const agent = spawn(process.execPath, [join(root, "cli/dist/bambiui.mjs"), "mcp", "--no-open", "--studio", origin], { stdio: ["pipe", "pipe", "inherit"] });
       try {

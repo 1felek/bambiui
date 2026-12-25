@@ -66,7 +66,7 @@ To release: set the version in `cli/package.json`, merge, then run `npm publish`
 - `cli/bridge.ts` and `app/token-studio/agent.tsx` are the two ends of the studio link. The server listens on a free port of `127.0.0.1` and opens `/studio#agent=<port>.<key>`. The studio takes the key out of the address and contacts nothing until the reader presses Connect. Then the tab holds one request open; the answer is a command, and the next request brings its result. The server checks the origin and the key. The newest tab takes over.
 - An agent's change is an ordinary `edit`: one undo step, saved, and on a starter it goes to a copy. The bar shows the last one.
 - The key stays in `sessionStorage` (`bambiui.token-studio.agent.v1`) while connected, so a reload connects again.
-- The reader's instructions are on the docs page under `#agent`, with a shorter version on the landing page and in `cli/README.md`. Where each agent keeps its MCP settings was checked on 2026-12-25.
+- The reader's instructions are on the docs page under `#agent`, with a shorter version on the landing page, behind the button in the studio's lower left corner and in `cli/README.md`. Where each agent keeps its MCP settings was checked on 2026-12-25.
 - The commands (`read`, `patch`, `create`) are a contract between the published CLI and the deployed studio. Keep old ones working in the studio, and publish a CLI before the docs page mentions what it adds.
 - Try it against a local site with `node cli/dist/bambiui.mjs mcp --studio http://localhost:3000`.
 

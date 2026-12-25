@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo } from "react";
-import { agentCommand, Code } from "./code";
+import { agentCommand, agentConfig, codexCommand, Code } from "./code";
 import { encode, resolve } from "./core.ts";
 import { SiteFooter, SiteHeader } from "./site-nav";
 import { useStudio } from "./store";
@@ -15,15 +15,6 @@ export default function Page() {
 }`;
 const theme = `@import "tailwindcss";
 @import "./bambiui.tailwind.css";`;
-const agentConfig = `{
-  "mcpServers": {
-    "bambiui": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "bambiui@latest", "mcp"]
-    }
-  }
-}`;
 const themed = `<div className="rounded-md bg-primary p-bui-md text-on-primary">Hello</div>`;
 
 export function Docs({ fontClassName }: { fontClassName: string }) {
@@ -67,7 +58,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <p>In Claude Code, run this in your project folder:</p>
       <Code label="Claude Code command">{agentCommand}</Code>
       <p>In Codex:</p>
-      <Code label="Codex command">codex mcp add bambiui -- npx -y bambiui@latest mcp</Code>
+      <Code label="Codex command">{codexCommand}</Code>
       <p>For Cursor, save this as <code>.cursor/mcp.json</code> in your project. For VS Code, save it as <code>.mcp.json</code>. Many other agents take the same text in their MCP settings.</p>
       <Code label="MCP configuration">{agentConfig}</Code>
       <p>Start a new session with your agent afterwards, so it finds the server.</p>

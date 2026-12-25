@@ -1,6 +1,10 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useState, useSyncExternalStore } from "react";
+import { agentCommand, agentConfig, Code, codexCommand } from "./code";
+import { Segmented } from "./controls";
 import { decode, encode } from "./core.ts";
+import { PlugIcon } from "./icons";
 import { addSystem, openedSystem, patchSystem } from "./store";
 import styles from "./studio.module.css";
 
@@ -9,17 +13,17 @@ import styles from "./studio.module.css";
  * and opens the studio with its port and key after the #, which browsers send to no one. Nothing is contacted before the
  * reader agrees. Then this tab asks that server for a command, carries it out, and asks again with the result.
  */
-type Link = { port: string; key: string };
+type Address = { port: string; key: string };
 type Status = "ask" | "connecting" | "on" | "lost" | "replaced";
 const linkKey = "bambiui.token-studio.agent.v1";
 
-function parseLink(text: string | null): Link | null {
+function parseLink(text: string | null): Address | null {
   const match = /^(\d{1,5})\.([\w-]{16,64})$/.exec(text ?? "");
   return match && { port: match[1], key: match[2] };
 }
 
 /** Kept for this tab while connected, so a reload connects again without asking. */
-const remember = (link: Link | null) => {
+const remember = (link: Address | null) => {
   try { if (link) sessionStorage.setItem(linkKey, `${link.port}.${link.key}`); else sessionStorage.removeItem(linkKey); } catch { /* storage is blocked */ }
 };
 const remembered = () => { try { return parseLink(sessionStorage.getItem(linkKey)); } catch { return null; } };
@@ -41,7 +45,7 @@ function carryOut(command: Command, say: (text: string) => void) {
   return { name, code: encode(design), changed };
 }
 
-async function serve({ port, key }: Link, signal: AbortSignal, on: (status: Status) => void, say: (text: string) => void) {
+async function serve({ port, key }: Address, signal: AbortSignal, on: (status: Status) => void, say: (text: string) => void) {
   const tab = Math.random().toString(36).slice(2);
   let done: object | undefined, connected = false, failures = 0;
   while (!signal.aborted) {
@@ -67,13 +71,13 @@ async function serve({ port, key }: Link, signal: AbortSignal, on: (status: Stat
   }
 }
 
-type State = { link: Link | null; status: Status; last: string };
+type State = { link: Address | null; status: Status; last: string };
 const none: State = { link: null, status: "ask", last: "" };
 let state = none, stop: AbortController | null = null;
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach(notify => notify()); };
 
-function connect(link: Link) {
+function connect(link: Address) {
   stop?.abort();
   const { signal } = stop = new AbortController();
   set({ link, status: "connecting", last: "" });
@@ -117,9 +121,34 @@ function subscribe(listener: () => void) {
   };
 }
 
+const agents = [["claude", "Claude Code"], ["codex", "Codex"], ["cursor", "Cursor"], ["vscode", "VS Code"]] as const;
+
+/** How to set an agent up, behind a button in the corner. The browser's own popover closes it on Escape or a press outside. */
+function AgentHelp() {
+  const [agent, setAgent] = useState<(typeof agents)[number][0]>("claude");
+  return <>
+    <button type="button" className={styles.plug} popoverTarget="agent-help" aria-label="Use your AI agent" title="Use your AI agent"><PlugIcon /></button>
+    <div id="agent-help" popover="auto" className={styles.help} role="dialog" aria-labelledby="agent-help-title">
+      <h2 id="agent-help-title">Use your AI agent</h2>
+      <p>Your agent can change this design while you watch, through the bambiui MCP server.</p>
+      <ol>
+        <li><b>Add the server.</b>
+          <Segmented label="Agent" options={agents} value={agent} onChange={setAgent} />
+          {agent === "claude" ? <><p>Run this in your project folder:</p><Code label="Claude Code command">{agentCommand}</Code></>
+            : agent === "codex" ? <><p>Run this in a terminal:</p><Code label="Codex command">{codexCommand}</Code></>
+            : <><p>Save this in your project as <code>{agent === "cursor" ? ".cursor/mcp.json" : ".mcp.json"}</code>:</p><Code label="MCP configuration">{agentConfig}</Code></>}
+        </li>
+        <li><b>Start a new session and ask.</b> For example: “Open the bambiui studio and make my buttons fully round.”</li>
+        <li><b>Choose Connect.</b> The agent opens the studio, which asks you first. You can undo each change.</li>
+      </ol>
+      <p><Link href="/docs#agent">Full guide and troubleshooting</Link></p>
+    </div>
+  </>;
+}
+
 export function AgentBar() {
   const { link, status, last } = useSyncExternalStore(subscribe, () => state, () => none);
-  if (!link) return null;
+  if (!link) return <AgentHelp />;
   const text = {
     ask: "An AI agent on this computer wants to see and change your design systems. Connect only if you asked it to.",
     connecting: "Connecting to your agent. Your browser may ask to allow access to this device.",

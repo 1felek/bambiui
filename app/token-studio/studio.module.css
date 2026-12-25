@@ -127,6 +127,20 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .agent p{flex:1 1 220px;margin:0;overflow-wrap:anywhere}
 .agent :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .agent~.note{bottom:80px}
+.plug{position:fixed;left:16px;bottom:16px;z-index:40;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--paper);box-shadow:0 0 0 2px var(--paper),0 4px 14px rgb(0 0 0/.3);cursor:pointer}
+/* Beside the names of the list, not on them. */
+@media(min-width:1001px){.plug{left:144px}}
+.plug svg{width:22px;height:22px}
+.plug:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.help{position:fixed;inset:auto auto 72px 16px;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 96px);margin:0;padding:18px 20px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--rule2);border-radius:4px;background:var(--paper);color:var(--ink);box-shadow:0 8px 24px rgb(0 0 0/.18)}
+.help h2{margin:0 0 4px;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.help p{margin:0 0 10px}.help>p:last-child{margin:0}
+.help ol{margin:0 0 12px;padding-left:20px;list-style:decimal}.help li{margin:0 0 10px}
+.help .seg{flex-wrap:wrap;margin:6px 0}.help .seg button{min-height:36px;padding:0 10px}
+.help pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.help a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.help :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+:is(.side,.pane){padding-bottom:76px}
 
-@media(max-width:1000px){.design{grid-template-columns:minmax(0,1fr) 310px}.side{display:none}.jump{display:block;max-width:100%}.top h2,.top p{display:none}}
-@media(max-width:640px){.header{padding:8px 12px}.seed{margin-left:0}.seed label{position:absolute;clip-path:inset(50%)}.acts{gap:0;margin-left:auto}.acts a{padding:0 5px}.header{position:relative;column-gap:8px}.systems{position:static}.current{max-width:200px}.panel{left:12px;right:12px;width:auto}.panel input{font-size:16px}.design{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,11fr) minmax(0,10fr)}.props{border-left:0;border-top:2px solid var(--ink)}.canvas{flex-direction:column}.stage{flex:none;min-height:auto;width:100%;padding:16px}.canvas .stage:only-child{min-height:100%}.export{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.pane{border-right:0;border-bottom:1px solid var(--rule)}.fam{grid-template-columns:62px minmax(0,1fr);font-size:13px}.fam button{height:14px;font-size:0}:is(.top,.props,.export) :is(input,select,textarea){font-size:16px!important}}
+@media(max-width:1000px){.design{grid-template-columns:minmax(0,1fr) 310px}.side{display:none}.jump{display:block;max-width:100%}.top h2,.top p{display:none}.stage{padding-bottom:76px}}
+@media(max-width:640px){.header{padding:8px 12px}.seed{margin-left:0}.seed label{position:absolute;clip-path:inset(50%)}.acts{gap:0;margin-left:auto}.acts a{padding:0 5px}.header{position:relative;column-gap:8px}.systems{position:static}.current{max-width:200px}.panel{left:12px;right:12px;width:auto}.panel input{font-size:16px}.design{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,11fr) minmax(0,10fr)}.props{border-left:0;border-top:2px solid var(--ink)}.canvas{flex-direction:column}.stage{flex:none;min-height:auto;width:100%;padding:16px}.canvas .stage:only-child{min-height:100%}.props,.export pre{padding-bottom:76px}.export{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.pane{border-right:0;border-bottom:1px solid var(--rule)}.fam{grid-template-columns:62px minmax(0,1fr);font-size:13px}.fam button{height:14px;font-size:0}:is(.top,.props,.export) :is(input,select,textarea){font-size:16px!important}}
