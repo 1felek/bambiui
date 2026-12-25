@@ -11,12 +11,15 @@ import type { AddressInfo } from "node:net";
 export type Command = { type: "read" } | { type: "patch"; changes: unknown } | { type: "create"; name?: string; code: string };
 /** What the studio answers: the open system after the command, and what the command changed. */
 export type Reply = { name: string; code: string; changed?: string[] };
-type Job = { id: number; command: Command; done: (error: Error | null, reply?: Reply) => void };
+/** `until` is on the clock of performance.now(), which changes to the time of day do not move. */
+type Job = { id: number; until: number; command: Command; done: (error: Error | null, reply?: Reply) => void };
 type Message = { tab?: unknown; hello?: unknown; done?: { id?: unknown; error?: unknown; reply?: unknown } };
 
 const limit = 1_000_000;
 /** How long a request waits for a command, how long a tab may be silent between two, and how long it may take to answer. */
 export const times = { hold: 25_000, silence: 4_000, answer: 15_000 };
+/** The tab has to start a command this much before `times.answer` is over, so its answer still arrives. */
+const wayBack = 1_000;
 
 async function body(request: IncomingMessage): Promise<Message | null> {
   let text = "";
@@ -31,6 +34,7 @@ export class Bridge {
   private tab: string | null = null;
   private seen = 0;
   private waiting: ServerResponse | null = null;
+  private asked = 0;
   private queue: Job[] = [];
   private sent = new Map<number, Job>();
   private next = 1;
@@ -62,17 +66,19 @@ export class Bridge {
     });
   }
 
-  send(command: Command) {
+  /** A command that is still queued when `signal` aborts is dropped. One the tab has already may still run there. */
+  send(command: Command, signal: AbortSignal) {
     return new Promise<Reply>((resolve, reject) => {
       if (!this.connected) { reject(new Error("No studio tab is connected. Call connect_studio.")); return; }
       const id = this.next++;
-      const job: Job = { id, command, done: (error, reply) => {
+      const job: Job = { id, until: performance.now() + times.answer - wayBack, command, done: (error, reply) => {
         clearTimeout(timer);
         this.sent.delete(id);
         this.queue = this.queue.filter(other => other !== job);
         if (error) reject(error); else resolve(reply!);
       } };
-      const timer = setTimeout(() => job.done(new Error("The studio did not answer. Ask the user to bring its tab to the front, then check with get_design whether the change arrived.")), times.answer);
+      const timer = setTimeout(() => job.done(new Error(`The studio did not answer. Ask the user to bring its tab to the front, then ${this.sent.has(id) ? "check with get_design whether the change arrived" : "ask again: this was not sent, so it did nothing"}.`)), times.answer);
+      signal.addEventListener("abort", () => { if (this.queue.includes(job)) job.done(new Error("Cancelled.")); });
       this.queue.push(job);
       this.flush();
     });
@@ -90,7 +96,8 @@ export class Bridge {
     if (!this.waiting || !this.queue.length) return;
     const job = this.queue.shift()!;
     this.sent.set(job.id, job);
-    this.reply(200, { id: job.id, command: job.command });
+    // A tab can sleep between its request and this answer. It counts from its own request, so the time this server held that is added.
+    this.reply(200, { id: job.id, command: job.command, within: Math.max(0, Math.round(job.until - this.asked)) });
   }
 
   /** Ends the request the tab has open. */
@@ -141,6 +148,7 @@ export class Bridge {
     this.reply(204); // a request this tab left open
     if (response.destroyed) return;
     this.waiting = response;
+    this.asked = performance.now();
     const timer = setTimeout(() => { if (this.waiting === response) this.reply(204); }, times.hold);
     response.on("close", () => { clearTimeout(timer); if (this.waiting === response) { this.waiting = null; this.seen = Date.now(); } });
     this.flush();

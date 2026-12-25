@@ -49,6 +49,7 @@ async function serve({ port, key }: Address, signal: AbortSignal, on: (status: S
   const tab = Math.random().toString(36).slice(2);
   let done: object | undefined, connected = false, failures = 0;
   while (!signal.aborted) {
+    const asked = [Date.now(), performance.now()];
     try {
       // By number: browsers treat 127.0.0.1 as local without asking a name server.
       const response = await fetch(`http://127.0.0.1:${port}/`, {
@@ -61,7 +62,9 @@ async function serve({ port, key }: Address, signal: AbortSignal, on: (status: S
       failures = 0;
       if (!connected) { connected = true; on("on"); }
       if (response.status === 204) continue;
-      const { id, command } = await response.json() as { id: number; command: Command };
+      const { id, command, within = Infinity } = await response.json() as { id: number; command: Command; within?: number };
+      // The agent gave up on it while this tab slept. Two clocks: the first goes on while the computer sleeps, the second can't be set back.
+      if (Math.max(Date.now() - asked[0], performance.now() - asked[1]) > within) { done = { id, error: "The studio tab was asleep and got this too late, so it did nothing. Ask again." }; continue; }
       try { done = { id, reply: carryOut(command, say) }; } catch (error) { done = { id, error: (error as Error).message }; }
     } catch {
       if (signal.aborted) return;

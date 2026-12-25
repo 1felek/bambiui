@@ -10,7 +10,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { byId, cap, contrastRatio, create, decode, derived, encode, groups, list, modes, patch, refs, resolve, roles, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
 import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
-import { Bridge } from "./bridge.ts";
+import { Bridge, type Command } from "./bridge.ts";
 import { CliError, readConfig, run } from "./run.ts";
 
 const modern = "2026-07-28", legacy = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -169,9 +169,15 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
     try { project(); } catch (error) { if (!(error instanceof CliError) || !error.message.startsWith("No bambiui.json")) throw error; exists = false; }
     return lines([exists ? "update" : "init"], design);
   };
-  const read = async (from: Target): Promise<{ design: Design; name: string }> => {
+  /** Nothing follows a cancelled call: every step after the studio's answer would be one nobody asked for. */
+  const ask = async (command: Command, signal: AbortSignal) => {
+    const reply = await bridge.send(command, signal);
+    signal.throwIfAborted();
+    return reply;
+  };
+  const read = async (from: Target, signal: AbortSignal): Promise<{ design: Design; name: string }> => {
     if (from === "project") return { design: project(), name: "bambiui.json" };
-    const { name, code } = await bridge.send({ type: "read" });
+    const { name, code } = await ask({ type: "read" }, signal);
     return { design: decode(code), name: `“${name}” in the studio` };
   };
   const targetOf = (args: Arguments): Target => {
@@ -186,45 +192,47 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
   };
   let opened = false;
 
-  const handlers: Record<string, (args: Arguments) => Promise<string> | string> = {
-    async connect_studio() {
+  const handlers: Record<string, (args: Arguments, signal: AbortSignal) => Promise<string> | string> = {
+    async connect_studio(_, signal) {
       const url = await bridge.link();
+      signal.throwIfAborted();
       if (!bridge.connected) {
         const first = !opened;
         opened = true;
         if (first && browser) openInBrowser(url);
         // Without a browser to open, waiting would only keep the link from the user.
         if (first && !browser || !await bridge.arrival(45_000)) return `Not connected yet. Ask the user to open this link on this computer and press Connect, then call connect_studio again:\n${url}\nIf their browser blocks it, as Safari can, Chrome, Edge or Firefox should work.`;
+        signal.throwIfAborted();
       }
       opened = false; // a tab that closes later is opened again
-      const { name, design } = await read("studio");
+      const { name, design } = await read("studio", signal);
       return `Connected. ${name} is open, with ${Object.keys(design.components).length} components changed from the defaults.`;
     },
     list_components: () => groups.map(([group, members]) => `${group}\n${members.map(id => `  ${id}: ${byId.get(id)!.name}`).join("\n")}`).join("\n"),
-    async get_component(args) {
-      const wanted = idsOf(args), { design } = await read(targetOf(args));
+    async get_component(args, signal) {
+      const wanted = idsOf(args), { design } = await read(targetOf(args), signal);
       return describe(design, wanted, args.example === true ? examples : null);
     },
-    async get_design(args) {
-      const { name, design } = await read(targetOf(args)), { color, spacing, shape, typography } = design.foundation;
+    async get_design(args, signal) {
+      const { name, design } = await read(targetOf(args), signal), { color, spacing, shape, typography } = design.foundation;
       const left = list.filter(({ id }) => !design.include.includes(id)).map(({ id }) => id), changed = Object.entries(design.components);
       return `${name}\n\nFoundation\n${Object.entries({ color, spacing, shape, typography }).map(([key, v]) => `  ${key}: ${JSON.stringify(v)}`).join("\n")}\n\nComponent tokens that differ from the defaults${changed.length ? "" : ": none"}\n${changed.map(([id, v]) => `  ${id}: ${JSON.stringify(v)}`).join("\n")}\n\nLeft out of the CSS: ${left.join(", ") || "none"}${warnings(design)}`;
     },
-    async update_design(args) {
+    async update_design(args, signal) {
       if (targetOf(args) === "project") {
         const { design, changed } = patch(project(), args.changes);
         return changed.length ? `Changed\n${changed.map(line => `  ${line}`).join("\n")}\n\n${write(design)}${warnings(design)}` : "Nothing changed: the design already had these values.";
       }
-      const { name, code, changed = [] } = await bridge.send({ type: "patch", changes: args.changes });
+      const { name, code, changed = [] } = await ask({ type: "patch", changes: args.changes }, signal);
       return changed.length ? `Changed in “${name}”\n${changed.map(line => `  ${line}`).join("\n")}${warnings(decode(code))}` : `Nothing changed: “${name}” already had these values.`;
     },
-    async create_design(args) {
+    async create_design(args, signal) {
       const to = targetOf(args), { from } = args;
       if (typeof from !== "string") throw new Error('from: expected "defaults", "studio", "project" or a design code');
       if (args.name !== undefined && (typeof args.name !== "string" || !args.name.trim() || args.name.length > 60)) throw new Error("name: expected 1 to 60 characters");
-      const source = from === "defaults" ? create() : from === "studio" || from === "project" ? (await read(from)).design : decode(from);
+      const source = from === "defaults" ? create() : from === "studio" || from === "project" ? (await read(from, signal)).design : decode(from);
       if (to === "project") return `${write(source)}${warnings(source)}`;
-      const { name } = await bridge.send({ type: "create", name: args.name as string | undefined, code: encode(source) });
+      const { name } = await ask({ type: "create", name: args.name as string | undefined, code: encode(source) }, signal);
       return `Created “${name}” in the studio and opened it.${warnings(source)}`;
     },
     add_components: args => lines(["add", ...idsOf(args)]),
@@ -244,10 +252,10 @@ export async function mcp(args: string[], context: McpContext) {
   } catch (error) { throw new CliError((error as Error).message); }
   const bridge = new Bridge(options.studio), handlers = createTools(context, resolvePath(context.cwd, options.cwd), bridge, !options["no-open"]);
   const serverInfo = { name: "bambiui", title: "bambiui", version: context.version }, capabilities = { tools: {} };
-  const running = new Map<string | number, { cancelled: boolean }>(), work = new Set<Promise<void>>();
+  const running = new Map<string | number, AbortController>(), work = new Set<Promise<void>>();
   const write = (message: object) => { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n"); };
 
-  async function result(method: unknown, params: NonNullable<Request["params"]>): Promise<object> {
+  async function result(method: unknown, params: NonNullable<Request["params"]>, signal: AbortSignal): Promise<object> {
     if (method === "initialize") return { protocolVersion: legacy.find(version => version === params.protocolVersion) ?? legacy[0], capabilities, serverInfo, instructions };
     if (method === "server/discover") return { supportedVersions: [modern], capabilities, instructions };
     if (method === "ping") return {};
@@ -256,7 +264,7 @@ export async function mcp(args: string[], context: McpContext) {
     const { name, arguments: input = {} } = params;
     if (typeof name !== "string" || !Object.hasOwn(handlers, name)) throw new ProtocolError(-32602, `Unknown tool: ${name}`);
     if (input === null || typeof input !== "object" || Array.isArray(input)) throw new ProtocolError(-32602, "arguments: expected an object");
-    try { return { content: [{ type: "text", text: await handlers[name](input as Arguments) }], isError: false }; }
+    try { return { content: [{ type: "text", text: await handlers[name](input as Arguments, signal) }], isError: false }; }
     catch (error) { return { content: [{ type: "text", text: (error as Error).message }], isError: true }; }
   }
 
@@ -266,20 +274,19 @@ export async function mcp(args: string[], context: McpContext) {
     if (message === null || typeof message !== "object" || Array.isArray(message) || typeof message.method !== "string") return write({ id: null, error: { code: -32600, message: "Expected one JSON-RPC request" } });
     const { id, method } = message, params = message.params ?? {};
     if (id === undefined || id === null) {
-      const job = method === "notifications/cancelled" && running.get(params.requestId as string | number);
-      if (job) job.cancelled = true;
+      if (method === "notifications/cancelled") running.get(params.requestId as string | number)?.abort();
       return;
     }
-    const job = { cancelled: false }, asked = params._meta?.[meta + "protocolVersion"];
+    const job = new AbortController(), { signal } = job, asked = params._meta?.[meta + "protocolVersion"];
     running.set(id, job);
     try {
       if (asked !== undefined && asked !== modern) throw new ProtocolError(-32022, "Unsupported protocol version", { supported: [modern], requested: asked });
-      const value = await result(method, params);
+      const value = await result(method, params, signal);
       // Earlier revisions do not know these fields.
-      if (!job.cancelled) write({ id, result: asked === undefined ? value : { resultType: "complete", ...value, ...((method === "server/discover" || method === "tools/list") && { ttlMs: 3_600_000, cacheScope: "public" }), _meta: { [meta + "serverInfo"]: serverInfo } } });
+      if (!signal.aborted) write({ id, result: asked === undefined ? value : { resultType: "complete", ...value, ...((method === "server/discover" || method === "tools/list") && { ttlMs: 3_600_000, cacheScope: "public" }), _meta: { [meta + "serverInfo"]: serverInfo } } });
     } catch (error) {
       const { code = -32603, message, data } = error as Partial<ProtocolError> & Error;
-      if (!job.cancelled) write({ id, error: { code, message, ...(data !== undefined && { data }) } });
+      if (!signal.aborted) write({ id, error: { code, message, ...(data !== undefined && { data }) } });
     } finally { running.delete(id); }
   }
 

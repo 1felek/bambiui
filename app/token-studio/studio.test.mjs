@@ -463,7 +463,7 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
   });
   const bar = () => $('[aria-label="AI agent"]')?.textContent;
   const note = () => $$('[role="status"]').at(-1).textContent;
-  const send = async command => { answer(200, { id: requests.length, command }); await wait(50); return requests.at(-1).done; };
+  const send = async (command, more) => { answer(200, { id: requests.length, command, ...more }); await wait(50); return requests.at(-1).done; };
 
   window.location.hash = "#agent=5123.0123456789abcdefKEY";
   await wait(50);
@@ -493,6 +493,14 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
   design.components.button = { height: 50 };
   assert.equal((await send({ type: "create", name: "Calm", code: encode(design) })).reply.name, "Calm");
   assert.ok(stored().Calm && css().includes("--bui-button-height: 50px"));
+
+  // The tab slept, and the agent was told that its command failed.
+  const known = Object.keys(stored());
+  await wait(20);
+  const late = await send({ type: "create", name: "Late", code: encode(design) }, { within: 5 });
+  assert.deepEqual(Object.keys(stored()), known, "an expired command changes nothing");
+  assert.match(late.error, /too late, so it did nothing/);
+  assert.equal((await send({ type: "create", name: "In time", code: encode(design) }, { within: 15_000 })).reply.name, "In time");
 
   const kept = window.sessionStorage.length;
   await click(button("Disconnect", "#agent-help"));

@@ -41,6 +41,14 @@ function agent(dir) {
   const exit = new Promise(done => child.on("exit", code => { children.delete(child); done(code); }));
   return { ask, call, cancel, raw, stray, exit, end: () => child.stdin.end(), errors: () => errors };
 }
+/** A tab that is busy or asleep: the test decides when it takes a command, with `next`, and when it is done with one, with `finish`. Both give the command after it. */
+async function busyTab(a) {
+  const t = await tab(a), ran = [];
+  const ask = body => t.post(body).then(response => response.status === 200 ? response.json() : undefined, () => undefined);
+  await t.post({ hello: true });
+  const finish = ({ id, command }) => { ran.push(command.name ?? command.type); return ask({ done: { id, reply: { name: "Mine", code: encode(create()), system: "mine" } } }); };
+  return { ran, finish, next: () => ask({}), stop: t.stop };
+}
 /** A studio tab: says hello, then holds a request open and answers each command from a design of its own. `link` is another tab's, to connect to the same server. */
 async function tab(a, { origin = studio, design = create(), link } = {}) {
   const [port, key] = link ?? /https:\/\/studio\.test\/studio#agent=(\d+)\.([\w-]+)/.exec((await a.call("connect_studio")).text).slice(1);
@@ -193,6 +201,47 @@ test("studio: a takeover fails sent and queued commands, and the new tab runs ne
   assert.deepEqual([sent.failed, queued.failed], [true, true]);
   assert.match(sent.text, /took over\. Check with get_design/);
   assert.match(queued.text, /took over before this was sent/);
+});
+
+test("studio: a cancelled call that is still queued does nothing, and the calls around it run", async () => {
+  const a = agent(project().dir), t = await busyTab(a), named = name => a.call("create_design", { target: "studio", from: "defaults", name });
+  const poll = t.next(), kept = named("Kept"), sent = await poll;
+  for (const name of ["Cancelled", "Cancelled too"]) { named(name); a.cancel(); }
+  a.call("create_design", { target: "studio", from: "studio", name: "Copy" });
+  a.cancel();
+  const last = named("Last");
+  await a.ask("ping");
+  const rest = (async () => { for (let message = sent; message;) message = await t.finish(message); })();
+  assert.deepEqual([(await kept).failed, (await last).failed], [false, false]);
+  assert.deepEqual(t.ran, ["Kept", "Last"]);
+  assert.deepEqual(a.stray, [], "a cancelled call gets no answer");
+  t.stop();
+  await rest;
+});
+
+test("studio: a cancelled copy to the project writes no file, also when the studio was already asked", async () => {
+  const p = project(), a = agent(p.dir), t = await busyTab(a), first = t.next();
+  a.call("get_design", { target: "studio" });
+  const second = t.finish(await first);
+  a.call("create_design", { target: "project", from: "studio" });
+  const read = await second;
+  a.cancel();
+  await a.ask("ping");
+  t.finish(read);
+  await new Promise(done => setTimeout(done, 300));
+  assert.ok(!p.has("bambiui.json"));
+  assert.deepEqual(a.stray, []);
+  t.stop();
+});
+
+test("studio: a command says how long it is good for, counted from the tab's own request", async () => {
+  const a = agent(project().dir), t = await busyTab(a), poll = t.next();
+  await new Promise(done => setTimeout(done, 500));
+  const call = a.call("create_design", { target: "studio", from: "defaults" }), { within } = await poll;
+  assert.ok(within > 14_300 && within < 15_000, `${within}: 14 s, and the time the request was already open`);
+  t.stop();
+  a.end();
+  assert.ok((await call).failed);
 });
 
 test("the catalog and the starters have no low contrast to report", () => {
