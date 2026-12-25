@@ -388,6 +388,34 @@ test("systems: undo and redo stay inside one system", async () => {
   assert.equal(await source(), "#222222", "each system keeps its own history");
 });
 
+test("systems: every switch drops an unfinished color, and the copy a first change makes keeps it", async () => {
+  await open("studio");
+  window.confirm = () => true;
+  await click(button("Color", "nav"));
+  // Clicks from a script leave the focus alone, so nothing here is dropped by leaving the field.
+  const hex = () => $("#brand-hex").value, draft = () => type($("#brand-hex"), "#12");
+  await draft();
+  await type($("#c-primary"), "#123456", true);
+  assert.deepEqual([trigger().textContent, hex()], ["Fawn copy", "#12"]);
+  const switches = {
+    "back to its starter": () => choose("Fawn"),
+    "from a starter to a system": () => choose("Fawn copy"),
+    New: async () => { await openPanel(); await click(button("New", "header")); },
+    Duplicate: async () => { await openPanel(); await click(button("Duplicate", "header")); },
+    Delete: async () => { await openPanel(); await click(button("Delete", "header")); },
+    "deleted in another tab": () => otherTab(systemKey + read(viewKey).active, null),
+  };
+  for (const [name, run] of Object.entries(switches)) {
+    const before = trigger().textContent;
+    await draft();
+    assert.equal(hex(), "#12");
+    await run();
+    assert.notEqual(trigger().textContent, before, name);
+    assert.match(hex(), /^#[0-9a-f]{6}$/, name);
+  }
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test("systems: damaged and unknown records are kept, not listed and not overwritten", async () => {
   const broken = { [storageKey]: "{oops", [viewKey]: "[1", [`${systemKey}first`]: "{\"name\":", [`${systemKey}later`]: JSON.stringify({ name: "Later", design: { ...create(), version: 99 } }) };
   await open("studio", broken);
@@ -491,8 +519,11 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
   assert.equal(css(), before);
   const design = create();
   design.components.button = { height: 50 };
+  await click(button("Color", "nav"));
+  await type($("#brand-hex"), "#12");
   assert.equal((await send({ type: "create", name: "Calm", code: encode(design) })).reply.name, "Calm");
   assert.ok(stored().Calm && css().includes("--bui-button-height: 50px"));
+  assert.equal($("#brand-hex").value, create().foundation.color.source, "an unfinished color stays out of the new system");
 
   const kept = window.sessionStorage.length;
   await click(button("Disconnect", "#agent-help"));
