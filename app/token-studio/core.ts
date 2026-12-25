@@ -296,7 +296,7 @@ export function decode(code: string): Design {
   let d;
   try { d = JSON.parse(atob(input.slice(5).replaceAll("-", "+").replaceAll("_", "/"))); } catch { throw new TypeError("the code is damaged or incomplete"); }
   if (!plain(d) || !plain(d.f)) throw new TypeError("the code is damaged or incomplete");
-  const foundation: Record<string, unknown> = createFoundationDraft();
-  for (const k of domains) if (plain(d.f[k])) foundation[k] = { ...(foundation[k] as object), ...(d.f[k] as object) };
-  return normalize({ foundation, components: d.c, include: d.i });
+  // Everything in the code goes on to the validation, so what this version does not know is refused by name, not lost.
+  const base: Record<string, unknown> = createFoundationDraft(), given = Object.entries(d.f).map(([k, v]) => [k, plain(v) && Object.hasOwn(base, k) ? { ...(base[k] as object), ...v } : v]);
+  return normalize({ foundation: { ...base, ...Object.fromEntries(given) }, components: d.c, include: d.i });
 }
