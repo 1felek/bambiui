@@ -35,13 +35,15 @@ function agent(dir) {
   });
   const raw = text => child.stdin.write(text + "\n");
   const ask = (method, params) => new Promise(done => { waiting.set(++id, done); raw(JSON.stringify({ jsonrpc: "2.0", id, method, params })); });
+  /** Cancels the request made last, which then gets no answer. */
+  const cancel = () => raw(JSON.stringify({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: id } }));
   const call = async (name, args = {}) => { const { result, error } = await ask("tools/call", { name, arguments: args }); assert.ok(result, JSON.stringify(error)); return { text: result.content[0].text, failed: result.isError }; };
   const exit = new Promise(done => child.on("exit", code => { children.delete(child); done(code); }));
-  return { ask, call, raw, stray, exit, end: () => child.stdin.end(), errors: () => errors };
+  return { ask, call, cancel, raw, stray, exit, end: () => child.stdin.end(), errors: () => errors };
 }
-/** A studio tab: says hello, then holds a request open and answers each command from a design of its own. */
-async function tab(a, { origin = studio, design = create()} = {}) {
-  const { text } = await a.call("connect_studio"), [, port, key] = /https:\/\/studio\.test\/studio#agent=(\d+)\.([\w-]+)/.exec(text);
+/** A studio tab: says hello, then holds a request open and answers each command from a design of its own. `link` is another tab's, to connect to the same server. */
+async function tab(a, { origin = studio, design = create(), link } = {}) {
+  const [port, key] = link ?? /https:\/\/studio\.test\/studio#agent=(\d+)\.([\w-]+)/.exec((await a.call("connect_studio")).text).slice(1);
   const stop = new AbortController(), id = Math.random().toString(36), state = { design, name: "Mine", status: 0 };
   const post = (body, headers = {}) => fetch(`http://127.0.0.1:${port}/`, { method: "POST", signal: stop.signal, headers: { Origin: origin, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...headers }, body: JSON.stringify({ tab: id, ...body }) });
   const start = async () => {
@@ -65,7 +67,7 @@ async function tab(a, { origin = studio, design = create()} = {}) {
     };
     state.loop = loop().catch(() => {});
   };
-  return { state, post, start, port, stop: () => stop.abort() };
+  return { state, post, start, port, link: [port, key], stop: () => stop.abort() };
 }
 
 test("protocol: the current revision without a handshake, and earlier ones with it", async () => {
@@ -177,6 +179,20 @@ test("studio: only the studio's origin with the key is answered", async () => {
   assert.equal((await t.post({ tab: "newer", hello: true })).status, 204);
   await replaced;
   assert.equal(t.state.status, 409);
+});
+
+test("studio: a takeover fails sent and queued commands, and the new tab runs neither", async () => {
+  const a = agent(project().dir), first = await tab(a), second = await tab(a, { link: first.link });
+  await first.post({ hello: true });
+  const poll = first.post({}), calls = ["Sent", "Queued"].map(name => a.call("create_design", { target: "studio", from: "defaults", name }));
+  assert.equal((await (await poll).json()).command.name, "Sent");
+  await a.ask("ping");
+  await second.start();
+  const [sent, queued] = await Promise.all(calls);
+  assert.equal(second.state.name, "Mine", "the queued command did not run in the new tab");
+  assert.deepEqual([sent.failed, queued.failed], [true, true]);
+  assert.match(sent.text, /took over\. Check with get_design/);
+  assert.match(queued.text, /took over before this was sent/);
 });
 
 test("the catalog and the starters have no low contrast to report", () => {

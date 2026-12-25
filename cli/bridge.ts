@@ -120,6 +120,7 @@ export class Bridge {
     if (message.hello === true && message.tab !== this.tab) {
       this.reply(409);
       for (const job of [...this.sent.values()]) job.done(new Error("Another studio tab took over. Check with get_design whether the change arrived."));
+      for (const job of this.queue) job.done(new Error("Another studio tab took over before this was sent to the studio, so it did nothing. Read the design with get_design, then ask again."));
       this.tab = message.tab;
     }
     if (message.tab !== this.tab) return refuse(409);
