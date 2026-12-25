@@ -55,7 +55,19 @@ Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode
 
 It is a new program under the existing npm name `bambiui` and shares nothing with the retired CLI. The npm package is MIT licensed; [licensing](licensing.md#bambiui-cli-03-and-later) has the exact scope.
 
-To release: set the version in `cli/package.json`, merge, then run `npm publish` in `cli/` on `main` after `pnpm install`. It builds the bundle first. Only the owner publishes. `docs.tsx` describes what the CLI does, so change it in the same PR as the commands or their output. Its commands carry the design saved in the reader's browser.
+`docs.tsx` describes what the CLI does, so change it in the same PR as the commands or their output. Its commands carry the design saved in the reader's browser.
+
+### Release
+
+Only the owner publishes. The first gate this serves is the one for [0.5.1](mvp/acceptance.md#release-gate-for-051).
+
+1. Set a new version in `cli/package.json` in a pull request, with the release notes in its description. `npm view bambiui versions` lists the used ones. For 0.5.1 the notes say that links leading outside the project are now refused, and suggest `--cwd`.
+2. Someone who did not write the changes reviews that commit against the gate and records commit, evidence and verdict in the pull request. Merge it with green CI, and wait for CI on the merge commit too. The merge commit must have the reviewed files: `git rev-parse <reviewed>^{tree} <merge>^{tree}` prints one hash twice. If not, because main had moved on, the merge commit is reviewed as well.
+3. Check that the studio of that commit is live and that the published CLI still works with it: configure an agent with `npx -y bambiui@<published version> mcp` as its MCP server, let it connect to the studio and change a token. The agent starts that command; on its own in a terminal it only waits.
+4. On `main`, run `git pull --ff-only`, `pnpm install --frozen-lockfile` and `git fetch && git rev-parse HEAD origin/main`. Both must be the merge commit of that pull request.
+5. In `cli/`, run `npm publish --dry-run`. `scripts/prepublish-cli.mjs` refuses uncommitted changes, untracked files included, then runs the Node tests and builds the bundle. The output must have its last line, "Clean tree, tests passed, bundle built.": with `ignore-scripts` set, npm skips all of it. The tarball holds only `LICENSE`, `README.md`, `package.json` and `dist/bambiui.mjs`.
+6. Run `npm publish`, which repeats those checks, then tag the same commit: `git tag -a v<version> -m "bambiui <version>" && git push origin v<version>`.
+7. In a fresh clone of the tag, run `pnpm install --frozen-lockfile`, then in `cli/` `node ../scripts/build-cli.mjs && npm pack --dry-run`. Its shasum must equal `npm view bambiui@<version> dist.shasum`. Build in `cli/`, as the bundle contains paths relative to the current folder.
 
 ## Agents
 
@@ -91,3 +103,14 @@ Earlier studios saved their data in the browser. Their code is gone, but `/examp
 ## Checks
 
 `cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, an agent's edit through the real server, and data recovery. CI keeps its screenshots as the `browser-review` artifact; a person still has to look at them.
+
+On `main`, every commit gets its own CI run; in a pull request a new push cancels the older run.
+
+### Known advisories
+
+`pnpm audit` can lag behind the vendor. On 2026-12-26 it did not list the eight Next.js advisories of 2026-12-15, five of them high, which 16.5.2 fixes. So also read the [Next.js advisories](https://github.com/vercel/next.js/security/advisories) and [release notes](https://github.com/vercel/next.js/releases), before each release and when Next.js is updated. The reminders of `next dev` and `next build` are off in `next.config.ts`, because they add instructions for agents to `AGENTS.md`.
+
+On that day no advisory on either list covered Next.js 16.5.3 itself. `pnpm audit --prod` lists no critical entry and two others. Both come with Next.js. Neither is in the static site or in the CLI, which has no dependencies.
+
+- High, `source-map-js` 1.2.1 ([GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q)): a crafted source map can block the process. It is there for `postcss`, which reads a source map only when a stylesheet names one. Ours name none, and `pnpm build` loads neither package. There is no server that takes CSS from others.
+- Moderate, `semver` 6.3.1 ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)): a crafted version range can block the process. It is there for `@babel/core`, an optional peer of `styled-jsx`, which `pnpm build` does not load. No version ranges come from others.
