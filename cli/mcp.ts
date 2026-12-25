@@ -20,7 +20,7 @@ type Target = "studio" | "project";
 export type McpContext = { cwd: string; version: string; examples: Record<string, string> };
 
 const instructions = `bambiui makes design systems for Base UI React components: a foundation (brand color, spacing, corners, type) and tokens per component that point at it.
-Every call names its target. "studio" is the design system open in the user's browser, where they see each change at once and can undo it; call connect_studio first. "project" is bambiui.json in this project, and its generated CSS.
+Every call names its target. "studio" is the design system open in the user's browser, where they see each change at once and can undo it; call connect_studio first. The user can open another system at any time, so read the studio's design before you change it or copy it to the project; both are refused when another system is open than the one you were last told about. "project" is bambiui.json in this project, and its generated CSS.
 Prefer the studio when the user wants to look and adjust, and copy the result with create_design (target "project", from "studio") when they want it in their code.
 Look tokens up with get_component before changing them. Prefer foundation changes for a change of the whole look, and references such as color.primary or shape.md over fixed values, so light mode, dark mode and later changes keep working. Read the contrast warnings a change returns.`;
 
@@ -46,7 +46,7 @@ const tools = [
   },
   {
     name: "get_component", title: "Read component tokens",
-    description: "The tokens of one or more components: current value, type, allowed range or references, and the resolved color in light and dark. Call it before changing a component, since token names differ between components.",
+    description: "The tokens of one or more components: current value, type, allowed range or references, and the resolved color in light and dark. In the studio it also names the open system. Call it before changing a component, since token names differ between components.",
     inputSchema: object({ target, ids, example: { type: "boolean", description: "Also return the React example, with the bui-* classes and data attributes of every variant." } }, ["target", "ids"]),
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -57,7 +57,7 @@ const tools = [
   },
   {
     name: "update_design", title: "Change the design",
-    description: "Changes foundation values, component tokens or the included components. Send only what changes; null goes back to the default. Either all changes apply or none, and errors say what is allowed. In the studio it is one undo step, and changing a starter (Fawn, Moss, Flint) makes a copy. In the project it writes bambiui.json and the CSS. Returns each value before and after.",
+    description: "Changes foundation values, component tokens or the included components. Read the studio's design first. Send only what changes; null goes back to the default. Either all changes apply or none, and errors say what is allowed. In the studio it is one undo step, and changing a starter (Fawn, Moss, Flint) makes a copy. In the project it writes bambiui.json and the CSS. Returns each value before and after.",
     inputSchema: object({ target, changes: object({
       foundation: object({
         color: object({
@@ -78,7 +78,7 @@ const tools = [
   },
   {
     name: "create_design", title: "Create or copy a design",
-    description: "Starts a design, and copies one between the studio and the project. In the studio it adds a new system and opens it; the others stay. In the project it REPLACES the design in bambiui.json and writes the CSS, or sets both up when there is none yet.",
+    description: "Starts a design, and copies one between the studio and the project. In the studio it adds a new system and opens it; the others stay. In the project it REPLACES the design in bambiui.json and writes the CSS, or sets both up when there is none yet; to copy the studio there, read its design first.",
     inputSchema: object({ target, from: { type: "string", description: "\"defaults\", \"studio\" (the open system), \"project\", or a design code that starts with bui1_." }, name: { type: "string", maxLength: 60, description: "Name of the new system in the studio. A project's design has no name." } }, ["target", "from"]),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
@@ -175,10 +175,12 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
     signal.throwIfAborted();
     return reply;
   };
+  /** For an answer that shows a design. */
   const read = async (from: Target, signal: AbortSignal): Promise<{ design: Design; name: string }> => {
     if (from === "project") return { design: project(), name: "bambiui.json" };
-    const { name, code } = await ask({ type: "read" }, signal);
-    return { design: decode(code), name: `“${name}” in the studio` };
+    const reply = await ask({ type: "read" }, signal), design = decode(reply.code);
+    bridge.report(reply);
+    return { design, name: `“${reply.name}” in the studio` };
   };
   const targetOf = (args: Arguments): Target => {
     if (args.target !== "studio" && args.target !== "project") throw new Error('target: expected "studio" or "project"');
@@ -210,8 +212,8 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
     },
     list_components: () => groups.map(([group, members]) => `${group}\n${members.map(id => `  ${id}: ${byId.get(id)!.name}`).join("\n")}`).join("\n"),
     async get_component(args, signal) {
-      const wanted = idsOf(args), { design } = await read(targetOf(args), signal);
-      return describe(design, wanted, args.example === true ? examples : null);
+      const wanted = idsOf(args), { name, design } = await read(targetOf(args), signal);
+      return `${name}\n\n${describe(design, wanted, args.example === true ? examples : null)}`;
     },
     async get_design(args, signal) {
       const { name, design } = await read(targetOf(args), signal), { color, spacing, shape, typography } = design.foundation;
@@ -223,17 +225,25 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
         const { design, changed } = patch(project(), args.changes);
         return changed.length ? `Changed\n${changed.map(line => `  ${line}`).join("\n")}\n\n${write(design)}${warnings(design)}` : "Nothing changed: the design already had these values.";
       }
-      const { name, code, changed = [] } = await ask({ type: "patch", changes: args.changes }, signal);
-      return changed.length ? `Changed in “${name}”\n${changed.map(line => `  ${line}`).join("\n")}${warnings(decode(code))}` : `Nothing changed: “${name}” already had these values.`;
+      const reply = await ask({ type: "patch", changes: args.changes, system: bridge.meant() }, signal), { name, changed = [] } = reply, hard = warnings(decode(reply.code));
+      bridge.report(reply);
+      return changed.length ? `Changed in “${name}”\n${changed.map(line => `  ${line}`).join("\n")}${hard}` : `Nothing changed: “${name}” already had these values.`;
     },
     async create_design(args, signal) {
       const to = targetOf(args), { from } = args;
       if (typeof from !== "string") throw new Error('from: expected "defaults", "studio", "project" or a design code');
       if (args.name !== undefined && (typeof args.name !== "string" || !args.name.trim() || args.name.length > 60)) throw new Error("name: expected 1 to 60 characters");
-      const source = from === "defaults" ? create() : from === "studio" || from === "project" ? (await read(from, signal)).design : decode(from);
-      if (to === "project") return `${write(source)}${warnings(source)}`;
-      const { name } = await ask({ type: "create", name: args.name as string | undefined, code: encode(source) }, signal);
-      return `Created “${name}” in the studio and opened it.${warnings(source)}`;
+      // A copy to the project replaces its design, so it has to be of the system the agent read. A new system in the studio only adds.
+      const open = from === "studio" ? await ask({ type: "read", ...(to === "project" && { system: bridge.meant() }) }, signal) : null;
+      const source = open ? decode(open.code) : from === "defaults" ? create() : from === "project" ? project() : decode(from);
+      if (to === "project") {
+        const written = write(source);
+        if (open) bridge.report(open);
+        return `${open ? `Copied “${open.name}” from the studio.\n` : ""}${written}${warnings(source)}`;
+      }
+      const made = await ask({ type: "create", name: args.name as string | undefined, code: encode(source) }, signal);
+      bridge.report(made);
+      return `Created “${made.name}” in the studio${open ? `, a copy of “${open.name}”,` : ""} and opened it.${warnings(source)}`;
     },
     add_components: args => lines(["add", ...idsOf(args)]),
   };

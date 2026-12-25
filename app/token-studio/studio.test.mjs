@@ -440,6 +440,21 @@ test("systems: changes made in another tab are taken in, never overwritten", asy
   assert.deepEqual(errors.splice(0), []);
 });
 
+/** The agent's server: each request of the open page waits here until the test sends a command. */
+function agentServer() {
+  const requests = [];
+  let answer;
+  window.fetch = (url, { headers, body, signal }) => new Promise((done, fail) => {
+    const respond = (status, value) => done({ status, ok: status < 300, json: async () => window.JSON.parse(JSON.stringify(value)) });
+    signal.addEventListener("abort", () => fail(new Error("aborted")));
+    const request = { url, key: headers.Authorization, ...JSON.parse(body) };
+    requests.push(request);
+    if (request.hello) respond(204); else answer = respond;
+  });
+  const send = async (command, more) => { answer(200, { id: requests.length, command, ...more }); await wait(50); return requests.at(-1).done; };
+  return { requests, send };
+}
+
 test("agent: asks first, then carries out commands as undoable edits, and disconnects", async () => {
   await open("studio");
   assert.equal($('[aria-label="AI agent"]'), null);
@@ -451,19 +466,9 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
     await click(button(name, "#agent-help"));
     assert.ok(help.textContent.includes(text), name);
   }
-  // The agent's server: each request waits here until the test sends a command.
-  const requests = [];
-  let answer;
-  window.fetch = (url, { headers, body, signal }) => new Promise((done, fail) => {
-    const respond = (status, value) => done({ status, ok: status < 300, json: async () => window.JSON.parse(JSON.stringify(value)) });
-    signal.addEventListener("abort", () => fail(new Error("aborted")));
-    const request = { url, key: headers.Authorization, ...JSON.parse(body) };
-    requests.push(request);
-    if (request.hello) respond(204); else answer = respond;
-  });
+  const { requests, send } = agentServer();
   const bar = () => $('[aria-label="AI agent"]')?.textContent;
   const note = () => $$('[role="status"]').at(-1).textContent;
-  const send = async (command, more) => { answer(200, { id: requests.length, command, ...more }); await wait(50); return requests.at(-1).done; };
 
   window.location.hash = "#agent=5123.0123456789abcdefKEY";
   await wait(50);
@@ -506,6 +511,45 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
   await click(button("Disconnect", "#agent-help"));
   assert.ok(button("Connect agent", "header"));
   assert.deepEqual([bar(), window.sessionStorage.length], [undefined, kept - 1]);
+});
+
+test("agent: a command that names a system applies to that one or to nothing", async () => {
+  const a = `${systemKey}a`, record = (name, created) => JSON.stringify({ name, created, design: create(), catalog: list.length });
+  await open("studio", { [a]: record("Alpha", 1), [`${systemKey}b`]: record("Beta", 2), [viewKey]: { active: "b", sel: "button" } });
+  const { send } = agentServer(), height = n => ({ components: { button: { height: n } } }), heights = () => Object.fromEntries(Object.entries(stored()).map(([name, { design }]) => [name, design.components.button?.height]));
+  window.location.hash = "#agent=5123.0123456789abcdefKEY";
+  await wait(50);
+  await click(button("Connect", '[aria-label="AI agent"]'));
+
+  const beta = (await send({ type: "read" })).reply;
+  assert.deepEqual([beta.name, beta.system], ["Beta", "b"]);
+  await choose("Alpha");
+  for (const type of ["patch", "patch", "read"]) {
+    const { reply, error } = await send({ type, changes: height(60), system: "b" });
+    assert.deepEqual(heights(), { Alpha: undefined, Beta: undefined });
+    assert.equal(reply, undefined, "nothing for a copy either");
+    assert.match(error, /“Alpha” is open in the studio now/);
+  }
+  // Deleted in another tab, without an event: a frozen tab hears nothing.
+  window.localStorage.removeItem(a);
+  for (let i = 0; i < 2; i++) assert.match((await send({ type: "patch", changes: height(60), system: "a" })).error, /“Beta” is open in the studio now/);
+  assert.deepEqual(heights(), { Beta: undefined });
+  assert.equal((await send({ type: "patch", changes: height(44), system: "b" })).reply.system, "b");
+  assert.equal((await send({ type: "patch", changes: height(46) })).reply.name, "Beta", "CLI 0.5.0 names none");
+
+  // Commands sent before the agent heard of the copy still name the starter.
+  await choose("Fawn");
+  const fawn = (await send({ type: "read" })).reply.system, copy = (await send({ type: "patch", changes: height(50), system: fawn })).reply;
+  assert.equal(copy.name, "Fawn copy");
+  assert.equal((await send({ type: "patch", changes: height(51), system: fawn })).reply.system, copy.system);
+  assert.deepEqual(heights(), { Beta: 46, "Fawn copy": 51 }, "one copy");
+  // Once it has read the starter again, that is the one it means.
+  await choose("Fawn");
+  assert.equal((await send({ type: "read" })).reply.system, fawn);
+  await choose("Fawn copy");
+  assert.match((await send({ type: "patch", changes: height(52), system: fawn })).error, /“Fawn copy” is open/);
+  assert.equal(heights()["Fawn copy"], 51);
+  assert.deepEqual(errors.splice(0), []);
 });
 
 test("export: a design code can replace the open system or become a new one", async () => {

@@ -49,10 +49,10 @@ async function busyTab(a) {
   const finish = ({ id, command }) => { ran.push(command.name ?? command.type); return ask({ done: { id, reply: { name: "Mine", code: encode(create()), system: "mine" } } }); };
   return { ran, finish, next: () => ask({}), stop: t.stop };
 }
-/** A studio tab: says hello, then holds a request open and answers each command from a design of its own. `link` is another tab's, to connect to the same server. */
-async function tab(a, { origin = studio, design = create(), link } = {}) {
+/** A studio tab: says hello, then holds a request open and answers each command from a design of its own. `link` is another tab's, to connect to the same server. Without `ids` it is a studio from before 0.5.1. */
+async function tab(a, { origin = studio, design = create(), link, ids = true } = {}) {
   const [port, key] = link ?? /https:\/\/studio\.test\/studio#agent=(\d+)\.([\w-]+)/.exec((await a.call("connect_studio")).text).slice(1);
-  const stop = new AbortController(), id = Math.random().toString(36), state = { design, name: "Mine", status: 0 };
+  const stop = new AbortController(), id = Math.random().toString(36), state = { design, id: "mine", name: "Mine", status: 0 }, copies = new Map();
   const post = (body, headers = {}) => fetch(`http://127.0.0.1:${port}/`, { method: "POST", signal: stop.signal, headers: { Origin: origin, Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...headers }, body: JSON.stringify({ tab: id, ...body }) });
   const start = async () => {
     state.status = (await post({ hello: true })).status;
@@ -67,15 +67,21 @@ async function tab(a, { origin = studio, design = create(), link } = {}) {
         const { id, command } = await response.json();
         try {
           let changed;
-          if (command.type === "patch") ({ design: state.design, changed } = patch(state.design, command.changes));
-          if (command.type === "create") Object.assign(state, { design: decode(command.code), name: command.name ?? "Birch" });
-          done = { id, reply: { name: state.name, code: encode(state.design), changed } };
+          if (ids && command.system !== undefined && ![command.system, copies.get(command.system)].includes(state.id)) throw new Error(`“${state.name}” is open`);
+          if (command.type === "patch") {
+            ({ design: state.design, changed } = patch(state.design, command.changes));
+            if (state.id.startsWith("starter-")) { copies.set(state.id, `copy-${copies.size}`); Object.assign(state, { id: copies.get(state.id), name: `${state.name} copy` }); }
+          }
+          if (command.type === "create") Object.assign(state, { design: decode(command.code), id: command.name ?? "birch", name: command.name ?? "Birch" });
+          done = { id, reply: { name: state.name, code: encode(state.design), changed, ...(ids && { system: state.id }) } };
         } catch (error) { done = { id, error: error.message }; }
       }
     };
     state.loop = loop().catch(() => {});
   };
-  return { state, post, start, port, link: [port, key], stop: () => stop.abort() };
+  /** The user opens another system. */
+  const open = name => Object.assign(state, { id: name.toLowerCase(), name, design: create() });
+  return { state, post, start, open, copies, port, link: [port, key], stop: () => stop.abort() };
 }
 
 test("protocol: the current revision without a handshake, and earlier ones with it", async () => {
@@ -189,6 +195,92 @@ test("studio: only the studio's origin with the key is answered", async () => {
   assert.equal(t.state.status, 409);
 });
 
+const height = n => ({ target: "studio", changes: { components: { button: { height: n } } } });
+test("studio: after the user opened another system, a change is refused until the agent reads again", async () => {
+  const a = agent(project().dir), t = await tab(a);
+  await t.start();
+  t.open("Beta");
+  assert.match((await a.call("get_design", { target: "studio" })).text, /^“Beta” in the studio\n/);
+  t.open("Alpha");
+  for (const n of [60, 60]) {
+    const { failed, text } = await a.call("update_design", height(n));
+    assert.deepEqual(t.state.design.components, {}, "Alpha is unchanged");
+    assert.ok(failed && text.includes("“Alpha”"), text);
+  }
+  assert.match((await a.call("get_component", { target: "studio", ids: ["button"] })).text, /^“Alpha” in the studio\n/, "also a read, so it names the system");
+  assert.match((await a.call("update_design", height(60))).text, /Changed in “Alpha”/);
+
+  // A new system only adds, so it needs no read, and the agent can go on with it.
+  t.open("Beta");
+  assert.match((await a.call("create_design", { target: "studio", from: "studio", name: "Gamma" })).text, /Created “Gamma” in the studio, a copy of “Beta”/);
+  assert.match((await a.call("update_design", height(48))).text, /Changed in “Gamma”/);
+});
+
+test("studio: after the user opened another system, a copy to the project is refused until the agent reads again", async () => {
+  const p = project(), a = agent(p.dir), t = await tab(a), copy = () => a.call("create_design", { target: "project", from: "studio" });
+  await t.start();
+  t.open("Beta");
+  await a.call("get_design", { target: "studio" });
+  assert.ok(!(await copy()).failed);
+  const files = () => ["bambiui.json", "src/bambiui.css"].map(p.read), kept = files();
+  t.open("Alpha");
+  t.state.design.components.button = { height: 60 };
+  for (const answer of [await copy(), await copy()]) {
+    assert.deepEqual(files(), kept, "the project still has Beta");
+    assert.ok(answer.failed && answer.text.includes("“Alpha”"), answer.text);
+  }
+  await a.call("get_design", { target: "studio" });
+  assert.match((await copy()).text, /^Copied “Alpha” from the studio\./);
+  assert.equal(JSON.parse(p.read("bambiui.json")).components.button.height, 60);
+});
+
+test("studio: nothing is changed or copied before the first read, and each tab has to be read anew", async () => {
+  const p = project(), a = agent(p.dir), t = await tab(a);
+  const refused = async (state, text) => {
+    for (const [name, args] of [["update_design", height(60)], ["create_design", { target: "project", from: "studio" }]]) {
+      const answer = await a.call(name, args);
+      assert.deepEqual([state.design.components, p.has("bambiui.json")], [{}, false]);
+      assert.ok(answer.failed && text.test(answer.text), answer.text);
+    }
+  };
+  await t.start();
+  await refused(t.state, /read the open design system first, with get_design/);
+  await a.call("get_design", { target: "studio" });
+  const next = await tab(a, { link: t.link });
+  await next.start();
+  await refused(next.state, /read the open design system first, with get_design/);
+
+  // A studio from before 0.5.1 can't say which system is open. Reading and creating still work there.
+  const old = await tab(a, { link: t.link, ids: false });
+  await a.call("get_design", { target: "studio" });
+  await old.start();
+  await refused(old.state, /read the open design system first/);
+  assert.match((await a.call("get_design", { target: "studio" })).text, /“Mine”/);
+  await refused(old.state, /reload the tab/);
+  assert.match((await a.call("create_design", { target: "studio", from: "defaults", name: "Calm" })).text, /Created “Calm”/);
+  await refused(old.state, /reload the tab/);
+});
+
+test("studio: a studio from before 0.5.1, connected first, gets no change and no copy", async () => {
+  const p = project(), a = agent(p.dir), t = await tab(a, { ids: false });
+  await t.start();
+  assert.match((await a.call("connect_studio")).text, /Connected/);
+  const answers = [await a.call("update_design", height(60)), await a.call("create_design", { target: "project", from: "studio" })];
+  assert.deepEqual([t.state.design.components, p.has("bambiui.json")], [{}, false]);
+  for (const { failed, text } of answers) assert.ok(failed && /reload the tab/.test(text), text);
+});
+
+test("studio: changes sent together after one read of a starter reach one copy", async () => {
+  const a = agent(project().dir), t = await tab(a);
+  await t.start();
+  t.open("Starter-fawn");
+  await a.call("get_design", { target: "studio" });
+  const answers = await Promise.all([["button", 50], ["badge", 21], ["kbd", 22]].map(([id, n]) => a.call("update_design", { target: "studio", changes: { components: { [id]: { height: n } } } })));
+  assert.deepEqual(answers.map(({ failed }) => failed), [false, false, false], JSON.stringify(answers));
+  assert.deepEqual([t.copies.size, t.state.design.components], [1, { button: { height: 50 }, badge: { height: 21 }, kbd: { height: 22 } }]);
+  assert.ok(!(await a.call("update_design", height(52))).failed, "the agent was told of the copy");
+});
+
 test("studio: a takeover fails sent and queued commands, and the new tab runs neither", async () => {
   const a = agent(project().dir), first = await tab(a), second = await tab(a, { link: first.link });
   await first.post({ hello: true });
@@ -221,8 +313,8 @@ test("studio: a cancelled call that is still queued does nothing, and the calls 
 
 test("studio: a cancelled copy to the project writes no file, also when the studio was already asked", async () => {
   const p = project(), a = agent(p.dir), t = await busyTab(a), first = t.next();
-  a.call("get_design", { target: "studio" });
-  const second = t.finish(await first);
+  const told = a.call("get_design", { target: "studio" }), second = t.finish(await first);
+  await told;
   a.call("create_design", { target: "project", from: "studio" });
   const read = await second;
   a.cancel();
