@@ -9,15 +9,18 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run. Each commit on main has a group of its own,
+# because GitHub also cancels runs that wait in a shared one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NEXT_TELEMETRY_DISABLED: '1'
 
 jobs:
   acceptance:
+    # The ruleset on main requires this name; renaming it blocks every pull request.
     name: Build and browser acceptance
     runs-on: ubuntu-22.04
     timeout-minutes: 15
