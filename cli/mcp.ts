@@ -237,8 +237,8 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
       const open = from === "studio" ? await ask({ type: "read", ...(to === "project" && { system: bridge.meant() }) }, signal) : null;
       const source = open ? decode(open.code) : from === "defaults" ? create() : from === "project" ? project() : decode(from);
       if (to === "project") {
+        if (open) bridge.report(open); // before the write: if that ever waits, another tab may have taken over by its end
         const written = write(source);
-        if (open) bridge.report(open);
         return `${open ? `Copied “${open.name}” from the studio.\n` : ""}${written}${warnings(source)}`;
       }
       const made = await ask({ type: "create", name: args.name as string | undefined, code: encode(source) }, signal);

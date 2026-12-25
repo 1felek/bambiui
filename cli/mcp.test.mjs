@@ -281,6 +281,18 @@ test("studio: changes sent together after one read of a starter reach one copy",
   assert.ok(!(await a.call("update_design", height(52))).failed, "the agent was told of the copy");
 });
 
+test("studio: a change to a starter counts as told of its copy, so reopening the starter needs a new read", async () => {
+  const a = agent(project().dir), t = await tab(a);
+  await t.start();
+  t.open("Starter-fawn");
+  await a.call("get_design", { target: "studio" });
+  assert.match((await a.call("update_design", height(50))).text, /Changed in “Starter-fawn copy”/);
+  t.open("Starter-fawn");
+  const { failed, text } = await a.call("update_design", height(60));
+  assert.deepEqual([t.copies.size, t.state.design.components], [1, {}], "no second copy, and the starter is unchanged");
+  assert.ok(failed && text.includes("“Starter-fawn”"), text);
+});
+
 test("studio: a takeover fails sent and queued commands, and the new tab runs neither", async () => {
   const a = agent(project().dir), first = await tab(a), second = await tab(a, { link: first.link });
   await first.post({ hello: true });

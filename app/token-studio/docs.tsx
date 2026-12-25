@@ -89,7 +89,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
         <li>The agent doesn&apos;t find bambiui: start a new session. In Claude Code, <code>claude mcp list</code> shows if the server runs.</li>
         <li>The studio can&apos;t connect: use Chrome, Edge or Firefox, since Safari can block it. If you refused access before, allow it in the browser&apos;s settings for this site. The studio and the agent have to be on the same computer.</li>
         <li>The studio tab was closed: ask the agent to connect to the studio again.</li>
-        <li>You stopped the agent during a change: it may have reached the studio already. Undo takes it back.</li>
+        <li>You stopped the agent during a change: it may have reached the studio already. Undo takes back a changed value. A new design system stays until you delete it.</li>
         <li>The agent finds no project: add <code>&quot;--cwd&quot;</code> and the path of your project folder after <code>&quot;mcp&quot;</code>.</li>
       </ul>
 
