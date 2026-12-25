@@ -20,12 +20,25 @@ const modeIcons = { light: <LightIcon />, dark: <DarkIcon />, both: <BothIcon />
 const catalog = groups.map(([group, ids]) => [group, ids.map(id => [id, byId.get(id)!.name] as const)] as const);
 const sections = [["Foundations", foundations], ...catalog] as const;
 
+/** Names that hold the text, and whole groups whose own name does. */
+function search(text: string) {
+  const wanted = text.trim().toLowerCase().replaceAll("-", " "), has = (name: string) => name.toLowerCase().includes(wanted);
+  return sections.map(([group, rows]) => [group, has(group) ? rows : rows.filter(([, name]) => has(name))] as const).filter(([, rows]) => rows.length > 0);
+}
+
 function Navigation({ sel }: { sel: string }) {
-  const current = useRef<HTMLButtonElement>(null);
-  useEffect(() => { current.current?.scrollIntoView({ block: "nearest" }); }, [sel]);
+  const [text, setText] = useState("");
+  const current = useRef<HTMLButtonElement>(null), found = search(text), searching = text.trim() !== "";
+  useEffect(() => { if (!searching) current.current?.scrollIntoView({ block: "nearest" }); }, [sel, searching]);
   return <nav className={styles.side} aria-label="Foundations and components">
-    {sections.map(([group, rows]) => <div key={group}><h2>{group}</h2>{rows.map(([id, name]) =>
+    <div className={styles.search}><input type="search" aria-label="Search components" placeholder="Search" autoComplete="off" spellCheck={false} value={text} onChange={e => setText(e.target.value)}
+      onKeyDown={e => {
+        if (e.key === "Escape") setText("");
+        if (e.key === "Enter" && searching && found.length) show({ sel: found[0][1][0][0] });
+      }} /></div>
+    {found.map(([group, rows]) => <div className={styles.group} key={group}><h2>{group}</h2>{rows.map(([id, name]) =>
       <button type="button" key={id} ref={id === sel ? current : undefined} aria-current={id === sel || undefined} onClick={() => show({ sel: id })}>{name}</button>)}</div>)}
+    <p className={styles.nothing} role="status">{!found.length && "Nothing found"}</p>
   </nav>;
 }
 
@@ -66,7 +79,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLInputElement;
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || /^(text|number|url|password|date)$|area/.test(target.type ?? "")) return;
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || /^(text|search|number|url|password|date)$|area/.test(target.type ?? "")) return;
       e.preventDefault();
       if (e.shiftKey) redo(); else undo();
     };

@@ -7,6 +7,7 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 - `catalog.ts`: every component with its tokens and the CSS that reads them. `core.ts`: the design document, validation and output. Neither uses the DOM or React, so the CLI can run the same files.
 - `examples/*.tsx`: the variants of each component. The studio renders these files and shows the same text as the TSX output, read at build time. `examples.ts` registers them.
 - `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the records of earlier versions.
+- `studio.tsx`: the studio's frame and the list of foundations and components, by the groups of `catalog.ts`. The search above the list matches names and groups; Enter opens the first match and Escape clears it. Narrow screens have one select for everything instead.
 - `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems, with the read-only starters in a group of their own.
 - `agent.tsx`: the bar that connects the studio to the reader's own AI agent; see [agents](#agents).
 - `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`, `docs.tsx`: the interface. `site-nav.tsx` is the header and footer the landing page and docs share, `code.tsx` their copyable code and the command that adds the MCP server. The panel is derived from the catalog; there is no editor per component.

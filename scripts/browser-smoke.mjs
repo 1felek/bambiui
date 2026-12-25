@@ -104,6 +104,25 @@ try {
       await size(1440);
     });
 
+    await check("studio: the list keeps its group in view, and the search narrows it", async () => {
+      const nav = 'nav[aria-label="Foundations and components"]';
+      await shot("nav-all");
+      await evaluate(`${q(nav)}.scrollTop = 500`);
+      await frame();
+      assert.ok(await evaluate(`(() => { const top = ${q(nav)}.getBoundingClientRect().top; return [...document.querySelectorAll('${nav} h2')].some(e => Math.abs(e.getBoundingClientRect().top - top - 56) < 2); })()`), "a heading stays under the search");
+      await shot("nav-scrolled");
+      const search = async text => {
+        await evaluate(`(() => { const e = ${q(`${nav} input`)}; e.focus(); e.select(); })()`);
+        if (text) await send("Input.insertText", { text });
+        else for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      };
+      await search("group");
+      await wait(`document.querySelectorAll('${nav} button').length === 5`);
+      await shot("nav-search");
+      await search("");
+      await wait(`document.querySelectorAll('${nav} button').length === ${list.length + 4}`);
+    });
+
     await check("studio: every component paints in light and dark", async () => {
       await press("Both");
       for (const { id, name } of list) {

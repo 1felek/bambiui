@@ -158,6 +158,35 @@ test("studio: token edits reach the CSS, and undo, redo and reset work", async (
   assert.deepEqual(errors.splice(0), []);
 });
 
+test("studio: search narrows the list by name or group, Enter opens the first and Escape clears", async () => {
+  await open("studio");
+  const nav = 'nav[aria-label="Foundations and components"]', input = $(`${nav} input`), names = () => $$(`${nav} button`).map(e => e.textContent);
+  const press = async (key, more) => { input.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, ...more })); await wait(20); };
+  const all = names();
+  assert.equal(all.length, list.length + 4);
+  for (const text of [" CHECK", "checkbox-group"]) {
+    await type(input, text);
+    assert.ok(names().includes("Checkbox group") && names().every(name => /check/i.test(name)), text);
+  }
+  await type(input, "overlays");
+  assert.equal(names().length, groups.find(([name]) => name === "Overlays")[1].length, "a group's name lists the group");
+  await type(input, "bad");
+  assert.equal($("main h2:not(nav h2)").textContent, "Button", "typing opens nothing");
+  await press("Enter");
+  assert.equal(saved().sel, "badge");
+  await type(input, "zzz");
+  assert.deepEqual([names(), $(`${nav} [role=status]`).textContent], [[], "Nothing found"]);
+  await press("Enter");
+  assert.equal(saved().sel, "badge");
+  await press("Escape");
+  assert.deepEqual([names(), input.value], [all, ""]);
+
+  await type($("#t-height"), "30");
+  await press("z", { metaKey: true });
+  assert.match(css(), /--bui-badge-height: 30px/, "undo while typing is for the text, not the design");
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test("studio: popups open with the mode of the preview they belong to", async () => {
   await open("studio", { [storageKey]: { design: { foundation: undefined }, sel: "menu" } });
   await click(button("Both"));
