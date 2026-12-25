@@ -38,7 +38,7 @@ export class CliError extends Error {}
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const slashes = (path: string) => path.split(sep).join("/");
 // Control characters, line separators and direction marks, with which a path could forge or hide a line in the terminal.
-const unsafe = /[\p{Cc}\u2028-\u202e\u2066-\u2069]/gu;
+const unsafe = /[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu;
 const visible = (path: string) => path.replace(unsafe, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 function json(path: string, name: string): Record<string, unknown> {
@@ -60,20 +60,23 @@ function inside(root: string, path: string, what: string) {
 
 const label = ({ what, path }: Omit<Place, "real">) => (what === path ? path : `The ${what} path ${path}`);
 
-/** Where a path ends once every link is followed, for files that do not exist yet too. `realpath` fails on those, and `existsSync` does not see a dangling link. */
-function follow(path: string, left = 40): string {
+/** Where a path ends once every link is followed, for files that do not exist yet too. `realpath` fails on those, and `existsSync` does not see a dangling link. `links` is shared by the whole walk: with a limit per branch, a few links that each name another twice would take hours. */
+function follow(path: string, links = { left: 40 }): string {
   try { return realpathSync.native(path); } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
-    if (code === "ELOOP" || !left) throw new CliError("is a link that leads back to itself.");
+    if (code === "ELOOP") throw new CliError("is a link that leads back to itself.");
     if (code !== "ENOENT" && code !== "ENOTDIR") throw new CliError(`cannot be followed (${code}).`);
   }
   let link;
   try { link = readlinkSync(path); } catch { /* not a link */ }
   // Joined as text: `join` would drop "folder/..", which leads elsewhere when that folder is a link.
-  if (link !== undefined) return follow(isAbsolute(link) ? link : follow(dirname(path), left - 1) + sep + link, left - 1);
+  if (link !== undefined) {
+    if (!links.left--) throw new CliError("leads back to itself or goes through more than 40 links.");
+    return follow(isAbsolute(link) ? link : follow(dirname(path), links) + sep + link, links);
+  }
   // Following the folder can end next to another link, so look again until nothing changes.
-  const next = join(follow(dirname(path), left), basename(path));
-  return next === path ? path : follow(next, left - 1);
+  const next = join(follow(dirname(path), links), basename(path));
+  return next === path ? path : follow(next, links);
 }
 
 function place(root: string, what: string, path: string): Place {

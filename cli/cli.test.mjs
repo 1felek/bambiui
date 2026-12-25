@@ -223,6 +223,14 @@ test("links: a dangling link cannot hide its target behind a missing or linked f
   assert.deepEqual(tree(p.outside), before);
 });
 
+test("links: a few links that each name another twice are refused at once", () => {
+  const p = linked();
+  // Following all of them takes 2^14 steps, about ten seconds. Each further link doubles that.
+  linkFile("missing", join(p.dir, "l0"));
+  for (let i = 1; i <= 14; i++) linkFile(`l${i - 1}/../l${i - 1}`, join(p.dir, `l${i}`));
+  refuses(p, ["update", "--css", "l14"], ["l14", /more than 40 links/]);
+});
+
 test("links and junctions that stay inside keep working and stay links", () => {
   const p = linked(), at = path => join(p.dir, path);
   mkdirSync(at("shared/config"), { recursive: true });
