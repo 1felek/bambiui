@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { contrastRatio, create, decode, encode, files, groups, kebab, list, normalize, patch, resolve } from "./core.ts";
+import { contrastRatio, create, decode, encode, files, groups, kebab, list, modes, normalize, patch, refs, resolve, semantic, shadowLimits, shadows, textSteps, value } from "./core.ts";
 import { starters } from "./starters.ts";
 import { createFoundation } from "./foundation/schema.ts";
 
@@ -57,6 +57,70 @@ test("designs and codes made before the catalog grew still load", () => {
   assert.deepEqual(decode(code(["button", "table"])).include, ["button", "table"]);
   // CLI 0.3.0 does not know the added names, so a code names them only when it has to.
   assert.equal(JSON.parse(Buffer.from(encode(create()).slice(5), "base64url")).i, undefined);
+});
+
+const fixture = name => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
+const policy = "Format version 1 keeps its token names, values and defaults: designs store only what differs, so people's designs would break or change their look. A change that cannot be avoided needs a migration strategy and the owner's approval, case by case. See Compatibility in docs/token-studio.md.";
+
+// The expected values are the ones the published CLI wrote, so they do not depend on today's code. See fixtures/README.md.
+for (const [release, count] of [["0.3.0", 687], ["0.4.0", 912], ["0.5.0", 912]]) test(`compatibility: a design code and a bambiui.json of ${release} load with equal values`, () => {
+  const file = fixture(`${release}.json`), old = JSON.parse(file);
+  assert.equal(Object.values(old.components).flatMap(Object.keys).length, count, "every token of the release is set");
+  for (const [form, text] of [["design code", fixture(`${release}.code.txt`)], ["bambiui.json", file]]) {
+    let design;
+    assert.doesNotThrow(() => { design = decode(text); }, `The ${form} of ${release} no longer loads. ${policy}`);
+    const changed = Object.entries(old.components).flatMap(([id, tokens]) => Object.entries(tokens).filter(([key, before]) => JSON.stringify(value(design, id, key)) !== JSON.stringify(before)).map(([key]) => `${id}.${key}`));
+    assert.deepEqual(changed, [], `The ${form} of ${release} has other values now. ${policy}`);
+    assert.deepEqual([design.foundation, design.include], [old.foundation, old.include], `${form} of ${release}`);
+  }
+});
+
+test("compatibility: defaults stay as they were published", () => {
+  const { color, spacing, shape, typography } = create().foundation, now = new Map();
+  const add = (name, values) => { for (const [key, v] of Object.entries(values)) now.set(`${name}.${key}`, JSON.stringify(v)); };
+  for (const [name, values] of Object.entries({ "foundation.color": color, "foundation.spacing": spacing, "foundation.shape": shape, "foundation.typography": typography, text: textSteps, shadow: shadows })) add(name, values);
+  for (const { id, tokens } of list) add(id, Object.fromEntries(tokens.map(({ key, def }) => [key, def])));
+  const lines = fixture("defaults.txt").trim().split(/\r?\n/).map(line => line.split(/ = (.*)/)), before = new Map(lines);
+  assert.equal(before.size, lines.length, "one line per default in fixtures/defaults.txt");
+  const changed = [...before].filter(([name, v]) => now.get(name) !== v).map(([name, v]) => `  ${name}: ${v} → ${now.get(name) ?? "gone"}`);
+  assert.equal(changed.length, 0, `Changed defaults:\n${changed.join("\n")}\n${policy}`);
+  const added = [...now].filter(([name]) => !before.has(name)).map(([name, v]) => `${name} = ${v}`);
+  assert.equal(added.length, 0, `New defaults. Add these lines to fixtures/defaults.txt and leave the others as they are:\n${added.join("\n")}`);
+});
+
+test("unknown parts of a foundation are refused by name, in a code as in JSON; other top-level keys are not", () => {
+  const code = f => "bui1_" + Buffer.from(typeof f === "string" ? f : JSON.stringify({ f })).toString("base64url");
+  const document = JSON.parse(files(create()).json), json = (domain, values) => JSON.stringify({ ...document, foundation: { ...document.foundation, [domain]: values } });
+  assert.throws(() => decode(code({ motion: { fast: 100 } })), /foundation\.motion: unknown field/);
+  assert.throws(() => decode(json("motion", { fast: 100 })), /foundation\.motion: unknown field/);
+  assert.throws(() => decode(code({ shape: { xl: 32 } })), /foundation\.shape\.xl: unknown field/);
+  assert.throws(() => decode(json("shape", { ...document.foundation.shape, xl: 32 })), /foundation\.shape\.xl: unknown field/);
+  assert.throws(() => decode(code({ spacing: 4 })), /foundation\.spacing: expected a plain object/, "a value that would be lost");
+  assert.throws(() => decode(code('{"f":{"__proto__":{"md":1}}}')), /foundation\.__proto__: unknown field/);
+  const extra = { $schema: "https://example.com/schema.json", ...document, notes: "ours", output: { css: "a.css", other: true } };
+  assert.deepEqual(normalize(extra), create());
+  assert.deepEqual(decode(JSON.stringify(extra)), create());
+});
+
+// decode() refuses more than 50,000 characters. Raising that needs a CLI release before the studio makes such designs.
+// The numbers are those of the panel's steps. Typed or sent by an agent, a number can have 16 decimals, and hundreds of those go past the limit.
+test("the largest design fits: every token at its longest, as a code and as a file", () => {
+  const longest = values => values.reduce((a, b) => (JSON.stringify(b).length > JSON.stringify(a).length ? b : a));
+  const steps = (min, max, step = 1) => Array.from({ length: Math.floor((max - min) / step + 1e-9) + 1 }, (_, i) => +(min + i * step).toFixed(2));
+  const shadow = { ...Object.fromEntries(Object.entries(shadowLimits).map(([key, [min, max]]) => [key, longest(steps(min, max))])), color: "#aabbcc" };
+  const own = { color: () => ["#aabbcc"], font: () => ["A".repeat(120)], line: () => [], shadow: () => [shadow] };
+  const design = create(), { foundation } = design;
+  for (const { id, tokens } of list) design.components[id] = Object.fromEntries(tokens.map(token => [token.key, longest([...(refs[token.type] ?? []), ...(own[token.type] ?? (() => steps(token.min ?? 0, token.max, token.step)))()])]));
+  foundation.color.source = "#aabbcc";
+  for (const mode of modes) for (const name of semantic) foundation.color.overrides[mode][name.slice("color.".length)] = "#aabbcc";
+  Object.assign(foundation, { spacing: { sm: 10, md: 11, lg: 12 }, shape: { sm: 10, md: 11, lg: 12 }, typography: { fontFamily: "serif", fontSize: 10, fontWeight: 100, lineHeight: 1.05, letterSpacing: -4.9 } });
+  // A code lists its components when one is left out, and is longest without the shortest name.
+  const shortest = list.map(({ id }) => id).reduce((a, b) => (b.length < a.length ? b : a));
+  design.include = design.include.filter(id => id !== shortest);
+  for (const [form, text] of [["design code", encode(design)], ["bambiui.json", files(design).json]]) {
+    assert.deepEqual(decode(text), design, `${form} loads`);
+    assert.ok(text.length <= 49_000, `The largest ${form} has ${text.length} characters, of 49,000 that leave a margin to the limit in decode().`);
+  }
 });
 
 test("untrusted input is refused, and names from the first version still load", () => {

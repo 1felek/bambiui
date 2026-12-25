@@ -48,6 +48,16 @@ Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode
 - `bambiui.css` (tokens and styles), `tokens.css`, `tailwind.css` (Tailwind v4 theme), `tokens.json` (W3C Design Tokens), and TSX per component.
 - `bambiui.json`: `{ format: "bambiui.design", version: 1, foundation, components, include }`. `components` holds changed tokens only.
 - Design code: `bui1_` and base64url JSON of what differs from the defaults. `decode` in `core.ts` reads both and treats them as untrusted input.
+- `decode` refuses unknown components, tokens and foundation fields by name, in both forms. Unknown keys at the top level of a `bambiui.json`, such as `output` or `$schema`, do not stop it from loading.
+- `decode` reads at most 50,000 characters. The largest design at the steps of the studio's panel stays under 49,000, which a test checks. Hundreds of numbers with many decimals, typed or sent by an agent, can exceed the limit.
+
+### Compatibility
+
+Token names, their values and all defaults hold within format version 1. A design stores only what differs from the defaults, so a renamed token makes people's designs fail to load, and a changed default restyles them without notice.
+
+- New components and tokens can be added at any time. Add their defaults to `fixtures/defaults.txt` and leave the existing lines alone.
+- A change to an existing name, value or default that cannot be avoided needs a migration strategy and the owner's approval, case by case.
+- `app/token-studio/fixtures/` holds a design code and a `bambiui.json` for every published release from 0.3.0, with every token set, and a list of all defaults. `core.test.mjs` fails when one of them loads differently. Its [README](../app/token-studio/fixtures/README.md) says how each was made.
 
 ## CLI
 
@@ -90,4 +100,4 @@ Earlier studios saved their data in the browser. Their code is gone, but `/examp
 
 ## Checks
 
-`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, an agent's edit through the real server, and data recovery. CI keeps its screenshots as the `browser-review` artifact; a person still has to look at them.
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, contrast pairs, the design code and its [compatibility](#compatibility) with published releases. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, an agent's edit through the real server, and data recovery. CI keeps its screenshots as the `browser-review` artifact; a person still has to look at them.
