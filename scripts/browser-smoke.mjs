@@ -477,6 +477,77 @@ try {
         assert.deepEqual(wrong, []);
       });
 
+      await check("states: a press looks different from hover and from what is on, and moves nothing; locked controls ignore it", async () => {
+        const wrong = [];
+        await media({ "prefers-reduced-motion": "reduce" });
+        const mouse = (type, at) => send("Input.dispatchMouseEvent", { type, ...at, ...(type !== "mouseMoved" && { button: "left", clickCount: 1, buttons: type === "mousePressed" ? 1 : 0 }) });
+        await evaluate(`window.look = () => [target, ...target.querySelectorAll("*")].map(e => {
+          const s = getComputedStyle(e), r = e.getBoundingClientRect(), inside = document.createRange(); inside.selectNodeContents(e); const text = inside.getBoundingClientRect();
+          let under = e; while (under.parentElement && getComputedStyle(under).backgroundColor === "rgba(0, 0, 0, 0)") under = under.parentElement;
+          return { colors: [getComputedStyle(under).backgroundColor, s.color, parseFloat(s.borderTopWidth) ? s.borderTopColor : ""], shadow: s.boxShadow, place: [r.x, r.y, r.width, r.height, text.x, text.y].join() };
+        }), 0`);
+        const hex = color => "#" + (color.match(/\d+/g) ?? [0, 0, 0]).slice(0, 3).map(n => (+n).toString(16).padStart(2, "0")).join("");
+        /** Another shadow, or a color that is at least 1.25:1 to the one before. The starters' muted and pressed fills are 1.4:1. */
+        const differ = (a, b) => a.some((part, i) => !b[i] || part.shadow !== b[i].shadow || part.colors.some((color, n) => contrastRatio(hex(color), hex(b[i].colors[n])) >= 1.25));
+        /** What shows under the pointer and while the button is down. It is let go elsewhere, so nothing is clicked. */
+        const pressed = async (selector, around) => {
+          // A scrollbar appears once its area is measured.
+          await wait(q(selector));
+          const at = await evaluate(`(() => { const e = ${q(selector)}; window.target = ${around ? `e.closest("${around}")` : "e"}; target.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+          await mouse("mouseMoved", at);
+          const hover = await evaluate("look()");
+          await mouse("mousePressed", at);
+          const down = await evaluate("look()");
+          await mouse("mouseReleased", { x: 1, y: 1 });
+          return { hover, down };
+        };
+        await system("Fawn");
+        await press("Light");
+        const locked = {
+          Button: [["Disabled", ".bui-button"], ["FocusableWhenDisabled", ".bui-button"]], Toggle: [["Disabled", ".bui-toggle"], ["DisabledPressed", ".bui-toggle"]], Toolbar: [["Disabled", ".bui-toolbar-button"]], "Number field": [["Disabled", ".bui-number-field-button"], ["ReadOnly", ".bui-number-field-button"]],
+          Checkbox: [["Disabled", ".bui-checkbox"], ["ReadOnly", ".bui-checkbox"]], "Radio group": [["Disabled", ".bui-radio"], ["ReadOnly", ".bui-radio"]], Switch: [["Disabled", ".bui-switch"], ["ReadOnly", ".bui-switch"]], Slider: [["Disabled", ".bui-slider-thumb"]],
+          Select: [["Disabled", ".bui-select-trigger"], ["ReadOnly", ".bui-select-trigger"]], Combobox: [["Disabled", ".bui-combobox-button"], ["ReadOnly", ".bui-combobox-button"]], Tabs: [["DisabledTab", ".bui-tabs-tab[data-disabled]"]], Pagination: [["FirstPage", '[aria-disabled="true"]']],
+        };
+        // Name, then variant and selector; no variant is the popup that the studio draws open. What is on follows what is off.
+        for (const [name, ...targets] of [
+          ["Button", ["Default", ".bui-button"], ["Soft", ".bui-button"], ["Outline", ".bui-button"], ["Ghost", ".bui-button"]], ["Toggle", ["Default", ".bui-toggle"]],
+          ["Toggle group", ["Default", ".bui-toggle-group-item:not([data-pressed])", "[data-pressed]"]], ["Toolbar", ["WithToggleGroup", ".bui-toolbar-button:not([data-pressed])", "[data-pressed]"], ["WithLink", ".bui-toolbar-link"]],
+          ["Number field", ["Default", ".bui-number-field-button"]], ["Checkbox", ["Unchecked", ".bui-checkbox"], ["Default", ".bui-checkbox"]], ["Radio group", ["Default", ".bui-radio[data-unchecked]", "[data-checked]"]], ["Switch", ["Off", ".bui-switch"], ["Default", ".bui-switch"]],
+          ["Slider", ["Default", ".bui-slider-thumb"]], ["Select", [null, ".bui-select-item[data-highlighted]"], ["Default", ".bui-select-trigger"]], ["Combobox", [null, ".bui-combobox-item[data-highlighted]"], ["Multiple", ".bui-combobox-chip-remove"], ["Default", ".bui-combobox-button"], ["SearchInsidePopup", ".bui-combobox-control"]],
+          ["Autocomplete", [null, ".bui-autocomplete-item[data-highlighted]"]], ["Menu", [null, ".bui-menu-item[data-highlighted]"], [null, '.bui-menu-item[data-tone="danger"][data-highlighted]']], ["Menubar", ["Default", ".bui-menubar-trigger"]],
+          ["Alert dialog", [null, ".bui-alert-dialog-confirm"]], ["Toast", [null, ".bui-toast-action"], [null, ".bui-toast-close"]], ["Preview card", ["Default", ".bui-preview-card-trigger"]],
+          ["Tabs", ["Default", ".bui-tabs-tab:not([data-active])", "[data-active]"]], ["Navigation menu", [null, ".bui-navigation-menu-link"], ["Default", ".bui-navigation-menu-trigger:not([data-active])", "[data-active]"]], ["Accordion", ["Default", ".bui-accordion-trigger"]], ["Collapsible", ["Default", ".bui-collapsible-trigger"]],
+          ["Scroll area", ["Default", ".bui-scroll-area-thumb"]], ["Card", ["LinkCard", ".bui-card-link", "", ".bui-card"]], ["Item", ["LinkItem", "a.bui-item"]], ["Table", ["Sortable", ".bui-table-sort"], ["RowActions", ".bui-table-icon"]], ["Badge", ["LinkBadge", ".bui-badge"], ["Removable", ".bui-badge-remove"]],
+          ["Alert", ["WithActions", ".bui-alert-action"], ["AnnouncedError", ".bui-alert-action"], ["Dismissible", ".bui-alert-close"]], ["Breadcrumb", ["Default", ".bui-breadcrumb-link"], ["WithMenu", ".bui-breadcrumb-menu"]], ["Pagination", ["Default", "a.bui-pagination-link:not([aria-current])", "[aria-current]"]],
+        ]) {
+          await show(name);
+          for (const [variant, off, on, around] of targets) {
+            const find = selector => variant ? stage("light", variant, selector) : `div[data-bui-mode="light"] [aria-hidden] ${selector}`, both = [off, ...on ? [off.replace(/:not\(.*\)|\[data-unchecked\]/, on)] : []], seen = [];
+            for (const selector of both) {
+              const look = await pressed(find(selector), around), label = `${name} ${variant ?? "drawn open"} ${selector}`;
+              if (!differ(look.hover, look.down)) wrong.push(`${label}: pressed looks like hover`);
+              if (name !== "Slider" && look.hover.some(({ place }, i) => place !== look.down[i]?.place)) wrong.push(`${label}: a press moves it`);
+              seen.push(look);
+            }
+            if (on && !differ(seen[0].down, seen[1].hover)) wrong.push(`${name}: pressed looks like on`);
+          }
+          for (const [variant, selector] of locked[name] ?? []) {
+            const { hover, down } = await pressed(stage("light", variant, selector));
+            if (JSON.stringify(hover) !== JSON.stringify(down)) wrong.push(`${name} ${variant} ${selector}: reacts to a press`);
+          }
+        }
+        await show("Button");
+        await take(stage("light", "Default", ".bui-button"));
+        await focus();
+        const before = await evaluate("look()"), key = { key: " ", code: "Space", windowsVirtualKeyCode: 32 };
+        await send("Input.dispatchKeyEvent", { type: "keyDown", text: " ", ...key });
+        if (!differ(before, await evaluate("look()"))) wrong.push("Button: the space bar shows no press");
+        assert.equal(await evaluate("getComputedStyle(target).outlineStyle"), "solid", "focus stays visible");
+        await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+        await media({});
+        assert.deepEqual(wrong, []);
+      });
+
       await check("states: reduced motion stops every transition and animation, and popups still close", async () => {
         await media({ "prefers-reduced-motion": "reduce" });
         const moving = `[...new Set([...document.querySelectorAll('[class*="bui-"], [class*="bui-"] *')].flatMap(e => ["", "::before", "::after"].filter(part => { const s = getComputedStyle(e, part || null); return s.animationName !== "none" || s.transitionDuration.split(", ").some(time => parseFloat(time)); }).map(part => (e.getAttribute("class") ?? e.parentElement.getAttribute("class") + " > " + e.tagName) + part)))]`;

@@ -258,3 +258,47 @@ test("starters: valid designs whose text pairs reach 4.5:1", () => {
     }
   }
 });
+
+/** The rules of a component for a press, without those for forced colors. */
+const presses = css => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body })).filter(({ selector }) => selector.includes(":active"));
+
+test("css: what reacts to the pointer has a pressed style, in forced colors too, and locked controls have none", () => {
+  const lock = ':not(:disabled, [aria-disabled="true"], [data-disabled], [data-readonly])';
+  for (const { id, css } of list) {
+    const parts = text => new Set([...text.matchAll(/\.(bui-[\w-]+)/g)].map(match => match[1])), rules = presses(css), pressed = new Set(rules.flatMap(({ selector }) => [...parts(selector)]));
+    // The scrub area, rows and grouped buttons are not pressed themselves.
+    const hovered = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].filter(([, selector]) => selector.includes(":hover") && !["button-group"].includes(id) && !selector.includes("tbody")).flatMap(([, selector]) => [...parts(selector)]);
+    assert.deepEqual(hovered.filter(part => !pressed.has(part)), [], `${id}: hover without a pressed style`);
+    // The class each selector starts with: a pressed style must not ask for a parent that the hover style does without.
+    const starts = selectors => selectors.flatMap(selector => { while (/\([^()]*\)/.test(selector)) selector = selector.replace(/\([^()]*\)/g, ""); return selector.split(",").map(one => /^\s*\w*\.(bui-[\w-]+)/.exec(one)?.[1]); });
+    const first = starts(rules.map(({ selector }) => selector));
+    assert.deepEqual(starts([...css.matchAll(/([^{}]+)\{/g)].map(([, selector]) => selector.trim()).filter(selector => selector.includes(":hover") && id !== "button-group" && !selector.includes("tbody"))).filter(name => !first.includes(name)), [], `${id}: pressed only inside a parent`);
+    for (const { selector } of rules) if (!/slider-thumb|scroll-area-thumb|card-link/.test(selector)) assert.equal(selector.split(":active").length, selector.split(`:active${lock}`).length, `${id}: ${selector}`);
+    // A fill would be lost there, or put its own color on what is filled with the system's. The confirm button of a dialog is a button too.
+    const classes = rules => rules.flatMap(({ selector }) => (selector.match(/[^\s,]*(?=:active|:is\(:active)/g) ?? []).map(compound => compound.match(/bui-[\w-]+/g) ?? []).filter(names => names.length));
+    const there = new Set(list.flatMap(({ forced = "" }) => classes(presses(forced))).flat());
+    for (const names of classes(rules.filter(({ body }) => /background(-color)?:/.test(body)))) assert.ok(names.some(name => there.has(name)), `${id}: .${names} is pressed without a rule for forced colors`);
+  }
+});
+
+test("starters: pressed text reaches 4.5:1, and pressed edges, thumbs and tracks 3:1", () => {
+  const at = (id, name) => name.startsWith(`${id}-`) && list.find(c => c.id === id).tokens.find(({ key }) => kebab(key) === name.slice(id.length + 1));
+  let count = 0;
+  for (const { name, design } of starters) for (const [mode, colors] of Object.entries(resolve(design()))) {
+    const color = (id, css) => { const [, variable] = /var\(--bui-([\w-]+)\)/.exec(css), token = at(id, variable); return colors[token ? value(design(), id, token.key) : `color.${variable.slice(6).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())}`]; };
+    for (const { id, css } of list) for (const { selector, body } of presses(css)) {
+      const fill = /background-color: (var[^;]+)/.exec(body)?.[1], text = /(?<![\w-])color: (var[^;]+)/.exec(body)?.[1] ?? (id === "button" && "var(--bui-button-text)");
+      if (!fill || !text) continue;
+      count++;
+      assert.ok(contrastRatio(color(id, text), color(id, fill)) >= 4.5, `${name} ${mode} ${selector}`);
+    }
+    // [what, on what, limit]: links on their page, header or alert; the switch; rings of Checkbox and Radio; the dot and the mark; slider and scroll thumbs; the edge of a card.
+    for (const [part, under, limit] of [
+      ["foreground", "background", 4.5], ["onPrimarySubtle", "background", 4.5], ["onPrimarySubtle", "muted", 4.5], ["foreground", "borderSubtle", 4.5],
+      ["background", "foreground", 3], ["background", "primaryActive", 3], ["foreground", "background", 3], ["onPrimary", "primaryActive", 3], ["primaryActive", "background", 3], ["dangerActive", "background", 3], ["foreground", "muted", 3],
+      // At rest, off: the edge of Checkbox and Radio and the track of Switch, and its thumb.
+      ["border", "background", 3], ["background", "border", 3],
+    ]) assert.ok(contrastRatio(colors[`color.${part}`], colors[`color.${under}`]) >= limit, `${name} ${mode} ${part} on ${under}`);
+  }
+  assert.ok(count > 200, `${count} pairs`);
+});

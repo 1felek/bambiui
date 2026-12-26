@@ -2,64 +2,65 @@
 
 Status: evidence for the plan the owner approved in principle on 2026-12-26; the reviewer's verdict is recorded in [roadmap.md](roadmap.md).
 
-**Now: 46 PASS, 6 PARTIAL, 0 FAIL**, with S6-01 (#50), S6-02 (#51) and S6-03 (#52). PASS means the automated checks found nothing open. It is not visual or screen reader acceptance: those are UNVERIFIED for every row.
+**Now: 49 PASS, 3 PARTIAL, 0 FAIL**, with S6-01 (#50), S6-02 (#51), S6-03 (#52) and the pressed styles (#82). PASS means the automated checks found nothing open. It is not visual or screen reader acceptance: those are UNVERIFIED for every row.
 
 - **Audit, at `3706f4a`:** all 52 families, measured in headless Chrome on macOS from CLI output on a page without studio styles, and in the built studio. 22 PASS, 27 PARTIAL, 3 FAIL.
 - **Main at `e99e747`:** the audit's `components.mjs` gave the same results in the built studio, so the audit's counts still held.
 - **S6-01:** BF-17, BF-18, BF-19, BF-50, BF-51, BF-52 and BF-68 are fixed. Only the rows they touch changed: radio-group, select, combobox, context-menu, toast, tabs, navigation-menu, item, table, badge, alert, breadcrumb, pagination and input-group. For these the names, focus, Tab stops and Breadcrumb contrast were measured again in the built studio with real key events and Chrome's accessibility tree. axe-core and the sweep over the tokens were not run again; every other cell is the audit's.
 - **S6-02:** BF-20, BF-21 and BF-22 are fixed, and of BF-54 the reduced motion and most read-only styles. Changed rows: toggle, toggle-group, toolbar, radio-group, switch, slider, select, combobox, autocomplete, menu, context-menu, menubar, tabs, navigation-menu, progress, meter, skeleton and pagination. Measured in the built studio, with forced colors and reduced motion emulated in Chrome, not on Windows. The indeterminate Progress bar was found on the way; it was already so at the audit.
 - **S6-03:** BF-23 is fixed, which changes the rows skeleton and spinner; the test of the four durations is the evidence.
+- **Pressed styles (#82):** the pressed half of BF-54 is fixed, so button, alert-dialog and table are PASS. Every row with an `a` under State CSS was pressed with the mouse in the built studio, in Fawn light; text contrast was calculated in all six modes. Forced colors were emulated in Fawn.
 
 | Component | Group | Docs link | Composition | Variants | Tokens with effect | State CSS | Light/dark | Portal/scope | Keyboard (stops) | AX | TSX | Standalone | Tests | Overall |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| button | Actions | 200 | PASS | 7 | 22/22 | hafdo | PASS | N/A | PASS (6) | PASS | PASS | PASS | B+edit | PARTIAL BF-54 |
-| toggle | Actions | 200 | PASS | 4 | 18/18 | hfdc | PASS | N/A | PASS (2) | PASS | PASS | PASS | B | PASS |
-| toggle-group | Actions | 200 | PASS | 5 | 17/17 | hfdc | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
-| toolbar | Actions | 200 | PASS | 6 | 20/20 | hfdc | PASS | N/A | PASS (6) | PASS | PASS | PASS | B | PASS |
+| button | Actions | 200 | PASS | 7 | 22/22 | hafdo | PASS | N/A | PASS (6) | PASS | PASS | PASS | B+edit | PASS |
+| toggle | Actions | 200 | PASS | 4 | 18/18 | hafdc | PASS | N/A | PASS (2) | PASS | PASS | PASS | B | PASS |
+| toggle-group | Actions | 200 | PASS | 5 | 17/17 | hafdc | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
+| toolbar | Actions | 200 | PASS | 6 | 20/20 | hafdc | PASS | N/A | PASS (6) | PASS | PASS | PASS | B | PASS |
 | input | Forms | 200 | PASS | 8 | 17/17 | fdi | PASS | N/A | PASS (1) | PASS | PASS | PASS | B | PASS |
 | field | Forms | 200 | PASS | 5 | 16/16 | – | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
 | fieldset | Forms | 200 | PASS | 2 | 14/14 | – | PASS | N/A | PASS (2) | PASS | PASS | PASS | B | PASS |
 | form | Forms | 200 | PASS | 3 | 14/14 | – | PASS | N/A | PASS (5) | PASS | PASS | PASS | B | PASS |
-| number-field | Forms | 200 | PASS | 9 | 17/17 | hfdi | PASS | N/A | PASS (8) | PASS | PASS | PASS | B | PASS |
+| number-field | Forms | 200 | PASS | 9 | 17/17 | hafdi | PASS | N/A | PASS (8) | PASS | PASS | PASS | B | PASS |
 | otp-field | Forms | 200 | PASS | 8 | 17/17 | fdci | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
-| checkbox | Forms | 200 | PASS | 7 | 15/15 | fdci | PASS | N/A | PASS (5) | PASS | PASS | PASS | B | PASS |
+| checkbox | Forms | 200 | PASS | 7 | 15/15 | afdci | PASS | N/A | PASS (5) | PASS | PASS | PASS | B | PASS |
 | checkbox-group | Forms | 200 | PASS | 3 | 14/14 | – | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
-| radio-group | Forms | 200 | PASS | 7 | 17/17 | fdci | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
-| switch | Forms | 200 | PASS | 6 | 17/17 | fdci | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
-| slider | Forms | 200 | PASS | 7 | 21/21 | fdi | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
-| select | Pickers and menus | 200 | PASS | 9 | 27/27 | fdoi | PASS | PASS | PASS (8) | PASS | PASS | PASS | B | PASS |
-| combobox | Pickers and menus | 200 | PASS | 8 | 30/30 | fdoi | PASS | PASS | PASS (7) | PASS | PASS | PASS | B | PASS |
-| autocomplete | Pickers and menus | 200 | PASS | 9 | 27/27 | fdoi | PASS | PASS | PASS (8) | PASS | PASS | PASS | B | PASS |
-| menu | Pickers and menus | 200 | PASS | 11 | 20/20 | do | PASS | PASS | PASS (10) | PASS | PASS | PASS | B | PASS |
+| radio-group | Forms | 200 | PASS | 7 | 17/17 | afdci | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
+| switch | Forms | 200 | PASS | 6 | 17/17 | afdci | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
+| slider | Forms | 200 | PASS | 7 | 21/21 | afdi | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
+| select | Pickers and menus | 200 | PASS | 9 | 27/27 | afdoi | PASS | PASS | PASS (8) | PASS | PASS | PASS | B | PASS |
+| combobox | Pickers and menus | 200 | PASS | 8 | 30/30 | afdoi | PASS | PASS | PASS (7) | PASS | PASS | PASS | B | PASS |
+| autocomplete | Pickers and menus | 200 | PASS | 9 | 27/27 | afdoi | PASS | PASS | PASS (8) | PASS | PASS | PASS | B | PASS |
+| menu | Pickers and menus | 200 | PASS | 11 | 20/20 | ado | PASS | PASS | PASS (10) | PASS | PASS | PASS | B | PASS |
 | context-menu | Pickers and menus | 200 | PASS | 6 | 15/15 | o | PASS | PASS | PASS (5), by a button | PASS | PASS | PASS | B | PASS |
-| menubar | Pickers and menus | 200 | PASS | 4 | 17/17 | hfdo | PASS | PASS | PASS (3) | PASS | PASS | PASS | B | PASS |
+| menubar | Pickers and menus | 200 | PASS | 4 | 17/17 | hafdo | PASS | PASS | PASS (3) | PASS | PASS | PASS | B | PASS |
 | dialog | Overlays | 200 | PASS | 5 | 18/18 | o | PASS | PASS | PASS (5) | PASS | PASS | PASS | B+popup | PASS |
-| alert-dialog | Overlays | 200 | PASS | 2 | 21/21 | ho | PASS | PASS | PASS (2) | PASS | PASS | PASS | B | PARTIAL BF-54 |
+| alert-dialog | Overlays | 200 | PASS | 2 | 21/21 | hao | PASS | PASS | PASS (2) | PASS | PASS | PASS | B | PASS |
 | drawer | Overlays | 200 | PASS | 5 | 18/18 | o | PASS | PASS | PASS (5) | PASS | PASS | PASS | B | PASS |
 | popover | Overlays | 200 | PASS | 9 | 16/16 | o | PASS | PASS | PASS (9) | PASS | PASS | PASS | B | PASS |
-| preview-card | Overlays | 200 | PASS | 4 | 17/17 | fo | PASS | PASS | PASS (4) | PASS | PASS | PASS | B | PASS |
+| preview-card | Overlays | 200 | PASS | 4 | 17/17 | afo | PASS | PASS | PASS (4) | PASS | PASS | PASS | B | PASS |
 | tooltip | Overlays | 200 | PASS | 7 | 14/14 | o | PASS | PASS | PASS (7) | PASS | PASS | PASS | B | PASS |
-| toast | Overlays | 200 | PASS | 6 | 20/20 | hfo | PASS | PASS | PASS (6) | PASS | PASS | PASS | B | PASS |
-| tabs | Navigation | 200 | PASS | 4 | 21/21 | hfdc | PASS | N/A | PASS (8) | PASS | PASS | PASS | B | PASS |
-| navigation-menu | Navigation | 200 | PASS | 3 | 24/24 | hfoc | PASS | PASS | PASS (6) | PASS | PASS | PASS | B | PASS |
-| accordion | Navigation | 200 | PASS | 5 | 17/17 | hfdo | PASS | N/A | PASS (10) | PASS | PASS | PASS | B | PASS |
-| collapsible | Navigation | 200 | PASS | 3 | 17/17 | hfdo | PASS | N/A | PASS (3) | PASS | PASS | PASS | B | PASS |
+| toast | Overlays | 200 | PASS | 6 | 20/20 | hafo | PASS | PASS | PASS (6) | PASS | PASS | PASS | B | PASS |
+| tabs | Navigation | 200 | PASS | 4 | 21/21 | hafdc | PASS | N/A | PASS (8) | PASS | PASS | PASS | B | PASS |
+| navigation-menu | Navigation | 200 | PASS | 3 | 24/24 | hafoc | PASS | PASS | PASS (6) | PASS | PASS | PASS | B | PASS |
+| accordion | Navigation | 200 | PASS | 5 | 17/17 | hafdo | PASS | N/A | PASS (10) | PASS | PASS | PASS | B | PASS |
+| collapsible | Navigation | 200 | PASS | 3 | 17/17 | hafdo | PASS | N/A | PASS (3) | PASS | PASS | PASS | B | PASS |
 | avatar | Display | 200 | PASS | 3 | 12/13 | – | PASS | N/A | N/A | PASS | PASS | PASS | B | PARTIAL BF-49 |
 | progress | Display | 200 | PASS | 4 | 15/15 | – | PASS | N/A | N/A | PASS | PASS | PASS | B | PARTIAL, the indeterminate bar has no height |
 | meter | Display | 200 | PASS | 3 | 15/15 | – | PASS | N/A | N/A | PASS | PASS | PASS | B | PASS |
-| scroll-area | Display | 200 | PASS | 4 | 17/17 | hf | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
+| scroll-area | Display | 200 | PASS | 4 | 17/17 | haf | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
 | separator | Display | 200 | PASS | 2 | 5/5 | – | PASS | N/A | N/A | PASS | PASS | PASS | B | PASS |
-| card | Beyond | n/a | native+button+field | 10 | 23/23 | hf | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
-| item | Beyond | n/a | native+avatar+button+menu | 12 | 27/27 | hf | PASS | via menu | PASS (4) | PASS | PASS | PASS | B | PASS |
-| table | Beyond | 200 | native+checkbox+input+menu+button | 17 | 27/27 | hfoc | PASS | via menu | PASS (67) | PASS | PASS | PASS | B | PARTIAL BF-54 |
-| badge | Beyond | n/a | native | 15 | 21/21 | hf | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
+| card | Beyond | n/a | native+button+field | 10 | 23/23 | haf | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
+| item | Beyond | n/a | native+avatar+button+menu | 12 | 27/27 | haf | PASS | via menu | PASS (4) | PASS | PASS | PASS | B | PASS |
+| table | Beyond | 200 | native+checkbox+input+menu+button | 17 | 27/27 | hafoc | PASS | via menu | PASS (67) | PASS | PASS | PASS | B | PASS |
+| badge | Beyond | n/a | native | 15 | 21/21 | haf | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
 | kbd | Beyond | 200 | native+button+tooltip | 10 | 18/18 | – | PASS | N/A | PASS (3) | PASS | PASS | PASS | B | PASS |
-| alert | Beyond | 200 | native | 13 | 18/18 | hf | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
+| alert | Beyond | 200 | native | 13 | 18/18 | haf | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
 | empty | Beyond | n/a | native+avatar+button | 6 | 25/25 | – | PASS | N/A | PASS (5) | PASS | PASS | PASS | B | PASS |
 | skeleton | Beyond | 200 | native | 8 | 8/8 | – | PASS | N/A | N/A | PASS | PASS | PASS | B | PASS |
 | spinner | Beyond | 200 | native+button | 8 | 14/14 | – | PASS | N/A | PASS (2) | PASS | PASS | PASS | B | PASS |
-| breadcrumb | Beyond | 200 | native+menu | 9 | 14/14 | hfo | PASS | via menu | PASS (19) | PASS | PASS | PASS | B | PASS |
-| pagination | Beyond | 200 | native | 11 | 20/20 | hfdc | PASS | N/A | PASS (61) | PASS | PASS | PASS | B | PASS |
+| breadcrumb | Beyond | 200 | native+menu | 9 | 14/14 | hafo | PASS | via menu | PASS (19) | PASS | PASS | PASS | B | PASS |
+| pagination | Beyond | 200 | native | 11 | 20/20 | hafdc | PASS | N/A | PASS (61) | PASS | PASS | PASS | B | PASS |
 | button-group | Beyond | 200 | native+button+input+menu | 11 | 17/17 | hfo | PASS | via menu | PASS (26) | PASS | PASS | PASS | B | PASS |
 | input-group | Beyond | 200 | native+button+field+input+menu | 14 | 11/11 | fdi | PASS | via menu | PASS (19) | PASS | PASS | PASS | B | PASS |
 | textarea | Beyond | 200 | native+field | 9 | 5/5 | d | PASS | N/A | PASS (8) | PASS | PASS | PASS | B | PASS |
