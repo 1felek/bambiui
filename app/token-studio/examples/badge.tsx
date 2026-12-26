@@ -87,21 +87,37 @@ export const LongText = () => (
   </div>
 );
 
+// A removed badge takes its button with it. Focus moves to the next badge, from the last one to the one before it,
+// and to what replaces the badges when none is left.
 export function Removable() {
   const [tags, setTags] = React.useState(["Design", "Research", "Hiring"]);
-  if (!tags.length) return <button type="button" className="bui-badge" data-variant="outline" onClick={() => setTags(["Design", "Research", "Hiring"])}>Bring back tags</button>;
+  const list = React.useRef<HTMLDivElement>(null);
+  const next = React.useRef<number | undefined>(undefined);
+  const change = (left: string[], focus: number) => {
+    next.current = focus;
+    setTags(left);
+  };
+  React.useEffect(() => {
+    if (next.current === undefined) return;
+    const buttons = list.current?.querySelectorAll("button") ?? [];
+    buttons[Math.min(next.current, buttons.length - 1)]?.focus();
+    next.current = undefined;
+  }, [tags]);
   return (
-    <div style={row}>
-      {tags.map((tag) => (
+    <div style={row} ref={list}>
+      {tags.map((tag, index) => (
         <span className="bui-badge" data-variant="soft" key={tag}>
           {tag}
-          <button type="button" className="bui-badge-remove" aria-label={`Remove ${tag}`} onClick={() => setTags(tags.filter((name) => name !== tag))}>
+          <button type="button" className="bui-badge-remove" aria-label={`Remove ${tag}`} onClick={() => change(tags.filter((name) => name !== tag), index)}>
             <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="m4 4 8 8m0-8-8 8" />
             </svg>
           </button>
         </span>
       ))}
+      {tags.length === 0 && (
+        <button type="button" className="bui-badge" data-variant="outline" onClick={() => change(["Design", "Research", "Hiring"], 0)}>Bring back tags</button>
+      )}
     </div>
   );
 }

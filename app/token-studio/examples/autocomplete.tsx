@@ -26,7 +26,7 @@ function Popup({ children }: { children?: React.ReactNode }) {
           <Autocomplete.Empty>
             <div className="bui-autocomplete-empty">No tags found.</div>
           </Autocomplete.Empty>
-          {children ?? <Autocomplete.List>{Item}</Autocomplete.List>}
+          {children ?? <Autocomplete.List aria-label="Tags">{Item}</Autocomplete.List>}
         </Autocomplete.Popup>
       </Autocomplete.Positioner>
     </Autocomplete.Portal>
@@ -73,7 +73,7 @@ export const Grouped = () => (
   <Autocomplete.Root items={groups} openOnInputClick>
     <Field />
     <Popup>
-      <Autocomplete.List>
+      <Autocomplete.List aria-label="Tags">
         {(group: (typeof groups)[number]) => (
           <Autocomplete.Group key={group.label} items={group.items}>
             <Autocomplete.GroupLabel className="bui-autocomplete-group-label">{group.label}</Autocomplete.GroupLabel>

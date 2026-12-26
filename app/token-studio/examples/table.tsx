@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { Button } from "@base-ui/react/button";
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Input } from "@base-ui/react/input";
 import { Menu } from "@base-ui/react/menu";
@@ -40,12 +41,13 @@ const money = (value: number) => value.toLocaleString("en-US", { style: "currenc
 
 type PlainProps = { rows?: Invoice[]; caption?: string; footer?: boolean; height?: number } & React.ComponentProps<"table">;
 
-function Plain({ rows = invoices.slice(0, 4), caption, footer, height, ...props }: PlainProps) {
+function Plain({ rows = invoices.slice(0, 4), caption = "Latest invoices", footer, height, ...props }: PlainProps) {
+  const id = React.useId();
   return (
     // The box scrolls when the table does not fit, so it has to be reachable with the keyboard.
-    <div className="bui-table-box" role="region" aria-label="Invoices" tabIndex={0} style={{ maxHeight: height }}>
+    <div className="bui-table-box" role="region" aria-labelledby={id} tabIndex={0} style={{ maxHeight: height }}>
       <table className="bui-table" {...props}>
-        {caption && <caption className="bui-table-caption">{caption}</caption>}
+        <caption className="bui-table-caption" id={id}>{caption}</caption>
         <thead>
           <tr>
             <th scope="col">Invoice</th>
@@ -143,6 +145,7 @@ const columns = column.columns([
 type DataTableProps = { sort?: boolean; search?: boolean; select?: boolean; actions?: boolean; expand?: boolean; toggleColumns?: boolean; pageSize?: number };
 
 function DataTable({ sort, search, select, actions, expand, toggleColumns, pageSize = invoices.length }: DataTableProps) {
+  const id = React.useId();
   const table = useTable({
     features,
     columns,
@@ -201,8 +204,9 @@ function DataTable({ sort, search, select, actions, expand, toggleColumns, pageS
         </div>
       )}
 
-      <div className="bui-table-box" role="region" aria-label="Invoices" tabIndex={0}>
+      <div className="bui-table-box" role="region" aria-labelledby={id} tabIndex={0}>
         <table className="bui-table">
+          <caption className="bui-table-caption" id={id}>Invoices</caption>
           <thead>
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
@@ -308,15 +312,16 @@ function DataTable({ sort, search, select, actions, expand, toggleColumns, pageS
           </span>
           {pageSize < invoices.length && (
             <>
-              <button type="button" className="bui-button" data-variant="outline" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>
+              {/* Focusable when disabled, so the button in use keeps focus on the first and last page. */}
+              <Button className="bui-button" data-variant="outline" disabled={!table.getCanPreviousPage()} focusableWhenDisabled onClick={() => table.previousPage()}>
                 Previous
-              </button>
+              </Button>
               <span className="bui-table-status">
                 Page {table.state.pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())}
               </span>
-              <button type="button" className="bui-button" data-variant="outline" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
+              <Button className="bui-button" data-variant="outline" disabled={!table.getCanNextPage()} focusableWhenDisabled onClick={() => table.nextPage()}>
                 Next
-              </button>
+              </Button>
             </>
           )}
         </div>

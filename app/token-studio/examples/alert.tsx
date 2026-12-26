@@ -136,14 +136,25 @@ export const WithList = () => (
   </div>
 );
 
+// The close button goes away with the alert, so focus moves to the content after it. Put the ref and tabIndex on yours.
 export function Dismissible() {
   const [open, setOpen] = React.useState(true);
-  if (!open) return <button type="button" className="bui-alert-action" onClick={() => setOpen(true)}>Show again</button>;
+  const content = React.useRef<HTMLParagraphElement>(null);
+  const show = (next: boolean) => {
+    content.current?.focus();
+    setOpen(next);
+  };
   return (
-    <div className="bui-alert" data-variant="soft" data-tone="info">
-      <Icon name="info" />
-      <div className="bui-alert-content">Invite links now expire after a week.</div>
-      <Close onClick={() => setOpen(false)} />
+    <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
+      {open && (
+        <div className="bui-alert" data-variant="soft" data-tone="info" style={{ width: "100%" }}>
+          <Icon name="info" />
+          <div className="bui-alert-content">Invite links now expire after a week.</div>
+          <Close onClick={() => show(false)} />
+        </div>
+      )}
+      <p ref={content} tabIndex={-1} style={{ margin: 0 }}>Three people have not answered yet.</p>
+      {!open && <button type="button" className="bui-alert-action" onClick={() => show(true)}>Show again</button>}
     </div>
   );
 }
