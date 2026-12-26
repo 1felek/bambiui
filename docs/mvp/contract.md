@@ -1,6 +1,6 @@
 # MVP contract
 
-Status: **approved by the owner on 2026-12-26** as the MVP product contract. It replaces the one that PR #42 removed. "Holds" was checked at `3706f4a`; IDs are in [findings.md](findings.md), and the work that closes the gaps is in [roadmap.md](roadmap.md).
+Status: **approved by the owner on 2026-12-26** as the MVP product contract. It replaces the one that PR #42 removed. "Holds" was checked at `3706f4a`; IDs are in [findings.md](findings.md), and the work that closes the gaps is in [roadmap.md](roadmap.md). The table keeps the baseline; the notes name what Sprint 6 changed since.
 
 **An agent-native design system studio for Base UI.**
 
@@ -8,12 +8,12 @@ Status: **approved by the owner on 2026-12-26** as the MVP product contract. It 
 | --- | --- | --- |
 | React first; native Base UI composition, no wrapper API | Holds | |
 | Base UI is the primary foundation | Holds, version unstated | Say "Base UI 1.8" wherever coverage is claimed (BF-09) |
-| 52 families: all 37 of Base UI 1.8, plus 15 basics | Registered; not all accepted | 22 pass, 27 partial, 3 fail: [component-matrix.md](component-matrix.md) |
+| 52 families: all 37 of Base UI 1.8, plus 15 basics | Registered; not all accepted | At the baseline 22 pass, 27 partial, 3 fail. With the Sprint 6 changes: 46 pass, 6 partial, 0 fail in the automated checks: [component-matrix.md](component-matrix.md) |
 | Studio first, local first | Holds | Say on the site that designs live only in this browser (BF-63) |
-| One engine for Studio, CLI and MCP | Holds, except contrast pairs | BF-16 |
+| One engine for Studio, CLI and MCP | Holds, except contrast pairs | BF-16, fixed in S6-04: the studio and the agent use the pairs in the catalog |
 | CSS variables and plain CSS | Holds | |
 | Tailwind v4 theme | Works; utilities do not reach components | BF-24 |
-| JSON, design tokens and TSX exports | Holds, except durations | BF-23. The token format is a Community Group report; avoid calling it a W3C standard |
+| JSON, design tokens and TSX exports | Holds, except durations | BF-23, fixed in S6-03. The token format is a Community Group report; avoid calling it a W3C standard |
 | Files belong to the user | Partly | `update` deletes fields it does not know (BF-08) |
 | The user's own agent, over MCP | Holds with SDK clients; real agents unverified | BF-02, BF-03, BF-10 to BF-13 |
 | Static deployment | Holds | Hosting settings are left to Sprint 10 (BF-33) |

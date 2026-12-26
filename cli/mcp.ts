@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { resolve as resolvePath } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
-import { byId, create, decode, derived, encode, groups, list, lowContrasts, patch, ratioText, refs, resolve, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
+import { byId, contrastGoals, create, decode, derived, encode, groups, list, lowContrasts, patch, ratioText, refs, resolve, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
 import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
 import { Bridge, type Command } from "./bridge.ts";
 import { CliError, hold, systemError } from "./files.ts";
@@ -53,7 +53,7 @@ const tools = [
   },
   {
     name: "get_design", title: "Read the design",
-    description: "The whole design: its foundation, the component tokens that differ from the defaults, the components left out, and text that is hard to read.",
+    description: "The whole design: its foundation, the component tokens that differ from the defaults, the components left out, and text, graphics and icons that are hard to read.",
     inputSchema: object({ target }, ["target"]), annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
@@ -121,7 +121,7 @@ function describe(design: Design, wanted: string[], examples: Record<string, str
 export const lowContrast = (design: Design) => lowContrasts(design).map(({ text, fill, mode, colors, ratio }) => `${text} on ${fill} in ${mode} mode: ${colors.join(" on ")} is ${ratioText(ratio)}:1`);
 function warnings(design: Design) {
   const found = lowContrast(design), rest = found.length - 12;
-  return found.length ? `\n\nHard to read, below 4.5:1:\n${found.slice(0, 12).map(line => `  ${line}`).join("\n")}${rest > 0 ? `\n  and ${rest} more` : ""}` : "";
+  return found.length ? `\n\nHard to read. ${contrastGoals}\n${found.slice(0, 12).map(line => `  ${line}`).join("\n")}${rest > 0 ? `\n  and ${rest} more` : ""}` : "";
 }
 
 /* ---------- tools ---------- */

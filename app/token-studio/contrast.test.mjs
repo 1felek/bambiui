@@ -34,7 +34,7 @@ const markup = {
   switch: `<label class="~-label">x<span class="~"><i class="~-thumb" mark="background"/></span></label>`,
   slider: `<div class="~"><p class="~-header">x</p><div class="~-control" none="a graphic with its value beside it"><div class="~-track"><i class="~-indicator"/><i class="~-thumb"/></div></div></div>`,
   select: `<div><button class="~-trigger">x</button>${popup}</div>`,
-  combobox: `<div><div class="~-control"><span class="~-chip">x<button class="~-chip-remove"><svg icon=""/></button></span><input class="~-input">x<ph>x</ph></input><button class="~-button">x</button></div>${popup.replace("</div>", `<input class="~-search">x<ph>x</ph></input><p class="~-empty">x</p></div>`)}</div>`,
+  combobox: `<div><div class="~-control"><span class="~-chip">x<button class="~-chip-remove"><svg icon=""/></button></span><input class="~-input">x<ph>x</ph></input><button class="~-button">x</button></div><button class="~-control">x</button>${popup.replace("</div>", `<input class="~-search">x<ph>x</ph></input><p class="~-empty">x</p></div>`)}</div>`,
   autocomplete: `<div><input class="~-input">x<ph>x</ph></input>${popup.replace("</div>", `<p class="~-empty">x</p></div>`)}</div>`,
   menu: popup.replace("</div>", `<i class="~-arrow" none="the tip of the popup"/></div>`),
   "context-menu": `<div class="~-area">x</div>`,
@@ -57,7 +57,7 @@ const markup = {
   card: `<div class="~"><div class="~-header"><h3 class="~-title">x</h3><p class="~-description">x</p></div><a class="~-link">x</a>${ghost}<div class="bui-field"><label>x</label></div><div class="~-footer"><p class="~-description">x</p>${ghost}</div></div>`,
   item: `<a class="~"><span class="~-media" data-variant="icon"><svg icon=""/></span><b>x</b><p class="~-description">x</p><p class="~-header">x</p><p class="~-footer">x</p><p class="~-actions">x${ghost}</p></a>`,
   table: `<div><p class="~-bar">x</p><div class="~-box"><table class="~"><caption class="~-caption">x</caption><thead><tr><th>x<button class="~-sort">x<svg class="~-sort-icon" icon=""/></button></th></tr></thead><tbody><tr><td>x</td><td class="~-empty">x</td></tr><tr><td>x<button class="~-icon"><svg icon=""/></button></td><td class="~-detail">x</td><td><i class="~-skeleton" none="a stand-in for text"/></td></tr></tbody><tfoot><tr><td>x</td></tr></tfoot></table></div></div>`,
-  badge: `<span class="~">x<i class="~-dot" none="a dot in the color of the text beside it"/><button class="~-remove"><svg icon=""/></button></span>`,
+  badge: `<div><span class="~">x<i class="~-dot" none="a dot in the color of the text beside it"/><button class="~-remove"><svg icon=""/></button></span><a class="~">x</a></div>`,
   kbd: `<div><kbd class="~">x</kbd><div class="bui-tooltip-popup"><kbd class="~" data-variant="plain">x</kbd></div></div>`,
   alert: `<div class="~"><span class="~-icon" icon=""/><b>x</b><p class="~-description">x</p><button class="~-action">x</button><button class="~-close">x</button></div>`,
   empty: `<div class="~"><span class="~-media" data-variant="icon"><svg icon=""/></span><b>x</b><p class="~-description">x</p>${ghost}</div>`,
@@ -76,6 +76,7 @@ const excluded = {
   "radio-group": {
     "checkedDot on bg": "the dot is there only when checked, on checkedBg",
     "color.foreground on checkedBg": "a read-only dot is in a read-only radio, on bg",
+    "color.onPrimary on bg": "the pressed dot is there only when checked, on color.primaryActive",
   },
   switch: {
     "color.mutedForeground on track": "a read-only thumb is in a read-only switch, without a fill",
@@ -131,7 +132,7 @@ function derive(id) {
     const found = new Map();
     for (const { selector } of rules) for (const compound of split(selector, /[\s>+~]/)) {
       let base = compound.replace(/\[[^\]]*\]/g, "");
-      for (let before; before !== base;) { before = base; base = base.replace(/:(is|not|where|has)\([\s,]*\)/g, ""); }
+      for (let before; before !== base;) { before = base; base = base.replace(/:(is|not|where|has)\([\s,*]*\)/g, ""); }
       if (/^:nth|^$/.test(base)) base = `*${base}`;
       if (element.matches(base)) for (const [, attribute, value = ""] of compound.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)) found.set(attribute, (found.get(attribute) ?? new Set([element.getAttribute(attribute)])).add(value));
     }
@@ -144,7 +145,7 @@ function derive(id) {
     if (element.hasAttribute("over")) chain.splice(1, 0, body.querySelector(element.getAttribute("over")));
     if (!shows && !element.querySelector("*")) assert.ok(element.closest("[none]"), `${id}: <${element.className}> has no text and gives no reason`);
     const states = chain.flatMap(statesOf), count = states.reduce((n, { values }) => n * values.length, 1);
-    assert.ok(count <= 20_000, `${id}: ${count} states of <${element.className}>`);
+    assert.ok(count <= 25_000, `${id}: ${count} states of <${element.className}>`);
     for (let n = 0; n < count; n++) {
       let rest = n;
       for (const { element: on, attribute, values } of states) { const value = values[rest % values.length]; rest = Math.floor(rest / values.length); if (value === null) on.removeAttribute(attribute); else on.setAttribute(attribute, value); }
@@ -159,8 +160,10 @@ function derive(id) {
         for (let at = level; at < chain.length; at++) if (own(at, variable)) return real(own(at, variable), at);
         assert.fail(`${id}: ${variable} has no value`);
       };
-      const color = from => { for (let at = from; at < chain.length; at++) { const value = own(at, "color"); if (value && value !== "inherit") return real(value, at); } };
-      const mark = element.getAttribute("mark"), front = mark ? real(own(0, mark), 0) : color(0);
+      const setter = (level, property) => matched[level].findLast(({ set }) => property in set)?.part;
+      /** The text color, and the component whose rule asks for it. An "inherit" asks for the one further out. */
+      const color = from => { let part; for (let at = from; at < chain.length; at++) { const value = own(at, "color"); if (!value) continue; part ??= setter(at, "color"); if (value !== "inherit") return { value: real(value, at), part }; } };
+      const mark = element.getAttribute("mark"), { value: front, part: writer } = (mark ? { value: real(own(0, mark), 0), part: setter(0, mark) } : color(0)) ?? {};
       if (front !== undefined && none(front) || mark && !front) continue; // nothing drawn
       const fills = [];
       let behind; // the component whose rule draws the first fill
@@ -168,15 +171,15 @@ function derive(id) {
         const value = real(own(at, "background"), at);
         if (none(value)) continue;
         const fill = name(value);
-        behind ??= matched[at].findLast(({ set }) => "background" in set).part;
+        behind ??= setter(at, "background");
         if (!fills.includes(fill)) fills.push(fill);
         if (fill.startsWith("color.")) break; // never transparent
       }
       if (!front && !fills.length) continue; // the page's own text on the page
       // Text without a color of its own takes the page's, which is the foreground. On a fill it has to be readable all the same.
       const fore = front ? name(front) : "color.foreground";
-      // Another component's own pairs are in its list. Its text counts here only right in front of a fill that this one draws.
-      if (/^(?!color\.).+\./.test(fore) && behind !== id) continue;
+      // Another component's own pairs are in its list. Its text counts here only when a rule of this one gives the fill right behind it or the text its color.
+      if (/^(?!color\.).+\./.test(fore) && behind !== id && writer !== id) continue;
       (mark || element.hasAttribute("icon") ? icon : text).add(`${fore} on ${fills.join(" over ") || "page"}`);
     }
     states.forEach(({ element: on, attribute, values }) => { if (values[0] === null) on.removeAttribute(attribute); else on.setAttribute(attribute, values[0]); });
@@ -194,5 +197,18 @@ for (const { id, pairs = [], icons = [] } of list) test(`contrast pairs: ${id} l
     assert.equal(new Set(listed).size, listed.length, `${id}.${name} names one twice`);
     assert.deepEqual(found.filter(pair => !listed.includes(pair) && !skipped.includes(pair)), [], `${id}: in the CSS, but not in \`${name}\` in catalog.ts, nor excluded here with a reason`);
     assert.deepEqual(listed.filter(pair => !found.includes(pair) || skipped.includes(pair)), [], `${id}: in \`${name}\` in catalog.ts, but no longer in the CSS`);
+  }
+});
+
+test("contrast pairs: a rule that recolors, or puts a fill behind, what had none is found", () => {
+  for (const [id, rule, pair] of [
+    ["card", ".bui-card .bui-button:hover { color: var(--bui-button-soft-text); }", "button.softText on button.plainHover over bg"],
+    ["card", ".bui-card-footer.bui-card-footer { background: var(--bui-color-danger); }", "button.plainText on color.danger"],
+    ["form", ".bui-form { background: var(--bui-color-danger); }", "field.label on color.danger"],
+  ]) {
+    const part = list.find(part => part.id === id), { css } = part;
+    part.css += `\n${rule}`;
+    try { assert.ok(derive(id).text.includes(pair), `${rule} gives ${pair}`); } finally { part.css = css; }
+    assert.ok(!derive(id).text.includes(pair), `${pair} comes from that rule`);
   }
 });

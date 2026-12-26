@@ -3,7 +3,7 @@ import { Fragment } from "react";
 import { colorTokenKeys, type ColorTokenKey } from "./foundation/color-engine.ts";
 import type { FontFamily } from "./foundation/schema.ts";
 import { radiusField, spacingField, typographyNumericFields, type NumericBounds } from "./foundation/units.ts";
-import { byId, contrasts, fontList, literal, modes, ratioText, refs, section, sections, shadowLimits, value, type Component, type Contrast, type Design, type Mode, type Resolved, type Shadow, type Token, type TokenValue } from "./core.ts";
+import { byId, contrastGoals, contrasts, fontList, literal, modes, ratioText, refs, section, sections, shadowLimits, value, type Component, type Contrast, type Design, type Mode, type Resolved, type Shadow, type Token, type TokenValue } from "./core.ts";
 import { BackButton, ColorPicker, DraftText, NumberInput, NumberRow, parseHex, Slider } from "./controls";
 import { edit, setBrandColor, show, useStudio } from "./store";
 import styles from "./studio.module.css";
@@ -16,7 +16,7 @@ function ComponentContrast({ component, design, colors }: { component: Component
   const low = modes.flatMap(mode => contrasts(design, colors[mode], component.id).filter(pair => pair.low).map(pair => ({ ...pair, mode })));
   return low.length > 0 && <>
     <h2>Hard to read</h2>
-    <p className={styles.hint}>Text should reach at least 4.5:1 and icons 3:1.</p>
+    <p className={styles.hint}>{contrastGoals}</p>
     {low.map(pair => <ContrastRow key={`${pair.text} ${pair.fill} ${pair.mode}`} {...pair} />)}
   </>;
 }

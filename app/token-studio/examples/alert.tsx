@@ -96,7 +96,7 @@ export const Solid = () => (
     <div className="bui-alert" data-variant="solid" data-tone="info"><Icon name="info" /><div className="bui-alert-content">Comments are now threaded.</div></div>
     <div className="bui-alert" data-variant="solid" data-tone="success"><Icon name="success" /><div className="bui-alert-content">All invoices are paid.</div></div>
     <div className="bui-alert" data-variant="solid" data-tone="warning"><Icon name="warning" /><div className="bui-alert-content">Two seats are left.</div></div>
-    <div className="bui-alert" data-variant="solid" data-tone="danger"><Icon name="danger" /><div className="bui-alert-content">Backups are turned off.</div></div>
+    <div className="bui-alert" data-variant="solid" data-tone="danger"><Icon name="danger" /><div className="bui-alert-content">Backups are turned off.<div className="bui-alert-actions"><button type="button" className="bui-alert-action">Turn on</button></div></div></div>
   </div>
 );
 

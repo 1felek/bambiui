@@ -207,6 +207,10 @@ export function included(design: Design) {
 }
 
 /* ---------- contrast ---------- */
+/** What text, and graphics such as icons and marks, should reach. Large text gets no lower limit. */
+const least = { text: 4.5, graphic: 3 };
+/** The same in words, for the studio's panel and the agent's answers. */
+export const contrastGoals = `Text should reach at least ${least.text}:1, graphics and icons ${least.graphic}:1.`;
 /** `text` and `fill` are names: a token of a component such as `toast.error`, or the reference it stands for while it is unchanged. */
 export type Contrast = { text: string; fill: string; colors: [string, string]; ratio: number; low: boolean };
 /** Text and icons on what is really behind them in one mode: the foundation's own pairs without an id, or those of a component. The pairs come from the catalog. */
@@ -219,12 +223,12 @@ export function contrasts(design: Design, colors: Record<string, string>, id?: s
     const [key, owner = id!] = name.split(".").reverse(), v = String(value(design, owner, key));
     return { name: `${owner}.${key}`, v, own: design.components[owner]?.[key] !== undefined };
   };
-  for (const [pairs, least] of [[c ? c.pairs ?? [] : foundationPairs, 4.5], [c?.icons ?? [], 3]] as const) for (const pair of pairs) {
+  for (const [pairs, goal] of [[c ? c.pairs ?? [] : foundationPairs, least.text], [c?.icons ?? [], least.graphic]] as const) for (const pair of pairs) {
     const [text, ...fills] = pair.split(/ on | over /).map(read), fill = fills.find(({ v }) => v !== "transparent") ?? read("page");
     if (text.v === "transparent") continue; // hidden on purpose
     const label = ({ name, v }: typeof text) => (text.own || fill.own ? name : v), hex: [string, string] = [colors[text.v] ?? text.v, colors[fill.v] ?? fill.v], ratio = contrastRatio(...hex);
     const key = `${label(text)} on ${label(fill)}`;
-    if (!found.has(key)) found.set(key, { text: label(text), fill: label(fill), colors: hex, ratio, low: ratio < least });
+    if (!found.has(key)) found.set(key, { text: label(text), fill: label(fill), colors: hex, ratio, low: ratio < goal });
   }
   return [...found.values()];
 }

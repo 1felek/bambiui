@@ -1,38 +1,260 @@
 #!/usr/bin/env node
-// Drives the production build in Chromium: pnpm build and pnpm build:cli, then CHROME_PATH=… pnpm test:browser [--screenshots]
+// Drives the production build in Chromium: pnpm build and pnpm build:cli, then CHROME_PATH=… pnpm test:browser [--screenshots] [pages] [components] [frozen]
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { rmSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { productTitle } from "../app/product-copy.ts";
-import { contrastRatio, create, list } from "../app/token-studio/core.ts";
+import { contrastRatio, create, files, list } from "../app/token-studio/core.ts";
 import { withSourceBrowser } from "./source-browser-session.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url)), shots = join(root, ".next/browser-review");
 const screenshots = process.argv.includes("--screenshots");
 if (screenshots) await mkdir(shots, { recursive: true });
 const downloads = await mkdtemp(join(tmpdir(), "bambiui-downloads-"));
+// Stopped from outside, the sessions still close their browsers on exit.
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, () => { rmSync(downloads, { recursive: true, force: true }); process.exit(1); });
 const q = selector => `document.querySelector(${JSON.stringify(selector)})`;
 
+/** What every session works with: the page, waiting for it, and the keyboard. */
+const tools = ({ send, evaluate, wait, click, origin }) => {
+  const frame = () => evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))");
+  const size = async (width, height = 900) => { await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await frame(); };
+  const open = async (path, ready) => { await send("Page.navigate", { url: origin + path }); await wait(`location.pathname === ${JSON.stringify(path)} && document.readyState === "complete" && ${ready}`); await evaluate("document.fonts.ready.then(() => true)"); await frame(); };
+  const shot = async name => { if (screenshots) { await frame(); await writeFile(join(shots, `${name}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true })).data, "base64")); } };
+  /** Clicks the visible control with this exact text or accessible label. */
+  const press = async (text, scope = "body") => {
+    await evaluate(`(() => { document.querySelector("[data-smoke]")?.removeAttribute("data-smoke");
+      const e = [...document.querySelectorAll(${JSON.stringify(`${scope} button, ${scope} a, ${scope} [role=combobox]`)})].find(e => (e.textContent.trim() === ${JSON.stringify(text)} || e.getAttribute("aria-label") === ${JSON.stringify(text)}) && e.checkVisibility());
+      if (!e) throw Error("No control: " + ${JSON.stringify(text)}); e.setAttribute("data-smoke", ""); })()`);
+    await click("[data-smoke]");
+    await frame();
+  };
+  const noSideScroll = async label => assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"), `${label}: no sideways scroll`);
+  /** One frame is enough here: a picture waits for the next one itself. */
+  const soon = () => evaluate("new Promise(done => requestAnimationFrame(() => done(true)))");
+  const codes = { Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Backspace: 8, Shift: 16, F6: 117, F10: 121, " ": 32 };
+  /** A real key press. "Shift+Tab" holds Shift down. */
+  const tap = async name => {
+    const shift = name.startsWith("Shift+"), key = shift ? name.slice(6) : name, text = key === "Enter" ? "\r" : key.length === 1 ? key : undefined;
+    for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, code: key === " " ? "Space" : /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: codes[key] ?? key.toUpperCase().charCodeAt(0), modifiers: shift ? 8 : 0, ...(type === "keyDown" && text && { text }) });
+    await soon();
+  };
+  const media = async features => { await send("Emulation.setEmulatedMedia", { features: Object.entries(features).map(([name, value]) => ({ name, value })) }); await soon(); };
+  const show = async name => { await evaluate(`[...document.querySelectorAll("nav button")].find(e => e.textContent.trim() === ${JSON.stringify(name)}).click()`); await wait(`[...document.querySelectorAll("h2")].some(e => e.textContent === ${JSON.stringify(name)})`); };
+  const system = async name => { await click("header button[aria-expanded]"); await click(`header ul button[title="${name}"]`); await wait(`${q("header button[aria-expanded]")}.title === "${name}"`); };
+  return { frame, size, open, shot, press, noSideScroll, soon, tap, media, show, system };
+};
+const check = async (name, task) => { try { await task(); console.log(`PASS ${name}`); } catch (error) { console.log(`FAIL ${name}`); throw error; } };
+
+/*
+ * The keyboard pattern of every interactive family: the variant, then a key and what it has to lead to, in turn. The keys are real, and the
+ * first Tab enters the variant from its start. A family with a Tab stop and no row fails, and so does a row whose family has none.
+ *
+ * What to expect: `focus("Bold")` is on the control with this name, `active("Fig")` is the highlighted option while focus may be elsewhere,
+ * `has(".x")` finds something in the variant, `popup(".x")` finds it in an open popup, and `value()` is what the focused control holds.
+ * An arrow key that moves focus or the highlight also has to move it the way it points.
+ */
+const keyboard = {
+  button: [["Default", "Tab", `focus("Save changes")`], ["FocusableWhenDisabled", "Tab", `focus("Saving") && has("[aria-disabled=true]")`], ["RenderedAsDiv", "Tab", `focus("Custom element") && has("[role=button]")`]],
+  toggle: [["Default", "Tab", `focus("Pin") && !has("[data-pressed]")`, " ", `has("[aria-pressed=true]")`, "Enter", `has("[aria-pressed=false]")`]],
+  "toggle-group": [
+    ["Default", "Tab", `focus("List")`, "ArrowRight", `focus("Grid") && !has("[data-pressed]:focus")`, " ", `has("[aria-pressed=true]:focus")`, "End", `focus("Map")`, "Home", `focus("List")`],
+    ["Vertical", "Tab", `focus("List")`, "ArrowDown", `focus("Grid")`, "ArrowUp", `focus("List")`],
+  ],
+  toolbar: [
+    ["Default", "Tab", `focus("Bold")`, "ArrowRight", `focus("Italic")`, "ArrowRight", `focus("Quote")`, "ArrowLeft", `focus("Italic")`],
+    ["Vertical", "Tab", `focus("Bold")`, "ArrowDown", `focus("Italic")`, "ArrowDown", `focus("Quote")`],
+    ["WithLink", "Tab", `focus("Share")`, "ArrowRight", `focus("Edited today")`],
+    ["WithInput", "Tab", `focus("Go to")`, "ArrowRight", `focus("Page number")`],
+    ["WithToggleGroup", "Tab", `focus("Left")`, "ArrowRight", `focus("Center")`, " ", `has("[aria-pressed=true]:focus")`],
+  ],
+  input: [["Default", "Tab", `focus("Search projects")`, "a", `value() === "a"`], ["ReadOnly", "Tab", `focus("Invoice")`, "a", `value() === "INV-0042"`]],
+  field: [["Required", "Tab", `focus("Company") && !has(".bui-field-error")`, "a", `value() === "a"`, "Backspace", `value() === ""`, "Tab", `has("[aria-invalid=true]") && has(".bui-field-error")`]],
+  fieldset: [["Default", "Tab", `focus("Company")`, "Tab", `focus("Tax ID")`]],
+  form: [["Default", "Tab", `focus("Website")`, "Enter", `has(".bui-field-error") && has("[aria-invalid=true]:focus")`, "Tab", `focus("Submit")`]],
+  "number-field": [
+    ["Default", "Tab", `focus("Quantity")`, "ArrowUp", `value() === "5"`, "ArrowDown", `value() === "4"`],
+    ["MinAndMax", "Tab", `focus("Quantity")`, "End", `value() === "5"`, "ArrowUp", `value() === "5"`, "Home", `value() === "0"`],
+  ],
+  "otp-field": [["FourDigits", "Tab", `focus("Verification code")`, "1", `focus("Character 2 of 4")`, "2", `focus("Character 3 of 4")`, "ArrowLeft", `focus("Character 2 of 4") && value() === "2"`, "Backspace", `!has(".bui-otp-field-input:nth-of-type(3)[value='2']")`]],
+  checkbox: [["Unchecked", "Tab", `focus()`, " ", `has("[aria-checked=true]:focus")`, " ", `has("[aria-checked=false]:focus")`], ["ReadOnly", "Tab", `focus()`, " ", `has("[aria-checked=true]:focus")`]],
+  "checkbox-group": [["Default", "Tab", `focus("All permissions") && has("[aria-checked=mixed]:focus")`, " ", `has("[aria-checked=true]:focus") && !has("[aria-checked=false]")`, "Tab", `focus("read")`, " ", `has("[aria-checked=mixed]")`]],
+  "radio-group": [
+    ["Default", "Tab", `focus("Monthly")`, "ArrowDown", `focus("Yearly") && has("[aria-checked=true]:focus")`, "ArrowUp", `focus("Monthly") && has("[aria-checked=true]:focus")`],
+    ["Horizontal", "Tab", `focus("Monthly")`, "ArrowRight", `focus("Yearly") && has("[aria-checked=true]:focus")`],
+    ["NothingSelected", "Tab", `focus("Monthly") && !has("[aria-checked=true]")`, " ", `has("[aria-checked=true]:focus")`],
+  ],
+  switch: [["Off", "Tab", `focus()`, " ", `has("[aria-checked=true]:focus")`, "Enter", `has("[aria-checked=false]:focus")`]],
+  slider: [
+    ["Default", "Tab", `focus("Volume") && value() === "64"`, "ArrowRight", `value() === "65"`, "ArrowLeft", `value() === "64"`, "Home", `value() === "0"`, "End", `value() === "100"`],
+    ["Range", "Tab", `focus("Lowest price")`, "Tab", `focus("Highest price")`, "ArrowLeft", `value() === "69"`],
+    ["Vertical", "Tab", `focus("Volume")`, "ArrowUp", `value() === "61"`],
+  ],
+  select: [["Default", "Tab", `focus("City")`, "Enter", `active("Istanbul")`, "ArrowDown", `active("Ankara")`, "Enter", `!popup("*") && focus("City") && text() === "Ankara"`, "ArrowDown", `active("Ankara")`, "Escape", `!popup("*") && focus("City")`]],
+  combobox: [
+    ["Default", "Tab", `focus("Fruit") && value() === "Fig"`, "ArrowDown", `popup("[role=listbox]")`, "ArrowDown", `active()`, "Escape", `!popup("*") && focus("Fruit")`],
+    ["Grouped", "Tab", `focus("Fruit")`, "z", `popup(".bui-combobox-empty")`],
+    ["AutoHighlight", "Tab", `focus("Fruit")`, "c", `active("Cherry")`, "Enter", `!popup("*") && value() === "Cherry"`],
+    ["Multiple", "Tab", `focus("Fruits")`, "ArrowLeft", `focus("Fig")`, "Backspace", `!has(".bui-combobox-chip") && focus("Fruits")`],
+    ["SearchInsidePopup", "Tab", `focus("Fruit")`, "Enter", `focus("Search fruit")`, "Escape", `!popup("*") && focus("Fruit")`],
+  ],
+  autocomplete: [["Default", "Tab", `focus("Search tags")`, "b", `popup("[role=listbox]")`, "ArrowDown", `active("accessibility")`, "Enter", `!popup("*") && value() === "accessibility"`], ["InlineCompletion", "Tab", `focus("Search tags")`, "d", `popup("[role=listbox]")`, "ArrowDown", `active("design") && value() === "design"`, "Escape", `!popup("*")`], ["Default", "Tab", `focus("Search tags")`, "z", `popup(".bui-autocomplete-empty")`]],
+  menu: [
+    ["Default", "Tab", `focus("Actions")`, "Enter", `active("Rename")`, "ArrowDown", `active("Duplicate")`, "End", `active("Delete")`, "Home", `active("Rename")`, "Escape", `!popup("*") && focus("Actions")`, "ArrowDown", `active("Rename")`, "Enter", `!popup("*") && focus("Actions")`],
+    ["CheckboxItems", "Tab", `focus("Actions")`, "Enter", `active("Rulers")`, "ArrowDown", `active("Grid")`, " ", `popup("[aria-checked=true][data-highlighted]")`, "Escape", `!popup("*")`],
+  ],
+  "context-menu": [["Default", "Tab", `focus("Actions")`, "Enter", `active("Copy")`, "ArrowDown", `active("Paste")`, "Escape", `!popup("*") && focus("Actions")`]],
+  menubar: [
+    ["Default", "Tab", `focus("File")`, "ArrowRight", `focus("Edit")`, "Enter", `active("Undo")`, "ArrowDown", `active("Redo")`, "ArrowRight", `popup("[role=menu]") && shown("[role=menuitem]").some(e => words(e) === "Zoom in")`, "Escape", `!popup("*") && focus("View")`],
+    ["Vertical", "Tab", `focus("File")`, "ArrowDown", `focus("Edit")`],
+  ],
+  dialog: [["Default", "Tab", `focus("Open dialog")`, "Enter", `focus("Cancel")`, "Tab", `focus("Save")`, "Tab", `focus("Cancel")`, "Shift+Tab", `focus("Save")`, "Escape", `!popup("*") && focus("Open dialog")`]],
+  "alert-dialog": [["Default", "Tab", `focus("Delete project")`, "Enter", `focus("Keep it")`, "Tab", `focus("Delete")`, "Tab", `focus("Keep it")`, "Enter", `!popup("*") && focus("Delete project")`]],
+  drawer: [["Default", "Tab", `focus("From the right")`, "Enter", `document.activeElement.matches("[role=dialog]")`, "Tab", `focus("Done")`, "Tab", `focus("Done")`, "Escape", `!popup("*") && focus("From the right")`]],
+  popover: [["WithCloseButton", "Tab", `focus("Close button")`, "Enter", `focus("Got it")`, "Enter", `!popup("*") && focus("Close button")`, " ", `focus("Got it")`, "Escape", `!popup("*") && focus("Close button")`]],
+  "preview-card": [["Default", "Tab", `focus("Base UI") && popup(".bui-preview-card-popup")`, "Escape", `!popup("*") && focus("Base UI")`]],
+  tooltip: [["Default", "Tab", `focus("Hover me") && popup(".bui-tooltip-popup")`, "Escape", `!popup("*") && focus("Hover me")`]],
+  toast: [["StaysUntilClosed", "Tab", `focus()`, "Enter", `popup(".bui-toast")`, "F6", `document.activeElement.closest(".bui-toast-viewport")`, "Tab", `document.activeElement.closest(".bui-toast")`, "Escape", `!popup(".bui-toast") && at.contains(document.activeElement)`]],
+  tabs: [
+    ["Default", "Tab", `focus("General")`, "ArrowRight", `focus("Team") && !has("[aria-selected=true]:focus")`, "Enter", `has("[aria-selected=true]:focus")`, "End", `focus("Billing")`, "Tab", `focus("Members and their roles.")`],
+    ["Vertical", "Tab", `focus("General")`, "ArrowDown", `focus("Team")`], ["ActivateOnFocus", "Tab", `focus("General")`, "ArrowRight", `focus("Team") && has("[aria-selected=true]:focus")`],
+  ],
+  "navigation-menu": [
+    ["Default", "Tab", `focus("Product")`, "ArrowRight", `focus("Pricing")`, "ArrowLeft", `focus("Product")`, "Enter", `popup(".bui-navigation-menu-popup")`, "Tab", `document.activeElement.matches("[href='#tokens']")`, "Escape", `!popup("*") && focus("Product")`],
+    ["Vertical", "Tab", `focus("Product")`, "ArrowDown", `focus("Pricing")`, "ArrowUp", `focus("Product")`],
+  ],
+  accordion: [["Default", "Tab", `focus("What is Base UI?") && has("[aria-expanded=true]:focus")`, "Tab", `focus("Will my code change?")`, "Enter", `has("[aria-expanded=true]:focus")`, " ", `has("[aria-expanded=false]:focus")`]],
+  collapsible: [["Closed", "Tab", `focus("Recovery keys") && has("[aria-expanded=false]")`, "Enter", `has("[aria-expanded=true]:focus") && has(".bui-collapsible-content")`, " ", `has("[aria-expanded=false]:focus")`]],
+  "scroll-area": [["Default", "Tab", `focus() && document.activeElement.scrollTop === 0`, "ArrowDown", `document.activeElement.scrollTop > 0`]],
+  card: [["LinkCard", "Tab", `document.activeElement.matches("a.bui-card-link")`], ["WithForm", "Tab", `document.activeElement.matches("input")`, "Tab", `document.activeElement.matches("button")`]],
+  item: [["LinkItem", "Tab", `document.activeElement.matches("a.bui-item")`], ["WithMenu", "Tab", `focus()`, "Enter", `active()`, "Escape", `!popup("*") && at.contains(document.activeElement)`]],
+  table: [
+    ["Sortable", "Tab", `document.activeElement.matches("[role=region]")`, "Tab", `document.activeElement.matches(".bui-table-sort")`, "Enter", `document.activeElement.closest("[aria-sort=ascending]")`, "Enter", `document.activeElement.closest("[aria-sort=descending]")`],
+    ["SelectableRows", "Tab", `focus()`, "Tab", `focus()`, " ", `document.activeElement.matches("[aria-checked=true]") && !has("[aria-checked=false]")`],
+    ["ExpandableRows", "Tab", `focus()`, "Tab", `has("[aria-expanded=false]:focus")`, "Enter", `has("[aria-expanded=true]:focus")`],
+  ],
+  badge: [["Removable", "Tab", `document.activeElement.matches(".bui-badge-remove")`, "Enter", `document.querySelectorAll('[data-variant-name="Removable"] .bui-badge-remove').length === 2 && document.activeElement !== document.body`]],
+  kbd: [["InTooltip", "Tab", `focus() && popup(".bui-tooltip-popup .bui-kbd")`, "Escape", `!popup("*")`]],
+  alert: [["Dismissible", "Tab", `focus("Dismiss")`, "Enter", `!has(".bui-alert") && document.activeElement !== document.body`]],
+  empty: [["Default", "Tab", `focus()`, "Tab", `focus()`]],
+  spinner: [["InButton", "Tab", `focus()`]],
+  breadcrumb: [["Default", "Tab", `focus("Projects")`, "Tab", `focus("Forest house")`], ["Collapsed", "Tab", `focus("Home")`, "Tab", `focus("Show hidden pages")`, "Enter", `active("Clients")`, "ArrowDown", `active("Forest Ltd")`, "Escape", `!popup("*") && focus("Show hidden pages")`]],
+  pagination: [["Default", "Tab", `focus("Previous page")`, "Tab", `focus("Page 1")`]],
+  "button-group": [["Default", "Tab", `focus("Reply")`, "Tab", `focus("Forward")`], ["SplitButton", "Tab", `focus("Save")`, "Tab", `focus()`, "Enter", `active()`, "Escape", `!popup("*") && at.contains(document.activeElement)`]],
+  "input-group": [["Clearable", "Tab", `focus("Filter projects")`, "Tab", `focus("Clear")`, "Enter", `focus("Filter projects") && value() === ""`], ["ShowPassword", "Tab", `document.activeElement.matches("[type=password]")`, "Tab", `focus()`, " ", `has("input[type=text]")`]],
+  textarea: [["Default", "Tab", `focus("Note")`, "a", `value() === "a"`, "Enter", `value() === "a\\n"`]],
+  "native-select": [["Multiple", "Tab", `focus("Topics")`, "End", `document.activeElement.selectedOptions.length === 1 && document.activeElement.options[document.activeElement.options.length - 1].selected`]],
+};
+
+/** Selectors of the exported CSS that nothing in the examples matches, by reason. One that does match, or is gone, fails too. */
+const unreached = {
+  "Base UI 1.8 never sets this. Harmless, but dead: only Select has the side none, a chip has only the focus, and the direction of a navigation menu is on its root": [
+    ...["combobox", "autocomplete", "menu"].map(id => `.bui-${id}-popup[data-side="none"]`), ".bui-combobox-chip[data-highlighted]", '.bui-navigation-menu-list[data-orientation="vertical"]', '.bui-navigation-menu-list[aria-orientation="vertical"]',
+  ],
+  "The app picks the side of a popup. Each example with an arrow uses one side, and all sides come from one function in the catalog": [
+    ...["menu", "popover", "preview-card"].flatMap(id => ["right", "top", "left"].map(side => `.bui-${id}-arrow[data-side="${side}"]`)), ...["bottom", "right", "left"].map(side => `.bui-tooltip-arrow[data-side="${side}"]`),
+  ],
+  "No example has this state, which Base UI sets for a prop of the app: a disabled option, a current link in the popup. The states checks set the last by hand": [
+    ".bui-combobox-item[data-disabled]", ".bui-autocomplete-item[data-disabled]",
+    ".bui-navigation-menu-link[data-active]", ".bui-navigation-menu-link[data-active]:focus-visible", ".bui-navigation-menu-link[data-active] .bui-navigation-menu-link-description",
+  ],
+  "No example puts these parts and variants together. They are for apps that do": [
+    ".bui-combobox-separator", ".bui-autocomplete-separator", ".bui-card-media:last-child", '.bui-item[data-variant="filled"]:is(a, button):hover', '.bui-input-group-addon[data-variant="filled"]:last-child',
+    '.bui-button-group[data-orientation="vertical"] > .bui-button-group-divider.bui-button-group-divider', '.bui-button-group[data-size="small"] > .bui-button[data-icon]', '.bui-button-group[data-size="large"] > .bui-button[data-icon]',
+  ],
+  "Such a badge shows only after the last tag is removed, and no check presses it": [
+    '.bui-badge:is(a, button):is([data-variant="outline"], [data-variant="ghost"]):active:not(:disabled, [aria-disabled="true"], [data-disabled], [data-readonly])',
+  ],
+};
+
+/** Runs in the studio's page: what the checks of the components ask of it. */
+const probe = `(() => {
+  const words = e => (e?.textContent ?? "").replace(/\\s+/g, " ").trim(), live = e => e.closest("[data-variant-name], [data-base-ui-portal]") || e.matches(":root, [data-bui-mode]");
+  /** Good enough to tell the controls of an example apart. The names themselves are read from Chrome's accessibility tree. */
+  const name = e => { const by = e.getAttribute("aria-labelledby")?.split(" ").map(id => words(document.getElementById(id))).join(" "); return by || e.getAttribute("aria-label") || (e.labels?.length ? words(e.labels[0]) : e.closest("label") && !e.matches("button") ? words(e.closest("label")) : words(e)); };
+  const shown = selector => [...document.querySelectorAll("[data-base-ui-portal] " + selector)].filter(e => e.checkVisibility() && !e.matches("[data-ending-style], [data-closed]") && !e.closest("[data-ending-style], [data-closed]"));
+  Object.assign(window, { live, shown, words,
+    focus: wanted => { const e = document.activeElement; return e !== document.body && live(e) && (wanted === undefined || name(e) === wanted || words(e) === wanted); },
+    active: wanted => { const e = shown("[role][data-highlighted]").at(-1); return Boolean(e) && (wanted === undefined || words(e) === wanted); },
+    has: selector => Boolean(at.querySelector(selector)),
+    popup: selector => (selector === "*" ? shown("[class*='-popup']").length : shown(selector).length) > 0,
+    value: () => document.activeElement.value, text: () => words(document.activeElement),
+    /** Where the keyboard is: the highlighted option, or else the focus. */
+    place: () => { const e = shown("[role][data-highlighted]").at(-1) ?? document.activeElement, r = e.getBoundingClientRect(); return { e, in: e.closest("[role=menu], [role=listbox], [data-variant-name]"), x: r.x + r.width / 2, y: r.y + r.height / 2, left: r.left, right: r.right, top: r.top, bottom: r.bottom }; },
+  });
+  /** The parts of a selector list, split at the commas outside of brackets and quotes. */
+  const parts = list => { const out = [""]; let depth = 0, quote = ""; for (const c of list) { if (quote) quote = c === quote ? "" : quote; else if (c === '"') quote = c; else if ("([".includes(c)) depth++; else if (")]".includes(c)) depth--; if (c === "," && !depth && !quote) out.push(""); else out[out.length - 1] += c; } return out.map(part => part.trim()); };
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  const rules = list => [...list].flatMap(rule => rule instanceof CSSStyleRule ? parts(rule.selectorText) : rule instanceof CSSKeyframesRule ? [] : rules(rule.cssRules ?? []));
+  // A pseudo-element matches when its element does.
+  window.all = [...new Set(rules(sheet.cssRules))];
+  window.unmatched = new Map(all.map(selector => [selector, selector.replace(/::[-a-z]+(\\([^)]*\\))?/g, "") || "*"]));
+  window.scan = () => { for (const [selector, plain] of unmatched) for (const e of document.querySelectorAll(plain)) if (live(e)) { unmatched.delete(selector); break; } };
+  // Also what lasts only one frame, such as the first style of an opening popup.
+  // Base UI takes data-starting-style of a toast away before anyone else gets to look, so it is put back for the moment of the scan.
+  window.observer = new MutationObserver(records => {
+    const gone = [...new Set(records.filter(({ attributeName, oldValue }) => attributeName === "data-starting-style" && oldValue !== null).map(({ target }) => target))].filter(e => !e.hasAttribute("data-starting-style"));
+    scan();
+    if (!gone.length) return;
+    gone.forEach(e => e.setAttribute("data-starting-style", ""));
+    scan();
+    gone.forEach(e => e.removeAttribute("data-starting-style"));
+    observer.takeRecords();
+  });
+  observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeOldValue: true });
+  /** Elements for the rules of a pressed or hovered element: what matches without that state, in view. */
+  const tried = new Map();
+  window.pointed = () => { for (const [selector, plain] of unmatched) {
+    if (!/:(hover|active)(?![-\\w])/.test(plain)) continue;
+    let found = [];
+    try { found = [...document.querySelectorAll(plain.replace(/:(hover|active)(?![-\\w])/g, ":is(*)"))].filter(e => live(e) && e.checkVisibility()); } catch {}
+    for (const e of found.filter(e => !(tried.get(selector) ?? tried.set(selector, new Set()).get(selector)).has(e)).slice(0, 3)) { tried.get(selector).add(e); e.scrollIntoView({ block: "center", behavior: "instant" }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (e.contains(document.elementFromPoint(x, y))) return { x, y, press: /:active(?![-\\w])/.test(plain) }; }
+  } };
+  /** Keyboard focus on every element that takes it. The key before it makes the browser show it. */
+  window.visit = () => { for (const e of document.querySelectorAll("[data-variant-name] *, [data-base-ui-portal] *")) if (e.tabIndex >= 0 && e.checkVisibility()) { e.focus({ preventScroll: true }); scan(); } document.activeElement.blur(); };
+  /** What opens a popup: one of each kind per variant, since the rows of a table repeat theirs. */
+  window.openers = (root = document) => { const seen = new Set(); return [...root.querySelectorAll("[aria-haspopup], [aria-expanded].bui-navigation-menu-trigger, .bui-preview-card-trigger, [data-base-ui-tooltip-trigger], .bui-context-menu-area")].filter(e => {
+    const key = (e.closest("[data-variant-name]")?.dataset.variantName ?? "") + e.className;
+    return live(e) && e.checkVisibility() && !e.matches(":disabled, [data-disabled], [data-trigger-disabled], [data-readonly], [aria-readonly=true]") && !(e.matches(".bui-context-menu-area") && e.parentElement.querySelector(":disabled")) && !seen.has(key) && seen.add(key);
+  }); };
+  window.until = (test, ms = 2000) => new Promise(done => { const end = performance.now() + ms, look = () => { let ok = false; try { ok = Boolean(test()); } catch {} if (ok || performance.now() > end) done(ok); else requestAnimationFrame(look); }; look(); });
+})(), 0`;
+
+/** The CLI as an agent runs it, and the studio in this tab as it sees it. */
+const agentWith = (session, project) => {
+  const { evaluate, wait, click, origin } = session, { open, press } = tools(session);
+  const server = spawn(process.execPath, [join(root, "cli/dist/bambiui.mjs"), "mcp", "--no-open", "--studio", origin, "--cwd", project], { stdio: ["pipe", "pipe", "inherit"] });
+  const waiting = new Map(), bar = q('[aria-label="AI agent"]'), connected = `Boolean(!${bar} && ${q('header [aria-label="Agent connected"]')})`;
+  createInterface({ input: server.stdout }).on("line", line => { const { id, result } = JSON.parse(line); waiting.get(id)({ failed: result.isError, text: result.content[0].text }); });
+  const call = (name, args) => new Promise(done => { const id = waiting.size; waiting.set(id, done); server.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } }) + "\n"); });
+  const read = () => call("get_design", { target: "studio" }), set = (id, n) => call("update_design", { target: "studio", changes: { components: { [id]: { height: n } } } });
+  /** Every stored system, by name, with the height of its button. */
+  const systems = () => evaluate(`Object.fromEntries(Object.entries({ ...localStorage }).filter(([key]) => key.startsWith("bambiui.token-studio.system.v1.")).map(([, text]) => JSON.parse(text)).map(({ name, design }) => [name, design.components.button?.height ?? null]))`);
+  const choose = async name => { await click("header button[aria-expanded]"); await press(name, "header"); await wait(`${q("header button[aria-expanded]")}.textContent === ${JSON.stringify(name)}`); };
+  /** Opens the studio with two systems, uses Beta, and lets the agent in. */
+  const connect = async () => {
+    const [link] = /http\S+#agent=\S+/.exec((await call("connect_studio", {})).text);
+    for (const name of ["Alpha", "Beta"]) await evaluate(`localStorage.setItem("bambiui.token-studio.system.v1.smoke-${name}", ${JSON.stringify(JSON.stringify({ name, created: 1, design: create(), catalog: list.length }))})`);
+    await open("/studio", q("nav"));
+    await choose("Beta");
+    await evaluate(`location.href = ${JSON.stringify(link)}`);
+    await wait(bar);
+    await press("Connect", '[aria-label="AI agent"]');
+    await wait(connected);
+  };
+  return { call, read, set, systems, choose, connect, connected, stop: () => server.kill() };
+};
+
 try {
-  await withSourceBrowser({ outDir: join(root, "out"), downloads }, async ({ send, evaluate, wait, click, origin, waitForDownload }) => {
-    const frame = () => evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))");
-    const check = async (name, task) => { await task(); console.log(`PASS ${name}`); };
-    const size = async (width, height = 900) => { await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await frame(); };
-    const open = async (path, ready) => { await send("Page.navigate", { url: origin + path }); await wait(`location.pathname === ${JSON.stringify(path)} && document.readyState === "complete" && ${ready}`); await evaluate("document.fonts.ready.then(() => true)"); await frame(); };
-    const shot = async name => { if (screenshots) { await frame(); await writeFile(join(shots, `${name}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true })).data, "base64")); } };
-    /** Clicks the visible control with this exact text or accessible label. */
-    const press = async (text, scope = "body") => {
-      await evaluate(`(() => { document.querySelector("[data-smoke]")?.removeAttribute("data-smoke");
-        const e = [...document.querySelectorAll(${JSON.stringify(`${scope} button, ${scope} a, ${scope} [role=combobox]`)})].find(e => (e.textContent.trim() === ${JSON.stringify(text)} || e.getAttribute("aria-label") === ${JSON.stringify(text)}) && e.checkVisibility());
-        if (!e) throw Error("No control: " + ${JSON.stringify(text)}); e.setAttribute("data-smoke", ""); })()`);
-      await click("[data-smoke]");
-      await frame();
-    };
-    const noSideScroll = async label => assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"), `${label}: no sideways scroll`);
+  const pages = async session => {
+    const { send, evaluate, wait, click, origin, waitForDownload } = session;
+    const { frame, size, open, shot, press, noSideScroll, soon, tap, media, show, system } = tools(session);
 
     await check("landing: local requests only, fits phones, brand color recolors the hero", async () => {
       await open("/", `${q("h1")}?.textContent === ${JSON.stringify(productTitle)}`);
@@ -163,7 +385,7 @@ try {
       const { suggestedFilename, guid } = await waitForDownload();
       assert.equal(suggestedFilename, "bambiui.css");
       assert.ok(guid);
-      assert.match(await readFile(join(downloads, "bambiui.css"), "utf8"), /--bui-button-height: 52px/);
+      assert.match(await readFile(join(downloads, "pages/bambiui.css"), "utf8"), /--bui-button-height: 52px/);
     });
 
     await check("studio: the first edit on a starter works like one on a copy, and a real switch drops drafts", async () => {
@@ -246,17 +468,10 @@ try {
 
     // States you can see: marks, forced colors, invalid, read-only and reduced motion. Keys and clicks set a state where a control can take it.
     {
-      const codes = { Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39, ArrowDown: 40, " ": 32 };
-      /** One frame is enough here: a picture waits for the next one itself. */
-      const soon = () => evaluate("new Promise(done => requestAnimationFrame(() => done(true)))");
-      const tap = async key => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, code: key === " " ? "Space" : key, windowsVirtualKeyCode: codes[key], ...(type === "keyDown" && { Enter: { text: "\r" }, " ": { text: " " } }[key]) }); await soon(); };
-      const media = async features => { await send("Emulation.setEmulatedMedia", { features: Object.entries(features).map(([name, value]) => ({ name, value })) }); await soon(); };
       // Not the body, which takes the mode of the stage in use.
       const stage = (mode, variant, selector) => `div[data-bui-mode="${mode}"] [data-variant-name="${variant}"] ${selector}`;
       /** The element that shows in an open popup. A closed Select or Combobox can stay in the page, hidden. */
       const popup = selector => `[...document.querySelectorAll(${JSON.stringify(`body > [data-base-ui-portal] ${selector}`)})].find(e => e.checkVisibility())`;
-      const show = async name => { await evaluate(`[...document.querySelectorAll("nav button")].find(e => e.textContent.trim() === ${JSON.stringify(name)}).click()`); await wait(`[...document.querySelectorAll("h2")].some(e => e.textContent === ${JSON.stringify(name)})`); };
-      const system = async name => { await click("header button[aria-expanded]"); await click(`header ul button[title="${name}"]`); await wait(`${q("header button[aria-expanded]")}.title === "${name}"`); };
       /** Keeps one element as window.target, away from pointer and focus. */
       const take = async selector => { await evaluate(`window.target = ${q(selector)}; target.scrollIntoView({ block: "center" }); 0`); await rest(); };
       const rest = async () => { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await evaluate("document.activeElement.blur()"); await soon(); };
@@ -273,11 +488,12 @@ try {
         return context.getImageData(0, 0, image.width, image.height);
       }, 0`);
       /** The share of pixels that differ between two pictures of one element. Below 1% it is only the smoothing of text. */
-      const difference = (a, b) => evaluate(`Promise.all(${JSON.stringify([a, b])}.map(pixels)).then(([a, b]) => {
-        let changed = 0;
-        for (let i = 0; i < a.data.length; i += 4) if ([0, 1, 2].some(c => Math.abs(a.data[i + c] - b.data[i + c]) > 24)) changed++;
-        return changed / (a.data.length / 4);
-      })`);
+      await evaluate(`window.changed = (a, b) => {
+        let count = 0;
+        for (let i = 0; i < a.length; i += 4) if ([0, 1, 2].some(c => Math.abs(a[i + c] - b[i + c]) > 24)) count++;
+        return count / (a.length / 4);
+      }, 0`);
+      const difference = (a, b) => evaluate(`Promise.all(${JSON.stringify([a, b])}.map(pixels)).then(([a, b]) => changed(a.data, b.data))`);
       /**
        * The contrast of the mark along this edge with both of its neighbors, the lower one, read from 3px outside the element to 8px inside.
        * A mark is a band that starts at the edge, give or take a pixel, and has another color on each side. Text lies further in. 1 without a mark.
@@ -347,6 +563,12 @@ try {
             await evaluate(`target.removeAttribute("data-active")`);
             await four(`${starter} ${name}`, on, reach);
             await shot(`states-${name.toLowerCase().replace(" ", "-")}-${starter.toLowerCase()}`);
+          }
+          await show("Progress");
+          // A value starts at the edge: at rest the bar without one keeps the track in view on both sides.
+          for (const mode of modes) {
+            const [height, before, bar, after] = await evaluate(`(() => { const bar = ${q(stage(mode, "Indeterminate", ".bui-progress-indicator"))}, b = bar.getBoundingClientRect(), t = bar.parentElement.getBoundingClientRect(); return [b.height / bar.parentElement.clientHeight, (b.left - t.left) / t.width, b.width / t.width, (t.right - b.right) / t.width]; })()`);
+            if (height !== 1 || Math.min(before, bar, after) < 0.2) weak.push(`${starter} ${mode} Progress without a value: ${[height, before, bar, after].map(n => n.toFixed(2))}`);
           }
           for (const [name, id, variant, control] of lists) {
             await show(name);
@@ -426,6 +648,53 @@ try {
           await compare(`${name}: ${selector} active and not`, off, await picture(0));
           await close();
         }
+        // An invalid control is told apart from every other state and keeps its height. Copies of one control, a state each, need two pictures: focus is in one place at a time.
+        const kinds = ["plain", "invalid", "disabled", "read-only", "focused", "invalid focused"];
+        for (const [name, selector, inner] of [["Input", ".bui-input"], ["Textarea", ".bui-input"], ["Native select", ".bui-input"], ["Input group", ".bui-input-group", ".bui-input"], ["Number field", ".bui-number-field-group"], ["OTP field", ".bui-otp-field-input"], ["Checkbox", ".bui-checkbox"], ["Radio group", ".bui-radio"], ["Switch", ".bui-switch"], ["Slider", ".bui-slider-thumb"], ["Select", ".bui-select-trigger"], ["Autocomplete", ".bui-autocomplete-input"], ["Combobox", ".bui-combobox-control"]]) {
+          await show(name);
+          const native = /^(Input|Textarea)/.test(name);
+          await take(stage("light", "Invalid", selector));
+          const heights = await evaluate(`(() => {
+            const marked = e => ${inner ? `e.querySelector("${inner}")` : "e"}, { width, height } = target.getBoundingClientRect(), row = Math.ceil(height) + 12;
+            if (!marked(target).hasAttribute("data-invalid")) throw Error("Base UI marks it");
+            const sheet = document.createElement("div");
+            sheet.style.cssText = "position: fixed; inset: 0 auto auto 0; z-index: 99; background: Canvas; width: " + (Math.round(width) + 24) + "px; height: " + 6 * row + "px";
+            window.copies = ${JSON.stringify(kinds)}.map((state, i) => {
+              const e = target.cloneNode(true), own = marked(e);
+              for (const name of ["data-invalid", "data-disabled", "data-readonly", "readonly"]) own.removeAttribute(name);
+              if (state.startsWith("invalid")) own.setAttribute("data-invalid", "");
+              if (state === "disabled") own.setAttribute("data-disabled", "");
+              if (state === "read-only") own.setAttribute("${native ? "readonly" : "data-readonly"}", "");
+              e.style.cssText += "; position: absolute; inset: auto; translate: none; left: 12px; width: " + Math.round(width) + "px; top: " + (i * row + 6) + "px";
+              return sheet.appendChild(e);
+            });
+            target.closest("[data-bui-mode]").append(sheet);
+            window.target = sheet;
+            return copies.map(e => e.getBoundingClientRect().height);
+          })()`);
+          if (new Set(heights).size > 1) same.push(`${name}: a state changes the height, ${heights}`);
+          const seen = [];
+          for (const i of [4, 5]) {
+            await evaluate(`(() => { const e = copies[${i}], able = "input, textarea, select, button, [tabindex='0']", to = e.matches(able) ? e : e.querySelector(able); to.focus({ preventScroll: true }); if (!to.matches(":focus-visible")) throw Error("${name}: no visible focus"); })()`);
+            seen.push(await picture(0));
+          }
+          if (screenshots) for (const [i, data] of seen.entries()) await writeFile(join(shots, `forced-states-${name.toLowerCase().replace(" ", "-")}-${i}.png`), Buffer.from(data, "base64"));
+          const pairs = [["plain", "invalid"], ["disabled", "invalid"], ["read-only", "invalid"], ["read-only", "plain"], ["read-only", "disabled"], ["focused", "invalid"], ["invalid", "invalid focused"], ["focused", "invalid focused"]].filter(pair => !pair.includes("read-only") || !["Slider", "Native select"].includes(name));
+          const shares = await evaluate(`Promise.all(${JSON.stringify(seen)}.map(pixels)).then(([first, second]) => ${JSON.stringify(pairs.map(pair => pair.map(state => kinds.indexOf(state))))}.map(pair => {
+            const row = first.height / 6, size = first.width * row * 4, [a, b] = pair.map(i => (i === 5 ? second : first).data.subarray(i * size, (i + 1) * size));
+            return changed(a, b);
+          }))`);
+          pairs.forEach(([a, b], i) => { if (shares[i] < 0.01) same.push(`${name}: ${a} and ${b}`); });
+          await evaluate("target.remove()");
+        }
+        await show("Progress");
+        await take(stage("light", "Indeterminate", ".bui-progress-track"));
+        const waiting = await picture(0);
+        await take(stage("light", "Default", ".bui-progress-track"));
+        for (const value of [0, 40, 100]) {
+          await evaluate(`target.firstElementChild.style.width = "${value}%", 0`);
+          await compare(`Progress: no value and ${value}%`, waiting, await picture(0));
+        }
         // Parts that are only a background, hidden here, and states no key or click reaches in the examples, taken away or set.
         const hide = `target.style.visibility = "hidden"; for (const child of target.children) child.style.visibility = "visible"`, toggle = state => `target.toggleAttribute("${state}")`;
         for (const [name, ...parts] of [
@@ -463,17 +732,108 @@ try {
           if ((await styles(stage("light", "Invalid", selector), ["borderTopColor"]))[0] !== danger) wrong.push(`${name}: no danger color`);
         }
         await show("Slider");
-        // A node test shows that Base UI sets this on every part inside an invalid field.
-        await evaluate(`for (const e of document.querySelectorAll('[data-variant-name="Default"] [class^="bui-slider"]')) e.setAttribute("data-invalid", "")`);
-        for (const [part, prop] of [["thumb", "borderTopColor"], ["indicator", "backgroundColor"]]) if ((await styles(stage("light", "Default", `.bui-slider-${part}`), [prop]))[0] !== danger) wrong.push(`Slider ${part}: no danger color`);
-        for (const [name, selector] of [["Select", ".bui-select-trigger"], ["Combobox", ".bui-combobox-control"], ["Autocomplete", ".bui-autocomplete-input"], ["Number field", ".bui-number-field-group"], ["OTP field", ".bui-otp-field-input"], ["Checkbox", ".bui-checkbox"], ["Radio group", ".bui-radio"], ["Switch", ".bui-switch"]]) {
+        for (const [part, prop] of [["thumb", "borderTopColor"], ["indicator", "backgroundColor"]]) if ((await styles(stage("light", "Invalid", `.bui-slider-${part}`), [prop]))[0] !== danger) wrong.push(`Slider ${part}: no danger color`);
+        for (const [name, selector] of [["Select", ".bui-select-trigger"], ["Combobox", ".bui-combobox-control"], ["Autocomplete", ".bui-autocomplete-input"], ["Number field", ".bui-number-field-group"], ["OTP field", ".bui-otp-field-input"], ["Checkbox", ".bui-checkbox"], ["Radio group", ".bui-radio"], ["Switch", ".bui-switch"], ["Input", ".bui-input"], ["Textarea", ".bui-input"], ["Input group", ".bui-input-group"]]) {
           await show(name);
-          const control = stage("light", "ReadOnly", selector), locked = await styles(control, look);
-          assert.ok(await evaluate(`${q(control)}.hasAttribute("data-readonly")`), `${name}: Base UI marks it`);
-          await evaluate(`for (const e of [${q(control)}, ...${q(control)}.querySelectorAll("*")]) e.removeAttribute("data-readonly")`);
+          const control = stage("light", "ReadOnly", selector);
+          if (!await evaluate(`Boolean(${q(control)})`)) { wrong.push(`${name}: no ReadOnly example`); continue; }
+          // Input and Textarea only have the attribute of HTML.
+          const locked = await styles(control, look), native = /^(Input|Textarea)/.test(name), attribute = native ? "readonly" : "data-readonly";
+          assert.ok(await evaluate(`Boolean(${q(control)}.closest("[${attribute}]") ?? ${q(control)}.querySelector("[${attribute}]"))`), `${name}: it is marked`);
+          if (native) {
+            const field = `(${q(control)}.querySelector("input") ?? ${q(control)})`;
+            await evaluate(`window.target = ${field}; target.scrollIntoView({ block: "center" }); target.focus(); target.select(); 0`);
+            assert.deepEqual(await evaluate(`[document.activeElement === target, target.tabIndex, target.selectionEnd - target.selectionStart === target.value.length, getComputedStyle(target).opacity, getComputedStyle(target).cursor]`), [true, 0, true, "1", "text"], `${name}: its text can be reached, read and selected`);
+            await rest();
+          }
+          await evaluate(`for (const e of [${q(control)}, ...${q(control)}.querySelectorAll("*")]) e.removeAttribute("${attribute}")`);
           if (JSON.stringify(locked) === JSON.stringify(await styles(control, look))) wrong.push(`${name}: read-only looks editable`);
           await show("Button");
         }
+        await show("Field");
+        await evaluate(`${q(stage("light", "Default", ".bui-input"))}.readOnly = true, 0`);
+        if ((await styles(stage("light", "Default", ".bui-input"), ["borderTopStyle"]))[0] !== "dashed") wrong.push("Field: read-only looks editable");
+        // What :read-only would match too.
+        for (const [name, variant] of [["Input", "Disabled"], ["Native select", "Default"]]) {
+          await show(name);
+          if ((await styles(stage("light", variant, ".bui-input"), ["borderTopStyle"]))[0] !== "solid") wrong.push(`${name} ${variant}: looks read-only`);
+        }
+        assert.deepEqual(wrong, []);
+      });
+
+      await check("states: a press looks different from hover and from what is on, and moves nothing; locked controls ignore it", async () => {
+        const wrong = [];
+        await media({ "prefers-reduced-motion": "reduce" });
+        const mouse = (type, at) => send("Input.dispatchMouseEvent", { type, ...at, ...(type !== "mouseMoved" && { button: "left", clickCount: 1, buttons: type === "mousePressed" ? 1 : 0 }) });
+        await evaluate(`window.look = () => [target, ...target.querySelectorAll("*")].map(e => {
+          const s = getComputedStyle(e), r = e.getBoundingClientRect(), inside = document.createRange(); inside.selectNodeContents(e); const text = inside.getBoundingClientRect();
+          let under = e; while (under.parentElement && getComputedStyle(under).backgroundColor === "rgba(0, 0, 0, 0)") under = under.parentElement;
+          return { colors: [getComputedStyle(under).backgroundColor, s.color, parseFloat(s.borderTopWidth) ? s.borderTopColor : ""], shadow: s.boxShadow, place: [r.x, r.y, r.width, r.height, text.x, text.y].join() };
+        }), 0`);
+        const hex = color => "#" + (color.match(/\d+/g) ?? [0, 0, 0]).slice(0, 3).map(n => (+n).toString(16).padStart(2, "0")).join("");
+        /** Another shadow, or a color that is at least 1.25:1 to the one before. The starters' muted and pressed fills are 1.4:1. */
+        const differ = (a, b) => a.some((part, i) => !b[i] || part.shadow !== b[i].shadow || part.colors.some((color, n) => contrastRatio(hex(color), hex(b[i].colors[n])) >= 1.25));
+        /** What shows under the pointer and while the button is down. It is let go elsewhere, so nothing is clicked. */
+        const pressed = async (selector, around) => {
+          // A scrollbar appears once its area is measured.
+          await wait(q(selector));
+          const at = await evaluate(`(() => { const e = ${q(selector)}; window.held = e; window.target = ${around ? `e.closest("${around}")` : "e"}; target.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+          await mouse("mouseMoved", at);
+          // Read during the event itself: once a popup is open, its trigger is no longer :active.
+          const hover = await evaluate(`window.down = null; addEventListener("pointerdown", () => { window.down = held.matches(":active") && look(); }, { capture: true, once: true }); look()`);
+          await mouse("mousePressed", at);
+          const { down, opens } = await evaluate(`({ down, opens: held.matches("[aria-haspopup]:not(:disabled, [data-disabled], [data-readonly])") })`);
+          assert.ok(down, `${selector}: the press reaches it`);
+          if (opens) await wait(`held.ariaExpanded === "true"`);
+          await mouse("mouseReleased", { x: 1, y: 1 });
+          // An open popup would take the next press.
+          if (opens) await close();
+          return { hover, down };
+        };
+        await system("Fawn");
+        await press("Light");
+        const locked = {
+          Button: [["Disabled", ".bui-button"], ["FocusableWhenDisabled", ".bui-button"]], Toggle: [["Disabled", ".bui-toggle"], ["DisabledPressed", ".bui-toggle"]], Toolbar: [["Disabled", ".bui-toolbar-button"]], "Number field": [["Disabled", ".bui-number-field-button"], ["ReadOnly", ".bui-number-field-button"]],
+          Checkbox: [["Disabled", ".bui-checkbox"], ["ReadOnly", ".bui-checkbox"]], "Radio group": [["Disabled", ".bui-radio"], ["ReadOnly", ".bui-radio"]], Switch: [["Disabled", ".bui-switch"], ["ReadOnly", ".bui-switch"]], Slider: [["Disabled", ".bui-slider-thumb"]],
+          Select: [["Disabled", ".bui-select-trigger"], ["ReadOnly", ".bui-select-trigger"]], Combobox: [["Disabled", ".bui-combobox-button"], ["ReadOnly", ".bui-combobox-button"]], Tabs: [["DisabledTab", ".bui-tabs-tab[data-disabled]"]], Pagination: [["FirstPage", '[aria-disabled="true"]']],
+        };
+        // Name, then variant and selector; no variant is the popup that the studio draws open. What is on follows what is off.
+        for (const [name, ...targets] of [
+          ["Button", ["Default", ".bui-button"], ["Soft", ".bui-button"], ["Outline", ".bui-button"], ["Ghost", ".bui-button"]], ["Toggle", ["Default", ".bui-toggle"]],
+          ["Toggle group", ["Default", ".bui-toggle-group-item:not([data-pressed])", "[data-pressed]"]], ["Toolbar", ["WithToggleGroup", ".bui-toolbar-button:not([data-pressed])", "[data-pressed]"], ["WithLink", ".bui-toolbar-link"]],
+          ["Number field", ["Default", ".bui-number-field-button"]], ["Checkbox", ["Unchecked", ".bui-checkbox"], ["Default", ".bui-checkbox"]], ["Radio group", ["Default", ".bui-radio[data-unchecked]", "[data-checked]"]], ["Switch", ["Off", ".bui-switch"], ["Default", ".bui-switch"]],
+          ["Slider", ["Default", ".bui-slider-thumb"]], ["Select", [null, ".bui-select-item[data-highlighted]"], ["Default", ".bui-select-trigger"]], ["Combobox", [null, ".bui-combobox-item[data-highlighted]"], ["Multiple", ".bui-combobox-chip-remove"], ["Default", ".bui-combobox-button"], ["SearchInsidePopup", ".bui-combobox-control"]],
+          ["Autocomplete", [null, ".bui-autocomplete-item[data-highlighted]"]], ["Menu", [null, ".bui-menu-item[data-highlighted]"], [null, '.bui-menu-item[data-tone="danger"][data-highlighted]']], ["Menubar", ["Default", ".bui-menubar-trigger"]],
+          ["Alert dialog", [null, ".bui-alert-dialog-confirm"]], ["Toast", [null, ".bui-toast-action"], [null, ".bui-toast-close"]], ["Preview card", ["Default", ".bui-preview-card-trigger"]],
+          ["Tabs", ["Default", ".bui-tabs-tab:not([data-active])", "[data-active]"]], ["Navigation menu", [null, ".bui-navigation-menu-link"], ["Default", ".bui-navigation-menu-trigger:not([data-active])", "[data-active]"]], ["Accordion", ["Default", ".bui-accordion-trigger"]], ["Collapsible", ["Default", ".bui-collapsible-trigger"]],
+          ["Scroll area", ["Default", ".bui-scroll-area-thumb"]], ["Card", ["LinkCard", ".bui-card-link", "", ".bui-card"]], ["Item", ["LinkItem", "a.bui-item"]], ["Table", ["Sortable", ".bui-table-sort"], ["RowActions", ".bui-table-icon"]], ["Badge", ["LinkBadge", ".bui-badge"], ["Removable", ".bui-badge-remove"]],
+          ["Alert", ["WithActions", ".bui-alert-action"], ["AnnouncedError", ".bui-alert-action"], ["Dismissible", ".bui-alert-close"]], ["Breadcrumb", ["Default", ".bui-breadcrumb-link"], ["WithMenu", ".bui-breadcrumb-menu"]], ["Pagination", ["Default", "a.bui-pagination-link:not([aria-current])", "[aria-current]"]],
+        ]) {
+          await show(name);
+          for (const [variant, off, on, around] of targets) {
+            const find = selector => variant ? stage("light", variant, selector) : `div[data-bui-mode="light"] [aria-hidden] ${selector}`, both = [off, ...on ? [off.replace(/:not\(.*\)|\[data-unchecked\]/, on)] : []], seen = [];
+            for (const selector of both) {
+              const look = await pressed(find(selector), around), label = `${name} ${variant ?? "drawn open"} ${selector}`;
+              if (!differ(look.hover, look.down)) wrong.push(`${label}: pressed looks like hover`);
+              if (name !== "Slider" && look.hover.some(({ place }, i) => place !== look.down[i]?.place)) wrong.push(`${label}: a press moves it`);
+              seen.push(look);
+            }
+            if (on && !differ(seen[0].down, seen[1].hover)) wrong.push(`${name}: pressed looks like on`);
+          }
+          for (const [variant, selector] of locked[name] ?? []) {
+            const { hover, down } = await pressed(stage("light", variant, selector));
+            if (JSON.stringify(hover) !== JSON.stringify(down)) wrong.push(`${name} ${variant} ${selector}: reacts to a press`);
+          }
+        }
+        await show("Button");
+        await take(stage("light", "Default", ".bui-button"));
+        await focus();
+        const before = await evaluate("look()"), key = { key: " ", code: "Space", windowsVirtualKeyCode: 32 };
+        await send("Input.dispatchKeyEvent", { type: "keyDown", text: " ", ...key });
+        if (!differ(before, await evaluate("look()"))) wrong.push("Button: the space bar shows no press");
+        assert.equal(await evaluate("getComputedStyle(target).outlineStyle"), "solid", "focus stays visible");
+        await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+        await media({});
         assert.deepEqual(wrong, []);
       });
 
@@ -562,33 +922,18 @@ try {
       await shot("recovery");
       await press("Download saved data");
       assert.equal((await waitForDownload()).suggestedFilename, "bambiui-local-recovery.json");
-      const { records } = JSON.parse(await readFile(join(downloads, "bambiui-local-recovery.json"), "utf8"));
+      const { records } = JSON.parse(await readFile(join(downloads, "pages/bambiui-local-recovery.json"), "utf8"));
       assert.deepEqual(records.map(({ raw }) => raw), ["raw workspace", "raw system"]);
       assert.equal(await evaluate(stored), before);
     });
 
-    // One agent and one tab for the last three checks. The tab that was frozen stays hidden and draws no more frames, so nothing follows.
-    const project = join(downloads, "project"), server = spawn(process.execPath, [join(root, "cli/dist/bambiui.mjs"), "mcp", "--no-open", "--studio", origin, "--cwd", project], { stdio: ["pipe", "pipe", "inherit"] });
+    // One agent and one tab for the last two checks.
+    const project = join(downloads, "project"), { call, read, set, systems, choose, connect, connected, stop } = agentWith(session, project);
     try {
-      const waiting = new Map(), bar = q('[aria-label="AI agent"]'), connected = `Boolean(!${bar} && ${q('header [aria-label="Agent connected"]')})`;
-      createInterface({ input: server.stdout }).on("line", line => { const { id, result } = JSON.parse(line); waiting.get(id)({ failed: result.isError, text: result.content[0].text }); });
-      const call = (name, args) => new Promise(done => { const id = waiting.size; waiting.set(id, done); server.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } }) + "\n"); });
-      const read = () => call("get_design", { target: "studio" }), set = (id, n) => call("update_design", { target: "studio", changes: { components: { [id]: { height: n } } } });
-      /** Every stored system, by name, with the height of its button. */
-      const systems = () => evaluate(`Object.fromEntries(Object.entries({ ...localStorage }).filter(([key]) => key.startsWith("bambiui.token-studio.system.v1.")).map(([, text]) => JSON.parse(text)).map(({ name, design }) => [name, design.components.button?.height ?? null]))`);
-      const choose = async name => { await click("header button[aria-expanded]"); await press(name, "header"); await wait(`${q("header button[aria-expanded]")}.textContent === ${JSON.stringify(name)}`); };
-
       await check("agent: a change and a copy to the project reach only the system the agent read", async () => {
         await mkdir(project);
         await writeFile(join(project, "package.json"), "{}");
-        const [link] = /http\S+#agent=\S+/.exec((await call("connect_studio", {})).text);
-        for (const name of ["Alpha", "Beta"]) await evaluate(`localStorage.setItem("bambiui.token-studio.system.v1.smoke-${name}", ${JSON.stringify(JSON.stringify({ name, created: 1, design: create(), catalog: list.length }))})`);
-        await open("/studio", q("nav"));
-        await choose("Beta");
-        await evaluate(`location.href = ${JSON.stringify(link)}`);
-        await wait(bar);
-        await press("Connect", '[aria-label="AI agent"]');
-        await wait(connected);
+        await connect();
         assert.match((await read()).text, /^“Beta”/);
         await choose("Alpha");
         for (let i = 0; i < 2; i++) {
@@ -633,7 +978,225 @@ try {
         assert.ok(await evaluate(connected), "reloading is no answer to the question");
         await evaluate("opened.close()");
       });
+    } finally { stop(); }
+  };
 
+  /** Ids, names, selectors and keys of every component. Findings are collected, so one defect does not hide the next. */
+  const components = async session => {
+    const { send, evaluate } = session, { open, press, tap, soon, media, show, system, shot } = tools(session);
+    const named = new Set("button link textbox searchbox combobox listbox checkbox radio switch slider spinbutton tab tabpanel menu menubar menuitem menuitemcheckbox menuitemradio option dialog alertdialog radiogroup tablist toolbar table progressbar meter image region".split(" "));
+    // Not navigation: a landmark needs a name only next to another one of its kind.
+    /** In these, two entries with one name cannot be told apart. */
+    const groups = new Set("radiogroup listbox menu menubar tablist toolbar group".split(" "));
+    const until = (test, ms) => evaluate(`until(() => ${test}, ${ms})`);
+    /** Ids that occur twice and controls without a name, or with that of their neighbor, in the page as it is now. */
+    const audit = async where => {
+      const found = (await evaluate(`(() => { const ids = [...document.querySelectorAll("[id]")].map(e => e.id); return [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))]; })()`)).map(id => `${where}: the id ${id} is there twice`);
+      const { nodes } = await send("Accessibility.getFullAXTree"), byId = new Map(nodes.map(node => [node.nodeId, node])), seen = new Set();
+      const at = async ({ backendDOMNodeId }) => {
+        const { object } = await send("DOM.resolveNode", { backendNodeId: backendDOMNodeId });
+        return (await send("Runtime.callFunctionOn", { objectId: object.objectId, returnByValue: true, functionDeclaration: `function() { const e = this.nodeType === 1 ? this : this.parentElement; return (e.closest("[data-variant-name]")?.dataset.variantName ?? "popup") + " <" + e.tagName.toLowerCase() + " class=\\"" + (e.getAttribute("class") ?? "") + "\\">"; }` })).result.value;
+      };
+      for (const node of nodes) {
+        const role = node.role?.value, name = node.name?.value?.trim();
+        if (node.ignored || !named.has(role)) continue;
+        if (!name) { found.push(`${where}, ${await at(node)}: a ${role} without a name`); continue; }
+        let group = byId.get(node.parentId);
+        while (group && (group.ignored || !groups.has(group.role?.value))) group = byId.get(group.parentId);
+        const key = `${group?.nodeId} ${role} ${name}`;
+        if (group && seen.has(key)) found.push(`${where}, ${await at(node)}: two of ${role} “${name}” in one ${group.role.value}`);
+        seen.add(key);
+      }
+      return found;
+    };
+    const mouse = (type, { x, y }, more) => send("Input.dispatchMouseEvent", { type, x, y, ...more });
+    const away = () => mouse("mouseMoved", { x: 1, y: 1 });
+    /** Points at, and where a rule asks for it presses, what the open rules for that need. Tells whether there was any. */
+    const point = async () => {
+      let moved = false;
+      for (let at; (at = await evaluate("pointed()")); moved = true) {
+        await mouse("mouseMoved", at);
+        if (at.press) await mouse("mousePressed", at, { button: "left", buttons: 1, clickCount: 1 });
+        await soon();
+        await evaluate("scan()");
+        if (at.press) { await away(); await mouse("mouseReleased", { x: 1, y: 1 }, { button: "left", buttons: 0, clickCount: 1 }); await evaluate("document.activeElement.blur()"); }
+      }
+      await away();
+      return moved;
+    };
+    /** Pulls the last of these to the right with the mouse, and lets go. */
+    const drag = async selector => {
+      const at = await evaluate(`(() => { const r = shown(${JSON.stringify(selector)}).at(-1).getBoundingClientRect(); return { x: r.x + 20, y: r.y + 12 }; })()`);
+      await mouse("mousePressed", at, { button: "left", buttons: 1, clickCount: 1 });
+      for (let by = 20; by <= 200; by += 20) { await mouse("mouseMoved", { ...at, x: at.x + by }, { button: "left", buttons: 1 }); await soon(); }
+      await mouse("mouseReleased", { ...at, x: at.x + 200 }, { button: "left", buttons: 0, clickCount: 1 });
+      await soon();
+    };
+    /** Opens popup number i of the page, or of the popup that is open: with a real key or click, or only the focus for hints. */
+    const enter = async (i, root = "document") => {
+      await tap("Shift"); // after a click, the browser shows a focus from a script as one of the mouse, and hints stay closed
+      const kind = await evaluate(`(() => { window.before = shown("[class*='-popup']").length; const e = openers(${root})[${i}]; e.scrollIntoView({ block: "center", behavior: "instant" });
+        const r = e.getBoundingClientRect(); if (e.matches(".bui-context-menu-area")) return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; e.focus(); return e.matches("input") ? "ArrowDown" : e.matches(".bui-preview-card-trigger, [data-base-ui-tooltip-trigger]") ? "" : "Enter"; })()`);
+      if (kind.x) for (const [type, buttons] of [["mousePressed", 2], ["mouseReleased", 0]]) await mouse(type, kind, { button: "right", buttons, clickCount: 1 });
+      else if (kind) await tap(kind);
+      return until(`shown("[class*='-popup']").length > before && !document.querySelector("[data-starting-style]")`);
+    };
+    const leave = async () => { for (let i = 0; i < 4 && await evaluate(`popup("*")`); i++) { await tap("Escape"); await until(`!popup("*")`, 300); } await evaluate("document.activeElement.blur()"); };
+
+    await open("/studio", q("nav"));
+    await system("Fawn");
+    await press("Light");
+    await media({ "prefers-reduced-motion": "reduce" });
+    await evaluate(`window.css = ${JSON.stringify(files(create()).css)}, 0`);
+    await evaluate(probe);
+    await press("Both");
+    await evaluate("scan()");
+    await press("Light");
+    // The studio around the examples has selects with hundreds of options, which would be read out each time.
+    await evaluate(`document.head.append(window.bare = Object.assign(document.createElement("style"), { textContent: "header:not([data-variant-name] *), nav[aria-label='Foundations and components'], main > section > :not(:has([data-bui-mode])) { display: none !important; } main > section { display: block !important; }" })), 0`);
+    const interactive = new Set(), failed = [];
+    /** The checks of this browser do not build on each other, so the ones after a failure run too. */
+    const collect = (name, task) => check(name, task).catch(error => failed.push(error));
+
+    await collect("components: every id is there once and every control has a name, with each popup open", async () => {
+      const found = [];
+      for (const { id, name, css } of list) {
+        // A trigger that the mouse just left can close its popup a moment later, also one that a key opens since then. So the keys get examples that no mouse was on.
+        const anew = async () => { await show("Separator"); await show(name); };
+        await show(name);
+        if (await evaluate(`[...document.querySelectorAll("[data-variant-name] *")].some(e => e.tabIndex >= 0 && e.checkVisibility())`)) interactive.add(id);
+        await evaluate("scan()");
+        found.push(...await audit(id));
+        await evaluate("visit()");
+        if (await point()) await anew();
+        if (css.includes('[dir="rtl"]')) await evaluate(`document.dir = "rtl", scan(), document.dir = "", 0`);
+        const count = await evaluate("openers().length");
+        for (let i = 0; i < count; i++) {
+          const variant = await evaluate(`openers()[${i}].closest("[data-variant-name]").dataset.variantName`);
+          if (!await enter(i)) { found.push(`${id} ${variant}: its popup does not open`); await leave(); continue; }
+          found.push(...await audit(`${id} ${variant}, open`));
+          const moved = await point();
+          if (await evaluate(`openers(shown("[class*='-popup']").at(-1)).some(e => !e.matches("input"))`)) {
+            if (await enter(0, `shown("[class*='-popup']").at(-1)`)) found.push(...await audit(`${id} ${variant}, second popup`));
+            else found.push(`${id} ${variant}: its second popup does not open`);
+          }
+          if (id === "drawer" && !i) await drag(".bui-drawer-popup");
+          await leave();
+          if (moved) await anew();
+        }
+        if (id !== "toast") continue;
+        // Toasts of every kind, and four of one kind, of which the first no longer fits. Then one is thrown out to the right.
+        const notify = async n => { await evaluate(`document.querySelectorAll("[data-variant-name] .bui-button")[${n}].focus()`); await tap("Enter"); };
+        await notify(3);
+        await until(`shown(".bui-toast-action").length`);
+        await point();
+        for (const n of [0, 0, 0, 0, 1, 2, 4, 5]) await notify(n);
+        await until(`shown(".bui-toast").length > 7`);
+        found.push(...await audit("toast, shown"));
+        await evaluate("visit()");
+        await point();
+        await drag(".bui-toast");
+      }
+      assert.deepEqual(found, []);
+    });
+
+    await collect("components: the keys of every interactive family do what they should", async () => {
+      const found = [];
+      // With motion, as most people have it. Panels skip the first and last style of a transition without it.
+      await media({});
+      for (const { id, name } of list) {
+        if (interactive.has(id) !== Boolean(keyboard[id])) found.push(`${id}: ${interactive.has(id) ? "has a Tab stop, but no row in the keyboard table" : "is in the keyboard table, but has no Tab stop"}`);
+        for (const [variant, ...steps] of keyboard[id] ?? []) {
+          await show("Separator");
+          await show(name);
+          // The box around the variant takes the focus first, so Tab goes to its first control.
+          await evaluate(`window.at = ${q(`[data-variant-name="${variant}"]`)}; at.scrollIntoView({ block: "center", behavior: "instant" }); at.tabIndex = -1; at.focus({ preventScroll: true })`);
+          for (let i = 0; i < steps.length; i += 2) {
+            const [key, expected] = [steps[i], steps[i + 1]], label = `${id} ${variant}: ${steps.filter((_, n) => n % 2 === 0 && n <= i).map(key => key === " " ? "Space" : key).join(", ")}`;
+            await evaluate("window.from = place(), 0");
+            await tap(key);
+            if (!await until(expected)) { found.push(`${label}: expected ${expected}, focus is on ${await evaluate(`document.activeElement.outerHTML.slice(0, 160)`)}, shown ${await evaluate(`JSON.stringify([shown("[data-highlighted]").map(words), words(at)])`)}`); break; }
+            const wrong = /^Arrow/.test(key) && await evaluate(`(() => { const to = place(); if (to.e === from.e || !to.in || to.in !== from.in) return ""; const ok = { ArrowDown: to.top >= from.bottom - 1, ArrowUp: to.bottom <= from.top + 1, ArrowRight: to.left >= from.right - 1, ArrowLeft: to.right <= from.left + 1 }.${key}; return ok ? "" : words(from.e) + " to " + words(to.e) + ", which is " + Math.round(to.x - from.x) + "px across and " + Math.round(to.y - from.y) + "px down"; })()`);
+            if (wrong) { found.push(`${label}: goes from ${wrong}`); break; }
+          }
+          await leave();
+        }
+      }
+      for (const id of Object.keys(keyboard)) if (!list.some(c => c.id === id)) found.push(`${id}: is in the keyboard table, but not in the catalog`);
+      assert.deepEqual(found, []);
+    });
+
+    await collect("components: every selector of the exported CSS matches something", async () => {
+      const left = await evaluate("[...unmatched.keys()]"), known = Object.values(unreached).flat();
+      assert.deepEqual({ "never matches": left.filter(selector => !known.includes(selector)), "excluded, but matches or is gone": known.filter(selector => !left.includes(selector)) }, { "never matches": [], "excluded, but matches or is gone": [] });
+    });
+
+    // The examples alone are no longer enough: these two change the system and the mode.
+    await evaluate("bare.disabled = true, observer.disconnect(), 0");
+    /** The first popup of a variant of this mode, open. */
+    const opened = async (mode, variant) => { await evaluate(`window.only = document.querySelector('div[data-bui-mode="${mode}"] [data-variant-name="${variant}"]'), 0`); assert.ok(await enter(0, "only"), `${await evaluate("document.activeElement.outerHTML.slice(0, 200)")}: its popup opens`); };
+
+    await collect("components: the highlighted page in the menu of a Breadcrumb has 4.5:1 in six modes", async () => {
+      const weak = [], hex = color => `#${color.match(/\d+/g).slice(0, 3).map(part => Number(part).toString(16).padStart(2, "0")).join("")}`;
+      await media({ "prefers-reduced-motion": "reduce" });
+      await show("Breadcrumb");
+      await press("Both");
+      for (const starter of ["Fawn", "Moss", "Flint"]) {
+        await system(starter);
+        for (const mode of ["light", "dark"]) {
+          await opened(mode, "WithMenu");
+          await until("active()");
+          const ratio = contrastRatio(...(await evaluate(`(() => { const { color, backgroundColor } = getComputedStyle(shown("[role][data-highlighted]")[0]); return [color, backgroundColor]; })()`)).map(hex));
+          if (ratio < 4.5) weak.push(`${starter} ${mode}: ${ratio.toFixed(2)}`);
+          await leave();
+        }
+      }
+      assert.deepEqual(weak, []);
+    });
+
+    await collect("components: every popup has an edge in forced colors, also where a starter gives it no border", async () => {
+      const open = [], look = async (starter, { id, name }) => {
+        await show(name);
+        if (id === "toast") { await evaluate(`document.querySelector('[data-variant-name="Default"] button').focus()`); await tap("Enter"); await until(`shown(".bui-toast").length`); }
+        else await opened("light", "Default");
+        const box = await evaluate(`(() => { const r = shown(".bui-${id}${id === "toast" ? "" : "-popup"}").at(-1).getBoundingClientRect(), x = Math.round(r.x), y = Math.round(r.y); return { x, y, width: Math.round(r.right) - x, height: Math.round(r.bottom) - y, seen: [innerWidth, innerHeight] }; })()`);
+        const { data } = await send("Page.captureScreenshot", { format: "png" });
+        /** Seven pixels across the middle of each side that is not at the edge of the screen. */
+        const sides = await evaluate(`(async ({ x, y, width, height, seen }) => {
+          const image = Object.assign(new Image(), { src: "data:image/png;base64,${data}" });
+          await image.decode();
+          const context = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d");
+          context.drawImage(image, 0, 0);
+          const line = (x, y, dx, dy) => Array.from({ length: 7 }, (_, i) => "#" + [...context.getImageData(x + dx * (i - 3), y + dy * (i - 3), 1, 1).data].slice(0, 3).map(c => c.toString(16).padStart(2, "0")).join(""));
+          const cx = x + (width >> 1), cy = y + (height >> 1);
+          return Object.entries({ left: x > 3 && line(x, cy, 1, 0), right: x + width < seen[0] - 3 && line(x + width, cy, 1, 0), top: y > 3 && line(cx, y, 0, 1), bottom: y + height < seen[1] - 3 && line(cx, y + height, 0, 1) }).filter(([, colors]) => colors);
+        })(${JSON.stringify(box)})`);
+        assert.ok(sides.length, `${id}: a side is in view`);
+        for (const [side, colors] of sides) if (!colors.some((color, i) => i && contrastRatio(colors[i - 1], color) >= 3)) open.push(`${starter} ${id}: no edge on the ${side}`);
+        if (id === "tooltip") await shot(`forced-tooltip-${starter.toLowerCase()}`);
+        await leave();
+      };
+      const popups = list.filter(({ id, css }) => id === "toast" || css.includes(`.bui-${id}-popup {`));
+      assert.ok(popups.length > 10, "the catalog names the popups");
+      await press("Light");
+      await media({ "forced-colors": "active", "prefers-reduced-motion": "reduce" });
+      for (const starter of ["Moss", "Fawn", "Flint"]) {
+        await system(starter);
+        for (const component of popups) if (starter === "Moss" || component.id === "tooltip") await look(starter, component);
+      }
+      assert.deepEqual(open, []);
+    });
+
+    if (failed.length) throw new AggregateError(failed, failed.map(error => error.message).join("\n\n"));
+  };
+
+  /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
+  const frozen = async session => {
+    const { send, evaluate, open } = { ...session, ...tools(session) }, { call, read, systems, connect, stop } = agentWith(session, join(downloads, "frozen"));
+    try {
+      await open("/studio", q("nav"));
+      await connect();
+      await read();
       await check("agent: a command that timed out while the tab was frozen changes nothing when it wakes", async () => {
         const before = await systems();
         await send("Page.setWebLifecycleState", { state: "frozen" });
@@ -646,6 +1209,16 @@ try {
         assert.ok(!answer.failed, answer.text);
         assert.deepEqual(await systems(), before);
       });
-    } finally { server.kill(); }
-  });
+    } finally { stop(); }
+  };
+
+  // Three browsers at the same time, each with its own profile, port and storage, and its own agent where it has one. One that fails does not stop the others.
+  const sessions = { pages, components, frozen }, wanted = process.argv.slice(2).filter(word => !word.startsWith("--")), failures = [];
+  assert.ok(wanted.every(name => sessions[name]), `the parts are ${Object.keys(sessions).join(", ")}`);
+  await Promise.all(Object.entries(sessions).filter(([name]) => !wanted.length || wanted.includes(name)).map(async ([name, task]) => {
+    try { await withSourceBrowser({ outDir: join(root, "out"), downloads: join(downloads, name) }, task); }
+    catch (error) { failures.push([name, error]); }
+  }));
+  for (const [name, error] of failures) console.error(`\nIn the browser of "${name}": ${error.stack}`);
+  if (failures.length) process.exitCode = 1;
 } finally { await rm(downloads, { recursive: true, force: true }); }
