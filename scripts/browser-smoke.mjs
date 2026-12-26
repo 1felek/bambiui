@@ -280,15 +280,16 @@ try {
       })`);
       /**
        * The contrast of the mark along this edge with both of its neighbors, the lower one, read from 3px outside the element to 8px inside.
-       * A mark is a band of one color that starts at the edge, give or take a pixel, and has another color on each side. Text lies further in. 1 without a mark.
+       * A mark is a band that starts at the edge, give or take a pixel, and has another color on each side. Text lies further in. 1 without a mark.
+       * Pixels closer than 1.3:1 are one band, since a round edge blends the outer one. The ratio is that of the pixels that touch.
        */
       const markContrast = async edge => {
         const colors = await evaluate(`pixels(${JSON.stringify(await picture(3))}).then(({ data, width, height }) => Array.from({ length: 11 }, (_, i) => {
           const [x, y] = ${edge === "bottom" ? "[width >> 1, height - 1 - i]" : "[width - 1 - i, height >> 1]"};
           return "#" + [0, 1, 2].map(c => data[(y * width + x) * 4 + c].toString(16).padStart(2, "0")).join("");
         }))`);
-        const starts = colors.flatMap((color, i) => color === colors[i - 1] ? [] : [i]);
-        return Math.max(1, ...starts.slice(1, -1).map((start, i) => start < 2 || start > 4 ? 1 : Math.min(contrastRatio(colors[start], colors[start - 1]), contrastRatio(colors[start], colors[starts[i + 2]]))));
+        const ratio = i => contrastRatio(colors[i - 1], colors[i]), edges = colors.flatMap((_, i) => i && ratio(i) >= 1.3 ? [i] : []);
+        return Math.max(1, ...edges.slice(0, -1).map((start, i) => start < 2 || start > 4 ? 1 : Math.min(ratio(start), ratio(edges[i + 1]))));
       };
       const starterNames = ["Fawn", "Moss", "Flint"], modes = ["light", "dark"], weak = [];
       const marked = async (label, edge) => { const ratio = await markContrast(edge); if (ratio < 3) weak.push(`${label} ${ratio.toFixed(2)}`); };
