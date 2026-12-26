@@ -9,7 +9,7 @@ Status: evidence for the plan the owner approved in principle on 2026-12-26; the
 - **S6-01:** BF-17, BF-18, BF-19, BF-50, BF-51, BF-52 and BF-68 are fixed. Only the rows they touch changed: radio-group, select, combobox, context-menu, toast, tabs, navigation-menu, item, table, badge, alert, breadcrumb, pagination and input-group. For these the names, focus, Tab stops and Breadcrumb contrast were measured again in the built studio with real key events and Chrome's accessibility tree. axe-core and the sweep over the tokens were not run again; every other cell is the audit's.
 - **S6-02:** BF-20, BF-21 and BF-22 are fixed, and of BF-54 the reduced motion and most read-only styles. Changed rows: toggle, toggle-group, toolbar, radio-group, switch, slider, select, combobox, autocomplete, menu, context-menu, menubar, tabs, navigation-menu, progress, meter, skeleton and pagination. Measured in the built studio, with forced colors and reduced motion emulated in Chrome, not on Windows. The indeterminate Progress bar was found on the way; it was already so at the audit.
 - **S6-03:** BF-23 is fixed, which changes the rows skeleton and spinner; the test of the four durations is the evidence.
-- **Pressed styles (#82):** the pressed half of BF-54 is fixed, so button, alert-dialog and table are PASS. Every row with an `a` under State CSS was pressed with the mouse in the built studio, in Fawn light; text contrast was calculated in all six modes. Forced colors were emulated in Fawn.
+- **Pressed styles (#82):** the pressed half of BF-54 is fixed, so button, alert-dialog and table are PASS. Slider has an example of an invalid field, and the solid Alert one with an action, so each has one more Tab stop. The owner accepted the inset ring on the filled Button. Every row with an `a` under State CSS was pressed with the mouse in the built studio, in Fawn light; text contrast was calculated in all six modes. Forced colors were emulated in Fawn; there an invalid Checkbox, Radio, Switch or Select loses its double line while it is held down.
 
 | Component | Group | Docs link | Composition | Variants | Tokens with effect | State CSS | Light/dark | Portal/scope | Keyboard (stops) | AX | TSX | Standalone | Tests | Overall |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -27,7 +27,7 @@ Status: evidence for the plan the owner approved in principle on 2026-12-26; the
 | checkbox-group | Forms | 200 | PASS | 3 | 14/14 | – | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
 | radio-group | Forms | 200 | PASS | 7 | 17/17 | afdci | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
 | switch | Forms | 200 | PASS | 6 | 17/17 | afdci | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
-| slider | Forms | 200 | PASS | 7 | 21/21 | afdi | PASS | N/A | PASS (7) | PASS | PASS | PASS | B | PASS |
+| slider | Forms | 200 | PASS | 8 | 21/21 | afdi | PASS | N/A | PASS (8) | PASS | PASS | PASS | B | PASS |
 | select | Pickers and menus | 200 | PASS | 9 | 27/27 | afdoi | PASS | PASS | PASS (8) | PASS | PASS | PASS | B | PASS |
 | combobox | Pickers and menus | 200 | PASS | 8 | 30/30 | afdoi | PASS | PASS | PASS (7) | PASS | PASS | PASS | B | PASS |
 | autocomplete | Pickers and menus | 200 | PASS | 9 | 27/27 | afdoi | PASS | PASS | PASS (8) | PASS | PASS | PASS | B | PASS |
@@ -55,7 +55,7 @@ Status: evidence for the plan the owner approved in principle on 2026-12-26; the
 | table | Beyond | 200 | native+checkbox+input+menu+button | 17 | 27/27 | hafoc | PASS | via menu | PASS (67) | PASS | PASS | PASS | B | PASS |
 | badge | Beyond | n/a | native | 15 | 21/21 | haf | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
 | kbd | Beyond | 200 | native+button+tooltip | 10 | 18/18 | – | PASS | N/A | PASS (3) | PASS | PASS | PASS | B | PASS |
-| alert | Beyond | 200 | native | 13 | 18/18 | haf | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
+| alert | Beyond | 200 | native | 13 | 18/18 | haf | PASS | N/A | PASS (5) | PASS | PASS | PASS | B | PASS |
 | empty | Beyond | n/a | native+avatar+button | 6 | 25/25 | – | PASS | N/A | PASS (5) | PASS | PASS | PASS | B | PASS |
 | skeleton | Beyond | 200 | native | 8 | 8/8 | – | PASS | N/A | N/A | PASS | PASS | PASS | B | PASS |
 | spinner | Beyond | 200 | native+button | 8 | 14/14 | – | PASS | N/A | PASS (2) | PASS | PASS | PASS | B | PASS |
@@ -76,4 +76,4 @@ Status: evidence for the plan the owner approved in principle on 2026-12-26; the
 - **Keyboard:** real key events; the number is Tab stops, all with visible focus.
 - **AX:** axe-core 4.14.1 (audit only) and Chrome's accessibility tree. Not a screen reader.
 - **TSX:** identical to the example file, typechecks and bundles. **Standalone:** rendered with only `bambiui.css`.
-- **Tests:** what CI covers today. B is variables, classes, jsdom render, visible size, typecheck and bundle; since S6-01 also the names, ids and focus of the examples in jsdom. In a browser only Button (edit) and Dialog (popup) have an interaction test (BF-34).
+- **Tests:** what CI covers today. B is variables, classes, jsdom render, visible size, typecheck and bundle; since S6-01 also the names, ids and focus of the examples in jsdom. In Chromium, since S6-05: ids, names and matching selectors for every variant with its popups open, and the main keys of every family with a Tab stop. It does not cover other browsers, a screen reader or the CSS outside the studio (BF-34).

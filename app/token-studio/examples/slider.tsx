@@ -1,4 +1,5 @@
 "use client";
+import { Field } from "@base-ui/react/field";
 import { Slider } from "@base-ui/react/slider";
 
 function Track({ thumbs = ["Volume"] }: { thumbs?: string[] }) {
@@ -58,4 +59,12 @@ export const Disabled = () => (
   <Slider.Root className="bui-slider" defaultValue={30} disabled>
     <Track />
   </Slider.Root>
+);
+
+export const Invalid = () => (
+  <Field.Root invalid>
+    <Slider.Root className="bui-slider" defaultValue={90}>
+      <Track />
+    </Slider.Root>
+  </Field.Root>
 );
