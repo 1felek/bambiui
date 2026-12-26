@@ -1,6 +1,7 @@
 "use client";
 import type * as React from "react";
 import { Autocomplete } from "@base-ui/react/autocomplete";
+import { Field as FormField } from "@base-ui/react/field";
 
 const tags = ["accessibility", "animation", "bug", "design", "docs", "feature"];
 const groups = [
@@ -97,4 +98,13 @@ export const Disabled = () => (
     <Field />
     <Popup />
   </Autocomplete.Root>
+);
+
+export const Invalid = () => (
+  <FormField.Root invalid>
+    <Autocomplete.Root items={tags}>
+      <Field />
+      <Popup />
+    </Autocomplete.Root>
+  </FormField.Root>
 );

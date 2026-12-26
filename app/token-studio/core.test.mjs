@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { Field } from "@base-ui/react/field";
+import { Slider } from "@base-ui/react/slider";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { contrastRatio, create, decode, encode, files, groups, kebab, list, modes, normalize, patch, refs, resolve, semantic, shadowLimits, shadows, textSteps, value } from "./core.ts";
 import { starters } from "./starters.ts";
 import { createFoundation } from "./foundation/schema.ts";
@@ -33,6 +37,30 @@ test("css: each component exports alone with every variable defined, and every t
       if (!["bui-progress-label", "bui-meter-label", "bui-drawer-content"].includes(name)) assert.ok(css.includes(`.${name}`), `${id} uses .${name}, which its own export lacks`);
     }
     assert.match(example(id), /^export (const|function) Default\b/m, `${id} has a Default variant`);
+  }
+});
+
+test("css: forced colors are one block at the end, with the rules of the exported components only", () => {
+  const block = design => files(design).css.split("@media (forced-colors: active) {").slice(1);
+  assert.equal(block(create()).length, 1);
+  for (const { id, needs = [], forced } of list) {
+    const blocks = block({ ...create(), include: [id] });
+    if (forced) assert.equal(blocks.length, 1, id);
+    for (const rule of forced?.trim().split("\n") ?? []) {
+      assert.match(rule, /^\.bui-[^{}]+ \{ [^{}]+; \}$/, `${id}: one rule per line`);
+      assert.ok(blocks[0].includes(`\n  ${rule}\n`), `${id}: ${rule}`);
+      assert.doesNotMatch(rule, /var\(/, `${id}: system colors only`);
+    }
+    if (!forced && !needs.length) assert.equal(blocks.length, 0, id);
+  }
+});
+
+test("css: the parts Base UI marks in an invalid field have a rule", () => {
+  const h = createElement, parts = ["thumb", "indicator"];
+  const html = renderToStaticMarkup(h(Field.Root, { invalid: true }, h(Slider.Root, { defaultValue: 40 }, h(Slider.Control, null, h(Slider.Track, null, h(Slider.Indicator, { className: "bui-slider-indicator" }), h(Slider.Thumb, { className: "bui-slider-thumb" }))))));
+  for (const part of parts) {
+    assert.match(html, new RegExp(`<div[^>]*data-invalid=""[^>]*class="bui-slider-${part}"|<div[^>]*class="bui-slider-${part}"[^>]*data-invalid=""`), part);
+    assert.match(files(create()).css, new RegExp(`\\.bui-slider-${part}\\[data-invalid\\] \\{ [^}]*var\\(--bui-color-danger\\)`), part);
   }
 });
 
