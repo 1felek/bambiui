@@ -221,8 +221,10 @@ test("examples: focus stays near when the control in use goes away or is disable
   // `click()` on a button without focus stands in for a toast that times out.
   const dismiss = () => button("Dismiss", ".bui-toast-viewport"), left = () => $$(".bui-toast-viewport .bui-toast").length;
   await t.test("toast: one that closes later takes no focus from a field", async () => {
-    // Base UI treats all focus in jsdom as keyboard focus and moves it to the next toast. After a click in a browser it does not.
+    // A mouse: no visible focus, so Base UI does not move it to the next toast. It assumes a keyboard when it knows it is in jsdom.
     await open("studio", {}, "Chrome");
+    const { matches } = window.Element.prototype;
+    window.Element.prototype.matches = function (selector) { return selector !== ":focus-visible" && matches.call(this, selector); };
     await click(button("Toast", "nav"));
     const opener = button("Stays open"), field = $("input");
     await use(opener);
@@ -235,6 +237,16 @@ test("examples: focus stays near when the control in use goes away or is disable
     await wait(100);
     assert.equal(left(), 0);
     assert.ok(window.document.activeElement === field, `focus went to ${focused()}`);
+  });
+  await t.test("toast: a new one takes no focus from the one in use", async () => {
+    const find = await show("Toast", "StaysUntilClosed");
+    await use(find("Stays open"));
+    const used = dismiss();
+    used.focus();
+    find("Stays open").click();
+    await wait(100);
+    assert.equal(left(), 2);
+    assert.ok(window.document.activeElement === used, `focus went to ${focused()}`);
   });
   for (const [title, leave, expected] of [
     ["stays away after it went elsewhere", () => { $("input").focus(); $("input").blur(); }, "nothing"],
