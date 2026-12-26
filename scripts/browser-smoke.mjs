@@ -262,6 +262,8 @@ try {
       const rest = async () => { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await evaluate("document.activeElement.blur()"); await soon(); };
       const box = (around = 0) => evaluate(`(() => { const r = target.getBoundingClientRect(); return { x: r.x - ${around}, y: r.y - ${around}, width: r.width + ${2 * around}, height: r.height + ${2 * around}, scale: 1 }; })()`);
       const picture = async (around = 4) => (await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true, clip: await box(around) })).data;
+      // A fresh page, since a note of the check before would lie over the pictures.
+      await open("/studio", q("nav"));
       await evaluate(`window.pixels = async data => {
         const image = Object.assign(new Image(), { src: "data:image/png;base64," + data });
         await image.decode();
