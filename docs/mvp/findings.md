@@ -10,7 +10,7 @@ Status: the plan is approved in principle (2026-12-26); the reviewer verdict is 
 | P2 | Sprint 5: BF-03 to BF-08, BF-10, BF-11, BF-14, BF-15, BF-32. Sprint 6: BF-16 to BF-23, BF-51 | Sprint 7: BF-25 to BF-31. Later: BF-09, BF-12, BF-13, BF-24, BF-33, and of BF-34 the rendering outside the studio (#60) |
 | P3 | Sprint 5: BF-35, BF-38, BF-47, BF-69. Sprint 6: BF-37, BF-50, BF-52, BF-53, BF-54, BF-62, BF-68 | all others. BF-36 and BF-41 are fixed in part; BF-49 is on hold |
 
-What the fixes left over has its own issue: #71 (long decimals), #79 (`dark:` from the fifth level on), #81 and #94 (forced colors), #91 and #92.
+Open issues found since, all P3 but #83 (P2): #71 (long decimals), #79 (`dark:` from the fifth level on), #80 (unknown keys), #81 and #94 (forced colors), #83 (prerelease versions), #84 (an agent's link while the studio loads), #85 (cosmetic), #91 and #92 (from the matrix recount), #93 (test limits). For BF-32 the owner accepted other evidence than three quick merges: see #44.
 
 - **Severity:** P0 critical security, data loss or fundamental release blocker; P1 significant correctness, security or MVP acceptance blocker; P2 important; P3 minor.
 - **Source** gives the audit agent's own finding IDs: A history and architecture, B CLI, C MCP, D components, E studio, F release, R independent review. The same defect found twice is one entry here.
