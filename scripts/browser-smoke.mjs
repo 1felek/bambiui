@@ -541,6 +541,11 @@ try {
         await show("Field");
         await evaluate(`${q(stage("light", "Default", ".bui-input"))}.readOnly = true, 0`);
         if ((await styles(stage("light", "Default", ".bui-input"), ["borderTopStyle"]))[0] !== "dashed") wrong.push("Field: read-only looks editable");
+        // What :read-only would match too.
+        for (const [name, variant] of [["Input", "Disabled"], ["Native select", "Default"]]) {
+          await show(name);
+          if ((await styles(stage("light", variant, ".bui-input"), ["borderTopStyle"]))[0] !== "solid") wrong.push(`${name} ${variant}: looks read-only`);
+        }
         assert.deepEqual(wrong, []);
       });
 
