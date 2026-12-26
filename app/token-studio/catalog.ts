@@ -100,8 +100,8 @@ const ringInText = "outline-color: currentColor;";
 const filled = "forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none;";
 const picked = `${filled} outline-color: CanvasText;`;
 const pickedInside = `${filled} outline-color: HighlightText; outline-offset: -4px;`;
-/* Pressed there, on or off. Important, since the colors of the pressed rules above would show in what is filled. */
-const pushed = "forced-color-adjust: none; border-color: ButtonText; background: ButtonText !important; color: ButtonFace !important; box-shadow: none !important; outline-color: CanvasText;";
+/* Pressed there, on or off. Important, since the colors of the pressed rules above would show in what is filled. Not background, which would fill the gap of an invalid edge. */
+const pushed = "forced-color-adjust: none; border-color: ButtonText; background-color: ButtonText !important; background-image: none !important; color: ButtonFace !important; box-shadow: none !important; outline-color: CanvasText;";
 const pushedInside = `${pushed.replace("CanvasText", "ButtonFace")} outline-offset: -4px;`;
 const hollow = "outline: 1px solid CanvasText; outline-offset: -1px; background: Canvas;";
 /* Invalid is a double edge there, since its color goes away. It is a border, so the focus ring can lie around it. */
@@ -323,7 +323,8 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-slider .bui-slider-indicator { background: Highlight; }
 .bui-slider-thumb { background: CanvasText; }
 .bui-slider-thumb[data-invalid] { ${flawed} background: Canvas; }
-.bui-slider-thumb:is(:active, [data-dragging]:focus-within):not([data-disabled]) { background: Highlight !important; }` },
+.bui-slider-thumb:is(:active, [data-dragging]:focus-within):not([data-disabled]) { background: Highlight !important; }
+.bui-slider-thumb[data-invalid]:is(:active, [data-dragging]:focus-within):not([data-disabled]) { forced-color-adjust: none; border-color: CanvasText; background: Canvas !important; box-shadow: inset 0 0 0 40px Highlight; outline-color: CanvasText; }` },
 { id: "progress", name: "Progress", tokens: barTokens, pairs: ["label on page"], edge: { width: 0, border: "transparent" }, css: barCss("progress"), forced: `
 .bui-progress-track { outline: 1px solid CanvasText; }
 .bui-progress-indicator { background: Highlight; }` },
