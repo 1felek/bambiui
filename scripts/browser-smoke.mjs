@@ -1196,6 +1196,7 @@ try {
       await evaluate(`window.icons = (mode, variant) => {
         const at = document.querySelector('div[data-bui-mode="' + mode + '"] [data-variant-name="' + variant + '"]'), page = at.appendChild(document.createElement("i"));
         page.style.backgroundColor = "Canvas";
+        at.scrollIntoView({ block: "center" });
         const numbers = color => color.match(/[\\d.]+/g).map(Number), under = numbers(getComputedStyle(page).backgroundColor);
         page.remove();
         const solid = (color, opacity = 1) => { const over = numbers(color), alpha = (over[3] ?? 1) * opacity; return "#" + [0, 1, 2].map(i => Math.round(over[i] * alpha + under[i] * (1 - alpha)).toString(16).padStart(2, "0")).join(""); };
@@ -1214,7 +1215,7 @@ try {
               await palette(scheme);
               for (const mode of ["light", "dark"]) {
                 const label = `${starter} ${mode}, ${scheme} palette: ${name} ${variant}`, [a, b, page, now] = await evaluate(`icons("${mode}", "${variant}")`);
-                if (starter === "Fawn" && mode === "dark" && sorted !== "desc") await shot(`forced-icons-${(name === "Table" ? sorted || name : variant + name).toLowerCase().replace(" ", "-")}-${scheme}`);
+                if (starter === "Fawn" && mode === "dark" && sorted !== "desc") await shot(`forced-icons-${`${name} ${sorted || variant}`.toLowerCase().replaceAll(" ", "-")}-${scheme}`);
                 if (name !== "Table") { atLeast(label, a, b); continue; }
                 assert.equal(now, sorted, `${label}: the click sorts`);
                 if (sorted) atLeast(`${label}, the arrows of ${sorted}`, a, b);
