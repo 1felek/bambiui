@@ -9,8 +9,8 @@ export type OutputFile = FileKind | "tsx";
 type View = { sel: string; mode: PreviewMode; file: OutputFile; tsx: string; closed: string[] };
 /** A named design with its own undo history, so undo can't carry one system's state into another. `from` is the starter it was copied from. */
 type System = { id: string; name: string; created: number; from?: string; design: Design; past: Design[]; future: Design[] };
-/** `opened` goes up when another system opens, but not when a change to a starter goes on in its copy, so what is being edited stays on screen. */
-type State = View & Pick<System, "design" | "past" | "future"> & { id: string; systems: System[]; unreadable: number; unsaved: boolean; copied: { name: string; from: string } | null; opened: number };
+/** `unsaved` has the ids of systems whose last changes storage did not take, `news` what other tabs did to systems of this one. `opened` goes up when another system opens, but not when a change to a starter goes on in its copy, so what is being edited stays on screen. */
+type State = View & Pick<System, "design" | "past" | "future"> & { id: string; systems: System[]; unreadable: number; unsaved: string[]; news: string; copied: { name: string; from: string } | null; opened: number };
 
 /**
  * Browser-local. Separate from the records of earlier versions, which only /examples/page-editor reads.
@@ -22,10 +22,12 @@ export const storageKey = "bambiui.token-studio.v1", systemKey = "bambiui.token-
 export const startersKey = "bambiui.token-studio.starters.v1";
 const begin: System[] = starters.map(({ id, name, design }, created) => ({ id, name, created, design: design(), past: [], future: [] })), [first] = begin;
 export const isStarter = (id: string) => starters.some(starter => starter.id === id);
-const initial: State = { design: first.design, past: first.past, future: first.future, id: first.id, systems: begin, unreadable: 0, unsaved: false, copied: null, opened: 0, sel: "button", mode: "light", file: "css", tsx: "button", closed: [] };
+const initial: State = { design: first.design, past: first.past, future: first.future, id: first.id, systems: begin, unreadable: 0, unsaved: [], news: "", copied: null, opened: 0, sel: "button", mode: "light", file: "css", tsx: "button", closed: [] };
 let state = initial;
 let loaded = false;
 let gesture = { key: "", at: 0 };
+/** 1 when the record of the first version is there and can't be read. */
+let damaged = 0;
 /** The text of each record as this tab last read or wrote it. Any other text in storage came from another tab. */
 const seen = new Map<string, string>();
 const listeners = new Set<() => void>();
@@ -41,13 +43,30 @@ function set(next: Partial<State>) {
 }
 const change = (next: Partial<System>) => set({ systems: state.systems.map(system => system.id === state.id ? { ...system, ...next } : system) });
 
-function save({ id, name, created, from, design } = current()) {
+/** False when storage does not take it. */
+function write({ id, name, created, from, design }: System) {
   // `catalog` tells a design that included everything from one that left something out, after the catalog grows.
   const text = JSON.stringify({ name, created, from, design, catalog: list.length });
-  let unsaved = false;
-  try { localStorage.setItem(systemKey + id, text); seen.set(id, text); } catch { unsaved = true; /* private mode or a full disk: keep working in memory */ }
-  if (unsaved !== state.unsaved) set({ unsaved });
+  try { localStorage.setItem(systemKey + id, text); seen.set(id, text); return true; } catch { return false; /* private mode or a full disk: keep working in memory */ }
 }
+
+/** Stores a system, or none after one was deleted. When that worked there may be room again, so those not saved before are tried too. It needs a `sync` before, or it could replace what another tab saved. */
+function save(system: System | null = current()) {
+  const done = !system || write(system);
+  const unsaved = state.systems.filter(other => other.id === system?.id ? !done : state.unsaved.includes(other.id) && !(done && write(other))).map(({ id }) => id);
+  if (unsaved.join() !== state.unsaved.join()) set({ unsaved });
+}
+
+/** The last news of each system. A tab in the background waits with it until someone looks. */
+const news = new Map<string, string>();
+let fading: ReturnType<typeof setTimeout>;
+function announce() {
+  if (document.hidden) return document.addEventListener("visibilitychange", announce, { once: true });
+  set({ news: [...news.values()].join(" ") });
+  clearTimeout(fading);
+  fading = setTimeout(() => { news.clear(); set({ news: "" }); }, 10_000); // time to read two or three sentences
+}
+function tell(id: string, text: string) { news.set(id, text); announce(); }
 
 /** Kept per tab as well, so a reload stays on the system this tab had open. */
 function saveView() {
@@ -68,7 +87,7 @@ function readDesign(saved: { design?: Record<string, unknown>; catalog?: unknown
   } catch { return null; }
 }
 
-/** Takes in what other tabs saved. It runs before every change, so a change starts from the newest copy. Unreadable records stay as they are. */
+/** Takes in what other tabs saved, and tells the reader. It runs before every change, so a change starts from the newest copy. Work that is not saved stays in this tab. Unreadable records stay as they are. */
 function sync() {
   const texts = new Map<string, string>();
   try {
@@ -78,12 +97,20 @@ function sync() {
     }
   } catch { return; }
   // A system storage never took lives on in this tab. One that was stored and is gone was deleted in another tab.
-  const own = state.systems.filter(({ id }) => !isStarter(id) && !seen.has(id) && !texts.has(id));
-  let unreadable = 0;
+  const own = state.systems.filter(({ id }) => !isStarter(id) && !texts.has(id) && (!seen.has(id) || state.unsaved.includes(id)));
+  for (const { id, name } of own) if (seen.delete(id)) tell(id, `“${name}” was deleted in another tab. It stays in this one, because its last changes are not saved.`);
+  const unsaved = state.unsaved.filter(id => texts.get(id) === seen.get(id)), kept = new Map<string, string>();
+  let unreadable = damaged;
   for (const [id, text] of texts) {
     if (isStarter(id)) continue;
     const mine = state.systems.find(system => system.id === id);
     if (mine && seen.get(id) === text) { own.push(mine); continue; }
+    if (mine && state.unsaved.includes(id)) {
+      const copy = { ...mine, id: newId(), name: freeName(`${mine.name} copy`) };
+      own.push(copy);
+      unsaved.push(copy.id);
+      kept.set(id, ` What was not saved here is in “${copy.name}”.`);
+    }
     const saved = parse(text), design = readDesign(saved);
     if (!design) { unreadable++; continue; }
     // A starter stored when they were still editable. Untouched, it is the one in the code; changed, it is the reader's own.
@@ -101,7 +128,14 @@ function sync() {
   const systems = [...begin, ...own];
   if (unreadable === state.unreadable && systems.length === state.systems.length && systems.every((system, i) => system === state.systems[i])) return;
   gesture = { key: "", at: 0 };
-  set({ systems, unreadable, id: (systems.find(({ id }) => id === state.id) ?? own[0] ?? first).id });
+  const before = state;
+  set({ systems, unreadable, unsaved, id: (systems.find(({ id }) => id === state.id) ?? own[0] ?? first).id });
+  for (const system of before.systems) {
+    const { id, name, past, future } = system, now = systems.find(other => other.id === id), open = id === before.id, copy = kept.get(id) ?? "";
+    if (now === system) continue;
+    if (now) { if (open || copy || past.length || future.length) tell(id, `“${name}” was changed in another tab. This tab has that version now, and its undo history starts over.${copy}`); }
+    else if (open || copy) tell(id, `“${name}” was ${texts.has(id) ? "changed in another tab, and this one can't read it" : "deleted in another tab"}.${open ? " Another system is open here now." : ""}${copy}`);
+  }
 }
 
 /** False when the open system was deleted in another tab: a change meant for it must not land on the next one. */
@@ -115,7 +149,9 @@ function load() {
   loaded = true;
   let old = null, view = null;
   try {
-    old = parse(localStorage.getItem(storageKey));
+    const text = localStorage.getItem(storageKey);
+    old = parse(text);
+    if (text !== null && !readDesign(old)) damaged = 1;
     view = parse(sessionStorage.getItem(viewKey)) ?? parse(localStorage.getItem(viewKey)) ?? old;
   } catch { /* storage is blocked */ }
   const known = (id: unknown) => typeof id === "string" && (byId.has(id) || isFoundation(id));
@@ -146,7 +182,7 @@ function takeIn(design: Design) {
       set({ systems: [...state.systems, system] });
       save(system);
     }
-    if (!state.unsaved) localStorage.setItem(startersKey, "1");
+    if (!state.unsaved.length) localStorage.setItem(startersKey, "1");
     return system;
   } catch { /* storage is blocked, so there was no design to read either */ }
 }
@@ -210,12 +246,17 @@ export function openSystem(id: string) {
   if (state.systems.some(system => system.id === id)) activate(id);
 }
 
+/** The wanted name, with a number when another system has it. `id` is the system that gets it, so its own name is free. */
+function freeName(wanted: string, id?: string) {
+  let name = wanted;
+  for (let n = 2; state.systems.some(system => system.id !== id && system.name === name); n++) name = `${wanted} ${n}`;
+  return name;
+}
+
 /** Adds a system and opens it. `from` is the starter "Reset all" takes it back to. Returns its name, which gets a number when the wanted one is taken. Only `edit` passes `opened`. */
 export function addSystem(asked?: string, design = create(), from?: string, opened?: number) {
   sync();
-  const wanted = asked ?? names.find(name => !state.systems.some(system => system.name === name)) ?? names[0];
-  let name = wanted;
-  for (let n = 2; state.systems.some(system => system.name === name); n++) name = `${wanted} ${n}`;
+  const name = freeName(asked ?? names.find(name => !state.systems.some(system => system.name === name)) ?? names[0]);
   const system = { id: newId(), name, created: Date.now(), from, design: structuredClone(design), past: [], future: [] };
   activate(system.id, [...state.systems, system], opened);
   save();
@@ -241,6 +282,7 @@ export function deleteSystem() {
   try { localStorage.removeItem(systemKey + id); } catch { /* storage is blocked, so it was never stored */ }
   seen.delete(id);
   activate((left[Math.max(0, at - 1)] ?? begin.find(starter => starter.id === from) ?? first).id, [...begin, ...left]);
+  save(null);
 }
 
 export const replaceDesign = (design: Design) => edit(current => { Object.assign(current, design); });
@@ -258,7 +300,7 @@ export function openedSystem(meant?: string[]) {
   sync();
   if (meant) onlyIn(meant);
   const { id, name, design } = current();
-  return { id, name, design };
+  return { id, name, design, unsaved: state.unsaved.includes(id) };
 }
 
 /** An agent's changes to the open system: one undo step, and like any edit a starter gets a copy. Shows a component it changed. Throws when a change is not valid, or another system is open than those `meant`. CLI 0.5.0 does not say which it means. */

@@ -1,6 +1,6 @@
 /* The studio's own look. Preview colors come from the generated --bui-* variables. */
 .page{color-scheme:light dark;--paper:light-dark(#fff,#141312);--ink:light-dark(#0b0b0b,#f6f3f1);--ink2:light-dark(#5c5855,#b5aeaa);--rule:light-dark(#e4e0dd,#35312f);--rule2:light-dark(#8d8783,#847d79);--sunk:light-dark(#f6f3f1,#1e1c1b);--bad:light-dark(#b3231b,#ff9d94);--ok:light-dark(#1c6b2c,#8bd79a);background:var(--paper);color:var(--ink);font:15px/1.45 var(--font-geist),system-ui,sans-serif}
-.screen{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;overflow:hidden}
+.screen{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100dvh;overflow:hidden}
 :is(.header,.side,.top,.props,.palette,.export) :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .screen main{min-height:0}
 :is(.design,.export){height:100%}
@@ -125,7 +125,9 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .page code{font:.92em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .import{width:100%;height:76px;padding:8px;border:1px solid var(--rule2);border-radius:4px;background:var(--paper);font:13px/1.5 ui-monospace,Menlo,monospace;resize:vertical;display:block;margin:4px 0 8px}
 .message{min-height:1.5em;margin:8px 0 0}
-.note{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:4px;z-index:99}
+.unsaved{padding:8px 16px;border-bottom:1px solid var(--rule);background:var(--sunk);color:var(--bad);font-weight:600;overflow-wrap:anywhere}
+.unsaved:empty{padding:0;border:0}
+.note{position:fixed;left:50%;bottom:20px;width:max-content;max-width:min(560px,calc(100vw - 32px));pointer-events:none;overflow-wrap:anywhere;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:4px;z-index:99}
 .note:empty{display:none}
 .agent{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--rule2);background:var(--sunk)}
 .agent p{flex:1 1 220px;margin:0;overflow-wrap:anywhere}

@@ -574,22 +574,128 @@ test("systems: damaged and unknown records are kept, not listed and not overwrit
   await open("studio", broken);
   await brand("#111111");
   await make("Second");
-  assert.match($("header").textContent, /2 saved systems can't be read\. Nothing was deleted\./);
+  assert.match($("header").textContent, /3 saved systems can't be read\. Nothing was deleted\./);
   assert.deepEqual(systemNames(), [...starterNames, "Fawn copy", "Second"]);
   for (const [key, text] of Object.entries(broken)) if (key !== viewKey) assert.equal(window.localStorage.getItem(key), text);
   assert.deepEqual(errors.splice(0), []);
 });
 
+/** Storage without room for the records that `full` picks. Returns how to end it. */
+function failing(full = () => true) {
+  const store = window.Storage.prototype.setItem;
+  window.Storage.prototype.setItem = function (key, value) { if (full(key)) throw new Error("full"); store.call(this, key, value); };
+  return () => { window.Storage.prototype.setItem = store; };
+}
+/** What the studio says with the menu closed: the texts of its own live regions. */
+const said = () => $$('[role="status"], [role="alert"]').filter(e => !e.closest("main, header")).map(e => e.textContent).join(" ").trim();
+const buttonHeight = name => stored()[name].design.components.button?.height;
+const recordOf = (name, created, height) => JSON.stringify({ name, created, design: { ...create(), components: { button: { height } } }, catalog: list.length });
+
 test("systems: a full disk keeps the work in this tab and says so", async () => {
   await open("studio");
-  window.Storage.prototype.setItem = () => { throw new Error("full"); };
+  failing();
   await make("Second");
   await brand("#222222");
   await choose("Fawn");
   await choose("Second");
   assert.equal(await source(), "#222222");
+  assert.equal(trigger().getAttribute("aria-expanded"), "false");
+  assert.match(said(), /“Second” is not saved/);
   await openPanel();
-  assert.match($('header [role="alert"]').textContent, /Not saved/);
+  assert.match($('header [aria-label="Design systems"]').textContent, /Not saved: Second\./);
+});
+
+test("systems: what is not saved is said once, with the menu closed, until that system is saved", async () => {
+  await open("studio", { [`${systemKey}a`]: recordOf("A", 1, 40), [`${systemKey}b`]: recordOf("B", 2, 40), [viewKey]: { active: "a", sel: "button" } });
+  let full = ["a"];
+  failing(key => full.some(id => key === systemKey + id));
+  let changes = 0;
+  const observer = new window.MutationObserver(records => { changes += records.filter(({ target }) => /not saved/.test(target.textContent)).length; });
+  for (const region of $$('[role="status"]')) observer.observe(region, { childList: true, characterData: true, subtree: true });
+  await type($("#t-height"), "41");
+  assert.equal(trigger().getAttribute("aria-expanded"), "false");
+  assert.match(said(), /“A” is not saved/);
+  await type($("#t-height"), "42");
+  assert.equal(changes, 1, "in a live region that was there before, and once for two edits");
+  observer.disconnect();
+
+  await choose("B");
+  await type($("#t-height"), "43");
+  assert.equal(buttonHeight("B"), 43);
+  assert.match(said(), /“A” is not saved/, "saving B leaves the warning about A");
+  full = ["a", "b"];
+  await type($("#t-height"), "44");
+  assert.match(said(), /“A” and “B” are not saved/);
+  full = [];
+  await type($("#t-height"), "45");
+  assert.deepEqual([buttonHeight("A"), buttonHeight("B")], [42, 45], "the next write that works saves both");
+  assert.equal(said(), "");
+
+  // Deleting makes room too.
+  full = ["a"];
+  await choose("A");
+  await type($("#t-height"), "46");
+  await choose("B");
+  await openPanel();
+  window.confirm = () => { full = []; return true; };
+  await click(button("Delete", "header"));
+  assert.equal(buttonHeight("A"), 46);
+  assert.equal(said(), "");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: a change and a deletion in another tab are told in this one", async () => {
+  const a = `${systemKey}a`, b = `${systemKey}b`;
+  await open("studio", { [a]: recordOf("A", 1, 40), [b]: recordOf("B", 2, 40), [viewKey]: { active: "a", sel: "button" } });
+  await otherTab(`${systemKey}c`, recordOf("C", 3, 40));
+  await otherTab(b, recordOf("B", 2, 41));
+  assert.equal(said(), "", "nothing about systems this tab did not work on");
+  await type($("#t-height"), "42");
+  await otherTab(a, recordOf("A", 1, 43));
+  assert.match(said(), /“A” was changed in another tab.*undo history starts over/);
+
+  // A tab in the background keeps the news until someone looks.
+  let hidden = true;
+  Object.defineProperty(window.document, "hidden", { get: () => hidden });
+  await otherTab(a, null);
+  assert.equal(trigger().textContent, "B");
+  assert.doesNotMatch(said(), /deleted/);
+  hidden = false;
+  window.document.dispatchEvent(new window.Event("visibilitychange"));
+  await settled();
+  assert.match(said(), /“A” was deleted in another tab\. Another system is open here now\./);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: work that is not saved outlives a change and a deletion in another tab", async () => {
+  const b = `${systemKey}b`;
+  await open("studio", { [b]: recordOf("B", 2, 40), [viewKey]: { active: "b", sel: "button" } });
+  let room = failing(key => key.startsWith(systemKey));
+  await type($("#t-height"), "50");
+  room();
+  await otherTab(b, recordOf("B", 2, 44));
+  assert.equal(trigger().textContent, "B");
+  assert.match(css(), /--bui-button-height: 44px/);
+  assert.match(said(), /“B copy” is not saved.*“B” was changed in another tab.*What was not saved here is in “B copy”/);
+  await type($("#t-height"), "45");
+  assert.deepEqual([buttonHeight("B"), buttonHeight("B copy")], [45, 50], "the change went to the system it was meant for, and the copy was saved with it");
+
+  room = failing(key => key.startsWith(systemKey));
+  await type($("#t-height"), "46");
+  room();
+  await otherTab(b, null);
+  assert.equal(trigger().textContent, "B");
+  assert.match(said(), /“B” was deleted in another tab\. It stays in this one/);
+  await type($("#t-height"), "47");
+  assert.equal(buttonHeight("B"), 47);
+
+  // From a later version, which this one can't read.
+  const later = JSON.stringify({ name: "B", design: { ...create(), version: 99 } });
+  await otherTab(b, later);
+  assert.match(said(), /“B” was changed in another tab, and this one can't read it\. Another system is open/);
+  await type($("#t-height"), "48");
+  assert.equal(window.localStorage.getItem(b), later);
+  assert.deepEqual(errors.splice(0), []);
 });
 
 test("systems: changes made in another tab are taken in, never overwritten", async () => {
@@ -734,6 +840,23 @@ test("agent: a command that names a system applies to that one or to nothing", a
   await choose("Fawn copy");
   assert.match((await send({ type: "patch", changes: height(52), system: fawn })).error, /“Fawn copy” is open/);
   assert.equal(heights()["Fawn copy"], 51);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("agent: the answer says when a change was not saved", async () => {
+  await open("studio");
+  const { send } = agentServer(), change = n => send({ type: "patch", changes: { components: { badge: { height: n } } } });
+  window.location.hash = "#agent=5123.0123456789abcdefKEY";
+  await until(() => $('[aria-label="AI agent"]'), "the question before connecting");
+  await click(button("Connect", '[aria-label="AI agent"]'));
+  assert.ok(!(await change(30)).reply.unsaved);
+  const room = failing();
+  assert.equal((await change(31)).reply.unsaved, true);
+  assert.equal((await send({ type: "create", name: "Calm", code: encode(create()) })).reply.unsaved, true);
+  assert.match(said(), /“Fawn copy” and “Calm” are not saved/);
+  room();
+  assert.ok(!(await change(32)).reply.unsaved);
+  assert.doesNotMatch(said(), /not saved/);
   assert.deepEqual(errors.splice(0), []);
 });
 
