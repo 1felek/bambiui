@@ -1,7 +1,7 @@
 /* Builds the CLI and talks to `bambiui mcp` over its streams, as an agent, and to its local server, as a studio tab. */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL("../", import.meta.url)), work = mkdtempSync(
 const studio = "https://studio.test", children = new Set();
 let count = 0;
 before(() => execFileSync(process.execPath, [join(root, "scripts/build-cli.mjs"), bin]));
-after(() => { for (const child of children) child.kill(); rmSync(work, { recursive: true, force: true }); });
+after(() => { for (const child of children) child.kill(); rmSync(work, { recursive: true, force: true, maxRetries: 10 }); });
 
 function project(setup = true) {
   const dir = join(work, `p${count++}`);
@@ -128,6 +128,25 @@ test("project: create, read, change and copy components, with the files the CLI 
   for (const [name, args] of [["get_component", { target: "project", ids: ["nope"] }], ["get_component", { target: "project" }], ["get_design", {}], ["create_design", { target: "project", from: "bui1_zz" }], ["add_components", { ids: ["../x"] }]]) assert.ok((await a.call(name, args)).failed, name);
   const outside = agent(project(false).dir);
   assert.match((await outside.call("create_design", { target: "project", from: "defaults" })).text, /No package\.json[\s\S]*--cwd/);
+});
+
+test("project: every tool that writes refuses a link to the outside, and writes nothing", async () => {
+  const everything = dir => Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => [join(entry.parentPath, entry.name), readFileSync(join(entry.parentPath, entry.name), "utf8")]));
+  // The folder becomes a junction on Windows and a plain link elsewhere.
+  for (const [name, args, folder, setup] of [
+    ["create_design", { target: "project", from: "defaults" }, "src", false],
+    ["update_design", { target: "project", changes: { components: { button: { height: 44 } } } }, "src", true],
+    ["add_components", { ids: ["button"] }, "src/components", true],
+  ]) {
+    const p = project(), outside = join(work, `outside-${name}`), a = agent(p.dir);
+    mkdirSync(outside);
+    if (setup) assert.ok(!(await a.call("create_design", { target: "project", from: "defaults" })).failed);
+    rmSync(join(p.dir, folder), { recursive: true, force: true });
+    symlinkSync(outside, join(p.dir, folder), "junction");
+    const before = everything(p.dir), { failed, text } = await a.call(name, args);
+    assert.deepEqual([readdirSync(outside), everything(p.dir)], [[], before], `${name} wrote something: ${text}`);
+    assert.ok(failed && text.includes(realpathSync.native(outside)) && text.includes("--cwd") && !text.includes("\n"), `${name}: ${text}`);
+  }
 });
 
 test("studio: reads, changes, creates and copies through the tab, and never falls back to the project", async () => {

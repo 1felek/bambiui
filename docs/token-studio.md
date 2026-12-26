@@ -63,6 +63,12 @@ Token names, their values and all defaults hold within format version 1. A desig
 
 `cli/` turns a design code or `bambiui.json` into files in a project; see its [README](../cli/README.md). `pnpm build:cli` bundles it with the catalog and every example into `cli/dist/bambiui.mjs`, so one release always matches one catalog. It adds an `output` object with paths to `bambiui.json`, which the studio ignores.
 
+A project can be hostile, or only linked in an unusual way, so the CLI trusts no path in it. `cli/run.ts` follows every link of an output, dangling ones and Windows junctions included, before it reads or writes one, and compares the real path with the project's. An output outside is refused, for `bambiui.json` and the MCP tools too, and `--overwrite` does not change that. Reads and writes then use the real path, so links inside the project stay links. A design may be read from anywhere. `separate` refuses outputs that are the same file or lie inside one another, by path without case and Unicode form, and by device and inode. Control characters are refused in output paths and escaped in printed ones. Limits:
+
+- A program that swaps a folder for a link between the last check and the write can still win. Node.js has no call that closes this gap.
+- A hard link to a file outside looks like any other file, so it is not noticed.
+- Special Windows spellings of a new file, such as `bambiui.json::$DATA` or a trailing dot, are untested.
+
 It is a new program under the existing npm name `bambiui` and shares nothing with the retired CLI. The npm package is MIT licensed; [licensing](licensing.md#bambiui-cli-03-and-later) has the exact scope.
 
 `docs.tsx` describes what the CLI does, so change it in the same PR as the commands or their output. Its commands carry the design saved in the reader's browser.
@@ -112,7 +118,7 @@ Earlier studios saved their data in the browser. Their code is gone, but `/examp
 
 ## Checks
 
-`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, contrast pairs, the design code and its [compatibility](#compatibility) with published releases. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, an agent's edit through the real server, and data recovery. CI keeps its screenshots as the `browser-review` artifact; a person still has to look at them.
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there; it also tries every kind of link and colliding path. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, contrast pairs, the design code and its [compatibility](#compatibility) with published releases. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, an agent's edit through the real server, and data recovery. The `Windows CLI` job in CI runs both files in `cli/` on Windows, where the folder links are junctions. A test that cannot make a link fails; none is skipped. CI keeps the browser's screenshots as the `browser-review` artifact; a person still has to look at them.
 
 On `main`, every commit gets its own CI run; in a pull request a new push cancels the older run.
 

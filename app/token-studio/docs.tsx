@@ -51,6 +51,11 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <Code label="update command">{`npx bambiui update ${code}`}</Code>
       <p>You can also edit <code>bambiui.json</code> and run <code>npx bambiui update</code>. Don&apos;t edit <code>bambiui.css</code>: every run writes it again. Your copied examples stay as they are.</p>
 
+      <h2 id="monorepo">Monorepos</h2>
+      <p>Run the CLI in the package that owns the files, or name that package with <code>--cwd</code>:</p>
+      <Code label="monorepo command">npx bambiui init --cwd packages/ui</Code>
+      <p>The CLI writes only inside that folder. If a symlink or Windows junction leads a file out of it, the CLI stops, writes nothing and shows where the link goes.</p>
+
       <h2 id="agent">Use your AI agent</h2>
       <p>Tell your own agent what you want, and it creates design systems and changes the tokens of any component. It does that through the bambiui MCP server, which runs on your computer and is part of the CLI. It needs Node 20 or later.</p>
 
