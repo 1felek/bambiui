@@ -5,6 +5,7 @@ import { Field } from "@base-ui/react/field";
 import { Slider } from "@base-ui/react/slider";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { JSDOM } from "jsdom";
 import { contrastRatio, create, decode, encode, files, groups, kebab, list, modes, normalize, patch, refs, resolve, semantic, shadowLimits, shadows, textSteps, value } from "./core.ts";
 import { starters } from "./starters.ts";
 import { createFoundation } from "./foundation/schema.ts";
@@ -85,6 +86,50 @@ test("designs and codes made before the catalog grew still load", () => {
   assert.deepEqual(decode(code(["button", "table"])).include, ["button", "table"]);
   // CLI 0.3.0 does not know the added names, so a code names them only when it has to.
   assert.equal(JSON.parse(Buffer.from(encode(create()).slice(5), "base64url")).i, undefined);
+});
+
+// Design Tokens Format Module 2025.10, 8.5: https://www.designtokens.org/tr/2025.10/format/#duration
+test("tokens.json: times are durations in ms, not sizes in px", () => {
+  const timed = list.flatMap(({ id, tokens }) => tokens.filter(({ unit }) => unit === "ms").map(({ key, def }) => ({ id, key, def })));
+  assert.deepEqual(timed.map(({ id, key }) => `${id}.${key}`), ["skeleton.duration", "spinner.duration"]);
+  const design = create(), read = () => { const out = JSON.parse(files(design).dtcg); return modes.flatMap(mode => timed.map(({ id, key }) => out[mode].component[id][key])); };
+  const duration = value => ({ $type: "duration", $value: { value, unit: "ms" } });
+  assert.deepEqual(read(), modes.flatMap(() => timed.map(({ def }) => duration(def))));
+  design.components = { skeleton: { duration: 2500 }, spinner: { duration: 450 } };
+  assert.deepEqual(read(), modes.flatMap(() => [duration(2500), duration(450)]));
+});
+
+test("a font named like a member of every object is a font name like any other", () => {
+  const outputs = name => {
+    const design = create();
+    design.components = { button: { fontFamily: name } };
+    const { css, tokens, dtcg, json } = files(design), { light, dark } = JSON.parse(dtcg);
+    const line = text => /--bui-button-font-family: (.*);/.exec(text)[1];
+    return [line(css), line(tokens), light.component.button.fontFamily.$value, dark.component.button.fontFamily.$value, JSON.parse(json).components.button.fontFamily];
+  };
+  for (const name of Object.getOwnPropertyNames(Object.prototype)) {
+    assert.deepEqual(outputs(name), [`"${name}"`, `"${name}"`, [name], [name], name], name);
+    const names = `${name}, serif`;
+    assert.deepEqual(outputs(names), [`"${name}", serif`, `"${name}", serif`, [name, "serif"], [name, "serif"], names], names);
+    const read = () => normalize({ foundation: createFoundation(), components: { button: { fontFamily: name } } });
+    if (name.startsWith("_")) assert.throws(read, /button\.fontFamily: expected a list of font names/, name);
+    else assert.equal(read().components.button.fontFamily, name);
+  }
+});
+
+test("tailwind.css: dark: follows the nearest data-bui-mode, with no specificity of its own", () => {
+  const selector = /^@custom-variant dark \(&(.+)\);$/m.exec(files(create()).tailwind)[1];
+  assert.match(selector, /^:where\(.*\)$/);
+  const { document } = new JSDOM("").window;
+  // Every way to nest up to seven parts that are light, dark or have no mode of their own.
+  for (let depth = 1; depth <= 7; depth++) for (let n = 0; n < 3 ** depth; n++) {
+    const parts = Array.from({ length: depth }, (_, i) => [null, "light", "dark"][Math.floor(n / 3 ** i) % 3]);
+    let element = document.createElement("div");
+    parts.forEach((mode, i) => { if (i) element = element.appendChild(document.createElement("div")); if (mode) element.dataset.buiMode = mode; });
+    // From the outermost dark part on, the mode can change three times. Deeper dark parts get no dark: style, and light parts never do.
+    const set = parts.filter(Boolean), from = set.indexOf("dark"), changes = set.filter((mode, i) => i > from && mode !== set[i - 1]).length;
+    assert.equal(element.matches(selector), set.at(-1) === "dark" && changes <= 3, parts.map(mode => mode ?? "none").join(" > "));
+  }
 });
 
 const fixture = name => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");

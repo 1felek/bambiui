@@ -52,7 +52,9 @@ States never rest on a faint background alone:
 - Read-only controls have a dashed edge wherever Base UI sets `data-readonly`. Input and Textarea do not get that attribute and look editable.
 - `bambiui.css` ends with one `forced-colors` block (Windows High Contrast), then one for `prefers-reduced-motion`. The first is made of the `forced` rules in `catalog.ts`, one per line and with system colors only, of the exported components. A component that shows a state, a track or a separator only with a background or shadow needs such a rule.
 
-- `bambiui.css` (tokens and styles), `tokens.css`, `tailwind.css` (Tailwind v4 theme), `tokens.json` (W3C Design Tokens), and TSX per component.
+The `dark:` variant in `tailwind.css` applies where the nearest `data-bui-mode` is dark. CSS that works in every browser of Tailwind v4 cannot ask for the nearest one at any depth, so the selector spells out four levels: light in dark in light in dark. In a dark part nested deeper than that, `dark:` styles are missing; where the nearest mode is light they never apply. The variant adds no specificity.
+
+- `bambiui.css` (tokens and styles), `tokens.css`, `tailwind.css` (Tailwind v4 theme), `tokens.json` (W3C Design Tokens, [Format Module 2025.10](https://www.designtokens.org/tr/2025.10/format/)), and TSX per component.
 - `bambiui.json`: `{ format: "bambiui.design", version: 1, foundation, components, include }`. `components` holds changed tokens only.
 - Design code: `bui1_` and base64url JSON of what differs from the defaults. `decode` in `core.ts` reads both and treats them as untrusted input.
 - `decode` refuses unknown components, tokens and foundation fields by name, in both forms. Unknown keys at the top level of a `bambiui.json`, such as `output` or `$schema`, do not stop it from loading.
