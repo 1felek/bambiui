@@ -49,14 +49,42 @@ Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode
 - `bambiui.css` (tokens and styles), `tokens.css`, `tailwind.css` (Tailwind v4 theme), `tokens.json` (W3C Design Tokens), and TSX per component.
 - `bambiui.json`: `{ format: "bambiui.design", version: 1, foundation, components, include }`. `components` holds changed tokens only.
 - Design code: `bui1_` and base64url JSON of what differs from the defaults. `decode` in `core.ts` reads both and treats them as untrusted input.
+- `decode` refuses unknown components, tokens and foundation fields by name, in both forms. Unknown keys at the top level of a `bambiui.json`, such as `output` or `$schema`, do not stop it from loading.
+- `decode` reads at most 50,000 characters. The largest design at the steps of the studio's panel stays under 49,000, which a test checks. Hundreds of numbers with many decimals, typed or sent by an agent, can exceed the limit.
+
+### Compatibility
+
+Token names, their values and all defaults hold within format version 1. A design stores only what differs from the defaults, so a renamed token makes people's designs fail to load, and a changed default restyles them without notice.
+
+- New components and tokens can be added at any time. Add their defaults to `fixtures/defaults.txt` and leave the existing lines alone.
+- A change to an existing name, value or default that cannot be avoided needs a migration strategy and the owner's approval, case by case.
+- `app/token-studio/fixtures/` holds a design code and a `bambiui.json` for every published release from 0.3.0, with every token set, and a list of all defaults. `core.test.mjs` fails when one of them loads differently. Its [README](../app/token-studio/fixtures/README.md) says how each was made.
 
 ## CLI
 
 `cli/` turns a design code or `bambiui.json` into files in a project; see its [README](../cli/README.md). `pnpm build:cli` bundles it with the catalog and every example into `cli/dist/bambiui.mjs`, so one release always matches one catalog. It adds an `output` object with paths to `bambiui.json`, which the studio ignores.
 
+A project can be hostile, or only linked in an unusual way, so the CLI trusts no path in it. `cli/run.ts` follows every link of an output, dangling ones and Windows junctions included, before it reads or writes one, and compares the real path with the project's. An output outside is refused, for `bambiui.json` and the MCP tools too, and `--overwrite` does not change that. Reads and writes then use the real path, so links inside the project stay links. A design may be read from anywhere. `separate` refuses outputs that are the same file or lie inside one another, by path without case and Unicode form, and by device and inode. Control characters are refused in output paths and escaped in printed ones. Limits:
+
+- A program that swaps a folder for a link between the last check and the write can still win. Node.js has no call that closes this gap.
+- A hard link to a file outside looks like any other file, so it is not noticed.
+- Special Windows spellings of a new file, such as `bambiui.json::$DATA` or a trailing dot, are untested.
+
 It is a new program under the existing npm name `bambiui` and shares nothing with the retired CLI. The npm package is MIT licensed; [licensing](licensing.md#bambiui-cli-03-and-later) has the exact scope.
 
-To release: set the version in `cli/package.json`, merge, then run `npm publish` in `cli/` on `main` after `pnpm install`. It builds the bundle first. Only the owner publishes. `docs.tsx` describes what the CLI does, so change it in the same PR as the commands or their output. Its commands carry the design saved in the reader's browser.
+`docs.tsx` describes what the CLI does, so change it in the same PR as the commands or their output. Its commands carry the design saved in the reader's browser.
+
+### Release
+
+Only the owner publishes. The first gate this serves is the one for [0.5.1](mvp/acceptance.md#release-gate-for-051).
+
+1. Set a new version in `cli/package.json` in a pull request, with the release notes in its description. `npm view bambiui versions` lists the used ones. For 0.5.1 the notes say that links leading outside the project are now refused, and suggest `--cwd`.
+2. Someone who did not write the changes reviews that commit against the gate and records commit, evidence and verdict in the pull request. Merge it with green CI, and wait for CI on the merge commit too. The merge commit must have the reviewed files: `git rev-parse <reviewed>^{tree} <merge>^{tree}` prints one hash twice. If not, because main had moved on, the merge commit is reviewed as well.
+3. Check that the studio of that commit is live and that the published CLI still works with it: configure an agent with `npx -y bambiui@<published version> mcp` as its MCP server, let it connect to the studio and change a token. The agent starts that command; on its own in a terminal it only waits.
+4. On `main`, run `git pull --ff-only`, `pnpm install --frozen-lockfile` and `git fetch && git rev-parse HEAD origin/main`. Both must be the merge commit of that pull request.
+5. In `cli/`, run `npm publish --dry-run`. `scripts/prepublish-cli.mjs` refuses uncommitted changes, untracked files included, then runs the Node tests and builds the bundle. The output must have its last line, "Clean tree, tests passed, bundle built.": with `ignore-scripts` set, npm skips all of it. The tarball holds only `LICENSE`, `README.md`, `package.json` and `dist/bambiui.mjs`.
+6. Run `npm publish`, which repeats those checks, then tag the same commit: `git tag -a v<version> -m "bambiui <version>" && git push origin v<version>`.
+7. In a fresh clone of the tag, run `pnpm install --frozen-lockfile`, then in `cli/` `node ../scripts/build-cli.mjs && npm pack --dry-run`. Its shasum must equal `npm view bambiui@<version> dist.shasum`. Build in `cli/`, as the bundle contains paths relative to the current folder.
 
 ## Agents
 
@@ -91,4 +119,15 @@ Earlier studios saved their data in the browser. Their code is gone, but `/examp
 
 ## Checks
 
-`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, contrast pairs and the design code. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, the first edit on a starter with real keys and a drag, an agent's edit through the real server, and data recovery. CI keeps its screenshots as the `browser-review` artifact; a person still has to look at them.
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there; it also tries every kind of link and colliding path. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, contrast pairs, the design code and its [compatibility](#compatibility) with published releases. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, the first edit on a starter with real keys and a drag, an agent's edit through the real server, and data recovery. The `Windows CLI` job in CI runs both files in `cli/` on Windows, where the folder links are junctions. A test that cannot make a link fails; none is skipped. CI keeps the browser's screenshots as the `browser-review` artifact; a person still has to look at them.
+
+On `main`, every commit gets its own CI run; in a pull request a new push cancels the older run.
+
+### Known advisories
+
+`pnpm audit` can lag behind the vendor. On 2026-12-26 it did not list the eight Next.js advisories of 2026-12-15, five of them high, which 16.5.2 fixes. So also read the [Next.js advisories](https://github.com/vercel/next.js/security/advisories) and [release notes](https://github.com/vercel/next.js/releases), before each release and when Next.js is updated. The reminders of `next dev` and `next build` are off in `next.config.ts`, because they add instructions for agents to `AGENTS.md`.
+
+On that day no advisory on either list covered Next.js 16.5.3 itself. `pnpm audit --prod` lists no critical entry and two others. Both come with Next.js. Neither is in the static site or in the CLI, which has no dependencies.
+
+- High, `source-map-js` 1.2.1 ([GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q)): a crafted source map can block the process. It is there for `postcss`, which reads a source map only when a stylesheet names one. Ours name none, and `pnpm build` loads neither package. There is no server that takes CSS from others.
+- Moderate, `semver` 6.3.1 ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)): a crafted version range can block the process. It is there for `@babel/core`, an optional peer of `styled-jsx`, which `pnpm build` does not load. No version ranges come from others.
