@@ -1190,10 +1190,41 @@ try {
     if (failed.length) throw new AggregateError(failed, failed.map(error => error.message).join("\n\n"));
   };
 
+  /** Requests that match wait until the returned function is called. */
+  let held = null;
+  const hold = matches => { let release; held = { matches, until: new Promise(done => { release = () => { held = null; done(); }; }) }; return release; };
   /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
   const frozen = async session => {
-    const { send, evaluate, open } = { ...session, ...tools(session) }, { call, read, systems, connect, stop } = agentWith(session, join(downloads, "frozen"));
+    const { send, evaluate, wait, origin, open } = { ...session, ...tools(session) }, { call, read, systems, connect, stop } = agentWith(session, join(downloads, "frozen"));
     try {
+      await check("agent: a link that arrives at any stage of loading asks, once, and leaves the address", async () => {
+        const link = "#agent=5123.0123456789abcdefKEY", bar = q('[aria-label="AI agent"]');
+        const arrive = `new Promise(done => { addEventListener("hashchange", () => done(true), { once: true }); window.kept = true; location.hash = "${link}"; })`;
+        const asks = async stage => {
+          await wait(`document.readyState === "complete" && ${bar}`);
+          const [text, ...rest] = await evaluate(`[${bar}.textContent, location.hash, window.kept, performance.getEntriesByType("resource").filter(({ name }) => name.includes(":5123")).length]`);
+          assert.match(text, /Connect only if you asked it to/);
+          assert.deepEqual(rest, ["", true, 0], `${stage}: the key is gone from the address, the page was loaded once, and nothing was contacted`);
+        };
+        const chunks = join(root, "out/_next/static/chunks"), scripts = (await readdir(chunks)).filter(name => name.endsWith(".js"));
+        const own = (await Promise.all(scripts.map(async name => (await readFile(join(chunks, name), "utf8")).includes("#agent=") && name))).filter(Boolean);
+        assert.ok(own.length, "the scripts with the studio's side of the agent");
+        // The router notes the address when it starts, and writes it back when the studio's own script is there too.
+        for (const [stage, late, reached] of [["before any script", scripts, "document.body"], ["after the router started", own, "window.next?.router"]]) {
+          const release = hold(path => late.some(name => path.endsWith(name)));
+          try {
+            await send("Page.navigate", { url: `${origin}/studio` });
+            await wait(`location.pathname === "/studio" && ${reached}`);
+            await evaluate(arrive);
+          } finally { release(); }
+          await asks(stage);
+          await send("Page.navigate", { url: "about:blank" });
+        }
+        const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: `{ const write = history.replaceState; history.replaceState = function (...args) { history.replaceState = write; window.kept = true; location.hash = "${link}"; return write.apply(this, args); }; }` });
+        await send("Page.navigate", { url: `${origin}/studio` });
+        await asks("just before the router writes the address");
+        await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      });
       await open("/studio", q("nav"));
       await connect();
       await read();
@@ -1216,7 +1247,7 @@ try {
   const sessions = { pages, components, frozen }, wanted = process.argv.slice(2).filter(word => !word.startsWith("--")), failures = [];
   assert.ok(wanted.every(name => sessions[name]), `the parts are ${Object.keys(sessions).join(", ")}`);
   await Promise.all(Object.entries(sessions).filter(([name]) => !wanted.length || wanted.includes(name)).map(async ([name, task]) => {
-    try { await withSourceBrowser({ outDir: join(root, "out"), downloads: join(downloads, name) }, task); }
+    try { await withSourceBrowser({ outDir: join(root, "out"), downloads: join(downloads, name), beforeRequest: name === "frozen" ? async path => { if (held?.matches(path)) await held.until; } : undefined }, task); }
     catch (error) { failures.push([name, error]); }
   }));
   for (const [name, error] of failures) console.error(`\nIn the browser of "${name}": ${error.stack}`);
