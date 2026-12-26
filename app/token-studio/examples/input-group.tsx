@@ -118,6 +118,7 @@ export function WithMenu() {
   );
 }
 
+// Sending empties the field and disables the button. It stays focusable, so focus is not lost.
 export function WithTextarea() {
   const [text, setText] = React.useState("");
   return (
@@ -125,7 +126,7 @@ export function WithTextarea() {
       <Input className="bui-input" render={<textarea rows={3} />} value={text} onValueChange={setText} maxLength={200} placeholder="Write a comment" aria-label="Comment" />
       <div className="bui-input-group-addon" data-align="block">
         <span>{200 - text.length} left</span>
-        <Button className="bui-button bui-input-group-button bui-input-group-end" disabled={!text.trim()} onClick={() => setText("")}>Send</Button>
+        <Button className="bui-button bui-input-group-button bui-input-group-end" disabled={!text.trim()} focusableWhenDisabled onClick={() => setText("")}>Send</Button>
       </div>
     </div>
   );

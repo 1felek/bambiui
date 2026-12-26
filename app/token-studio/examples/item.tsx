@@ -136,7 +136,7 @@ export const HeaderAndFooter = () => (
 
 export const Group = () => (
   <ul className="bui-item-group">
-    {[["DA", "Deniz Acar", "Editor"], ["EK", "Ela Kaya", "Viewer"]].map(([initials, name, role]) => (
+    {[{ initials: "DA", name: "Deniz Acar", role: "Editor" }, { initials: "EK", name: "Ela Kaya", role: "Viewer" }].map(({ initials, name, role }) => (
       <li key={name}>
         <div className="bui-item" data-variant="outline" data-size="small">
           <Person initials={initials} />

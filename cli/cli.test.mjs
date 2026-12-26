@@ -595,7 +595,7 @@ test("every example typechecks and bundles in a project of its own", async () =>
   symlinkSync(join(root, "node_modules"), join(p.dir, "node_modules"), "dir");
   p.write("src/main.tsx", `import "./bambiui.css";\n${list.map(({ id }, i) => `import * as c${i} from "./components/bui/${id}";`).join("\n")}\nconsole.log(${list.map((_, i) => `c${i}.Default`).join(", ")});\n`);
   p.write("src/css.d.ts", 'declare module "*.css";');
-  const program = ts.createProgram([join(p.dir, "src/main.tsx"), join(p.dir, "src/css.d.ts")], { noEmit: true, strict: true, skipLibCheck: true, types: [], jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022 });
+  const program = ts.createProgram([join(p.dir, "src/main.tsx"), join(p.dir, "src/css.d.ts")], { noEmit: true, strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, skipLibCheck: true, types: [], jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022 });
   assert.deepEqual(ts.getPreEmitDiagnostics(program).map(d => ts.flattenDiagnosticMessageText(d.messageText, "\n")), []);
   const { warnings } = await build({ absWorkingDir: p.dir, entryPoints: ["src/main.tsx"], bundle: true, write: false, outdir: "out", jsx: "automatic", logLevel: "silent" });
   assert.deepEqual(warnings.map(({ text }) => text), []);
