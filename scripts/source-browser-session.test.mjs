@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { waitForPageTarget } from "./source-browser-session.mjs";
+import { waitForPageTarget, waitUntil } from "./source-browser-session.mjs";
 
 async function debuggingEndpoint(t, respond) {
   const profile = await mkdtemp(join(tmpdir(), "bambiui-cdp-startup-"));
@@ -62,4 +62,25 @@ test("unexpected debugger HTTP errors fail without retrying", async t => {
   const endpoint = await debuggingEndpoint(t, response => response.writeHead(500).end());
   await assert.rejects(waitForPageTarget({ profile: endpoint.profile, signal: t.signal }), /returned HTTP 500/);
   assert.equal(endpoint.requests(), 1);
+});
+
+const gone = () => Promise.reject(new Error("Inspected target navigated or closed"));
+
+test("a wait asks the next page when the one it asked was replaced", async () => {
+  const answers = [gone, () => Promise.reject(new Error("Execution context was destroyed.")), async () => false, async () => true];
+  await waitUntil(() => answers.shift()(), "ready", { until: Date.now() + 5000 });
+  assert.equal(answers.length, 0);
+});
+
+test("a wait for a page that never comes back fails at its time limit", async () => {
+  const start = Date.now();
+  await assert.rejects(waitUntil(gone, "ready", { until: start + 300 }), { message: "Wait timed out: ready (Inspected target navigated or closed)" });
+  assert.ok(Date.now() - start >= 300);
+});
+
+test("a wait passes on every other error at once", async () => {
+  let asked = 0;
+  await assert.rejects(waitUntil(() => { asked++; return Promise.reject(new Error("Source browser unavailable")); }, "ready", { until: Date.now() + 5000 }), { message: "Source browser unavailable" });
+  await assert.rejects(waitUntil(() => { asked++; return true; }, "ready", { until: Date.now() + 5000, errors: ["boom"] }), /Browser runtime errors/);
+  assert.equal(asked, 1);
 });

@@ -75,4 +75,4 @@ Status: evidence for the plan the owner approved in principle on 2026-12-26; the
 - **Keyboard:** real key events; the number is Tab stops, all with visible focus.
 - **AX:** axe-core 4.14.1 (audit only) and Chrome's accessibility tree. Not a screen reader.
 - **TSX:** identical to the example file, typechecks and bundles. **Standalone:** rendered with only `bambiui.css`.
-- **Tests:** what CI covers today. B is variables, classes, jsdom render, visible size, typecheck and bundle; since S6-01 also the names, ids and focus of the examples in jsdom. In a browser only Button (edit) and Dialog (popup) have an interaction test (BF-34).
+- **Tests:** what CI covers today. B is variables, classes, jsdom render, visible size, typecheck and bundle; since S6-01 also the names, ids and focus of the examples in jsdom. In Chromium, since S6-05: ids, names and matching selectors for every variant with its popups open, and the main keys of every family with a Tab stop. It does not cover other browsers, a screen reader or the CSS outside the studio (BF-34).
