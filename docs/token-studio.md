@@ -10,7 +10,7 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 - `studio.tsx`: the studio's frame and the list of foundations and components, by the groups of `catalog.ts`. The search above the list matches names and groups; Enter opens the first match and Escape clears it. Narrow screens have one select for everything instead.
 - `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems, with the read-only starters in a group of their own.
 - `agent.tsx`: the button in the studio's header, and the bar that asks first, which connect the studio to the reader's own AI agent; see [agents](#agents).
-- `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`, `docs.tsx`: the interface. `site-nav.tsx` is the header and footer the landing page and docs share, `code.tsx` their copyable code and the command that adds the MCP server. The panel is derived from the catalog; there is no editor per component.
+- `property-panel.tsx`, `preview.tsx`, `popups.tsx`, `export-view.tsx`, `landing.tsx`, `docs.tsx`: the interface. `site-nav.tsx` is the header and footer the landing page and docs share, `code.tsx` their copyable code and the command that adds the MCP server. When the browser refuses to copy or has no clipboard, `CopyByHand` there shows the text in a field, selected and focused; every copy button uses it. The panel is derived from the catalog; there is no editor per component.
 
 `app/product-copy.ts` holds the product title and description used by the landing page, the social previews and the manifest.
 
@@ -20,9 +20,9 @@ To add a component: one entry with its `pairs`, its `icons` if it has any, and i
 
 The studio keeps several named design systems in this browser. One is open; every edit, "Reset all", the export and the docs page's command work on that one.
 
-The landing page is separate: it offers only the starters and always begins with Fawn. A starter or brand color picked there is only tried out, and nothing is saved. "Open the studio" and the component names take it along: a starter opens as it is, a changed color makes a copy. Without a pick, and through any other link, the studio opens where it was.
+The landing page is separate: it offers only the starters and always begins with Fawn. A starter or brand color picked there is only tried out, and nothing is saved. "Open the studio" and the component names take it along: a starter opens as it is, a changed color makes a copy. One pick makes one copy at most: more links, opened in other tabs, lead to the same one. Without a pick, and through any other link, the studio opens where it was.
 
-Each has its own undo history, which lasts until the page is reloaded. The name is studio metadata and is not part of the design code or `bambiui.json`. The Export screen can load a design into the open system (undoable) or as a new one; with a starter open, only as a new one.
+Each has its own undo history, which lasts until the page is reloaded. A name that is taken gets a number, also when renaming. The name is studio metadata and is not part of the design code or `bambiui.json`. The Export screen can load a design into the open system (undoable) or as a new one; with a starter open, only as a new one.
 
 | `localStorage` key | Holds |
 | --- | --- |

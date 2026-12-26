@@ -24,7 +24,7 @@ export function CopyByHand({ text, attempt }: { text: string; attempt: object })
   const id = useId(), field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { field.current?.focus(); field.current?.select(); }, [attempt]);
   return <div className={page.byhand}>
-    <label htmlFor={id}>Copy failed. The text is selected here: press Ctrl+C, or ⌘C on a Mac.</label>
+    <label htmlFor={id}>Copy failed. Copy the selected text yourself, with Ctrl+C or ⌘C.</label>
     <textarea id={id} ref={field} readOnly rows={3} spellCheck={false} value={text} />
   </div>;
 }
