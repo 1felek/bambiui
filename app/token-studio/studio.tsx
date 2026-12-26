@@ -31,7 +31,13 @@ function search(text: string) {
 function Navigation({ sel }: { sel: string }) {
   const [text, setText] = useState("");
   const current = useRef<HTMLButtonElement>(null), found = search(text), searching = text.trim() !== "";
-  useEffect(() => { if (!searching) current.current?.scrollIntoView({ block: "nearest" }); }, [sel, searching]);
+  // Not scrollIntoView: in some versions of Chromium it also makes the next Tab start there, past the skip link.
+  useEffect(() => {
+    const item = current.current, list = item?.closest("nav");
+    if (searching || !item || !list) return;
+    const { top, bottom } = item.getBoundingClientRect(), view = list.getBoundingClientRect();
+    list.scrollTop += Math.min(0, top - view.top - 96) || Math.max(0, bottom - view.bottom + 24); // clear of the sticky search and heading
+  }, [sel, searching]);
   return <nav className={styles.side} aria-label="Foundations and components">
     <div className={styles.search}><input type="search" aria-label="Search components" placeholder="Search" autoComplete="off" spellCheck={false} value={text} onChange={e => setText(e.target.value)}
       onKeyDown={e => {
