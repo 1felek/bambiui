@@ -482,9 +482,9 @@ try {
         await media({ "prefers-reduced-motion": "reduce" });
         const mouse = (type, at) => send("Input.dispatchMouseEvent", { type, ...at, ...(type !== "mouseMoved" && { button: "left", clickCount: 1, buttons: type === "mousePressed" ? 1 : 0 }) });
         await evaluate(`window.look = () => [target, ...target.querySelectorAll("*")].map(e => {
-          const s = getComputedStyle(e), r = e.getBoundingClientRect();
+          const s = getComputedStyle(e), r = e.getBoundingClientRect(), inside = document.createRange(); inside.selectNodeContents(e); const text = inside.getBoundingClientRect();
           let under = e; while (under.parentElement && getComputedStyle(under).backgroundColor === "rgba(0, 0, 0, 0)") under = under.parentElement;
-          return { colors: [getComputedStyle(under).backgroundColor, s.color, parseFloat(s.borderTopWidth) ? s.borderTopColor : ""], shadow: s.boxShadow, place: [r.x, r.y, r.width, r.height].join() };
+          return { colors: [getComputedStyle(under).backgroundColor, s.color, parseFloat(s.borderTopWidth) ? s.borderTopColor : ""], shadow: s.boxShadow, place: [r.x, r.y, r.width, r.height, text.x, text.y].join() };
         }), 0`);
         const hex = color => "#" + (color.match(/\d+/g) ?? [0, 0, 0]).slice(0, 3).map(n => (+n).toString(16).padStart(2, "0")).join("");
         /** Another shadow, or a color that is at least 1.25:1 to the one before. The starters' muted and pressed fills are 1.4:1. */
@@ -517,7 +517,7 @@ try {
           ["Alert dialog", [null, ".bui-alert-dialog-confirm"]], ["Toast", [null, ".bui-toast-action"], [null, ".bui-toast-close"]], ["Preview card", ["Default", ".bui-preview-card-trigger"]],
           ["Tabs", ["Default", ".bui-tabs-tab:not([data-active])", "[data-active]"]], ["Navigation menu", [null, ".bui-navigation-menu-link"], ["Default", ".bui-navigation-menu-trigger:not([data-active])", "[data-active]"]], ["Accordion", ["Default", ".bui-accordion-trigger"]], ["Collapsible", ["Default", ".bui-collapsible-trigger"]],
           ["Scroll area", ["Default", ".bui-scroll-area-thumb"]], ["Card", ["LinkCard", ".bui-card-link", "", ".bui-card"]], ["Item", ["LinkItem", "a.bui-item"]], ["Table", ["Sortable", ".bui-table-sort"], ["RowActions", ".bui-table-icon"]], ["Badge", ["LinkBadge", ".bui-badge"], ["Removable", ".bui-badge-remove"]],
-          ["Alert", ["WithActions", ".bui-alert-action"], ["Dismissible", ".bui-alert-close"]], ["Breadcrumb", ["Default", ".bui-breadcrumb-link"], ["WithMenu", ".bui-breadcrumb-menu"]], ["Pagination", ["Default", "a.bui-pagination-link:not([aria-current])", "[aria-current]"]],
+          ["Alert", ["WithActions", ".bui-alert-action"], ["AnnouncedError", ".bui-alert-action"], ["Dismissible", ".bui-alert-close"]], ["Breadcrumb", ["Default", ".bui-breadcrumb-link"], ["WithMenu", ".bui-breadcrumb-menu"]], ["Pagination", ["Default", "a.bui-pagination-link:not([aria-current])", "[aria-current]"]],
         ]) {
           await show(name);
           for (const [variant, off, on, around] of targets) {

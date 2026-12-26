@@ -269,6 +269,10 @@ test("css: what reacts to the pointer has a pressed style, in forced colors too,
     // The scrub area, rows and grouped buttons are not pressed themselves.
     const hovered = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].filter(([, selector]) => selector.includes(":hover") && !["button-group"].includes(id) && !selector.includes("tbody")).flatMap(([, selector]) => [...parts(selector)]);
     assert.deepEqual(hovered.filter(part => !pressed.has(part)), [], `${id}: hover without a pressed style`);
+    // The class each selector starts with: a pressed style must not ask for a parent that the hover style does without.
+    const starts = selectors => selectors.flatMap(selector => { while (/\([^()]*\)/.test(selector)) selector = selector.replace(/\([^()]*\)/g, ""); return selector.split(",").map(one => /^\s*\w*\.(bui-[\w-]+)/.exec(one)?.[1]); });
+    const first = starts(rules.map(({ selector }) => selector));
+    assert.deepEqual(starts([...css.matchAll(/([^{}]+)\{/g)].map(([, selector]) => selector.trim()).filter(selector => selector.includes(":hover") && id !== "button-group" && !selector.includes("tbody"))).filter(name => !first.includes(name)), [], `${id}: pressed only inside a parent`);
     for (const { selector } of rules) if (!/slider-thumb|scroll-area-thumb|card-link/.test(selector)) assert.equal(selector.split(":active").length, selector.split(`:active${lock}`).length, `${id}: ${selector}`);
     // A fill would be lost there, or put its own color on what is filled with the system's. The confirm button of a dialog is a button too.
     const classes = rules => rules.flatMap(({ selector }) => (selector.match(/[^\s,]*(?=:active|:is\(:active)/g) ?? []).map(compound => compound.match(/bui-[\w-]+/g) ?? []).filter(names => names.length));

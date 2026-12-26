@@ -166,7 +166,7 @@ export const list: Component[] = [
 .bui-button${down} { background-color: var(--bui-button-bg-active); ${ring} }
 .bui-button[data-variant="soft"] { background: var(--bui-button-soft-bg); color: var(--bui-button-soft-text); }
 .bui-button[data-variant="soft"]:hover { border-color: currentColor; }
-.bui-button[data-variant="soft"]${down} { ${deep} }
+.bui-button[data-variant="soft"]${down} { ${deep} box-shadow: none; }
 .bui-button[data-variant="outline"] { border-color: var(--bui-button-outline-border); background: transparent; color: var(--bui-button-plain-text); }
 .bui-button[data-variant="ghost"] { box-shadow: none; background: transparent; color: var(--bui-button-plain-text); }
 .bui-button:is([data-variant="outline"], [data-variant="ghost"]):is(:hover, [data-popup-open]) { background: var(--bui-button-plain-hover); }
@@ -331,7 +331,7 @@ ${forcedList("select")}
 .bui-menu-item[data-tone="danger"] { color: var(--bui-menu-danger); }
 .bui-menu-item[data-tone="danger"][data-highlighted] { background: var(--bui-menu-danger); color: var(--bui-menu-on-danger); }
 .bui-menu-item${down} { ${ring} }
-.bui-menu-item[data-tone="danger"]${down} { background-color: var(--bui-color-danger-active); color: var(--bui-color-on-danger); }
+.bui-menu-item[data-tone="danger"]${down} { background-color: var(--bui-color-danger-active); color: var(--bui-color-on-danger); box-shadow: none; }
 .bui-menu-separator { background: var(--bui-menu-separator); }`, forced: `
 ${forcedList("menu")}
 .bui-menu-item[data-popup-open], .bui-menu-item[data-tone="danger"][data-highlighted] { ${picked} }` },
@@ -386,7 +386,7 @@ ${forcedPopup("dialog")}` },
 { id: "alert-dialog", name: "Alert dialog", needs: ["button"], tokens: [...modalTokens, color("confirmBg", "color.danger"), color("confirmHover", "color.dangerHover"), color("confirmText", "color.onDanger")], type: { fontSize: "text.md" }, edge: { shadow: "shadow.xl" }, css: `${modalCss("alert-dialog")}
 .bui-button.bui-alert-dialog-confirm { background: var(--bui-alert-dialog-confirm-bg); color: var(--bui-alert-dialog-confirm-text); }
 .bui-button.bui-alert-dialog-confirm:hover { background: var(--bui-alert-dialog-confirm-hover); }
-.bui-button.bui-alert-dialog-confirm${down} { background-color: var(--bui-color-danger-active); color: var(--bui-color-on-danger); }`, forced: `
+.bui-button.bui-alert-dialog-confirm${down} { background-color: var(--bui-color-danger-active); color: var(--bui-color-on-danger); box-shadow: none; }`, forced: `
 ${forcedPopup("alert-dialog")}` },
 { id: "drawer", name: "Drawer", needs: ["button"], tokens: [
   size("width", 340, 200, 800), ...modalTokens.slice(1),
@@ -791,10 +791,10 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-alert-close { flex: none; width: 24px; height: 24px; margin-block: calc((1lh - 24px) / 2); padding: 0; }
 .bui-alert-action:hover { text-decoration: underline; text-underline-offset: 2px; }
 .bui-alert-close:hover { border-color: currentColor; }
-.bui-alert :is(.bui-alert-action, .bui-alert-close)${down} { ${sunk} }
+.bui-alert-action${down}, .bui-alert-close${down} { ${sunk} }
 .bui-alert :is(.bui-alert-action, .bui-alert-close):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .bui-alert[data-variant="solid"] :is(.bui-alert-action, .bui-alert-close)${down} { outline-color: var(--bui-alert-on-fill); }`, forced: `
-.bui-alert :is(.bui-alert-action, .bui-alert-close)${down} { ${pushed} }` },
+.bui-alert-action${down}, .bui-alert-close${down} { ${pushed} }` },
 { id: "breadcrumb", name: "Breadcrumb", needs: ["menu"], docs: ["https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/", "ARIA breadcrumb pattern"], wide: true, tokens: [
   space("gap", 6), size("height", 28, 20, 56), size("maxItemWidth", 200, 60, 480), color("link", "color.mutedForeground"), color("linkHover", "color.foreground"), color("current", "color.foreground"), weight("currentWeight", 500), color("separator", "color.mutedForeground"), color("hoverBg", "color.muted"),
 ], css: `
