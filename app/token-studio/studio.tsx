@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AgentBar, AgentButton } from "./agent";
+import { CopyByHand, writeClipboard } from "./code";
 import { byId, contrastRatio, families, groups, resolve, stops, type Mode, type Resolved } from "./core.ts";
 import { Segmented } from "./controls";
 import { ExportView } from "./export-view";
@@ -67,6 +68,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
   const { id, design, sel, mode, past, future, copied } = useStudio();
   const [view, setView] = useState<"design" | "export">("design");
   const [note, setNote] = useState("");
+  const [failed, setFailed] = useState<{ text: string; from: Element | null } | null>(null);
   const colors = useMemo(() => resolve(design), [design]);
   // Variants keep the order they have in the file.
   const variants = useMemo(() => Object.fromEntries(Object.entries(sources).map(([id, text]) => [id, [...text.matchAll(/^export (?:const|function) (\w+)/gm)].map(match => match[1])])), [sources]);
@@ -87,7 +89,14 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
     return () => removeEventListener("keydown", onKey);
   }, []);
   const copy = (text: string, done: string) => {
-    navigator.clipboard.writeText(text).then(() => setNote(done), () => setNote("Copy failed. Select the text and copy it yourself."));
+    const from = document.activeElement;
+    writeClipboard(text).then(() => { setFailed(null); setNote(done); }, () => { setFailed({ text, from }); setNote(""); });
+  };
+  /** Back to the button that was pressed, or to the current screen's when it is gone. */
+  const closeFailed = () => {
+    const back = failed?.from?.isConnected ? failed.from : document.querySelector("header [aria-pressed=true]");
+    (back as HTMLElement | null)?.focus();
+    setFailed(null);
   };
   const modes: Mode[] = mode === "both" ? ["light", "dark"] : [mode];
 
@@ -125,6 +134,10 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
         <PropertyPanel colors={colors} />
       </section>}
     </main>
+    {failed && <div className={styles.agent} role="region" aria-label="Text to copy" onKeyDown={e => { if (e.key === "Escape") closeFailed(); }}>
+      <CopyByHand text={failed.text} attempt={failed} />
+      <button type="button" className={styles.btn} onClick={closeFailed}>Close</button>
+    </div>}
     <AgentBar />
     <div className={styles.note} role="status">{note || copiedNote(copied)}</div>
   </div>;

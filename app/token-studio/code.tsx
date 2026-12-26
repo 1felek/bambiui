@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import page from "./studio.module.css";
 import styles from "./code.module.css";
 
@@ -16,17 +16,30 @@ export const agentConfig = `{
   }
 }`;
 
+/** Rejects when the browser refuses, and also when it has no clipboard, as on a page without https. */
+export const writeClipboard = async (text: string) => { await navigator.clipboard.writeText(text); };
+
+/** The text of a copy that failed, selected and with the focus in it. A new `attempt` selects it again. */
+export function CopyByHand({ text, attempt }: { text: string; attempt: object }) {
+  const id = useId(), field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { field.current?.focus(); field.current?.select(); }, [attempt]);
+  return <div className={page.byhand}>
+    <label htmlFor={id}>Copy failed. The text is selected here: press Ctrl+C, or ⌘C on a Mac.</label>
+    <textarea id={id} ref={field} readOnly rows={3} spellCheck={false} value={text} />
+  </div>;
+}
+
 /** Text to copy, such as a command or a file. */
 export function Code({ label, children }: { label: string; children: string }) {
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(""), [failed, setFailed] = useState<{ text: string } | null>(null);
   useEffect(() => {
     if (!note) return;
     const timer = setTimeout(() => setNote(""), 1800);
     return () => clearTimeout(timer);
   }, [note]);
   return <div className={styles.code}>
-    <pre tabIndex={0} aria-label={label}>{children}</pre>
-    <button type="button" aria-label={`Copy ${label}`} onClick={() => navigator.clipboard.writeText(children).then(() => setNote("Copied"), () => setNote("Copy failed"))}>{note || "Copy"}</button>
+    {failed?.text === children ? <CopyByHand text={children} attempt={failed} /> : <pre tabIndex={0} aria-label={label}>{children}</pre>}
+    <button type="button" aria-label={`Copy ${label}`} onClick={() => writeClipboard(children).then(() => { setFailed(null); setNote("Copied"); }, () => { setFailed({ text: children }); setNote("Copy failed"); })}>{note || "Copy"}</button>
     <span className={page.hidden} role="status">{note}</span>
   </div>;
 }
