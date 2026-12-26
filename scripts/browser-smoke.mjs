@@ -348,6 +348,12 @@ try {
             await four(`${starter} ${name}`, on, reach);
             await shot(`states-${name.toLowerCase().replace(" ", "-")}-${starter.toLowerCase()}`);
           }
+          await show("Progress");
+          // A value starts at the edge: at rest the bar without one keeps the track in view on both sides.
+          for (const mode of modes) {
+            const [height, before, bar, after] = await evaluate(`(() => { const bar = ${q(stage(mode, "Indeterminate", ".bui-progress-indicator"))}, b = bar.getBoundingClientRect(), t = bar.parentElement.getBoundingClientRect(); return [b.height / bar.parentElement.clientHeight, (b.left - t.left) / t.width, b.width / t.width, (t.right - b.right) / t.width]; })()`);
+            if (height !== 1 || Math.min(before, bar, after) < 0.2) weak.push(`${starter} ${mode} Progress without a value: ${[height, before, bar, after].map(n => n.toFixed(2))}`);
+          }
           for (const [name, id, variant, control] of lists) {
             await show(name);
             for (const mode of modes) {
@@ -426,6 +432,37 @@ try {
           await compare(`${name}: ${selector} active and not`, off, await picture(0));
           await close();
         }
+        // Every pair of these states looks different, and an invalid control keeps its size.
+        const states = async (name, selector, holder, seen, pairs) => {
+          const heights = [], pictures = {};
+          for (const [state, set, focused] of seen) {
+            await rest();
+            await evaluate(`(() => { const e = ${holder}; for (const a of ["data-invalid", "data-disabled", "data-readonly", "readonly"]) e.removeAttribute(a); ${set}; ${focused ? '(target.matches("input, textarea, select, button, [tabindex]") ? target : target.querySelector("input")).focus({ preventScroll: true })' : ""} })()`);
+            if (state === "plain" || state === "invalid") heights.push(await evaluate("target.getBoundingClientRect().height"));
+            pictures[state] = await picture();
+            if (name === "Input group") await shot(`forced-${state.replace(" ", "-")}`);
+          }
+          for (const [a, b] of pairs) await compare(`${name} ${selector}: ${a} and ${b}`, pictures[a], pictures[b]);
+          if (heights[0] !== heights[1]) same.push(`${name}: invalid changes the height ${heights}`);
+        };
+        for (const [name, selector, inner] of [["Input", ".bui-input"], ["Textarea", ".bui-input"], ["Native select", ".bui-input"], ["Input group", ".bui-input-group", ".bui-input"], ["Number field", ".bui-number-field-group"], ["OTP field", ".bui-otp-field-input"], ["Checkbox", ".bui-checkbox"], ["Radio group", ".bui-radio"], ["Switch", ".bui-switch"], ["Slider", ".bui-slider-thumb"], ["Select", ".bui-select-trigger"], ["Autocomplete", ".bui-autocomplete-input"], ["Combobox", ".bui-combobox-control"]]) {
+          await show(name);
+          // The slider has no such example. A node test shows that Base UI marks its thumb.
+          const slider = name === "Slider", holder = inner ? `target.querySelector("${inner}")` : "target";
+          await take(stage("light", slider ? "Default" : "Invalid", selector));
+          if (!slider) assert.ok(await evaluate(`${holder}.hasAttribute("data-invalid")`), `${name}: Base UI marks it`);
+          const on = attribute => `e.setAttribute("${attribute}", "")`, locked = !slider && name !== "Native select";
+          await states(name, selector, holder, [["plain", ""], ["invalid", on("data-invalid")], ["disabled", on("data-disabled")], ...(locked ? [["read-only", on(/^(Input|Textarea)/.test(name) ? "readonly" : "data-readonly")]] : []), ["focused", "", true], ["invalid focused", on("data-invalid"), true]],
+            [["plain", "invalid"], ["disabled", "invalid"], ...(locked ? [["read-only", "invalid"], ["read-only", "plain"], ["read-only", "disabled"]] : []), ["focused", "invalid"], ["invalid", "invalid focused"], ["focused", "invalid focused"]]);
+        }
+        await show("Progress");
+        await take(stage("light", "Indeterminate", ".bui-progress-track"));
+        const waiting = await picture(0);
+        await take(stage("light", "Default", ".bui-progress-track"));
+        for (const value of [0, 40, 100]) {
+          await evaluate(`target.firstElementChild.style.width = "${value}%", 0`);
+          await compare(`Progress: no value and ${value}%`, waiting, await picture(0));
+        }
         // Parts that are only a background, hidden here, and states no key or click reaches in the examples, taken away or set.
         const hide = `target.style.visibility = "hidden"; for (const child of target.children) child.style.visibility = "visible"`, toggle = state => `target.toggleAttribute("${state}")`;
         for (const [name, ...parts] of [
@@ -466,11 +503,20 @@ try {
         // A node test shows that Base UI sets this on every part inside an invalid field.
         await evaluate(`for (const e of document.querySelectorAll('[data-variant-name="Default"] [class^="bui-slider"]')) e.setAttribute("data-invalid", "")`);
         for (const [part, prop] of [["thumb", "borderTopColor"], ["indicator", "backgroundColor"]]) if ((await styles(stage("light", "Default", `.bui-slider-${part}`), [prop]))[0] !== danger) wrong.push(`Slider ${part}: no danger color`);
-        for (const [name, selector] of [["Select", ".bui-select-trigger"], ["Combobox", ".bui-combobox-control"], ["Autocomplete", ".bui-autocomplete-input"], ["Number field", ".bui-number-field-group"], ["OTP field", ".bui-otp-field-input"], ["Checkbox", ".bui-checkbox"], ["Radio group", ".bui-radio"], ["Switch", ".bui-switch"]]) {
+        for (const [name, selector] of [["Select", ".bui-select-trigger"], ["Combobox", ".bui-combobox-control"], ["Autocomplete", ".bui-autocomplete-input"], ["Number field", ".bui-number-field-group"], ["OTP field", ".bui-otp-field-input"], ["Checkbox", ".bui-checkbox"], ["Radio group", ".bui-radio"], ["Switch", ".bui-switch"], ["Input", ".bui-input"], ["Textarea", ".bui-input"], ["Input group", ".bui-input-group"]]) {
           await show(name);
-          const control = stage("light", "ReadOnly", selector), locked = await styles(control, look);
-          assert.ok(await evaluate(`${q(control)}.hasAttribute("data-readonly")`), `${name}: Base UI marks it`);
-          await evaluate(`for (const e of [${q(control)}, ...${q(control)}.querySelectorAll("*")]) e.removeAttribute("data-readonly")`);
+          const control = stage("light", "ReadOnly", selector);
+          if (!await evaluate(`Boolean(${q(control)})`)) { wrong.push(`${name}: no ReadOnly example`); continue; }
+          // Input and Textarea only have the attribute of HTML.
+          const locked = await styles(control, look), native = /^(Input|Textarea)/.test(name), attribute = native ? "readonly" : "data-readonly";
+          assert.ok(await evaluate(`Boolean(${q(control)}.closest("[${attribute}]") ?? ${q(control)}.querySelector("[${attribute}]"))`), `${name}: it is marked`);
+          if (native) {
+            const field = `(${q(control)}.querySelector("input") ?? ${q(control)})`;
+            await evaluate(`window.target = ${field}; target.scrollIntoView({ block: "center" }); target.focus(); target.select(); 0`);
+            assert.deepEqual(await evaluate(`[document.activeElement === target, target.tabIndex, target.selectionEnd - target.selectionStart === target.value.length, getComputedStyle(target).opacity, getComputedStyle(target).cursor]`), [true, 0, true, "1", "text"], `${name}: its text can be reached, read and selected`);
+            await rest();
+          }
+          await evaluate(`for (const e of [${q(control)}, ...${q(control)}.querySelectorAll("*")]) e.removeAttribute("${attribute}")`);
           if (JSON.stringify(locked) === JSON.stringify(await styles(control, look))) wrong.push(`${name}: read-only looks editable`);
           await show("Button");
         }
