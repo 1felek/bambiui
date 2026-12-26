@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 /** `system` is the one the agent means. The studio refuses when another is open. */
 export type Command = { type: "read"; system?: string } | { type: "patch"; changes: unknown; system: string } | { type: "create"; name?: string; code: string };
 /** What the studio answers: the open system after the command, and what the command changed. A studio from before CLI 0.5.1 leaves `system`, its id, out. */
-/** `unsaved`: the browser could not store the open system. Studios from before 0.7 do not say. */
+/** `unsaved`: the browser could not store the open system. A studio that was loaded before this field existed does not say. */
 export type Reply = { name: string; code: string; system?: string; changed?: string[]; unsaved?: boolean };
 /** `until` is on the clock of performance.now(), which changes to the time of day do not move. */
 type Job = { id: number; until: number; command: Command; done: (error: Error | null, reply?: Reply) => void };

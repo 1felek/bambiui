@@ -75,7 +75,7 @@ async function tab(a, { origin = studio, design = create(), link, ids = true } =
             if (state.id.startsWith("starter-")) { copies.set(state.id, `copy-${copies.size}`); Object.assign(state, { id: copies.get(state.id), name: `${state.name} copy` }); }
           }
           if (command.type === "create") Object.assign(state, { design: decode(command.code), id: command.name ?? "birch", name: command.name ?? "Birch" });
-          done = { id, reply: { name: state.name, code: encode(state.design), changed, ...(ids && { system: state.id }) } };
+          done = { id, reply: { name: state.name, code: encode(state.design), changed, ...(ids && { system: state.id }), unsaved: state.unsaved } };
         } catch (error) { done = { id, error: error.message }; }
       }
     };
@@ -195,6 +195,23 @@ test("studio: reads, changes, creates and copies through the tab, and never fall
   assert.equal(p.read("bambiui.json"), kept);
   a.end();
   assert.equal(await a.exit, 0, "the server stops with its input");
+});
+
+test("studio: the answer says when the browser could not save the change, and nothing when the studio does not tell", async () => {
+  const a = agent(project().dir), t = await tab(a), set = n => a.call("update_design", { target: "studio", changes: { components: { badge: { height: n } } } });
+  await t.start();
+  await a.call("get_design", { target: "studio" });
+  for (const unsaved of [undefined, false, "yes"]) { // undefined: a studio from before this field
+    t.state.unsaved = unsaved;
+    for (const { text, failed } of [await set(30), await set(31), await a.call("create_design", { target: "studio", from: "defaults", name: "Calm" })]) assert.ok(!failed && !/not saved/i.test(text), text);
+  }
+  t.state.unsaved = true;
+  assert.match((await set(32)).text, /Changed in “Calm”\n.+\n\nNot saved: .*“Calm” is lost/);
+  assert.match((await set(32)).text, /Nothing changed: .*\n\nNot saved/, "also when it tries again");
+  assert.match((await a.call("create_design", { target: "studio", from: "defaults", name: "Dune" })).text, /^Created “Dune” in the studio and opened it\. Undo does not remove it.*\n\nNot saved: .*“Dune” is lost/);
+  t.stop();
+  a.end();
+  await a.exit;
 });
 
 test("project: calls sent together run in the order they arrived, the copy from the studio too", async () => {

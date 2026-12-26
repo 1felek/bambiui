@@ -1,6 +1,6 @@
 /* The studio's own look. Preview colors come from the generated --bui-* variables. */
 .page{color-scheme:light dark;--paper:light-dark(#fff,#141312);--ink:light-dark(#0b0b0b,#f6f3f1);--ink2:light-dark(#5c5855,#b5aeaa);--rule:light-dark(#e4e0dd,#35312f);--rule2:light-dark(#8d8783,#847d79);--sunk:light-dark(#f6f3f1,#1e1c1b);--bad:light-dark(#b3231b,#ff9d94);--ok:light-dark(#1c6b2c,#8bd79a);background:var(--paper);color:var(--ink);font:15px/1.45 var(--font-geist),system-ui,sans-serif}
-.screen{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100dvh;overflow:hidden}
+.screen{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);height:100dvh;overflow:hidden}
 :is(.header,.side,.top,.props,.palette,.export) :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .screen main{min-height:0}
 :is(.design,.export){height:100%}
