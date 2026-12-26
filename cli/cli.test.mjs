@@ -413,18 +413,17 @@ for (const how of ["error", "cut", "kill"]) {
         if (code === 0) { assert.deepEqual(now, after); break; }
         tried[call] = (tried[call] ?? 0) + 1;
         const temporary = Object.keys(now).filter(path => path.endsWith(".tmp"));
-        if (how === "kill") {
-          // On Windows a killed process has an exit code.
-          for (const path of [...temporary, lock]) delete now[path];
-        } else {
-          assert.equal(code, 1, shown);
-          assert.equal(err.trimEnd().split("\n").length, 1, shown);
-          assert.deepEqual([temporary, lock in now], [[], false], shown);
-        }
+        const left = [...temporary, ...(lock in now ? [lock] : [])];
+        for (const path of left) delete now[path];
+        // The files first, so a failure shows what happened to them and not only a message.
         for (const path of new Set([...Object.keys(before), ...Object.keys(now)])) assert.ok(now[path] === before[path] || now[path] === after[path], `${path} is neither old nor new after ${shown}`);
         if (how !== "kill" && call !== "renameSync" || nth === 1) assert.deepEqual(now, before, `nothing has changed after ${shown}`);
         if (how !== "kill" && call !== "renameSync") assert.equal(folders(dir), folders(first.dir), `no new folder after ${shown}`);
-        if (how === "kill" && existsSync(join(dir, lock))) {
+        if (how !== "kill") {
+          assert.equal(code, 1, shown);
+          assert.equal(err.trimEnd().split("\n").length, 1, shown);
+          assert.deepEqual(left, [], shown);
+        } else if (left.includes(lock)) {
           const next = await start(dir, finish, { HURRY: "1" });
           assert.equal(next.code, 1, shown);
           assert.match(next.err, /^Nothing was written: bambiui\.json\.lock [^\n]+ process \d+\.[^\n]+delete that file[^\n]+\n$/);
