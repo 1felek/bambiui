@@ -11,7 +11,8 @@ import { parseArgs } from "node:util";
 import { byId, cap, contrastRatio, create, decode, derived, encode, groups, list, modes, patch, refs, resolve, roles, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
 import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
 import { Bridge } from "./bridge.ts";
-import { CliError, readConfig, run } from "./run.ts";
+import { CliError, hold, systemError } from "./files.ts";
+import { projectFolder, readConfig, run } from "./run.ts";
 
 const modern = "2026-07-28", legacy = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const meta = "io.modelcontextprotocol/";
@@ -157,20 +158,30 @@ function openInBrowser(url: string) {
 }
 
 function createTools({ version, examples }: McpContext, root: string, bridge: Bridge, browser: boolean) {
-  const lines = (args: string[], design?: Design) => {
+  let last: Promise<unknown> = Promise.resolve();
+  /** Calls that read or write the project run one after another, in the order they arrived. Call it before the first `await` of a tool. */
+  const inTurn = <T>(work: () => T | Promise<T>): Promise<T> => {
+    const mine = last.then(work);
+    last = mine.catch(() => { /* the caller answers it */ });
+    return mine;
+  };
+  /** Holds the project's lock, against other programs. Not for work that waits for the studio. */
+  const locked = <T>(work: () => T | Promise<T>) => hold(projectFolder(root), work);
+  /** Runs a command of the CLI. Needs the lock. */
+  const lines = async (args: string[], design?: Design) => {
     const out: string[] = [];
-    run(args, { cwd: root, version, examples, design, print: line => out.push(line) });
+    await run(args, { cwd: root, version, examples, design, held: true, print: line => out.push(line) });
     return out.join("\n");
   };
   const project = () => readConfig(root).design;
-  /** Writes the project's design, and sets the project up when it has none. */
+  /** Writes the project's design, and sets the project up when it has none. Needs the lock. */
   const write = (design: Design) => {
     let exists = true;
     try { project(); } catch (error) { if (!(error instanceof CliError) || !error.message.startsWith("No bambiui.json")) throw error; exists = false; }
     return lines([exists ? "update" : "init"], design);
   };
   const read = async (from: Target): Promise<{ design: Design; name: string }> => {
-    if (from === "project") return { design: project(), name: "bambiui.json" };
+    if (from === "project") return inTurn(() => ({ design: project(), name: "bambiui.json" }));
     const { name, code } = await bridge.send({ type: "read" });
     return { design: decode(code), name: `“${name}” in the studio` };
   };
@@ -212,8 +223,10 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
     },
     async update_design(args) {
       if (targetOf(args) === "project") {
-        const { design, changed } = patch(project(), args.changes);
-        return changed.length ? `Changed\n${changed.map(line => `  ${line}`).join("\n")}\n\n${write(design)}${warnings(design)}` : "Nothing changed: the design already had these values.";
+        return inTurn(() => locked(async () => {
+          const { design, changed } = patch(project(), args.changes);
+          return changed.length ? `Changed\n${changed.map(line => `  ${line}`).join("\n")}\n\n${await write(design)}${warnings(design)}` : "Nothing changed: the design already had these values.";
+        }));
       }
       const { name, code, changed = [] } = await bridge.send({ type: "patch", changes: args.changes });
       return changed.length ? `Changed in “${name}”\n${changed.map(line => `  ${line}`).join("\n")}${warnings(decode(code))}` : `Nothing changed: “${name}” already had these values.`;
@@ -222,12 +235,24 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
       const to = targetOf(args), { from } = args;
       if (typeof from !== "string") throw new Error('from: expected "defaults", "studio", "project" or a design code');
       if (args.name !== undefined && (typeof args.name !== "string" || !args.name.trim() || args.name.length > 60)) throw new Error("name: expected 1 to 60 characters");
-      const source = from === "defaults" ? create() : from === "studio" || from === "project" ? (await read(from)).design : decode(from);
-      if (to === "project") return `${write(source)}${warnings(source)}`;
+      const load = async () => (from === "defaults" ? create() : from === "studio" || from === "project" ? (await read(from)).design : decode(from));
+      if (to === "project") {
+        // The studio is asked at once, and calls that came later wait for this one to be written.
+        const asked = from === "project" ? null : load();
+        asked?.catch(() => { /* reported in its turn */ });
+        return inTurn(async () => {
+          const source = asked ? await asked : null;
+          return locked(async () => { const design = source ?? project(); return `${await write(design)}${warnings(design)}`; });
+        });
+      }
+      const source = await load();
       const { name } = await bridge.send({ type: "create", name: args.name as string | undefined, code: encode(source) });
       return `Created “${name}” in the studio and opened it.${warnings(source)}`;
     },
-    add_components: args => lines(["add", ...idsOf(args)]),
+    add_components(args) {
+      const ids = idsOf(args);
+      return inTurn(() => locked(() => lines(["add", ...ids])));
+    },
   };
   return handlers;
 }
@@ -257,7 +282,7 @@ export async function mcp(args: string[], context: McpContext) {
     if (typeof name !== "string" || !Object.hasOwn(handlers, name)) throw new ProtocolError(-32602, `Unknown tool: ${name}`);
     if (input === null || typeof input !== "object" || Array.isArray(input)) throw new ProtocolError(-32602, "arguments: expected an object");
     try { return { content: [{ type: "text", text: await handlers[name](input as Arguments) }], isError: false }; }
-    catch (error) { return { content: [{ type: "text", text: (error as Error).message }], isError: true }; }
+    catch (error) { return { content: [{ type: "text", text: systemError(error) ?? (error as Error).message }], isError: true }; }
   }
 
   async function handle(line: string) {

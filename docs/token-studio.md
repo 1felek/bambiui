@@ -69,6 +69,15 @@ A project can be hostile, or only linked in an unusual way, so the CLI trusts no
 - A hard link to a file outside looks like any other file, so it is not noticed.
 - Special Windows spellings of a new file, such as `bambiui.json::$DATA` or a trailing dot, are untested.
 
+`cli/files.ts` writes. Each file is old or new, never cut:
+
+- What would stop a write, such as a read-only file or a folder in place of a file, is found before anything is written, with `--dry-run` too. Then every file is written and flushed under a temporary name (`.bambiui-….tmp`) beside its real target, and only then renamed, `bambiui.json` first. A failure before the first rename changes nothing. After it, the message lists the changed files and the command that finishes the run. Permission bits are kept.
+- `bambiui.json.lock` is held from before `bambiui.json` is read until the last rename. A second run waits up to five seconds, then exits 1 with nothing written. Only a killed run leaves the lock behind, and no run removes the lock of another: two that did could both go on. The message names the process and the age, and a person deletes the file. `--dry-run`, `list` and tools that only read take no lock.
+- The MCP server runs calls for the project one after another, in the order they arrived. It holds the lock for the read in `update_design` too, but never while it waits for the studio.
+- Fields of `bambiui.json` that this version does not know, in `output` too, stay when it is written.
+
+Limits: no file system call renames several files at once, so a run can stop between two. The owner, extended attributes and hard links of a replaced file are not kept. The lock does not stop CLI 0.5.0 or an editor. A killed run can leave a temporary file; it is safe to delete.
+
 It is a new program under the existing npm name `bambiui` and shares nothing with the retired CLI. The npm package is MIT licensed; [licensing](licensing.md#bambiui-cli-03-and-later) has the exact scope.
 
 `docs.tsx` describes what the CLI does, so change it in the same PR as the commands or their output. Its commands carry the design saved in the reader's browser.
@@ -118,7 +127,7 @@ Earlier studios saved their data in the browser. Their code is gone, but `/examp
 
 ## Checks
 
-`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there; it also tries every kind of link and colliding path. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, contrast pairs, the design code and its [compatibility](#compatibility) with published releases. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, an agent's edit through the real server, and data recovery. The `Windows CLI` job in CI runs both files in `cli/` on Windows, where the folder links are junctions. A test that cannot make a link fails; none is skipped. CI keeps the browser's screenshots as the `browser-review` artifact; a person still has to look at them.
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there; it also tries every kind of link and colliding path, makes each step of a write fail or kills the run there, and starts runs at the same moment. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, contrast pairs, the design code and its [compatibility](#compatibility) with published releases. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, an agent's edit through the real server, and data recovery. The `Windows CLI` job in CI runs both files in `cli/` on Windows, where the folder links are junctions. A test that cannot make a link fails; none is skipped. CI keeps the browser's screenshots as the `browser-review` artifact; a person still has to look at them.
 
 On `main`, every commit gets its own CI run; in a pull request a new push cancels the older run.
 
