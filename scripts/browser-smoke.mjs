@@ -762,7 +762,7 @@ try {
       });
 
       await check("states: a read-only Toolbar input looks different from an editable and a disabled one, in six modes and forced colors", async () => {
-        const same = [], use = palette => media({ "prefers-reduced-motion": "reduce", ...(palette && { "forced-colors": "active", "prefers-color-scheme": palette }) });
+        const same = [], emulate = palette => media({ "prefers-reduced-motion": "reduce", ...(palette && { "forced-colors": "active", "prefers-color-scheme": palette }) });
         // Marked as Base UI does it.
         const as = { "read-only": "target.readOnly = true, 0", editable: "target.readOnly = false, 0", disabled: `target.readOnly = false, target.setAttribute("data-disabled", ""), target.setAttribute("aria-disabled", "true"), 0` };
         await evaluate(`window.edges = (states, seen = {}) => {
@@ -779,7 +779,7 @@ try {
           await press("Both");
           await show("Toolbar");
           for (const palette of ["", ...modes]) {
-            await use(palette);
+            await emulate(palette);
             for (const [mode, seen] of Object.entries(await evaluate(`edges(${JSON.stringify(as)})`))) {
               const label = `${starter} ${mode}${palette && `, forced ${palette}`}`;
               for (const other of ["editable", "disabled"]) if (seen["read-only"].edge === seen[other].edge) same.push(`${label}: like the ${other} one`);
@@ -788,7 +788,7 @@ try {
           }
         }
         for (const palette of ["", ...modes]) {
-          await use(palette);
+          await emulate(palette);
           await take(stage("light", "ReadOnlyInput", ".bui-toolbar-input"));
           await shot(`toolbar-read-only-${palette ? `forced-${palette}` : "normal"}`);
           const seen = {};
