@@ -61,39 +61,58 @@ function heldBy(path: string) {
 export async function hold<T>(folder: string, work: () => T | Promise<T>): Promise<T> {
   const path = join(folder, lockName), mine = `${process.pid} ${randomBytes(12).toString("hex")}\n`, early = released + pause - performance.now();
   if (early > 0) await sleep(early);
-  const until = Date.now() + patience;
-  for (;;) {
-    // "wx" never opens what is there, a link included.
-    let file;
-    try { file = openSync(path, "wx"); } catch (error) {
-      if (codeOf(error) !== "EEXIST" && !busy(error)) throw new CliError(`${lockName} cannot be written: ${reason(error)}. Nothing was written.`);
-      if (Date.now() > until) {
-        throw new CliError(codeOf(error) === "EEXIST" ? `Nothing was written: ${lockName} says that another bambiui run is writing to this project. ${heldBy(path)} If no bambiui is running here, delete that file and run the command again.`
-          : `${lockName} cannot be written: ${reason(error)}. Nothing was written.`);
-      }
-      await sleep(20 + Math.random() * 40);
-      continue;
-    }
-    let written = false;
-    try { writeFileSync(file, mine); written = true; } catch (error) { throw new CliError(`${lockName} cannot be written: ${reason(error)}. Nothing was written.`); } finally {
-      closeSync(file);
-      if (!written) rmSync(path, { force: true });
-    }
-    break;
-  }
-  // Ctrl+C waits until the files are complete and the lock is gone.
-  let stopped: NodeJS.Signals | undefined;
-  const stop = (signal: NodeJS.Signals) => { stopped = signal; }, signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
-  for (const signal of signals) process.on(signal, stop);
-  try { return await work(); } finally {
-    // Someone may have deleted this lock, and another run may have its own by now.
-    try { if (readFileSync(path, "utf8") === mine) patiently(() => rmSync(path)); } catch { /* it is gone, or the next run names it */ }
-    released = performance.now();
-    // `work` does not pause while it writes, so a signal from that time arrives only now.
-    await turn();
-    await turn();
+  // While this run waits, Ctrl+C stops it at once. While it has the lock, that waits until the files are complete and the lock is gone.
+  let held = false, stopped: NodeJS.Signals | undefined;
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  const stop = (signal: NodeJS.Signals) => { stopped = signal; if (!held) leave(); };
+  const leave = () => {
     for (const signal of signals) process.off(signal, stop);
     if (stopped) process.kill(process.pid, stopped);
+  };
+  for (const signal of signals) process.on(signal, stop);
+  try {
+    for (const until = Date.now() + patience; !held;) {
+      try { take(path, mine); held = true; } catch (error) {
+        const there = codeOf(error) === "EEXIST";
+        if (!there && !busy(error)) throw new CliError(`${lockName} cannot be written: ${reason(error)}. Nothing was written.`);
+        if (Date.now() > until) {
+          throw new CliError(there ? `Nothing was written: ${lockName} says that another bambiui run is writing to this project. ${heldBy(path)} If no bambiui is running here, delete that file and run the command again.`
+            : `${lockName} cannot be written: ${reason(error)}. Nothing was written.`);
+        }
+        await sleep(20 + Math.random() * 40);
+      }
+    }
+    try { return await work(); } finally {
+      give(path, mine);
+      released = performance.now();
+      // `work` does not pause while it writes, so a signal from that time arrives only now.
+      await turn();
+      await turn();
+    }
+  } finally { leave(); }
+}
+
+/** Makes the lock, or throws and leaves none of its own. */
+function take(path: string, mine: string) {
+  // "wx" never opens what is there, a link included.
+  const file = openSync(path, "wx");
+  try {
+    // A disk can report that it is full only when the file is closed.
+    try { writeFileSync(file, mine); } finally { closeSync(file); }
+  } catch (error) {
+    try { patiently(() => rmSync(path, { force: true })); } catch { /* the error below matters more */ }
+    // Not one of the codes that mean "try again": this lock was ours.
+    throw new CliError(reason(error));
+  }
+}
+
+/** Removes the lock if it is still this run's: someone may have deleted it, and another run may have its own by now. */
+function give(path: string, mine: string) {
+  try {
+    if (patiently(() => readFileSync(path, "utf8")) === mine) patiently(() => rmSync(path));
+  } catch (error) {
+    // The files are complete, so this is no failure of the run.
+    if (codeOf(error) !== "ENOENT") console.error(`${lockName} cannot be removed: ${reason(error)}. Delete it, or the next run stops at it.`);
   }
 }
 
@@ -152,7 +171,7 @@ export function replace(changes: Change[], finish: string) {
   } catch (error) {
     for (const path of temporary) try { rmSync(path, { force: true }); } catch { /* the next run is not stopped by it */ }
     // The innermost first: only an empty folder can be removed.
-    if (!done.length) for (const path of folders.sort((a, b) => b.length - a.length)) try { rmdirSync(path); } catch { /* someone uses it by now */ }
+    for (const path of folders.sort((a, b) => b.length - a.length)) try { rmdirSync(path); } catch { /* in use, by a file that was changed or by someone else */ }
     const problem = error instanceof CliError ? error.message : `${name} cannot be written: ${reason(error)}.`;
     throw new CliError(`${problem} ${done.length ? `Already changed: ${done.join(", ")}. ${finish}` : "Nothing was written."}`);
   }

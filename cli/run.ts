@@ -223,12 +223,15 @@ export async function run(args: string[], context: Context): Promise<void> {
   if (!["init", "update", "add"].includes(command)) throw new CliError(`Unknown command "${command}". See npx bambiui --help.`);
 
   const root = resolve(cwd, options.cwd ?? ".");
-  const folder = projectFolder(root), work = () => write(root, command, rest, options, context);
+  const folder = projectFolder(root);
+  // Before the lock: it can come from a pipe, which may take its time.
+  const design = context.design ?? (command !== "add" && rest.length === 1 ? readDesign(rest[0], root) : undefined);
+  const work = () => write(root, command, rest, options, { ...context, design });
   // From before bambiui.json is read until the last file is in place.
   if (options["dry-run"] || context.held) work(); else await hold(folder, work);
 }
 
-type Options = { css?: string; components?: string; tailwind?: string; "no-tailwind"?: boolean; overwrite: boolean; "dry-run": boolean };
+type Options = { css?: string; components?: string; tailwind?: string; "no-tailwind"?: boolean; cwd?: string; overwrite: boolean; "dry-run": boolean };
 function write(root: string, command: string, rest: string[], options: Options, { examples, print, design: given }: Context) {
   const config = locate(root, configName, configName);
   if (command === "init" && existsSync(config.real)) throw new CliError(`${configName} already exists. Use "npx bambiui update <design>" for a new design.`);
@@ -240,7 +243,7 @@ function write(root: string, command: string, rest: string[], options: Options, 
   for (const key of Object.keys(output) as (keyof Output)[]) output[key] = inside(root, output[key]!, key);
   const css = locate(root, "css", output.css), tailwind = output.tailwind && locate(root, "tailwind", output.tailwind);
 
-  let design = command === "add" ? current : given ?? (rest[0] ? readDesign(rest[0], root) : current);
+  let design = command === "add" ? current : given ?? current;
   const names = command === "add" ? [...new Set(rest)] : [];
   if (command === "add") {
     if (!names.length) throw new CliError('Name at least one component, such as "npx bambiui add button". See npx bambiui list.');
@@ -258,7 +261,7 @@ function write(root: string, command: string, rest: string[], options: Options, 
   ];
   // The components folder itself is no output: one that leads outside stops only the examples, above.
   separate(root, writes, place(root, "components", output.components));
-  const again = command !== "add" && (command === "init" || !options.overwrite) ? `Run "npx bambiui update${options.overwrite ? " --overwrite" : ""}" to finish.` : "Run the same command again to finish.";
+  const again = command !== "add" && (command === "init" || !options.overwrite) ? `Run "npx bambiui update${options.overwrite ? " --overwrite" : ""}"${options.cwd ? ` in ${visible(root)}` : ""} to finish.` : "Run the same command again to finish.";
   save(root, writes, { overwrite: options.overwrite, dryRun: options["dry-run"], print, finish: again });
 
   const have = dependencies(root);

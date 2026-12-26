@@ -352,12 +352,13 @@ test("control characters: refused in output paths and escaped in every path that
 /* ---------- failures, killed runs and runs at the same time ---------- */
 /**
  * Loaded before the CLI. FAIL="renameSync:2:error" makes the second call of that function fail, ":cut" writes a part first, as on a full disk, and ":kill" ends the process there.
+ * LOCK="closeSync:error" makes that call fail for the lock file only, after it was done, and LOCK="writeFileSync:SIGINT" sends the signal there.
  * Writes count only when they are as long as an output, so the lock does not. GO holds the run until that file exists. HURRY makes the wait for a lock short.
  */
 const preload = join(work, "preload.mjs");
 writeFileSync(preload, `import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-const { FAIL, GO, HURRY } = process.env;
+const { FAIL, GO, HURRY, LOCK } = process.env;
 if (FAIL) {
   const [name, nth, how] = FAIL.split(":"), real = fs[name];
   let count = 0;
@@ -366,6 +367,20 @@ if (FAIL) {
     if (how !== "error" && name === "writeFileSync") real(args[0], args[1].slice(0, 100));
     if (how === "kill") { process.kill(process.pid, "SIGKILL"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000); }
     throw Object.assign(new Error("ENOSPC: no space left on device, " + name), { code: "ENOSPC", syscall: name });
+  };
+  syncBuiltinESMExports();
+}
+if (LOCK) {
+  const [name, how] = LOCK.split(":"), open = fs.openSync, real = fs[name];
+  let lock;
+  fs.openSync = (path, ...rest) => { const file = open(path, ...rest); if (String(path).endsWith(".lock")) lock = file; return file; };
+  fs[name] = (first, ...rest) => {
+    const ours = first === lock || String(first).endsWith(".lock");
+    if (ours && name === "rmSync") throw Object.assign(new Error("EIO: i/o error, rm"), { code: "EIO", syscall: "rm" });
+    const result = real(first, ...rest);
+    if (ours && how !== "error") process.kill(process.pid, how);
+    else if (ours) { lock = undefined; throw Object.assign(new Error("ENOSPC: no space left on device, " + name), { code: "ENOSPC", syscall: name }); }
+    return result;
   };
   syncBuiltinESMExports();
 }
@@ -387,7 +402,7 @@ async function sideBySide(jobs, atOnce = 4) {
   await Promise.all(Array.from({ length: atOnce }, async () => { while (left.length) await left.shift()(); }));
 }
 const contents = dir => Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => { const path = join(entry.parentPath, entry.name); return [path.slice(dir.length + 1).replaceAll("\\", "/"), readFileSync(path, "utf8")]; }));
-const folders = dir => readdirSync(dir, { recursive: true, withFileTypes: true }).filter(entry => entry.isDirectory()).length;
+const empty = dir => readdirSync(dir, { recursive: true, withFileTypes: true }).filter(entry => entry.isDirectory() && !readdirSync(join(entry.parentPath, entry.name)).length).map(entry => join(entry.parentPath, entry.name).slice(dir.length));
 
 /** Each has a project, a command and the command that finishes it when it stopped after the first rename. */
 const steps = {
@@ -417,8 +432,8 @@ for (const how of ["error", "cut", "kill"]) {
         for (const path of left) delete now[path];
         // The files first, so a failure shows what happened to them and not only a message.
         for (const path of new Set([...Object.keys(before), ...Object.keys(now)])) assert.ok(now[path] === before[path] || now[path] === after[path], `${path} is neither old nor new after ${shown}`);
+        if (how !== "kill") assert.deepEqual(empty(dir), empty(first.dir), `no new empty folder after ${shown}`);
         if (how !== "kill" && call !== "renameSync" || nth === 1) assert.deepEqual(now, before, `nothing has changed after ${shown}`);
-        if (how !== "kill" && call !== "renameSync") assert.equal(folders(dir), folders(first.dir), `no new folder after ${shown}`);
         if (how !== "kill") {
           assert.equal(code, 1, shown);
           assert.equal(err.trimEnd().split("\n").length, 1, shown);
@@ -485,6 +500,41 @@ test("lock: a run waits a few seconds for another one, --dry-run and list do not
   rmSync(join(p.dir, lock));
   assert.equal((await waiting).code, 0);
   assert.match(p.read("src/bambiui.css"), /--bui-button-height: 44px/);
+});
+
+test("lock: none is left when it cannot be made, and one that cannot be removed is reported", async () => {
+  const p = project();
+  p.run("init");
+  const before = tree(p.dir);
+  for (const call of ["writeFileSync", "closeSync"]) {
+    const { code, err } = await start(p.dir, ["update", encode(design)], { LOCK: `${call}:error` });
+    assert.deepEqual([tree(p.dir), code, err], [before, 1, "bambiui.json.lock cannot be written: no space left on device (ENOSPC). Nothing was written.\n"], call);
+  }
+  const { code, err } = await start(p.dir, ["update", encode(design)], { LOCK: "rmSync:error" });
+  assert.deepEqual([code, p.has(lock)], [0, true]);
+  assert.match(err, /^bambiui\.json\.lock cannot be removed: [^\n]+Delete it[^\n]+\n$/);
+  assert.match(p.read("src/bambiui.css"), /--bui-button-height: 44px/);
+});
+
+test("lock: Ctrl+C lets a run that has the lock finish, and stops one that waits or reads a pipe", async () => {
+  // Windows has no signals between processes: there, a kill ends the run at once, as in the tests above.
+  if (process.platform === "win32") return;
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    const p = project();
+    p.run("init");
+    const result = await start(p.dir, ["update", encode(design)], { LOCK: `writeFileSync:${signal}` });
+    assert.deepEqual([result.signal, p.has(lock)], [signal, false]);
+    assert.match(p.read("src/bambiui.css"), /--bui-button-height: 44px/);
+    execFileSync("mkfifo", [join(p.dir, "pipe")]);
+    p.write("theirs", "4242\n");
+    for (const args of [["update", "pipe"], ["update"]]) {
+      if (args.length === 1) linkSync(join(p.dir, "theirs"), join(p.dir, lock));
+      const child = spawn(process.execPath, [bin, ...args], { cwd: p.dir, stdio: "ignore" }), begun = performance.now();
+      setTimeout(() => child.kill(signal), 500);
+      assert.equal(await new Promise(done => child.on("close", (_, by) => done(by))), signal);
+      assert.ok(performance.now() - begun < 2500, `${args.join(" ")} went on after ${signal}`);
+    }
+  }
 });
 
 test("lock: of two runs at the same moment, none that reports success is lost, in 50 trials", async () => {
