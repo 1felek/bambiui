@@ -139,6 +139,10 @@ function defaults(root: string): Output {
   return { css, components: `${existsSync(join(root, "src")) ? "src/" : ""}components/bui`, ...(tailwind && { tailwind: css.replace(/\.css$/, ".tailwind.css") }) };
 }
 
+function isPipe(path: string) {
+  try { const found = statSync(path); return !found.isFile() && !found.isDirectory(); } catch { return false; /* a design code, or a missing file */ }
+}
+
 function readDesign(input: string, root: string): Design {
   let text = input;
   if (!input.startsWith("bui1_")) {
@@ -224,15 +228,15 @@ export async function run(args: string[], context: Context): Promise<void> {
 
   const root = resolve(cwd, options.cwd ?? ".");
   const folder = projectFolder(root);
-  // Before the lock: it can come from a pipe, which may take its time.
-  const design = context.design ?? (command !== "add" && rest.length === 1 ? readDesign(rest[0], root) : undefined);
+  // A pipe may take its time, so it is read before the lock. A file is not: it can be bambiui.json itself, which another run may be changing.
+  const design = context.design ?? (command !== "add" && rest.length === 1 && isPipe(resolve(root, rest[0])) ? readDesign(rest[0], root) : undefined);
   const work = () => write(root, command, rest, options, { ...context, design });
   // From before bambiui.json is read until the last file is in place.
   if (options["dry-run"] || context.held) work(); else await hold(folder, work);
 }
 
 type Options = { css?: string; components?: string; tailwind?: string; "no-tailwind"?: boolean; cwd?: string; overwrite: boolean; "dry-run": boolean };
-function write(root: string, command: string, rest: string[], options: Options, { examples, print, design: given }: Context) {
+function write(root: string, command: string, rest: string[], options: Options, { examples, print, design: given, held }: Context) {
   const config = locate(root, configName, configName);
   if (command === "init" && existsSync(config.real)) throw new CliError(`${configName} already exists. Use "npx bambiui update <design>" for a new design.`);
   if (command !== "add" && rest.length > 1) throw new CliError(`Expected one design, got ${rest.length}. If it is a path with spaces, put it in quotes.`);
@@ -243,7 +247,7 @@ function write(root: string, command: string, rest: string[], options: Options, 
   for (const key of Object.keys(output) as (keyof Output)[]) output[key] = inside(root, output[key]!, key);
   const css = locate(root, "css", output.css), tailwind = output.tailwind && locate(root, "tailwind", output.tailwind);
 
-  let design = command === "add" ? current : given ?? current;
+  let design = command === "add" ? current : given ?? (rest[0] ? readDesign(rest[0], root) : current);
   const names = command === "add" ? [...new Set(rest)] : [];
   if (command === "add") {
     if (!names.length) throw new CliError('Name at least one component, such as "npx bambiui add button". See npx bambiui list.');
@@ -261,7 +265,7 @@ function write(root: string, command: string, rest: string[], options: Options, 
   ];
   // The components folder itself is no output: one that leads outside stops only the examples, above.
   separate(root, writes, place(root, "components", output.components));
-  const again = command !== "add" && (command === "init" || !options.overwrite) ? `Run "npx bambiui update${options.overwrite ? " --overwrite" : ""}"${options.cwd ? ` in ${visible(root)}` : ""} to finish.` : "Run the same command again to finish.";
+  const again = command !== "add" && (command === "init" || !options.overwrite) ? `Run "npx bambiui update${options.overwrite ? " --overwrite" : ""}"${options.cwd || held ? ` in ${visible(root)}` : ""} to finish.` : "Run the same command again to finish.";
   save(root, writes, { overwrite: options.overwrite, dryRun: options["dry-run"], print, finish: again });
 
   const have = dependencies(root);

@@ -516,6 +516,22 @@ test("lock: none is left when it cannot be made, and one that cannot be removed 
   assert.match(p.read("src/bambiui.css"), /--bui-button-height: 44px/);
 });
 
+test("lock: bambiui.json is read under the lock when it is also the design", async () => {
+  const p = project();
+  p.run("init");
+  const config = JSON.parse(p.read("bambiui.json"));
+  p.write("bambiui.json", JSON.stringify({ ...config, include: ["button"] }));
+  p.write(lock, "4242\n");
+  const waiting = start(p.dir, ["update", "bambiui.json"]);
+  await new Promise(done => setTimeout(done, 700));
+  // What the run that has the lock does before it ends.
+  p.write("bambiui.json", JSON.stringify({ ...config, include: ["button", "card"] }));
+  rmSync(join(p.dir, lock));
+  assert.equal((await waiting).code, 0);
+  assert.deepEqual(JSON.parse(p.read("bambiui.json")).include, ["button", "card"]);
+  assert.match(p.read("src/bambiui.css"), /\.bui-card/);
+});
+
 test("lock: Ctrl+C lets a run that has the lock finish, and stops one that waits or reads a pipe", async () => {
   // Windows has no signals between processes: there, a kill ends the run at once, as in the tests above.
   if (process.platform === "win32") return;
