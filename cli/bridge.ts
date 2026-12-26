@@ -85,15 +85,18 @@ export class Bridge {
   send(command: Command, signal: AbortSignal) {
     return new Promise<Reply>((resolve, reject) => {
       if (!this.connected) { reject(new Error(notConnected)); return; }
+      if (signal.aborted) { reject(new Error("Cancelled.")); return; }
       const id = this.next++;
       const job: Job = { id, until: performance.now() + times.answer - wayBack, command, done: (error, reply) => {
         clearTimeout(timer);
+        signal.removeEventListener("abort", cancel);
         this.sent.delete(id);
         this.queue = this.queue.filter(other => other !== job);
         if (error) reject(error); else resolve(reply!);
       } };
       const timer = setTimeout(() => job.done(new Error(`The studio did not answer. Ask the user to bring its tab to the front, then ${this.sent.has(id) ? "check with get_design whether the change arrived" : "ask again: this was not sent, so it did nothing"}.`)), times.answer);
-      signal.addEventListener("abort", () => { if (this.queue.includes(job)) job.done(new Error("Cancelled.")); });
+      const cancel = () => { if (this.queue.includes(job)) job.done(new Error("Cancelled.")); };
+      signal.addEventListener("abort", cancel);
       this.queue.push(job);
       this.flush();
     });
