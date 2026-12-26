@@ -46,7 +46,7 @@ function Pages({ label, children, pages }: { label?: string; children: React.Rea
         <Menu.Positioner className="bui-positioner" sideOffset={6} align="start">
           <Menu.Popup className="bui-menu-popup">
             {pages.map((page) => (
-              <Menu.LinkItem className="bui-menu-item" href="#page" key={page} style={{ color: "inherit", textDecoration: "none" }}>{page}</Menu.LinkItem>
+              <Menu.LinkItem className="bui-menu-item" href="#page" key={page}>{page}</Menu.LinkItem>
             ))}
           </Menu.Popup>
         </Menu.Positioner>

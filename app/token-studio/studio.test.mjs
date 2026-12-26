@@ -132,6 +132,85 @@ test("studio: every variant of every component renders in light and dark", async
   assert.deepEqual(errors.splice(0), []);
 });
 
+/** An accessible name, as far as the examples give one: other elements, a label of its own, or a caption. */
+const labelOf = e => e?.getAttribute("aria-label") ?? e?.textContent ?? "";
+const nameOf = e => (e.getAttribute("aria-labelledby")?.split(" ").map(id => labelOf(window.document.getElementById(id))).join(" ") ?? e.getAttribute("aria-label") ?? e.caption?.textContent ?? "").trim();
+const repeated = values => values.filter((value, i) => values.indexOf(value) !== i);
+
+test("examples: every dialog, list, tab list, menu and table has a name, open or not, and no id is used twice", async t => {
+  await open("studio");
+  for (const { id, name } of list) await t.test(id, async () => {
+    await click(button(name, "nav"));
+    const found = new Set(), check = where => {
+      assert.deepEqual(repeated($$("[id]").map(e => e.id)), [], `${where}: repeated ids`);
+      for (const e of $$("[role=dialog], [role=alertdialog], [role=tablist], [role=listbox], [role=menu], [role=radiogroup], table")) {
+        found.add(e.getAttribute("role") ?? "table");
+        assert.ok(nameOf(e), `${where}: ${e.getAttribute("role") ?? "table"} without a name`);
+      }
+      for (const group of $$("[role=radiogroup]")) assert.deepEqual(repeated([...group.querySelectorAll("[role=radio]")].map(nameOf)), [], `${where}: repeated radio names`);
+    };
+    check("closed");
+    for (const variant of $$("[data-variant-name]")) for (const opener of variant.querySelectorAll(id === "toast" ? "button" : "[aria-haspopup], [role=combobox]")) {
+      if (opener.disabled || opener.getAttribute("aria-disabled") === "true") continue;
+      opener.focus();
+      await click(opener);
+      if (opener.tagName === "INPUT") opener.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+      await wait(20);
+      check(variant.dataset.variantName);
+      window.document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      await wait(20);
+    }
+    // Without these the loop could pass by opening nothing.
+    const expected = { select: "listbox", combobox: "listbox", autocomplete: "listbox", dialog: "dialog", drawer: "dialog", popover: "dialog", "alert-dialog": "alertdialog", toast: "dialog", menu: "menu", "context-menu": "menu", table: "table", tabs: "tablist" }[id];
+    if (expected) assert.ok(found.has(expected), `no ${expected} was seen`);
+  });
+  errors.length = 0;
+});
+
+test("examples: focus stays near when the control in use goes away or is disabled", async t => {
+  const show = async (component, variant) => { await open("studio"); await click(button(component, "nav")); return text => button(text, `[data-variant-name="${variant}"]`); };
+  const use = async element => { element.focus(); await click(element); await wait(50); };
+  /** A disabled button keeps focus in jsdom but not in browsers. */
+  const focused = () => { const e = window.document.activeElement; return e === window.document.body || e.disabled ? "nothing" : e.getAttribute("aria-label") ?? e.textContent; };
+  await t.test("badge: the next one, the one before the last, and what replaces them", async () => {
+    const find = await show("Badge", "Removable"), seen = [];
+    for (const name of ["Remove Research", "Remove Hiring", "Remove Design", "Bring back tags"]) { await use(find(name)); seen.push(focused()); }
+    assert.deepEqual(seen, ["Remove Hiring", "Remove Design", "Bring back tags", "Remove Design"]);
+  });
+  await t.test("alert: the content after it", async () => {
+    const find = await show("Alert", "Dismissible"), alert = find("Dismiss").closest(".bui-alert");
+    await use(find("Dismiss"));
+    assert.ok(!alert.isConnected);
+    assert.equal(focused(), "Three people have not answered yet.");
+    await use(find("Show again"));
+    assert.equal(focused(), "Three people have not answered yet.");
+  });
+  await t.test("input group: the send button, which does nothing while it is disabled", async () => {
+    const find = await show("Input group", "WithTextarea"), text = $('[data-variant-name="WithTextarea"] textarea');
+    await type(text, "Hello");
+    await use(find("Send"));
+    assert.equal(text.value, "");
+    assert.equal(focused(), "Send");
+    assert.equal(find("Send").getAttribute("aria-disabled"), "true");
+  });
+  for (const [component, variant, next] of [["Pagination", "RowsPerPage", "Next page"], ["Table", "Pagination", "Next"]]) await t.test(`${component}: the step on the last page`, async () => {
+    const find = await show(component, variant), status = () => $(`[data-variant-name="${variant}"]`).textContent;
+    for (let i = 0; i < 9; i++) await use(find(next));
+    assert.equal(focused(), next);
+    const last = status();
+    await use(find(next));
+    assert.equal(status(), last, "it stays on the last page");
+  });
+  for (const [variant, opener, name] of [["StaysUntilClosed", "Stays open", "Dismiss"], ["WithAction", "With action", "Undo"]]) await t.test(`toast: where it came from, after ${name}`, async () => {
+    await use((await show("Toast", variant))(opener));
+    await use(button(name, ".bui-toast-viewport"));
+    await wait(100);
+    assert.equal($$(".bui-toast-viewport .bui-toast").length, 0);
+    assert.equal(focused(), opener);
+  });
+  errors.length = 0;
+});
+
 test("studio: token edits reach the CSS, and undo, redo and reset work", async () => {
   await open("studio");
   assert.match(css(), /--bui-button-height: 40px/);
