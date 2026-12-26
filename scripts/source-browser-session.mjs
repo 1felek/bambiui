@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -51,6 +52,20 @@ export async function waitForPageTarget({ profile, signal, timeout = 12_000 }) {
   }
 }
 
+/** What Chromium answers when the page went away with the question: no answer yet, since the next page can be asked again. */
+const replaced = /^(Inspected target navigated or closed|Execution context was destroyed)/;
+/** Asks until the condition holds. Any other error, and a page that does not come back in time, fails. */
+export async function waitUntil(evaluate, expression, { until, errors = [] }) {
+  let gone;
+  do {
+    assert.deepEqual(errors, [], "Browser runtime errors");
+    try { gone = undefined; if (await evaluate(`Boolean(${expression})`)) return; }
+    catch (error) { if (!replaced.test(error.message)) throw error; gone = error; }
+    await delay(50);
+  } while (Date.now() < until);
+  throw new Error(`Wait timed out: ${expression}${gone ? ` (${gone.message})` : ""}`, { cause: gone });
+}
+
 /** Disposable static-host/browser session for Studio and landing smoke checks. */
 export async function withSourceBrowser({ outDir, downloads, beforeRequest }, task) {
   let server, chrome, socket, profile, sequence = 0, stopped = false;
@@ -59,6 +74,9 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
   const downloadNames = new Map(), completedDownloads = [];
   const deadline = Date.now() + 115_000;
   function fail(error) { for (const item of pending.values()) { clearTimeout(item.timer); item.reject(error); } pending.clear(); }
+  // A process that is stopped, or that ends while this still runs, takes its browser along. The finally below does not run then.
+  const abandon = () => { chrome?.kill("SIGKILL"); if (profile) try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {} };
+  process.once("exit", abandon);
   const watchdog = setTimeout(() => { abort.abort(); fail(new Error("Source browser session timed out")); chrome?.kill("SIGKILL"); }, 115_000);
   function send(method, params = {}) {
     if (browser.aborted) return Promise.reject(browser.reason);
@@ -73,11 +91,7 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   }
-  async function wait(expression) {
-    const until = Math.min(deadline, Date.now() + 10_000);
-    do { assert.deepEqual(errors, [], "Browser runtime errors"); if (await evaluate(`Boolean(${expression})`)) return; await delay(50); } while (Date.now() < until);
-    throw new Error(`Wait timed out: ${expression}`);
-  }
+  const wait = expression => waitUntil(evaluate, expression, { until: Math.min(deadline, Date.now() + 10_000), errors });
   async function waitForDownload() {
     const until = Math.min(deadline, Date.now() + 10_000);
     do {
@@ -100,7 +114,8 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
   }
   try {
     const root = await realpath(resolve(outDir));
-    const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".png": "image/png", ".woff2": "font/woff2" };
+    // Without the type of the .txt files, which hold the pages for links, Next.js loads the page anew instead of going there.
+    const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain" };
     server = createServer(async (req, res) => {
       try {
         if (!["GET", "HEAD"].includes(req.method)) { res.writeHead(405).end(); return; }
@@ -172,5 +187,6 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
     chrome?.stderr.destroy(); // Chrome's updater can outlive it and would keep this process waiting
     server?.closeAllConnections(); if (server) await new Promise((done) => server.close(done));
     if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    process.off("exit", abandon);
   }
 }
