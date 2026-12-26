@@ -493,12 +493,17 @@ try {
         const pressed = async (selector, around) => {
           // A scrollbar appears once its area is measured.
           await wait(q(selector));
-          const at = await evaluate(`(() => { const e = ${q(selector)}; window.target = ${around ? `e.closest("${around}")` : "e"}; target.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+          const at = await evaluate(`(() => { const e = ${q(selector)}; window.held = e; window.target = ${around ? `e.closest("${around}")` : "e"}; target.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
           await mouse("mouseMoved", at);
-          const hover = await evaluate("look()");
+          // Read during the event itself: once a popup is open, its trigger is no longer :active.
+          const hover = await evaluate(`window.down = null; addEventListener("pointerdown", () => { window.down = held.matches(":active") && look(); }, { capture: true, once: true }); look()`);
           await mouse("mousePressed", at);
-          const down = await evaluate("look()");
+          const { down, opens } = await evaluate(`({ down, opens: held.matches("[aria-haspopup]:not(:disabled, [data-disabled], [data-readonly])") })`);
+          assert.ok(down, `${selector}: the press reaches it`);
+          if (opens) await wait(`held.ariaExpanded === "true"`);
           await mouse("mouseReleased", { x: 1, y: 1 });
+          // An open popup would take the next press.
+          if (opens) await close();
           return { hover, down };
         };
         await system("Fawn");
