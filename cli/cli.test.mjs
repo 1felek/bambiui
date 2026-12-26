@@ -1,11 +1,11 @@
 /* Builds the CLI and runs it as a person would, in throwaway projects. */
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { chmodSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import ts from "typescript";
 import { create, encode, files, list } from "../app/token-studio/core.ts";
@@ -347,6 +347,245 @@ test("control characters: refused in output paths and escaped in every path that
   const shown = [["update"], ["update", "--css", "out/a.css"], ["update", "--css", "a.css", forged], ["update", "--cwd", forged]].map(args => p.run(...args));
   for (const { code, out, err } of shown) assert.ok(code === 1 && !raw.test(out + err), JSON.stringify(err));
   assert.match(shown[1].err, /out\\u009bside/);
+});
+
+/* ---------- failures, killed runs and runs at the same time ---------- */
+/**
+ * Loaded before the CLI. FAIL="renameSync:2:error" makes the second call of that function fail, ":cut" writes a part first, as on a full disk, and ":kill" ends the process there.
+ * LOCK="closeSync:error" makes that call fail for the lock file only, after it was done, and LOCK="writeFileSync:SIGINT" sends the signal there.
+ * Writes count only when they are as long as an output, so the lock does not. GO holds the run until that file exists. HURRY makes the wait for a lock short.
+ */
+const preload = join(work, "preload.mjs");
+writeFileSync(preload, `import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const { FAIL, GO, HURRY, LOCK } = process.env;
+if (FAIL) {
+  const [name, nth, how] = FAIL.split(":"), real = fs[name];
+  let count = 0;
+  fs[name] = (...args) => {
+    if (name === "writeFileSync" && args[1].length < 500 || ++count !== Number(nth)) return real(...args);
+    if (how !== "error" && name === "writeFileSync") real(args[0], args[1].slice(0, 100));
+    if (how === "kill") { process.kill(process.pid, "SIGKILL"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000); }
+    throw Object.assign(new Error("ENOSPC: no space left on device, " + name), { code: "ENOSPC", syscall: name });
+  };
+  syncBuiltinESMExports();
+}
+if (LOCK) {
+  const [name, how] = LOCK.split(":"), open = fs.openSync, real = fs[name];
+  let lock;
+  fs.openSync = (path, ...rest) => { const file = open(path, ...rest); if (String(path).endsWith(".lock")) lock = file; return file; };
+  fs[name] = (first, ...rest) => {
+    const ours = first === lock || String(first).endsWith(".lock");
+    if (ours && name === "rmSync") throw Object.assign(new Error("EIO: i/o error, rm"), { code: "EIO", syscall: "rm" });
+    const result = real(first, ...rest);
+    if (ours && how !== "error") process.kill(process.pid, how);
+    else if (ours) { lock = undefined; throw Object.assign(new Error("ENOSPC: no space left on device, " + name), { code: "ENOSPC", syscall: name }); }
+    return result;
+  };
+  syncBuiltinESMExports();
+}
+if (HURRY) { const now = Date.now, start = now(); Date.now = () => start + (now() - start) * 50; }
+if (GO) { fs.writeFileSync(GO + "." + process.pid, ""); while (!fs.existsSync(GO)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1); }
+`);
+const lock = "bambiui.json.lock";
+/** Starts the CLI in a folder, with the preload. */
+function start(dir, args, env = {}) {
+  const child = spawn(process.execPath, ["--import", pathToFileURL(preload).href, bin, ...args], { cwd: dir, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  let out = "", err = "";
+  child.stdout.on("data", chunk => { out += chunk; });
+  child.stderr.on("data", chunk => { err += chunk; });
+  return new Promise(done => child.on("close", (code, signal) => done({ code, signal, out, err })));
+}
+/** Runs jobs side by side, a few at a time. */
+async function sideBySide(jobs, atOnce = 4) {
+  const left = [...jobs];
+  await Promise.all(Array.from({ length: atOnce }, async () => { while (left.length) await left.shift()(); }));
+}
+const contents = dir => Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => { const path = join(entry.parentPath, entry.name); return [path.slice(dir.length + 1).replaceAll("\\", "/"), readFileSync(path, "utf8")]; }));
+const empty = dir => readdirSync(dir, { recursive: true, withFileTypes: true }).filter(entry => entry.isDirectory() && !readdirSync(join(entry.parentPath, entry.name)).length).map(entry => join(entry.parentPath, entry.name).slice(dir.length));
+
+/** Each has a project, a command and the command that finishes it when it stopped after the first rename. */
+const steps = {
+  "update": [p => p.run("init", "--css", "css/a.css", "--tailwind", "tw/a.css"), ["update", encode(design)], ["update"]],
+  "update --overwrite": [p => { p.run("init", "--css", "css/a.css"); p.write("css/a.css", "theirs"); }, ["update", encode(design), "--overwrite"], ["update", encode(design), "--overwrite"]],
+  "init": [() => {}, ["init", encode(design), "--css", "new/folder/a.css", "--tailwind", "new/a.css"], ["update"]],
+  "init --overwrite": [p => p.write("src/a.css", "theirs"), ["init", encode(design), "--css", "src/a.css", "--overwrite"], ["update", "--overwrite"]],
+  "add": [p => { p.run("init"); const config = JSON.parse(p.read("bambiui.json")); p.write("bambiui.json", JSON.stringify({ ...config, include: ["button"] })); }, ["add", "card", "dialog"], ["add", "card", "dialog"]],
+};
+for (const how of ["error", "cut", "kill"]) {
+  test(`writes: ${how === "kill" ? "a run killed" : how === "cut" ? "a disk that is full" : "an error"} at any step leaves every file old or new, and the run can be finished`, async () => {
+    const tried = {};
+    await sideBySide(Object.entries(steps).flatMap(([name, [setup, args, finish]]) => ["accessSync", "writeFileSync", "renameSync"].filter(call => how !== "cut" || call === "writeFileSync").map(call => async () => {
+      const first = project();
+      setup(first);
+      const before = contents(first.dir), whole = join(work, `p${count++}`), copy = () => { const dir = join(work, `p${count++}`); cpSync(first.dir, dir, { recursive: true }); return dir; };
+      cpSync(first.dir, whole, { recursive: true });
+      const done = await start(whole, args);
+      assert.equal(done.code, 0, done.err);
+      const after = contents(whole);
+      for (let nth = 1; ; nth++) {
+        const dir = copy(), { code, signal, err } = await start(dir, args, { FAIL: `${call}:${nth}:${how}` }), now = contents(dir), shown = `${name}, ${call} ${nth}, ${how}: exit ${code ?? signal}\n${err}`;
+        if (code === 0) { assert.deepEqual(now, after); break; }
+        tried[call] = (tried[call] ?? 0) + 1;
+        const temporary = Object.keys(now).filter(path => path.endsWith(".tmp"));
+        const left = [...temporary, ...(lock in now ? [lock] : [])];
+        for (const path of left) delete now[path];
+        // The files first, so a failure shows what happened to them and not only a message.
+        for (const path of new Set([...Object.keys(before), ...Object.keys(now)])) assert.ok(now[path] === before[path] || now[path] === after[path], `${path} is neither old nor new after ${shown}`);
+        if (how !== "kill") assert.deepEqual(empty(dir), empty(first.dir), `no new empty folder after ${shown}`);
+        if (how !== "kill" && call !== "renameSync" || nth === 1) assert.deepEqual(now, before, `nothing has changed after ${shown}`);
+        if (how !== "kill") {
+          assert.equal(code, 1, shown);
+          assert.equal(err.trimEnd().split("\n").length, 1, shown);
+          assert.deepEqual(left, [], shown);
+        } else if (left.includes(lock)) {
+          const next = await start(dir, finish, { HURRY: "1" });
+          assert.equal(next.code, 1, shown);
+          assert.match(next.err, /^Nothing was written: bambiui\.json\.lock [^\n]+ process \d+\.[^\n]+delete that file[^\n]+\n$/);
+          assert.ok(existsSync(join(dir, lock)), "a run never removes the lock of another");
+          rmSync(join(dir, lock));
+        }
+        const started = nth > 1 && call === "renameSync" || now["bambiui.json"] === after["bambiui.json"], again = await start(dir, started ? finish : args), end = contents(dir);
+        assert.equal(again.code, 0, `${again.err} after ${shown}`);
+        if (how === "kill") for (const path of temporary) delete end[path];
+        assert.deepEqual(end, after, `finished after ${shown}`);
+      }
+    })));
+    assert.ok(tried.writeFileSync >= 10 && (how === "cut" || tried.renameSync >= 10 && tried.accessSync >= 10), JSON.stringify(tried));
+  });
+}
+
+test("writes: a read-only file stops the run before anything has changed, and permissions are kept", () => {
+  for (const path of ["bambiui.json", "src/bambiui.css"]) {
+    const p = project();
+    p.run("init");
+    chmodSync(join(p.dir, path), 0o444);
+    try { refuses(p, ["update", encode(design)], [path, "cannot be written", "Nothing was written"]); } finally { chmodSync(join(p.dir, path), 0o644); }
+  }
+  const p = project();
+  p.run("init");
+  chmodSync(join(p.dir, "src/bambiui.css"), 0o600);
+  const { mode } = statSync(join(p.dir, "src/bambiui.css"));
+  assert.equal(p.run("update", encode(design)).code, 0);
+  assert.match(p.read("src/bambiui.css"), /--bui-button-height: 44px/);
+  assert.equal(statSync(join(p.dir, "src/bambiui.css")).mode, mode);
+});
+
+test("writes: a folder in place of a file, or a file in place of a folder, is one line, with --dry-run too", () => {
+  const p = project();
+  p.run("init");
+  mkdirSync(join(p.dir, "folder"));
+  p.write("file", "");
+  refuses(p, ["update", "--css", "folder"], [/The css path folder .*not a file/]);
+  refuses(p, ["update", "--css", "file/a.css"], [/The css path file\/a\.css .*not a folder/]);
+  refuses(p, ["update", "folder"], [/^folder cannot be read: .*EISDIR/]);
+  refuses(p, ["update", "--css", lock], [lock]);
+  rmSync(join(p.dir, "bambiui.json"));
+  mkdirSync(join(p.dir, "bambiui.json"));
+  refuses(p, ["update"], [/bambiui\.json cannot be read: .*not a file/]);
+});
+
+test("lock: a run waits a few seconds for another one, --dry-run and list do not", async () => {
+  const p = project();
+  p.run("init");
+  p.write(lock, "4242 someone\n");
+  const before = tree(p.dir), begun = performance.now(), { code, err } = p.run("update", encode(design));
+  assert.ok(performance.now() - begun > 4000);
+  assert.equal(code, 1);
+  assert.match(err, /process 4242/);
+  assert.deepEqual(tree(p.dir), before);
+  assert.deepEqual([p.run("update", encode(design), "--dry-run").code, p.run("list").code], [0, 0]);
+  const waiting = start(p.dir, ["update", encode(design)]);
+  await new Promise(done => setTimeout(done, 600));
+  rmSync(join(p.dir, lock));
+  assert.equal((await waiting).code, 0);
+  assert.match(p.read("src/bambiui.css"), /--bui-button-height: 44px/);
+});
+
+test("lock: none is left when it cannot be made, and one that cannot be removed is reported", async () => {
+  const p = project();
+  p.run("init");
+  const before = tree(p.dir);
+  for (const call of ["writeFileSync", "closeSync"]) {
+    const { code, err } = await start(p.dir, ["update", encode(design)], { LOCK: `${call}:error` });
+    assert.deepEqual([tree(p.dir), code, err], [before, 1, "bambiui.json.lock cannot be written: no space left on device (ENOSPC). Nothing was written.\n"], call);
+  }
+  const { code, err } = await start(p.dir, ["update", encode(design)], { LOCK: "rmSync:error" });
+  assert.deepEqual([code, p.has(lock)], [0, true]);
+  assert.match(err, /^bambiui\.json\.lock cannot be removed: [^\n]+Delete it[^\n]+\n$/);
+  assert.match(p.read("src/bambiui.css"), /--bui-button-height: 44px/);
+});
+
+test("lock: bambiui.json is read under the lock when it is also the design", async () => {
+  const p = project();
+  p.run("init");
+  const config = JSON.parse(p.read("bambiui.json"));
+  p.write("bambiui.json", JSON.stringify({ ...config, include: ["button"] }));
+  p.write(lock, "4242\n");
+  const waiting = start(p.dir, ["update", "bambiui.json"]);
+  await new Promise(done => setTimeout(done, 700));
+  // What the run that has the lock does before it ends.
+  p.write("bambiui.json", JSON.stringify({ ...config, include: ["button", "card"] }));
+  rmSync(join(p.dir, lock));
+  assert.equal((await waiting).code, 0);
+  assert.deepEqual(JSON.parse(p.read("bambiui.json")).include, ["button", "card"]);
+  assert.match(p.read("src/bambiui.css"), /\.bui-card/);
+});
+
+test("lock: Ctrl+C lets a run that has the lock finish, and stops one that waits or reads a pipe", async () => {
+  // Windows has no signals between processes: there, a kill ends the run at once, as in the tests above.
+  if (process.platform === "win32") return;
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    const p = project();
+    p.run("init");
+    const result = await start(p.dir, ["update", encode(design)], { LOCK: `writeFileSync:${signal}` });
+    assert.deepEqual([result.signal, p.has(lock)], [signal, false]);
+    assert.match(p.read("src/bambiui.css"), /--bui-button-height: 44px/);
+    execFileSync("mkfifo", [join(p.dir, "pipe")]);
+    p.write("theirs", "4242\n");
+    for (const args of [["update", "pipe"], ["update"]]) {
+      if (args.length === 1) linkSync(join(p.dir, "theirs"), join(p.dir, lock));
+      const child = spawn(process.execPath, [bin, ...args], { cwd: p.dir, stdio: "ignore" }), begun = performance.now();
+      setTimeout(() => child.kill(signal), 500);
+      assert.equal(await new Promise(done => child.on("close", (_, by) => done(by))), signal);
+      assert.ok(performance.now() - begun < 2500, `${args.join(" ")} went on after ${signal}`);
+    }
+  }
+});
+
+test("lock: of two runs at the same moment, none that reports success is lost, in 50 trials", async () => {
+  const lost = [];
+  let both = 0;
+  await sideBySide(Array.from({ length: 50 }, (_, trial) => async () => {
+    const p = project();
+    p.run("init");
+    p.write("bambiui.json", JSON.stringify({ ...JSON.parse(p.read("bambiui.json")), include: ["button"] }));
+    const go = join(work, `go${trial}`), names = ["card", "dialog"], runs = names.map(name => start(p.dir, ["add", name], { GO: go }));
+    while (readdirSync(work).filter(name => name.startsWith(`go${trial}.`)).length < 2) await new Promise(done => setTimeout(done, 5));
+    writeFileSync(go, "");
+    const results = await Promise.all(runs), { include } = JSON.parse(p.read("bambiui.json")), css = p.read("src/bambiui.css");
+    names.forEach((name, i) => {
+      if (results[i].code === 0 ? !include.includes(name) || !css.includes(`.bui-${name}`) || !p.has(`src/components/bui/${name}.tsx`) : results[i].code !== 1 || p.has(`src/components/bui/${name}.tsx`)) lost.push(`trial ${trial}: ${name}, exit ${results[i].code} ${results[i].err}`);
+    });
+    if (results.every(({ code }) => code === 0)) both++;
+    if (p.has(lock)) lost.push(`trial ${trial}: a lock is left`);
+  }));
+  assert.deepEqual(lost, []);
+  assert.ok(both > 40, `both runs worked in ${both} trials`);
+});
+
+test("update keeps the fields of bambiui.json that this version does not know", () => {
+  const p = project();
+  p.run("init");
+  const config = JSON.parse(p.read("bambiui.json"));
+  p.write("bambiui.json", JSON.stringify({ $schema: "./schema.json", ...config, notes: ["mine"], output: { ...config.output, later: { a: 1 } } }));
+  for (const args of [["update"], ["update", encode(design)], ["add", "card"], ["update", "--css", "src/other.css"]]) {
+    assert.equal(p.run(...args).code, 0);
+    const { $schema, notes, output } = JSON.parse(p.read("bambiui.json"));
+    assert.deepEqual([$schema, notes, output.later], ["./schema.json", ["mine"], { a: 1 }], args.join(" "));
+  }
+  assert.equal(JSON.parse(p.read("bambiui.json")).output.css, "src/other.css");
+  assert.match(p.run("update").out, /unchanged {2}bambiui\.json/);
 });
 
 test("every example typechecks and bundles in a project of its own", async () => {

@@ -1,12 +1,13 @@
 /* Builds the CLI and talks to `bambiui mcp` over its streams, as an agent, and to its local server, as a studio tab. */
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { create, decode, encode, files, list, patch } from "../app/token-studio/core.ts";
 import { starters } from "../app/token-studio/starters.ts";
 import { lowContrast } from "./mcp.ts";
@@ -35,11 +36,12 @@ function agent(dir) {
   });
   const raw = text => child.stdin.write(text + "\n");
   const ask = (method, params) => new Promise(done => { waiting.set(++id, done); raw(JSON.stringify({ jsonrpc: "2.0", id, method, params })); });
-  /** Cancels the request made last, which then gets no answer. */
-  const cancel = () => raw(JSON.stringify({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: id } }));
-  const call = async (name, args = {}) => { const { result, error } = await ask("tools/call", { name, arguments: args }); assert.ok(result, JSON.stringify(error)); return { text: result.content[0].text, failed: result.isError }; };
+  /** Cancels a request, the one made last unless `requestId` says which. It then gets no answer. */
+  const cancel = (requestId = id) => raw(JSON.stringify({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId } }));
+  const latest = new Map();
+  const call = async (name, args = {}) => { latest.set(name, id + 1); const { result, error } = await ask("tools/call", { name, arguments: args }); assert.ok(result, JSON.stringify(error)); return { text: result.content[0].text, failed: result.isError }; };
   const exit = new Promise(done => child.on("exit", code => { children.delete(child); done(code); }));
-  return { ask, call, cancel, raw, stray, exit, end: () => child.stdin.end(), errors: () => errors };
+  return { ask, call, cancel, last: name => latest.get(name), raw, stray, exit, end: () => child.stdin.end(), errors: () => errors };
 }
 /** A tab that is busy or asleep: the test decides when it takes a command, with `next`, and when it is done with one, with `finish`. Both give the command after it. */
 async function busyTab(a) {
@@ -193,6 +195,51 @@ test("studio: reads, changes, creates and copies through the tab, and never fall
   assert.equal(p.read("bambiui.json"), kept);
   a.end();
   assert.equal(await a.exit, 0, "the server stops with its input");
+});
+
+test("project: calls sent together run in the order they arrived, the copy from the studio too", async () => {
+  const p = project(), a = agent(p.dir), t = await tab(a, { design: patch(create(), { components: { card: { padding: 28 } } }).design });
+  await t.start();
+  await a.call("get_design", { target: "studio" });
+  const height = n => ({ target: "project", changes: { components: { button: { height: n } } } });
+  for (let round = 0; round < 5; round++) {
+    const all = await Promise.all([a.call("create_design", { target: "project", from: "studio" }), a.call("update_design", height(50 + round)), a.call("add_components", { ids: ["button"] }), a.call("get_design", { target: "project" })]);
+    assert.ok(all.every(({ failed }) => !failed), JSON.stringify(all));
+    const { components } = JSON.parse(p.read("bambiui.json"));
+    assert.deepEqual([components.card, components.button], [{ padding: 28 }, { height: 50 + round }]);
+    assert.ok(all[3].text.includes(`"height":${50 + round}`), "a read comes after the changes before it");
+  }
+  assert.ok(!p.has("bambiui.json.lock"));
+});
+
+test("project: a CLI beside a server that keeps changing the design loses nothing, in 50 runs", async () => {
+  const p = project(), a = agent(p.dir), names = list.map(({ id }) => id).filter(id => id !== "button").slice(0, 50);
+  await a.call("create_design", { target: "project", from: "defaults" });
+  writeFileSync(join(p.dir, "bambiui.json"), JSON.stringify({ ...JSON.parse(p.read("bambiui.json")), include: ["button"] }));
+  let running = true, height = 40;
+  const problems = [];
+  const server = (async () => {
+    for (let n = 0; running; n++) {
+      const next = 30 + n % 30, { failed, text } = await a.call("update_design", { target: "project", changes: { components: { button: { height: next } } } });
+      if (failed) problems.push(text); else height = next;
+      const { include, components } = JSON.parse(p.read("bambiui.json"));
+      if (!include || components.button?.height !== height) problems.push(`the change to ${height} is lost`);
+    }
+  })();
+  const added = [];
+  for (const name of names) {
+    try { await promisify(execFile)(process.execPath, [bin, "add", name], { cwd: p.dir }); added.push(name); } catch (error) {
+      if (error.code !== 1 || p.has(`src/components/bui/${name}.tsx`)) problems.push(`${name}: ${error.stderr}`);
+    }
+  }
+  running = false;
+  await server;
+  const { include, components } = JSON.parse(p.read("bambiui.json")), css = p.read("src/bambiui.css");
+  assert.deepEqual(problems, []);
+  assert.deepEqual(added.filter(name => !include.includes(name)), []);
+  assert.ok(added.length > 40, `${added.length} of 50 worked`);
+  assert.equal(components.button.height, height);
+  assert.ok(css.endsWith(files(decode(p.read("bambiui.json"))).css), "the CSS is that of the configuration");
 });
 
 test("studio: only the studio's origin with the key is answered", async () => {
@@ -355,6 +402,91 @@ test("studio: a cancelled copy to the project writes no file, also when the stud
   assert.ok(!p.has("bambiui.json"));
   assert.deepEqual(a.stray, []);
   t.stop();
+});
+
+/* Cancelled calls for the project, which wait for their turn, for the studio or for the lock. */
+const lock = "bambiui.json.lock", pause = ms => new Promise(done => setTimeout(done, ms));
+/** Each call that writes to the project. */
+const writes = { update_design: { target: "project", changes: { components: { button: { height: 60 } } } }, add_components: { ids: ["card"] }, create_design: { target: "project", from: "defaults" } };
+/** A project that is set up, a tab whose system the agent has read, and `asked`, the command the tab gets next. */
+async function readySetup() {
+  const p = project(), a = agent(p.dir), t = await busyTab(a), first = t.next();
+  await a.call("create_design", { target: "project", from: "defaults" });
+  await a.call("update_design", { target: "project", changes: { components: { button: { height: 44 } } } });
+  const told = a.call("get_design", { target: "studio" }), asked = t.finish(await first);
+  await told;
+  return { p, a, t, asked, files: () => Object.fromEntries(readdirSync(p.dir, { recursive: true }).filter(path => /\.\w+$/.test(path)).map(path => [path, p.read(path)])) };
+}
+
+test("project: calls cancelled while they wait for their turn write nothing, and the ones around them do", async () => {
+  const { p, a, t, asked } = await readySetup(), copy = a.call("create_design", { target: "project", from: "studio" }), read = await asked;
+  for (const [name, args] of Object.entries(writes)) { a.call(name, args); a.cancel(); }
+  const last = a.call("update_design", { target: "project", changes: { components: { badge: { height: 21 } } } });
+  await a.ask("ping");
+  t.finish(read);
+  assert.deepEqual([(await copy).failed, (await last).failed], [false, false]);
+  assert.deepEqual(JSON.parse(p.read("bambiui.json")).components, { badge: { height: 21 } });
+  assert.deepEqual([p.has("src/components/bui/card.tsx"), p.has(lock), a.stray], [false, false, []]);
+  t.stop();
+});
+
+test("project: a call cancelled while it waits for the lock writes nothing when the lock is free, and holds nothing up", async () => {
+  const { p, a, t, asked, files } = await readySetup(), before = files();
+  for (const [name, args] of [...Object.entries(writes), ["create_design", { target: "project", from: "studio" }]]) {
+    writeFileSync(join(p.dir, lock), "4242 someone\n");
+    a.call(name, args);
+    if (args.from === "studio") t.finish(await asked);
+    await pause(250);
+    a.cancel();
+    const begun = performance.now();
+    assert.ok(!(await a.call("get_design", { target: "project" })).failed);
+    assert.ok(performance.now() - begun < 2000, `${name}: the next call does not wait for the cancelled one`);
+    assert.equal(p.read(lock), "4242 someone\n", "the lock of another run stays");
+    rmSync(join(p.dir, lock));
+    await pause(250);
+    assert.deepEqual(files(), before, `${name} ${args.from ?? ""}`);
+  }
+  assert.deepEqual(a.stray, []);
+  assert.ok(!(await a.call("update_design", writes.update_design)).failed);
+  assert.equal(JSON.parse(p.read("bambiui.json")).components.button.height, 60);
+  t.stop();
+});
+
+test("project: a copy that waits for the studio has no lock, and when it is cancelled the calls behind it go on", async () => {
+  const { p, a, t, asked } = await readySetup();
+  a.call("create_design", { target: "project", from: "studio" });
+  const read = await asked;
+  assert.ok(!p.has(lock));
+  await promisify(execFile)(process.execPath, [bin, "add", "card"], { cwd: p.dir });
+  const next = a.call("update_design", writes.update_design), begun = performance.now();
+  await pause(200);
+  assert.equal(JSON.parse(p.read("bambiui.json")).components.button.height, 44, "calls keep their order");
+  a.cancel(a.last("create_design"));
+  assert.ok(!(await next).failed);
+  assert.ok(performance.now() - begun < 3000, "it did not wait for the studio");
+  t.finish(read);
+  await pause(300);
+  assert.equal(JSON.parse(p.read("bambiui.json")).components.button.height, 60, "the late answer of the studio is not written");
+  assert.ok(p.has("src/components/bui/card.tsx"));
+  t.stop();
+});
+
+test("project: a copy that waits for the lock writes the system it read, and does not count as a read of a tab that took over", async () => {
+  const p = project(), a = agent(p.dir), t = await tab(a, { design: patch(create(), { components: { card: { padding: 28 } } }).design });
+  await t.start();
+  await a.call("get_design", { target: "studio" });
+  writeFileSync(join(p.dir, lock), "4242 someone\n");
+  const copy = a.call("create_design", { target: "project", from: "studio" });
+  await pause(300);
+  t.open("Alpha");
+  const next = await tab(a, { link: t.link });
+  await next.start();
+  rmSync(join(p.dir, lock));
+  assert.match((await copy).text, /^Copied “Mine” from the studio\./);
+  assert.deepEqual(JSON.parse(p.read("bambiui.json")).components, { card: { padding: 28 } });
+  const { failed, text } = await a.call("update_design", height(60));
+  assert.ok(failed && /read the open design system first/.test(text), text);
+  assert.deepEqual(next.state.design.components, {});
 });
 
 test("studio: a command says how long it is good for, counted from the tab's own request", async () => {

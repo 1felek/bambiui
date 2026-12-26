@@ -11,7 +11,8 @@ import { parseArgs } from "node:util";
 import { byId, cap, contrastRatio, create, decode, derived, encode, groups, list, modes, patch, refs, resolve, roles, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
 import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
 import { Bridge, type Command } from "./bridge.ts";
-import { CliError, readConfig, run } from "./run.ts";
+import { CliError, hold, systemError } from "./files.ts";
+import { projectFolder, readConfig, run } from "./run.ts";
 
 const modern = "2026-07-28", legacy = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const meta = "io.modelcontextprotocol/";
@@ -157,27 +158,38 @@ function openInBrowser(url: string) {
 }
 
 function createTools({ version, examples }: McpContext, root: string, bridge: Bridge, browser: boolean) {
-  const lines = (args: string[], design?: Design) => {
+  let last: Promise<unknown> = Promise.resolve();
+  /** Calls that read or write the project run one after another, in the order they arrived. Call it before the first `await` of a tool. One that was cancelled before its turn does nothing. */
+  const inTurn = <T>(signal: AbortSignal, work: () => T | Promise<T>): Promise<T> => {
+    const mine = last.then(() => { signal.throwIfAborted(); return work(); });
+    last = mine.catch(() => { /* the caller answers it */ });
+    return mine;
+  };
+  /** Holds the project's lock, against other programs. Not for work that waits for the studio, or for anything else: once it has begun, a cancellation does not stop it. */
+  const locked = <T>(signal: AbortSignal, work: () => T | Promise<T>) => hold(projectFolder(root), work, signal);
+  /** Runs a command of the CLI. Needs the lock. */
+  const lines = async (args: string[], design?: Design) => {
     const out: string[] = [];
-    run(args, { cwd: root, version, examples, design, print: line => out.push(line) });
+    await run(args, { cwd: root, version, examples, design, held: true, print: line => out.push(line) });
     return out.join("\n");
   };
   const project = () => readConfig(root).design;
-  /** Writes the project's design, and sets the project up when it has none. */
+  /** Writes the project's design, and sets the project up when it has none. Needs the lock. */
   const write = (design: Design) => {
     let exists = true;
     try { project(); } catch (error) { if (!(error instanceof CliError) || !error.message.startsWith("No bambiui.json")) throw error; exists = false; }
     return lines([exists ? "update" : "init"], design);
   };
-  /** Nothing follows a cancelled call: every step after the studio's answer would be one nobody asked for. */
+  /** Nothing follows a cancelled call: every step after the studio's answer would be one nobody asked for. It does not wait for that answer either, so the calls behind it go on. */
   const ask = async (command: Command, signal: AbortSignal) => {
-    const reply = await bridge.send(command, signal);
+    const cancelled = new Promise<never>((_, fail) => signal.addEventListener("abort", () => fail(signal.reason), { once: true }));
+    const reply = await Promise.race([bridge.send(command, signal), cancelled]);
     signal.throwIfAborted();
     return reply;
   };
   /** For an answer that shows a design. */
   const read = async (from: Target, signal: AbortSignal): Promise<{ design: Design; name: string }> => {
-    if (from === "project") return { design: project(), name: "bambiui.json" };
+    if (from === "project") return inTurn(signal, () => ({ design: project(), name: "bambiui.json" }));
     const reply = await ask({ type: "read" }, signal), design = decode(reply.code);
     bridge.report(reply);
     return { design, name: `“${reply.name}” in the studio` };
@@ -222,8 +234,10 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
     },
     async update_design(args, signal) {
       if (targetOf(args) === "project") {
-        const { design, changed } = patch(project(), args.changes);
-        return changed.length ? `Changed\n${changed.map(line => `  ${line}`).join("\n")}\n\n${write(design)}${warnings(design)}` : "Nothing changed: the design already had these values.";
+        return inTurn(signal, () => locked(signal, async () => {
+          const { design, changed } = patch(project(), args.changes);
+          return changed.length ? `Changed\n${changed.map(line => `  ${line}`).join("\n")}\n\n${await write(design)}${warnings(design)}` : "Nothing changed: the design already had these values.";
+        }));
       }
       const reply = await ask({ type: "patch", changes: args.changes, system: bridge.meant() }, signal), { name, changed = [] } = reply, hard = warnings(decode(reply.code));
       bridge.report(reply);
@@ -233,19 +247,35 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
       const to = targetOf(args), { from } = args;
       if (typeof from !== "string") throw new Error('from: expected "defaults", "studio", "project" or a design code');
       if (args.name !== undefined && (typeof args.name !== "string" || !args.name.trim() || args.name.length > 60)) throw new Error("name: expected 1 to 60 characters");
-      // A copy to the project replaces its design, so it has to be of the system the agent read. A new system in the studio only adds.
-      const open = from === "studio" ? await ask({ type: "read", ...(to === "project" && { system: bridge.meant() }) }, signal) : null;
-      const source = open ? decode(open.code) : from === "defaults" ? create() : from === "project" ? project() : decode(from);
+      /** The open system. A copy to the project replaces its design, so it has to be of the system the agent read. A new system in the studio only adds. */
+      const load = async () => {
+        const reply = await ask({ type: "read", ...(to === "project" && { system: bridge.meant() }) }, signal), design = decode(reply.code);
+        // At once, not after the write: that can wait, and another tab may have taken over by its end.
+        if (to === "project") bridge.report(reply);
+        return { design, name: reply.name };
+      };
       if (to === "project") {
-        if (open) bridge.report(open); // before the write: if that ever waits, another tab may have taken over by its end
-        const written = write(source);
-        return `${open ? `Copied “${open.name}” from the studio.\n` : ""}${written}${warnings(source)}`;
+        // The studio is asked at once and without the lock, and calls that came later wait for this one to be written.
+        const asked = from === "studio" ? load() : null, given = from === "defaults" ? create() : from === "studio" || from === "project" ? null : decode(from);
+        asked?.catch(() => { /* reported in its turn */ });
+        return inTurn(signal, async () => {
+          const open = await asked;
+          return locked(signal, async () => {
+            const design = open?.design ?? given ?? project();
+            return `${open ? `Copied “${open.name}” from the studio.\n` : ""}${await write(design)}${warnings(design)}`;
+          });
+        });
       }
+      const open = from === "studio" ? await load() : null;
+      const source = open?.design ?? (from === "defaults" ? create() : from === "project" ? (await read("project", signal)).design : decode(from));
       const made = await ask({ type: "create", name: args.name as string | undefined, code: encode(source) }, signal);
       bridge.report(made);
       return `Created “${made.name}” in the studio${open ? `, a copy of “${open.name}”,` : ""} and opened it.${warnings(source)}`;
     },
-    add_components: args => lines(["add", ...idsOf(args)]),
+    add_components(args, signal) {
+      const ids = idsOf(args);
+      return inTurn(signal, () => locked(signal, () => lines(["add", ...ids])));
+    },
   };
   return handlers;
 }
@@ -275,7 +305,7 @@ export async function mcp(args: string[], context: McpContext) {
     if (typeof name !== "string" || !Object.hasOwn(handlers, name)) throw new ProtocolError(-32602, `Unknown tool: ${name}`);
     if (input === null || typeof input !== "object" || Array.isArray(input)) throw new ProtocolError(-32602, "arguments: expected an object");
     try { return { content: [{ type: "text", text: await handlers[name](input as Arguments, signal) }], isError: false }; }
-    catch (error) { return { content: [{ type: "text", text: (error as Error).message }], isError: true }; }
+    catch (error) { return { content: [{ type: "text", text: systemError(error) ?? (error as Error).message }], isError: true }; }
   }
 
   async function handle(line: string) {

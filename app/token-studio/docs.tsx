@@ -50,6 +50,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <p>Copy the new code from the studio and run:</p>
       <Code label="update command">{`npx bambiui update ${code}`}</Code>
       <p>You can also edit <code>bambiui.json</code> and run <code>npx bambiui update</code>. Don&apos;t edit <code>bambiui.css</code>: every run writes it again. Your copied examples stay as they are.</p>
+      <p>One run at a time writes to a project. If a stopped run left <code>bambiui.json.lock</code> behind, the next one says so. Delete that file when no bambiui is running.</p>
 
       <h2 id="monorepo">Monorepos</h2>
       <p>Run the CLI in the package that owns the files, or name that package with <code>--cwd</code>:</p>
