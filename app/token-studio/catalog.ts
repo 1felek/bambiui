@@ -21,6 +21,10 @@ export type Component = {
   docs?: [url: string, label: string] | null;
   /** Variants take the full width of the preview. */
   wide?: boolean;
+  /** Every text on what lies behind it, as "token on token", for the contrast report. What shows through a transparent fill follows "over". contrast.test.mjs compares the list with the CSS. */
+  pairs?: string[];
+  /** The same for icons, which need less contrast. */
+  icons?: string[];
   type?: { fontSize?: TokenDefault; fontWeight?: TokenDefault };
   edge?: Edge;
   /** Rules for forced colors, where backgrounds and shadows go away; forcedColors() puts them in one block. */
@@ -54,6 +58,8 @@ export const refs: Record<Exclude<TokenType, "size">, string[]> = {
   shadow: ["none", "shadow.sm", "shadow.md", "shadow.lg", "shadow.xl"],
 };
 refs.color.unshift("transparent");
+/** Text on its background among the foundation's own colors; see `pairs` of a component. */
+export const foundationPairs = ["color.foreground on color.background", "color.mutedForeground on color.background", "color.mutedForeground on color.muted", ...roles.map((r) => `color.on${cap(r)} on color.${r}`)];
 /* Text steps follow the base font size; shadows are one offset layer each. */
 export const textSteps = { sm: 0.875, md: 1, lg: 1.25 };
 export const shadows: Record<string, Shadow> = {
@@ -129,9 +135,12 @@ const barCss = (n: string) => `
 .bui-${n}-indicator { border-radius: var(--bui-${n}-radius); background: var(--bui-${n}-indicator); transition: width 300ms; }
 ${n === "progress" ? `.bui-progress-indicator[data-indeterminate] { width: 40%; animation: bui-progress 1.4s ease-in-out infinite alternate; }
 @keyframes bui-progress { from { transform: translateX(0); } to { transform: translateX(150%); } }` : ""}`;
+const listPairs = ["color.foreground on popupBg", "itemHighlightText on itemHighlight over popupBg", "color.mutedForeground on popupBg"];
+const sheetPairs = ["text on bg", "description on bg", "button.plainText on bg"];
 const barTokens = [size("height", 8, 2, 32), space("gap", "spacing.md"), radius("radius", "full"), color("track", "color.borderSubtle"), color("indicator", "color.primary"), color("label", "color.foreground")];
 /* Sets a component's own fill and tint variables per tone; its variants pick from them. */
 const tones = (n: string, names: string[]) => names.map((t) => `.bui-${n}[data-tone="${t}"] { --bui-${n}-fill: var(--bui-color-${t}); --bui-${n}-on-fill: var(--bui-color-on-${t}); --bui-${n}-tint: var(--bui-color-${t}-subtle); --bui-${n}-on-tint: var(--bui-color-on-${t}-subtle); --bui-${n}-line: var(--bui-color-on-${t}-subtle); }`).join("\n");
+const tonePairs = (names: string[], ...behindLine: string[]) => names.flatMap((t) => [`color.on${cap(t)} on color.${t}`, `color.on${cap(t)}Subtle on color.${t}Subtle`, ...behindLine.map((fill) => `color.on${cap(t)}Subtle on ${fill}`)]);
 /* The parts of a button group that share an edge. */
 const joined = ".bui-button, .bui-input, .bui-button-group-text, .bui-button-group-divider";
 /* For text that only screen readers get. */
@@ -143,7 +152,7 @@ export const list: Component[] = [
   size("height", 40, 24, 64), space("paddingX", "spacing.lg"), radius("radius", "shape.sm"), space("gap", "spacing.md"),
   color("bg", "color.primary"), color("bgHover", "color.primaryHover"), color("bgActive", "color.primaryActive"), color("text", "color.onPrimary"),
   color("softBg", "color.primarySubtle"), color("softText", "color.onPrimarySubtle"), color("outlineBorder", "color.border"), color("plainText", "color.foreground"), color("plainHover", "color.muted"),
-], type: { fontWeight: 500 }, edge: { width: 1, border: "transparent" }, css: `
+], pairs: ["text on bg", "text on bgHover", "text on bgActive", "softText on softBg", "plainText on page", "plainText on plainHover"], type: { fontWeight: 500 }, edge: { width: 1, border: "transparent" }, css: `
 .bui-button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--bui-button-gap); min-height: var(--bui-button-height); margin: 0; padding: 0 var(--bui-button-padding-x); @edge; border-radius: var(--bui-button-radius); background: var(--bui-button-bg); color: var(--bui-button-text); ${text} cursor: pointer; transition: background-color 120ms; }
 .bui-button:focus-visible { ${focusRing} }
 .bui-button:hover { background: var(--bui-button-bg-hover); }
@@ -157,7 +166,7 @@ export const list: Component[] = [
 { id: "input", name: "Input", tokens: [
   size("height", 40, 24, 64), space("paddingX", "spacing.md"), radius("radius", "shape.sm"),
   color("bg", "color.background"), color("text", "color.foreground"), color("placeholder", "color.mutedForeground"), color("border", "color.border"), color("borderFocus", "color.focus"), color("invalid", "color.danger"),
-], type: { fontSize: "text.md" }, css: `
+], pairs: ["text on bg", "placeholder on bg"], type: { fontSize: "text.md" }, css: `
 .bui-input { ${control("input")} }
 textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical; }
 .bui-input::placeholder { color: var(--bui-input-placeholder); opacity: 1; }
@@ -167,23 +176,23 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-input[data-disabled] { opacity: 0.5; cursor: not-allowed; }` },
 { id: "field", name: "Field", needs: ["input"], tokens: [
   space("gap", "spacing.sm"), size("padding", 0, 0, 48), radius("radius", "none"), weight("labelWeight", 500), color("label", "color.foreground"), color("description", "color.mutedForeground"), color("error", "color.danger"),
-], edge: { width: 0, border: "transparent" }, css: `
+], pairs: ["label on page", "description on page", "error on page"], edge: { width: 0, border: "transparent" }, css: `
 .bui-field { display: grid; @edge; border-radius: var(--bui-field-radius); padding: var(--bui-field-padding); gap: var(--bui-field-gap); color: var(--bui-field-label); ${text} }
 .bui-field-label { font-weight: var(--bui-field-label-weight); }
 .bui-field-description { margin: 0; color: var(--bui-field-description); }
 .bui-field-error { color: var(--bui-field-error); }` },
 { id: "fieldset", name: "Fieldset", needs: ["field"], tokens: [
   space("gap", "spacing.lg"), size("padding", 16, 0, 64), radius("radius", "shape.md"), color("border", "color.borderSubtle"), color("legend", "color.foreground"), weight("legendWeight", 600),
-], type: { fontSize: "text.md" }, css: `
+], pairs: ["legend on page"], type: { fontSize: "text.md" }, css: `
 .bui-fieldset { display: grid; gap: var(--bui-fieldset-gap); min-width: 0; margin: 0; padding: var(--bui-fieldset-padding); @edge; border-radius: var(--bui-fieldset-radius); ${text} }
 .bui-fieldset-legend { color: var(--bui-fieldset-legend); font-weight: var(--bui-fieldset-legend-weight); }` },
 { id: "form", name: "Form", needs: ["field", "button"], tokens: [
   space("gap", "spacing.lg"), size("maxWidth", 360, 200, 960), size("padding", 0, 0, 64), radius("radius", "shape.md"), color("bg", "color.background"),
-], type: { fontSize: "text.md" }, edge: { width: 0, border: "transparent" }, css: `
+], pairs: ["field.label on bg", "field.description on bg", "field.error on bg"], type: { fontSize: "text.md" }, edge: { width: 0, border: "transparent" }, css: `
 .bui-form { box-sizing: border-box; display: grid; gap: var(--bui-form-gap); @edge; ${text} width: 100%; max-width: var(--bui-form-max-width); padding: var(--bui-form-padding); border-radius: var(--bui-form-radius); background: var(--bui-form-bg); }` },
 { id: "number-field", name: "Number field", tokens: [
   size("height", 40, 24, 64), size("inputWidth", 64, 40, 160), space("inputPadding", "spacing.sm"), radius("radius", "shape.sm"), color("bg", "color.background"), color("text", "color.foreground"), color("border", "color.border"), color("buttonBg", "color.muted"), color("buttonHover", "color.primarySubtle"),
-], type: { fontSize: "text.md" }, css: `
+], pairs: ["text on bg", "text on buttonBg over bg", "text on buttonHover over bg", "color.foreground on page"], type: { fontSize: "text.md" }, css: `
 .bui-number-field-group { ${text} box-sizing: border-box; display: inline-flex; height: var(--bui-number-field-height); overflow: hidden; @edge; border-radius: var(--bui-number-field-radius); background: var(--bui-number-field-bg); color: var(--bui-number-field-text); }
 .bui-number-field-scrub { display: inline-block; margin-bottom: var(--bui-spacing-sm); color: var(--bui-color-foreground); ${text} cursor: ew-resize; user-select: none; }
 .bui-number-field-group[data-disabled] { opacity: 0.5; }
@@ -197,7 +206,7 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-number-field-input { box-sizing: border-box; width: var(--bui-number-field-input-width); min-width: 0; margin: 0; padding: 0 var(--bui-number-field-input-padding); border: 0; border-inline: 1px solid var(--bui-number-field-border); border-radius: 0; background: transparent; color: inherit; text-align: center; font-variant-numeric: tabular-nums; ${text} outline: 0; }` },
 { id: "checkbox", name: "Checkbox", tokens: [
   size("size", 20, 14, 32), radius("radius", "shape.sm"), space("gap", "spacing.md"), color("bg", "color.background"), color("border", "color.border"), color("checkedBg", "color.primary"), color("checkedIcon", "color.onPrimary"),
-], css: `
+], pairs: ["color.foreground on page"], icons: ["checkedIcon on checkedBg", "color.foreground on bg"], css: `
 .bui-checkbox-label { display: flex; align-items: center; gap: var(--bui-checkbox-gap); color: var(--bui-color-foreground); ${text} }
 .bui-checkbox { box-sizing: border-box; display: inline-flex; flex: none; vertical-align: middle; width: var(--bui-checkbox-size); height: var(--bui-checkbox-size); margin: 0; padding: 0; @edge; border-radius: var(--bui-checkbox-radius); background: var(--bui-checkbox-bg); color: var(--bui-checkbox-checked-icon); cursor: pointer; }
 .bui-checkbox:is([data-checked], [data-indeterminate]) { border-color: var(--bui-checkbox-checked-bg); background: var(--bui-checkbox-checked-bg); }
@@ -210,7 +219,7 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-checkbox-indicator[data-unchecked] { display: none; }` },
 { id: "radio-group", name: "Radio group", tokens: [
   size("size", 20, 14, 32), size("dotSize", 8, 4, 20), size("optionsGap", 12, 0, 48), radius("radius", "full"), space("gap", "spacing.md"), color("bg", "color.background"), color("border", "color.border"), color("checkedBg", "color.primary"), color("checkedDot", "color.onPrimary"),
-], css: `
+], pairs: ["color.foreground on page"], icons: ["checkedDot on checkedBg", "color.foreground on bg"], css: `
 .bui-radio-group { display: grid; gap: var(--bui-radio-group-options-gap); }
 .bui-radio-group[data-orientation="horizontal"] { display: flex; flex-wrap: wrap; }
 .bui-radio-label { display: flex; align-items: center; gap: var(--bui-radio-group-gap); color: var(--bui-color-foreground); ${text} }
@@ -226,7 +235,7 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-radio .bui-radio-indicator { background: Highlight; }` },
 { id: "switch", name: "Switch", tokens: [
   size("width", 44, 24, 80), size("height", 24, 14, 44), size("padding", 3, 0, 8), radius("radius", "full"), space("gap", "spacing.md"), color("track", "color.border"), color("trackChecked", "color.primary"), color("thumb", "color.background"),
-], edge: { width: 0, border: "transparent" }, css: `
+], pairs: ["color.foreground on page"], icons: ["thumb on track", "thumb on trackChecked", "color.mutedForeground on page"], edge: { width: 0, border: "transparent" }, css: `
 .bui-switch-label { display: flex; align-items: center; gap: var(--bui-switch-gap); color: var(--bui-color-foreground); ${text} }
 .bui-switch { box-sizing: border-box; display: inline-flex; flex: none; width: var(--bui-switch-width); height: var(--bui-switch-height); margin: 0; padding: var(--bui-switch-padding); @edge; border-radius: var(--bui-switch-radius); background: var(--bui-switch-track); cursor: pointer; transition: background-color 140ms; }
 .bui-switch[data-checked] { background: var(--bui-switch-track-checked); }
@@ -245,7 +254,7 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-switch[data-readonly] { border-color: Canvas; }` },
 { id: "slider", name: "Slider", tokens: [
   size("trackHeight", 6, 2, 24), size("length", 140, 60, 480), size("thumbSize", 20, 10, 40), radius("radius", "full"), color("track", "color.borderSubtle"), color("range", "color.primary"), color("thumb", "color.background"), color("thumbBorder", "color.primary"), size("thumbBorderWidth", 2, 0, 8), shadow("thumbShadow", "none"), space("labelGap", "spacing.sm"), color("label", "color.foreground"),
-], edge: { width: 0, border: "transparent" }, css: `
+], pairs: ["label on page"], edge: { width: 0, border: "transparent" }, css: `
 .bui-slider { width: 100%; }
 .bui-slider-header { display: flex; justify-content: space-between; gap: var(--bui-spacing-md); margin-bottom: var(--bui-slider-label-gap); color: var(--bui-slider-label); ${text} }
 .bui-slider-control { box-sizing: border-box; display: flex; align-items: center; width: 100%; min-height: max(24px, var(--bui-slider-thumb-size)); padding-inline: calc(var(--bui-slider-thumb-size) / 2); touch-action: none; user-select: none; cursor: pointer; }
@@ -262,16 +271,16 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-slider-track { outline: 1px solid CanvasText; }
 .bui-slider .bui-slider-indicator { background: Highlight; }
 .bui-slider-thumb { background: CanvasText; }` },
-{ id: "progress", name: "Progress", tokens: barTokens, edge: { width: 0, border: "transparent" }, css: barCss("progress"), forced: `
+{ id: "progress", name: "Progress", tokens: barTokens, pairs: ["label on page"], edge: { width: 0, border: "transparent" }, css: barCss("progress"), forced: `
 .bui-progress-track { outline: 1px solid CanvasText; }
 .bui-progress-indicator { background: Highlight; }` },
-{ id: "meter", name: "Meter", tokens: barTokens, edge: { width: 0, border: "transparent" }, css: barCss("meter"), forced: `
+{ id: "meter", name: "Meter", tokens: barTokens, pairs: ["label on page"], edge: { width: 0, border: "transparent" }, css: barCss("meter"), forced: `
 .bui-meter-track { outline: 1px solid CanvasText; }
 .bui-meter-indicator { background: Highlight; }` },
 { id: "select", name: "Select", tokens: [
   size("height", 40, 24, 64), space("paddingX", "spacing.md"), radius("radius", "shape.sm"), color("bg", "color.background"), color("text", "color.foreground"), color("placeholder", "color.mutedForeground"), color("border", "color.border"),
   ...popup(), ...items("color.primarySubtle", "color.onPrimarySubtle"),
-], css: `
+], pairs: ["text on bg", "placeholder on bg", ...listPairs], css: `
 .bui-select-trigger { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: space-between; gap: var(--bui-spacing-md); width: 100%; min-height: var(--bui-select-height); margin: 0; padding: 0 var(--bui-select-padding-x); @edge; border-radius: var(--bui-select-radius); background: var(--bui-select-bg); color: var(--bui-select-text); ${text} text-align: start; cursor: pointer; }
 .bui-select-trigger:focus-visible { ${focusRing} }
 .bui-select-trigger[data-disabled] { opacity: 0.5; cursor: not-allowed; }
@@ -283,7 +292,7 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 ${forcedList("select")}` },
 { id: "menu", name: "Menu", needs: ["button"], tokens: [
   ...popup(), ...items("color.primary", "color.onPrimary"), color("separator", "color.borderSubtle"), color("danger", "color.danger"), color("onDanger", "color.onDanger"),
-], css: `${popupCss("menu")}
+], pairs: [...listPairs, "danger on popupBg", "onDanger on danger over popupBg"], css: `${popupCss("menu")}
 .bui-menu-item { color: inherit; text-decoration: none; }
 .bui-menu-item-indicator { display: flex; width: 1em; height: 1em; }
 .bui-menu-item[data-popup-open] { background: var(--bui-menu-item-highlight); color: var(--bui-menu-item-highlight-text); }${arrowCss("menu", "popup-")}
@@ -294,7 +303,7 @@ ${forcedList("menu")}
 .bui-menu-item[data-popup-open], .bui-menu-item[data-tone="danger"][data-highlighted] { ${picked} }` },
 { id: "tabs", name: "Tabs", tokens: [
   size("height", 40, 24, 64), space("paddingX", "spacing.md"), size("indicatorHeight", 2, 1, 8), color("text", "color.mutedForeground"), color("textActive", "color.foreground"), color("indicator", "color.primary"), color("divider", "color.borderSubtle"), radius("radius", "shape.sm"), space("gap", "none"), color("tabBg", "transparent"), color("tabActiveBg", "transparent"), space("panelPadding", "spacing.lg"),
-], type: { fontWeight: 500 }, edge: { width: 0, border: "transparent" }, css: `
+], pairs: ["text on tabBg", "textActive on tabBg", "textActive on tabActiveBg", "color.foreground on page"], type: { fontWeight: 500 }, edge: { width: 0, border: "transparent" }, css: `
 .bui-tabs { color: var(--bui-color-foreground); ${text} }
 .bui-tabs-list { position: relative; display: flex; gap: var(--bui-tabs-gap); box-shadow: inset 0 -1px var(--bui-tabs-divider); }
 .bui-tabs-tab { min-height: var(--bui-tabs-height); margin: 0; padding: 0 var(--bui-tabs-padding-x); @edge; border-radius: var(--bui-tabs-radius); background: var(--bui-tabs-tab-bg); color: var(--bui-tabs-text); font: inherit; letter-spacing: inherit; font-weight: @w; cursor: pointer; }
@@ -318,7 +327,7 @@ ${forcedList("menu")}
 .bui-tabs-indicator { background: Highlight; }` },
 { id: "accordion", name: "Accordion", tokens: [
   radius("radius", "shape.md"), space("paddingX", "spacing.lg"), size("paddingY", 12, 4, 32), color("bg", "color.background"), color("border", "color.borderSubtle"), color("triggerHover", "color.muted"), color("text", "color.foreground"), color("contentText", "color.mutedForeground"), color("icon", "color.primary"),
-], type: { fontWeight: 500 }, css: `
+], pairs: ["text on bg", "text on triggerHover over bg", "contentText on bg"], icons: ["icon on bg", "icon on triggerHover over bg"], type: { fontWeight: 500 }, css: `
 .bui-accordion { overflow: hidden; @edge; border-radius: var(--bui-accordion-radius); background: var(--bui-accordion-bg); color: var(--bui-accordion-text); ${text} }
 .bui-accordion-item + .bui-accordion-item { border-top: 1px solid var(--bui-accordion-border); }
 .bui-accordion-header { margin: 0; font: inherit; }
@@ -331,15 +340,15 @@ ${forcedList("menu")}
 .bui-accordion-panel { height: var(--accordion-panel-height); overflow: hidden; color: var(--bui-accordion-content-text); transition: height 160ms; }
 .bui-accordion-panel[data-starting-style], .bui-accordion-panel[data-ending-style] { height: 0; }
 .bui-accordion-content { padding: 0 var(--bui-accordion-padding-x) var(--bui-accordion-padding-y); }` },
-{ id: "dialog", name: "Dialog", needs: ["button"], tokens: modalTokens, type: { fontSize: "text.md" }, edge: { shadow: "shadow.xl" }, css: modalCss("dialog"), forced: `
+{ id: "dialog", name: "Dialog", needs: ["button"], tokens: modalTokens, pairs: sheetPairs, type: { fontSize: "text.md" }, edge: { shadow: "shadow.xl" }, css: modalCss("dialog"), forced: `
 ${forcedPopup("dialog")}` },
-{ id: "alert-dialog", name: "Alert dialog", needs: ["button"], tokens: [...modalTokens, color("confirmBg", "color.danger"), color("confirmHover", "color.dangerHover"), color("confirmText", "color.onDanger")], type: { fontSize: "text.md" }, edge: { shadow: "shadow.xl" }, css: `${modalCss("alert-dialog")}
+{ id: "alert-dialog", name: "Alert dialog", needs: ["button"], tokens: [...modalTokens, color("confirmBg", "color.danger"), color("confirmHover", "color.dangerHover"), color("confirmText", "color.onDanger")], pairs: [...sheetPairs, "confirmText on confirmBg over bg", "confirmText on confirmHover over bg"], type: { fontSize: "text.md" }, edge: { shadow: "shadow.xl" }, css: `${modalCss("alert-dialog")}
 .bui-button.bui-alert-dialog-confirm { background: var(--bui-alert-dialog-confirm-bg); color: var(--bui-alert-dialog-confirm-text); }
 .bui-button.bui-alert-dialog-confirm:hover { background: var(--bui-alert-dialog-confirm-hover); }`, forced: `
 ${forcedPopup("alert-dialog")}` },
 { id: "drawer", name: "Drawer", needs: ["button"], tokens: [
   size("width", 340, 200, 800), ...modalTokens.slice(1),
-], type: { fontSize: "text.md" }, edge: { shadow: "shadow.xl" }, css: `
+], pairs: sheetPairs, type: { fontSize: "text.md" }, edge: { shadow: "shadow.xl" }, css: `
 .bui-drawer-backdrop { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / var(--bui-drawer-backdrop)); opacity: calc(1 - var(--drawer-swipe-progress)); transition: opacity 300ms; }
 .bui-drawer-backdrop[data-starting-style], .bui-drawer-backdrop[data-ending-style] { opacity: 0; }
 .bui-drawer-backdrop[data-swiping] { transition-duration: 0ms; }
@@ -359,7 +368,7 @@ ${forcedPopup("alert-dialog")}` },
 ${forcedPopup("drawer")}` },
 { id: "popover", name: "Popover", needs: ["button"], tokens: [
   size("maxWidth", 300, 160, 560), size("padding", 16, 4, 48), radius("radius", "shape.md"), color("bg", "color.background"), color("text", "color.foreground"), color("description", "color.mutedForeground"), color("border", "color.borderSubtle"), weight("titleWeight", 600),
-], edge: { shadow: "shadow.lg" }, css: `
+], pairs: sheetPairs, edge: { shadow: "shadow.lg" }, css: `
 .bui-popover-popup { box-sizing: border-box; max-width: min(var(--bui-popover-max-width), var(--available-width)); padding: var(--bui-popover-padding); @edge; border-radius: var(--bui-popover-radius); background: var(--bui-popover-bg); color: var(--bui-popover-text); outline: 0; ${text} ${enter} }
 .bui-popover-popup[data-starting-style], .bui-popover-popup[data-ending-style] { opacity: 0; transform: scale(0.97); }
 .bui-popover-backdrop { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 0.3); }
@@ -369,14 +378,14 @@ ${forcedPopup("drawer")}` },
 ${forcedPopup("popover")}` },
 { id: "tooltip", name: "Tooltip", needs: ["button"], tokens: [
   space("paddingX", "spacing.md"), size("paddingY", 5, 0, 20), radius("radius", "shape.sm"), color("bg", "color.foreground"), color("text", "color.background"),
-], edge: { width: 0, border: "transparent" }, css: `
+], pairs: ["text on bg"], edge: { width: 0, border: "transparent" }, css: `
 .bui-tooltip-popup { box-sizing: border-box; @edge; padding: var(--bui-tooltip-padding-y) var(--bui-tooltip-padding-x); border-radius: var(--bui-tooltip-radius); background: var(--bui-tooltip-bg); color: var(--bui-tooltip-text); ${text}  ${enter} }
 ${arrowCss("tooltip").trim()}
 .bui-tooltip-popup[data-starting-style], .bui-tooltip-popup[data-ending-style] { opacity: 0; transform: scale(0.97); }`, forced: `
 ${forcedPopup("tooltip")}` },
 { id: "toggle-group", name: "Toggle group", tokens: [
   size("height", 36, 20, 60), space("paddingX", "spacing.lg"), size("padding", 3, 0, 10), radius("radius", "shape.md"), color("bg", "color.muted"), color("border", "color.borderSubtle"), color("text", "color.mutedForeground"), color("pressedBg", "color.primary"), color("pressedText", "color.onPrimary"),
-], type: { fontWeight: 500 }, css: `
+], pairs: ["text on bg", "color.foreground on bg", "pressedText on pressedBg over bg"], type: { fontWeight: 500 }, css: `
 .bui-toggle-group { display: inline-flex; gap: 2px; padding: var(--bui-toggle-group-padding); @edge; border-radius: var(--bui-toggle-group-radius); background: var(--bui-toggle-group-bg); }
 .bui-toggle-group-item { min-height: var(--bui-toggle-group-height); margin: 0; padding: 0 var(--bui-toggle-group-padding-x); border: 0; border-radius: max(0px, calc(var(--bui-toggle-group-radius) - var(--bui-toggle-group-padding))); background: none; color: var(--bui-toggle-group-text); ${text} cursor: pointer; }
 .bui-toggle-group[data-orientation="vertical"] { flex-direction: column; }
@@ -387,7 +396,7 @@ ${forcedPopup("tooltip")}` },
 .bui-toggle-group-item[data-pressed] { ${picked} }` },
 { id: "toggle", name: "Toggle", tokens: [
   ...pressTokens, radius("radius", "shape.sm"), color("bg", "color.background"), color("border", "color.border"), color("text", "color.foreground"), color("hover", "color.muted"), color("pressedBg", "color.primarySubtle"), color("pressedText", "color.onPrimarySubtle"), color("pressedBorder", "color.primary"),
-], type: { fontWeight: 500 }, css: `
+], pairs: ["text on bg", "text on hover", "pressedText on pressedBg"], type: { fontWeight: 500 }, css: `
 .bui-toggle { min-height: var(--bui-toggle-height); margin: 0; padding: 0 var(--bui-toggle-padding-x); @edge; border-radius: var(--bui-toggle-radius); background: var(--bui-toggle-bg); color: var(--bui-toggle-text); ${text} cursor: pointer; }
 .bui-toggle:hover { background: var(--bui-toggle-hover); }
 .bui-toggle[data-pressed] { border-color: var(--bui-toggle-pressed-border); background: var(--bui-toggle-pressed-bg); color: var(--bui-toggle-pressed-text); }
@@ -396,7 +405,7 @@ ${forcedPopup("tooltip")}` },
 .bui-toggle[data-pressed] { ${picked} }` },
 { id: "toolbar", name: "Toolbar", tokens: [
   size("height", 36, 20, 60), space("paddingX", "spacing.md"), size("padding", 3, 0, 16), radius("radius", "shape.md"), color("bg", "color.background"), color("border", "color.borderSubtle"), color("text", "color.foreground"), color("hover", "color.muted"), color("pressedBg", "color.primarySubtle"), color("pressedText", "color.onPrimarySubtle"), color("link", "color.onPrimarySubtle"), color("separator", "color.borderSubtle"),
-], css: `
+], pairs: ["text on bg", "text on hover over bg", "link on bg", "link on hover over bg", "pressedText on pressedBg over bg"], css: `
 .bui-toolbar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 100%; box-sizing: border-box; padding: var(--bui-toolbar-padding); @edge; border-radius: var(--bui-toolbar-radius); background: var(--bui-toolbar-bg); color: var(--bui-toolbar-text); }
 .bui-toolbar[data-orientation="vertical"] { flex-direction: column; align-items: stretch; }
 .bui-toolbar-group { display: flex; gap: 2px; }
@@ -416,13 +425,13 @@ ${forcedPopup("tooltip")}` },
 .bui-toolbar-separator { background: CanvasText; }` },
 { id: "checkbox-group", name: "Checkbox group", needs: ["checkbox"], tokens: [
   space("gap", "spacing.md"), size("indent", 28, 0, 64), size("padding", 0, 0, 48), radius("radius", "none"), color("text", "color.foreground"),
-], edge: { width: 0, border: "transparent" }, css: `
+], pairs: ["text on page"], edge: { width: 0, border: "transparent" }, css: `
 .bui-checkbox-group { display: grid; gap: var(--bui-checkbox-group-gap); @edge; padding: var(--bui-checkbox-group-padding); border-radius: var(--bui-checkbox-group-radius); }
 .bui-checkbox-group .bui-checkbox-label { ${text} color: var(--bui-checkbox-group-text); }
 .bui-checkbox-group-item { margin-inline-start: var(--bui-checkbox-group-indent); }` },
 { id: "otp-field", name: "OTP field", needs: ["field"], tokens: [
   size("size", 40, 24, 72), space("gap", "spacing.sm"), radius("radius", "shape.sm"), color("bg", "color.background"), color("text", "color.foreground"), color("border", "color.border"), color("borderFilled", "color.primary"), color("borderFocus", "color.focus"), color("invalid", "color.danger"),
-], type: { fontSize: "text.md", fontWeight: 500 }, css: `
+], pairs: ["text on bg"], type: { fontSize: "text.md", fontWeight: 500 }, css: `
 .bui-otp-field { display: flex; gap: var(--bui-otp-field-gap); }
 .bui-otp-field-separator { align-self: center; flex: none; width: 10px; height: 2px; background: var(--bui-otp-field-border); }
 .bui-otp-field-input { box-sizing: border-box; width: var(--bui-otp-field-size); min-width: 0; height: var(--bui-otp-field-size); margin: 0; padding: 0; @edge; border-radius: var(--bui-otp-field-radius); background: var(--bui-otp-field-bg); color: var(--bui-otp-field-text); ${text} text-align: center; }
@@ -435,7 +444,7 @@ ${forcedPopup("tooltip")}` },
 { id: "autocomplete", name: "Autocomplete", tokens: [
   size("height", 40, 24, 64), space("paddingX", "spacing.md"), radius("radius", "shape.sm"), color("bg", "color.background"), color("text", "color.foreground"), color("placeholder", "color.mutedForeground"), color("border", "color.border"),
   ...popup(), ...items("color.primarySubtle", "color.onPrimarySubtle"),
-], type: { fontSize: "text.md" }, css: `
+], pairs: ["text on bg", "placeholder on bg", ...listPairs], type: { fontSize: "text.md" }, css: `
 .bui-autocomplete-input { ${control("autocomplete")} }
 .bui-autocomplete-input::placeholder { color: var(--bui-autocomplete-placeholder); opacity: 1; }
 .bui-autocomplete-input[data-readonly] { ${readOnly} }
@@ -449,7 +458,7 @@ ${forcedList("autocomplete")}` },
   size("height", 40, 24, 64), space("paddingX", "spacing.md"), radius("radius", "shape.sm"), color("bg", "color.background"), color("text", "color.foreground"), color("placeholder", "color.mutedForeground"), color("border", "color.border"),
   color("chipBg", "color.primarySubtle"), color("chipText", "color.onPrimarySubtle"), radius("chipRadius", "shape.sm"),
   ...popup(), ...items("color.primarySubtle", "color.onPrimarySubtle"),
-], type: { fontSize: "text.md" }, css: `
+], pairs: ["text on bg", "placeholder on bg", "chipText on chipBg over bg", ...listPairs], type: { fontSize: "text.md" }, css: `
 .bui-combobox-control { ${control("combobox")} display: flex; align-items: center; cursor: text; }
 .bui-combobox-control[data-readonly] { ${readOnly} }
 .bui-combobox-control[data-invalid] { border-color: var(--bui-color-danger); }
@@ -473,13 +482,13 @@ ${forcedList("combobox")}
 .bui-combobox-chip[data-highlighted], .bui-combobox-chip:focus-within { outline: 3px solid Highlight; }` },
 { id: "context-menu", name: "Context menu", needs: ["menu"], tokens: [
   size("minHeight", 88, 32, 480), space("padding", "spacing.lg"), radius("radius", "shape.md"), color("bg", "color.background"), color("border", "color.border"), color("text", "color.mutedForeground"), color("openBg", "color.muted"),
-], edge: { line: "dashed" }, css: `
+], pairs: ["text on bg", "text on openBg"], edge: { line: "dashed" }, css: `
 .bui-context-menu-area { box-sizing: border-box; display: grid; padding: var(--bui-context-menu-padding); place-items: center; min-height: var(--bui-context-menu-min-height); @edge; border-radius: var(--bui-context-menu-radius); background: var(--bui-context-menu-bg); color: var(--bui-context-menu-text); ${text} user-select: none; -webkit-touch-callout: none; }
 .bui-context-menu-area[data-popup-open] { background: var(--bui-context-menu-open-bg); }`, forced: `
 .bui-context-menu-area[data-popup-open] { border-color: Highlight; }` },
 { id: "menubar", name: "Menubar", needs: ["menu"], tokens: [
   size("height", 34, 20, 60), space("paddingX", "spacing.lg"), size("padding", 3, 0, 16), radius("radius", "shape.md"), color("bg", "color.background"), color("border", "color.borderSubtle"), color("text", "color.foreground"), color("activeBg", "color.muted"), color("activeText", "color.foreground"),
-], css: `
+], pairs: ["text on bg", "activeText on activeBg over bg"], css: `
 .bui-menubar { display: inline-flex; gap: 2px; padding: var(--bui-menubar-padding); @edge; border-radius: var(--bui-menubar-radius); background: var(--bui-menubar-bg); }
 .bui-menubar[data-orientation="vertical"] { flex-direction: column; }
 .bui-menubar-trigger { min-height: var(--bui-menubar-height); margin: 0; padding: 0 var(--bui-menubar-padding-x); border: 0; border-radius: max(0px, calc(var(--bui-menubar-radius) - var(--bui-menubar-padding))); background: none; color: var(--bui-menubar-text); ${text} cursor: pointer; }
@@ -489,7 +498,7 @@ ${forcedList("combobox")}
 .bui-menubar-trigger[data-popup-open] { ${pickedInside} }` },
 { id: "navigation-menu", name: "Navigation menu", tokens: [
   size("height", 36, 20, 60), space("paddingX", "spacing.lg"), radius("radius", "shape.sm"), color("text", "color.foreground"), color("activeBg", "color.muted"), ...popup(), size("contentWidth", 260, 160, 720), color("linkDescription", "color.mutedForeground"), color("linkHover", "color.muted"),
-], type: { fontWeight: 500 }, edge: { width: 0, border: "transparent" }, css: `
+], pairs: ["text on page", "text on activeBg", "text on popupBg", "text on linkHover over popupBg", "linkDescription on popupBg", "linkDescription on linkHover over popupBg"], type: { fontWeight: 500 }, edge: { width: 0, border: "transparent" }, css: `
 .bui-navigation-menu { color: var(--bui-navigation-menu-text); ${text} }
 .bui-navigation-menu-list { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .bui-navigation-menu-trigger { box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--bui-spacing-sm); min-height: var(--bui-navigation-menu-height); margin: 0; padding: 0 var(--bui-navigation-menu-padding-x); @edge; border-radius: var(--bui-navigation-menu-radius); background: none; color: inherit; font: inherit; letter-spacing: inherit; font-weight: @w; text-decoration: none; cursor: pointer; }
@@ -515,20 +524,21 @@ ${forcedPopup("navigation-menu")}
 .bui-navigation-menu-link[data-active] .bui-navigation-menu-link-description { color: inherit; }` },
 { id: "collapsible", name: "Collapsible", tokens: [
   size("height", 40, 24, 64), space("paddingX", "spacing.lg"), radius("radius", "shape.sm"), color("bg", "color.muted"), color("hover", "color.primarySubtle"), color("text", "color.foreground"), color("contentText", "color.mutedForeground"), color("icon", "color.primary"),
-], type: { fontWeight: 500 }, edge: { width: 0, border: "transparent" }, css: `
+], pairs: ["text on bg", "text on hover", "contentText on page"], icons: ["icon on bg"], type: { fontWeight: 500 }, edge: { width: 0, border: "transparent" }, css: `
 .bui-collapsible { ${text} }
 .bui-collapsible-trigger { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--bui-spacing-md); width: 100%; min-height: var(--bui-collapsible-height); margin: 0; padding: 0 var(--bui-collapsible-padding-x); @edge; border-radius: var(--bui-collapsible-radius); background: var(--bui-collapsible-bg); color: var(--bui-collapsible-text); font: inherit; letter-spacing: inherit; font-weight: @w; text-align: start; cursor: pointer; }
 .bui-collapsible-trigger:hover { background: var(--bui-collapsible-hover); }
 .bui-collapsible-trigger:focus-visible { ${focusRing} }
 .bui-collapsible-trigger[data-disabled] { opacity: 0.5; cursor: not-allowed; }
 .bui-collapsible-icon { display: flex; color: var(--bui-collapsible-icon); transition: transform 160ms; }
+.bui-collapsible-trigger:hover > .bui-collapsible-icon { color: inherit; }
 .bui-collapsible-trigger[data-panel-open] .bui-collapsible-icon { transform: rotate(180deg); }
 .bui-collapsible-panel { height: var(--collapsible-panel-height); overflow: hidden; color: var(--bui-collapsible-content-text); transition: height 160ms; }
 .bui-collapsible-panel[data-starting-style], .bui-collapsible-panel[data-ending-style] { height: 0; }
 .bui-collapsible-content { padding: var(--bui-spacing-md) var(--bui-collapsible-padding-x); }` },
 { id: "preview-card", name: "Preview card", tokens: [
   size("maxWidth", 280, 160, 560), size("padding", 16, 4, 48), radius("radius", "shape.md"), color("bg", "color.background"), color("text", "color.foreground"), color("description", "color.mutedForeground"), color("border", "color.borderSubtle"), color("link", "color.onPrimarySubtle"), weight("titleWeight", 600),
-], edge: { shadow: "shadow.lg" }, css: `
+], pairs: ["text on bg", "description on bg", "link on page"], edge: { shadow: "shadow.lg" }, css: `
 .bui-preview-card-trigger { color: var(--bui-preview-card-link); text-underline-offset: 3px; }
 .bui-preview-card-trigger:focus-visible { ${focusRing} }
 .bui-preview-card-popup { box-sizing: border-box; display: grid; gap: var(--bui-spacing-sm); max-width: min(var(--bui-preview-card-max-width), var(--available-width)); padding: var(--bui-preview-card-padding); @edge; border-radius: var(--bui-preview-card-radius); background: var(--bui-preview-card-bg); color: var(--bui-preview-card-text); ${text} ${enter} }
@@ -538,7 +548,7 @@ ${forcedPopup("navigation-menu")}
 ${forcedPopup("preview-card")}` },
 { id: "toast", name: "Toast", needs: ["button"], tokens: [
   size("width", 340, 200, 600), size("padding", 14, 4, 40), size("gap", 12, 0, 40), radius("radius", "shape.md"), color("bg", "color.background"), color("text", "color.foreground"), color("description", "color.mutedForeground"), color("border", "color.borderSubtle"), color("closeHover", "color.muted"), weight("titleWeight", 600), color("success", "color.success"), color("error", "color.danger"),
-], edge: { shadow: "shadow.lg" }, css: `
+], pairs: ["text on bg", "description on bg", "success on bg", "error on bg", "text on closeHover over bg"], edge: { shadow: "shadow.lg" }, css: `
 .bui-toast-viewport { position: fixed; right: 16px; bottom: 16px; z-index: 70; width: min(var(--bui-toast-width), calc(100vw - 32px)); }
 .bui-toast { --bui-toast-scale: max(0, 1 - var(--toast-index) * 0.06); --bui-toast-stack: var(--toast-frontmost-height, var(--toast-height)); box-sizing: border-box; position: absolute; right: 0; bottom: 0; z-index: calc(1000 - var(--toast-index)); width: 100%; height: var(--bui-toast-stack); @edge; border-radius: var(--bui-toast-radius); background: var(--bui-toast-bg); color: var(--bui-toast-text); ${text} transform-origin: bottom center; user-select: none; transform: translateX(var(--toast-swipe-movement-x)) translateY(calc(var(--toast-swipe-movement-y) - var(--toast-index) * 10px)) scale(var(--bui-toast-scale)); transition: transform 300ms, opacity 300ms, height 150ms; }
 .bui-toast::after { content: ""; position: absolute; top: 100%; left: 0; width: 100%; height: calc(var(--bui-toast-gap) + 1px); }
@@ -564,13 +574,13 @@ ${forcedPopup("preview-card")}` },
 .bui-toast { outline: 1px solid CanvasText; outline-offset: -1px; }` },
 { id: "avatar", name: "Avatar", tokens: [
   size("size", 40, 16, 128), radius("radius", "full"), color("bg", "color.primarySubtle"), color("text", "color.onPrimarySubtle"),
-], type: { fontWeight: 500 }, edge: { width: 0, border: "transparent" }, css: `
+], pairs: ["text on bg"], type: { fontWeight: 500 }, edge: { width: 0, border: "transparent" }, css: `
 .bui-avatar { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; @edge; width: var(--bui-avatar-size); height: var(--bui-avatar-size); overflow: hidden; border-radius: var(--bui-avatar-radius); background: var(--bui-avatar-bg); color: var(--bui-avatar-text); ${text} line-height: 1; vertical-align: middle; user-select: none; }
 .bui-avatar-image { width: 100%; height: 100%; object-fit: cover; }
 .bui-avatar-fallback { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }` },
 { id: "scroll-area", name: "Scroll area", tokens: [
   size("height", 132, 60, 600), size("padding", 12, 0, 48), radius("radius", "shape.md"), color("bg", "color.background"), color("border", "color.borderSubtle"), color("text", "color.foreground"), size("scrollbarSize", 8, 4, 20), color("thumb", "color.border"), color("thumbHover", "color.primary"),
-], css: `
+], pairs: ["text on bg"], css: `
 .bui-scroll-area { box-sizing: border-box; position: relative; height: var(--bui-scroll-area-height); overflow: hidden; @edge; border-radius: var(--bui-scroll-area-radius); background: var(--bui-scroll-area-bg); color: var(--bui-scroll-area-text); ${text} }
 .bui-scroll-area-viewport { height: 100%; border-radius: inherit; }
 .bui-scroll-area-viewport:focus-visible { outline: 2px solid var(--bui-color-focus); outline-offset: -2px; }
@@ -593,7 +603,7 @@ ${forcedPopup("preview-card")}` },
   size("rowHeight", 44, 24, 96), size("compactRowHeight", 32, 20, 72), space("cellPadding", "spacing.lg"), space("barGap", "spacing.md"), radius("radius", "shape.md"),
   color("bg", "color.background"), color("text", "color.foreground"), color("headerBg", "color.muted"), color("headerText", "color.mutedForeground"), weight("headerWeight", 500),
   size("rowBorderWidth", 1, 0, 6), color("rowBorder", "color.borderSubtle"), color("stripeBg", "color.muted"), color("hoverBg", "color.muted"), color("selectedBg", "color.primarySubtle"), color("footerBg", "color.muted"), color("mutedText", "color.mutedForeground"), color("sortIcon", "color.primary"),
-], css: `
+], pairs: ["text on bg", "text on stripeBg over bg", "text on hoverBg over bg", "text on selectedBg over bg", "text on headerBg over bg", "text on footerBg over bg", "headerText on headerBg over bg", "mutedText on page", "mutedText on bg"], icons: ["sortIcon on headerBg over bg", "text on color.borderSubtle"], css: `
 .bui-table-layout { display: grid; gap: var(--bui-table-bar-gap); min-width: 0; }
 .bui-table-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--bui-table-bar-gap); color: var(--bui-table-muted-text); ${text} }
 .bui-table-bar > .bui-table-search { flex: 0 1 16rem; margin-inline-end: auto; }
@@ -617,7 +627,7 @@ ${forcedPopup("preview-card")}` },
 .bui-table[data-sticky="column"] tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; border-inline-end-width: var(--bui-table-row-border-width); }
 .bui-table-caption { padding: var(--bui-spacing-md) var(--bui-table-cell-padding); caption-side: bottom; color: var(--bui-table-muted-text); text-align: start; }
 .bui-table .bui-table-empty { height: calc(var(--bui-table-row-height) * 2); color: var(--bui-table-muted-text); text-align: center; }
-.bui-table .bui-table-detail { background: var(--bui-table-stripe-bg); color: var(--bui-table-muted-text); }
+.bui-table .bui-table-detail { background: var(--bui-table-stripe-bg); }
 .bui-table-sort { display: inline-flex; align-items: center; gap: var(--bui-spacing-sm); min-height: 28px; margin: 0; padding: 0; border: 0; border-radius: var(--bui-shape-sm); background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
 .bui-table-sort:is(:hover, [data-sorted]) { color: var(--bui-table-text); }
 .bui-table-sort-icon { color: var(--bui-table-sort-icon); }
@@ -636,7 +646,7 @@ ${forcedPopup("preview-card")}` },
 { id: "card", name: "Card", needs: ["button", "field"], docs: null, tokens: [
   size("padding", 20, 0, 64), size("smallPadding", 12, 0, 48), space("gap", "spacing.lg"), radius("radius", "shape.lg"), size("mediaHeight", 140, 40, 480), color("bg", "color.background"), color("filledBg", "color.muted"), color("footerBg", "color.muted"), color("text", "color.foreground"), color("description", "color.mutedForeground"), color("hoverBorder", "color.primary"), shadow("elevatedShadow", "shadow.md"),
   { ...title[0], def: "text.md" }, title[1],
-], css: `
+], pairs: ["text on bg", "text on filledBg", "description on bg", "description on filledBg", "description on footerBg over bg", "description on footerBg over filledBg", "field.label on bg", "field.label on filledBg", "button.plainText on bg", "button.plainText on filledBg", "button.plainText on footerBg over bg", "button.plainText on footerBg over filledBg"], css: `
 .bui-card { --bui-card-inset: var(--bui-card-padding); box-sizing: border-box; position: relative; display: flex; flex-direction: column; gap: min(var(--bui-card-gap), var(--bui-card-inset)); min-width: 0; overflow: hidden; padding-block: var(--bui-card-inset); @edge; border-radius: var(--bui-card-radius); background: var(--bui-card-bg); color: var(--bui-card-text); ${text} }
 .bui-card[data-size="small"] { --bui-card-inset: var(--bui-card-small-padding); }
 .bui-card[data-variant="elevated"] { box-shadow: var(--bui-card-elevated-shadow); }
@@ -662,7 +672,7 @@ ${forcedPopup("preview-card")}` },
 { id: "badge", name: "Badge", needs: ["spinner"], docs: null, tokens: [
   size("height", 24, 16, 48), size("smallHeight", 20, 14, 40), size("largeHeight", 30, 20, 56), space("paddingX", "spacing.md"), space("gap", "spacing.sm"), radius("radius", "full"),
   color("bg", "color.primary"), color("text", "color.onPrimary"), color("softBg", "color.primarySubtle"), color("softText", "color.onPrimarySubtle"), color("outlineBorder", "color.border"), color("outlineText", "color.foreground"),
-], type: { fontSize: 12, fontWeight: 500 }, edge: { border: "transparent" }, css: `
+], pairs: ["text on bg", "softText on softBg", "outlineText on page", "color.background on color.foreground", "color.foreground on color.muted", "color.foreground on page", ...tonePairs(["secondary", "success", "warning", "danger", "info"], "page")], type: { fontSize: 12, fontWeight: 500 }, edge: { border: "transparent" }, css: `
 .bui-badge { --bui-badge-fill: var(--bui-badge-bg); --bui-badge-on-fill: var(--bui-badge-text); --bui-badge-tint: var(--bui-badge-soft-bg); --bui-badge-on-tint: var(--bui-badge-soft-text); --bui-badge-line: var(--bui-badge-outline-text); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--bui-badge-gap); min-width: var(--bui-badge-height); min-height: var(--bui-badge-height); max-width: 100%; padding: 0 var(--bui-badge-padding-x); @edge; border-radius: var(--bui-badge-radius); background: var(--bui-badge-fill); color: var(--bui-badge-on-fill); font-variant-numeric: tabular-nums; ${text} text-decoration: none; vertical-align: middle; white-space: nowrap; }
 .bui-badge[data-tone="neutral"] { --bui-badge-fill: var(--bui-color-foreground); --bui-badge-on-fill: var(--bui-color-background); --bui-badge-tint: var(--bui-color-muted); --bui-badge-on-tint: var(--bui-color-foreground); --bui-badge-line: var(--bui-color-foreground); }
 ${tones("badge", ["secondary", "success", "warning", "danger", "info"])}
@@ -683,7 +693,7 @@ a.bui-badge:hover { text-decoration: underline; text-underline-offset: 2px; }
 .bui-badge-dot { background: CanvasText; }` },
 { id: "alert", name: "Alert", docs: ["https://www.w3.org/WAI/ARIA/apg/patterns/alert/", "ARIA alert pattern"], tokens: [
   size("padding", 14, 0, 48), space("gap", "spacing.md"), radius("radius", "shape.md"), size("iconSize", 18, 12, 40), color("bg", "color.background"), color("text", "color.foreground"), color("description", "color.mutedForeground"), color("border", "color.border"), weight("titleWeight", 600), size("actionHeight", 30, 24, 56),
-], css: `
+], pairs: ["text on bg", "description on bg", "color.background on color.foreground", "color.foreground on color.muted", ...tonePairs(["info", "success", "warning", "danger"])], icons: ["info", "success", "warning", "danger"].map((t) => `color.on${cap(t)}Subtle on bg`), css: `
 .bui-alert { --bui-alert-fill: var(--bui-color-foreground); --bui-alert-on-fill: var(--bui-color-background); --bui-alert-tint: var(--bui-color-muted); --bui-alert-on-tint: var(--bui-color-foreground); --bui-alert-line: var(--bui-alert-text); box-sizing: border-box; display: flex; align-items: flex-start; gap: var(--bui-alert-gap); padding: var(--bui-alert-padding); @edge; border-radius: var(--bui-alert-radius); background: var(--bui-alert-bg); color: var(--bui-alert-text); ${text} }
 ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-alert[data-tone] { border-color: var(--bui-alert-line); }
@@ -706,7 +716,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-alert :is(.bui-alert-action, .bui-alert-close):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }` },
 { id: "breadcrumb", name: "Breadcrumb", needs: ["menu"], docs: ["https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/", "ARIA breadcrumb pattern"], wide: true, tokens: [
   space("gap", 6), size("height", 28, 20, 56), size("maxItemWidth", 200, 60, 480), color("link", "color.mutedForeground"), color("linkHover", "color.foreground"), color("current", "color.foreground"), weight("currentWeight", 500), color("separator", "color.mutedForeground"), color("hoverBg", "color.muted"),
-], css: `
+], pairs: ["link on page", "linkHover on page", "linkHover on hoverBg", "current on page"], icons: ["separator on page"], css: `
 .bui-breadcrumb { color: var(--bui-breadcrumb-link); ${text} }
 .bui-breadcrumb-list { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--bui-breadcrumb-gap); margin: 0; padding: 0; list-style: none; }
 .bui-breadcrumb-item { display: inline-flex; align-items: center; min-width: 0; min-height: var(--bui-breadcrumb-height); margin: 0; }
@@ -722,7 +732,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 [dir="rtl"] .bui-breadcrumb-separator svg { transform: scaleX(-1); }` },
 { id: "pagination", name: "Pagination", needs: ["native-select"], docs: ["https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-current", "aria-current on MDN"], wide: true, tokens: [
   size("size", 36, 24, 64), size("smallSize", 28, 24, 48), space("paddingX", "spacing.md"), space("gap", "spacing.sm"), radius("radius", "shape.sm"), color("text", "color.foreground"), color("mutedText", "color.mutedForeground"), color("hoverBg", "color.muted"), color("currentBg", "color.primary"), color("currentText", "color.onPrimary"), color("outlineBorder", "color.border"),
-], type: { fontWeight: 500 }, edge: { border: "transparent" }, css: `
+], pairs: ["text on page", "text on hoverBg", "currentText on currentBg", "mutedText on page"], type: { fontWeight: 500 }, edge: { border: "transparent" }, css: `
 .bui-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--bui-spacing-md) var(--bui-spacing-lg); color: var(--bui-pagination-text); ${text} }
 .bui-pagination-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--bui-pagination-gap); margin: 0; padding: 0; list-style: none; }
 .bui-pagination-list > li { display: flex; margin: 0; }
@@ -743,7 +753,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 { id: "item", name: "Item", needs: ["avatar", "menu"], docs: null, tokens: [
   size("paddingX", 14, 0, 48), size("paddingY", 12, 0, 48), size("smallPaddingY", 6, 0, 32), space("gap", "spacing.md"), size("groupGap", 8, 0, 48), radius("radius", "shape.md"), color("bg", "transparent"), color("text", "color.foreground"), color("description", "color.mutedForeground"), weight("titleWeight", 500), color("outlineBorder", "color.border"), color("filledBg", "color.muted"), color("hoverBg", "color.muted"), color("divider", "color.borderSubtle"),
   size("mediaSize", 36, 16, 96), radius("mediaRadius", "shape.sm"), color("mediaBg", "color.primarySubtle"), color("mediaText", "color.onPrimarySubtle"),
-], edge: { border: "transparent" }, css: `
+], pairs: ["text on bg", "text on filledBg", "text on hoverBg", "description on bg", "description on filledBg", "description on hoverBg", "button.plainText on bg", "button.plainText on filledBg", "button.plainText on hoverBg"], icons: ["mediaText on mediaBg over bg", "mediaText on mediaBg over filledBg", "mediaText on mediaBg over hoverBg"], edge: { border: "transparent" }, css: `
 .bui-item { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: var(--bui-item-gap) calc(var(--bui-item-gap) * 1.5); width: 100%; margin: 0; padding: var(--bui-item-padding-y) var(--bui-item-padding-x); @edge; border-radius: var(--bui-item-radius); background: var(--bui-item-bg); color: var(--bui-item-text); ${text} text-decoration: none; }
 .bui-item[data-variant="outline"] { border-color: var(--bui-item-outline-border); }
 .bui-item[data-variant="filled"] { background: var(--bui-item-filled-bg); }
@@ -768,7 +778,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 { id: "empty", name: "Empty", needs: ["avatar", "button"], docs: null, tokens: [
   size("padding", 32, 0, 120), size("smallPadding", 16, 0, 64), space("gap", "spacing.lg"), size("maxWidth", 360, 200, 720), radius("radius", "shape.lg"), color("bg", "transparent"), color("filledBg", "color.muted"), color("outlineBorder", "color.border"), color("text", "color.foreground"), color("description", "color.mutedForeground"), { ...title[0], def: "text.md" }, title[1],
   size("mediaSize", 48, 24, 160), radius("mediaRadius", "shape.md"), color("mediaBg", "color.primarySubtle"), color("mediaText", "color.onPrimarySubtle"),
-], edge: { border: "transparent", line: "dashed" }, css: `
+], pairs: ["text on bg", "text on filledBg", "description on bg", "description on filledBg", "button.plainText on bg", "button.plainText on filledBg"], icons: ["mediaText on mediaBg over bg", "mediaText on mediaBg over filledBg"], edge: { border: "transparent", line: "dashed" }, css: `
 .bui-empty { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--bui-empty-gap); width: 100%; padding: var(--bui-empty-padding); @edge; border-radius: var(--bui-empty-radius); background: var(--bui-empty-bg); color: var(--bui-empty-text); ${text} text-align: center; }
 .bui-empty[data-variant="outline"] { border-color: var(--bui-empty-outline-border); }
 .bui-empty[data-variant="filled"] { background: var(--bui-empty-filled-bg); }
@@ -797,7 +807,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-skeleton, .bui-skeleton[data-animation="wave"] { ${hollow} }` },
 { id: "spinner", name: "Spinner", needs: ["button"], docs: ["https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/status_role", "ARIA status role on MDN"], tokens: [
   size("size", 24, 10, 96), size("smallSize", 16, 8, 48), size("largeSize", 40, 16, 160), size("thickness", 2, 1, 12), color("color", "color.primary"), color("track", "color.borderSubtle"), size("duration", 800, 200, 4000, 100, "ms"), space("gap", "spacing.md"), color("label", "color.mutedForeground"),
-], css: `
+], pairs: ["label on page"], icons: ["color on page"], css: `
 .bui-spinner { box-sizing: border-box; display: inline-block; flex: none; width: var(--bui-spinner-size); height: var(--bui-spinner-size); border: var(--bui-spinner-thickness) solid var(--bui-spinner-track); border-top-color: var(--bui-spinner-color); border-radius: 50%; vertical-align: middle; animation: bui-spinner var(--bui-spinner-duration) linear infinite; }
 .bui-spinner[data-size="small"] { width: var(--bui-spinner-small-size); height: var(--bui-spinner-small-size); }
 .bui-spinner[data-size="large"] { width: var(--bui-spinner-large-size); height: var(--bui-spinner-large-size); border-width: calc(var(--bui-spinner-thickness) * 1.5); }
@@ -809,7 +819,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-spinner, .bui-spinner[data-tone="current"] { border-color: GrayText; border-top-color: Highlight; }` },
 { id: "kbd", name: "Kbd", needs: ["button", "tooltip"], docs: ["https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/kbd", "kbd element on MDN"], tokens: [
   size("height", 22, 14, 48), size("smallHeight", 18, 12, 40), size("largeHeight", 30, 18, 64), size("paddingX", 6, 0, 24), space("gap", "spacing.sm"), radius("radius", "shape.sm"), color("bg", "color.muted"), color("text", "color.foreground"), color("border", "color.border"), size("depth", 2, 0, 6),
-], type: { fontSize: 12, fontWeight: 500 }, css: `
+], pairs: ["text on bg"], type: { fontSize: 12, fontWeight: 500 }, css: `
 .bui-kbd { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: var(--bui-kbd-height); height: var(--bui-kbd-height); padding: 0 var(--bui-kbd-padding-x); @edge; border-radius: min(var(--bui-kbd-radius), calc(var(--bui-kbd-height) / 3)); background: var(--bui-kbd-bg); color: var(--bui-kbd-text); ${text} vertical-align: middle; white-space: nowrap; }
 .bui-kbd[data-variant="raised"] { border-block-end-width: calc(var(--bui-kbd-border-width) + var(--bui-kbd-depth)); }
 .bui-kbd[data-variant="plain"] { border-color: transparent; background: none; box-shadow: none; color: inherit; }
@@ -820,7 +830,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-kbd-hidden { ${hidden} }` },
 { id: "button-group", name: "Button group", wide: true, needs: ["button", "input", "menu"], docs: ["https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/group_role", "ARIA group role on MDN"], tokens: [
   space("groupGap", "spacing.md"), size("smallHeight", 32, 20, 56), size("largeHeight", 48, 32, 80), color("divider", "color.onPrimary"), size("dividerWidth", 1, 0, 6), color("textBg", "color.muted"), color("text", "color.foreground"), space("textPaddingX", "spacing.md"),
-], edge: { border: "color.border" }, css: `
+], pairs: ["text on textBg"], edge: { border: "color.border" }, css: `
 .bui-button-group { display: inline-flex; align-items: stretch; max-width: 100%; }
 .bui-button-group:has(> .bui-input) { display: flex; }
 .bui-button-group:has(> .bui-button-group) { flex-wrap: wrap; gap: var(--bui-button-group-group-gap); }
@@ -846,7 +856,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-button-group-divider { background: CanvasText; }` },
 { id: "input-group", name: "Input group", needs: ["input", "button", "kbd", "spinner", "menu"], docs: ["https://base-ui.com/react/components/input", "Base UI Input docs"], tokens: [
   space("gap", "spacing.md"), color("addonText", "color.mutedForeground"), color("addonBg", "color.muted"), size("buttonHeight", 30, 20, 56), space("buttonPaddingX", "spacing.md"), size("iconSize", 16, 10, 32),
-], css: `
+], pairs: ["input.text on input.bg", "input.placeholder on input.bg", "addonText on input.bg", "addonText on addonBg over input.bg", "button.plainText on input.bg"], css: `
 .bui-input-group { box-sizing: border-box; display: flex; align-items: center; gap: var(--bui-input-group-gap); width: 100%; min-height: var(--bui-input-height); padding: 0 var(--bui-input-padding-x); border: var(--bui-input-border-width) var(--bui-input-border-style) var(--bui-input-border); border-radius: var(--bui-input-radius); box-shadow: var(--bui-input-shadow); background: var(--bui-input-bg); color: var(--bui-input-text); }
 .bui-input-group:has(> .bui-input[data-invalid]) { border-color: var(--bui-input-invalid); }
 .bui-input-group:has(> .bui-input:focus-visible) { outline: 2px solid var(--bui-input-border-focus); outline-offset: -1px; }
@@ -867,7 +877,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-input-group-end { margin-inline-start: auto; }` },
 { id: "textarea", name: "Textarea", needs: ["field"], docs: ["https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/textarea", "textarea on MDN"], tokens: [
   size("minHeight", 88, 40, 480), size("maxHeight", 240, 80, 960), space("paddingY", "spacing.md"), color("count", "color.mutedForeground"), color("countOver", "color.danger"),
-], css: `
+], pairs: ["count on page", "countOver on page"], css: `
 textarea.bui-textarea { display: block; min-height: var(--bui-textarea-min-height); padding-block: var(--bui-textarea-padding-y); }
 textarea.bui-textarea[data-resize="none"] { resize: none; }
 textarea.bui-textarea[data-autosize] { field-sizing: content; max-height: var(--bui-textarea-max-height); resize: none; }
@@ -877,7 +887,7 @@ textarea.bui-textarea:disabled { opacity: 0.5; cursor: not-allowed; }
 .bui-textarea-count[data-over] { color: var(--bui-textarea-count-over); }` },
 { id: "native-select", name: "Native select", needs: ["field"], docs: ["https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/select", "select on MDN"], tokens: [
   size("smallHeight", 32, 20, 56), space("smallPaddingX", "spacing.md"), size("iconSize", 16, 8, 32), color("icon", "color.mutedForeground"),
-], css: `
+], pairs: ["input.text on input.bg"], icons: ["icon on input.bg"], css: `
 .bui-native-select { display: inline-grid; align-items: center; width: 100%; }
 .bui-native-select > :is(select, svg) { grid-area: 1 / 1; }
 .bui-native-select > select { appearance: none; padding-inline-end: calc(2 * var(--bui-input-padding-x) + var(--bui-native-select-icon-size)); text-overflow: ellipsis; cursor: pointer; }

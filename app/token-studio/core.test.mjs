@@ -6,7 +6,7 @@ import { Slider } from "@base-ui/react/slider";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JSDOM } from "jsdom";
-import { contrastRatio, create, decode, encode, files, groups, kebab, list, modes, normalize, patch, refs, resolve, semantic, shadowLimits, shadows, textSteps, value } from "./core.ts";
+import { contrastRatio, contrasts, create, decode, encode, files, groups, kebab, list, lowContrasts, modes, normalize, patch, refs, resolve, semantic, shadowLimits, shadows, textSteps, value } from "./core.ts";
 import { starters } from "./starters.ts";
 import { createFoundation } from "./foundation/schema.ts";
 
@@ -257,4 +257,29 @@ test("starters: valid designs whose text pairs reach 4.5:1", () => {
       assert.ok(contrastRatio(colors[`color.${text}`], colors[`color.${fill}`]) >= 4.5, `${name} ${mode} ${text} on ${fill}`);
     }
   }
+});
+
+test("contrast report: low pairs on their real background, and nothing else", () => {
+  const low = components => lowContrasts({ ...create(), components }).map(({ text, fill, mode }) => `${text} on ${fill}, ${mode}`);
+  assert.deepEqual(starters.map(({ design }) => lowContrasts(design())), [[], [], []], "starters");
+  assert.deepEqual(low({ table: { selectedBg: "#111111" } }), ["table.text on table.selectedBg, light"]);
+  assert.deepEqual(low({ toast: { error: "#ffcccc" } }), ["toast.error on toast.bg, light"]);
+  // Tabs that are black throughout are fine. With only tabBg black, the dark text of a hovered tab is a real failure; the white text is not.
+  assert.deepEqual(low({ tabs: { tabBg: "#000000", tabActiveBg: "#000000", text: "#ffffff", textActive: "#ffffff" } }), []);
+  assert.deepEqual(low({ tabs: { tabBg: "#000000", text: "#ffffff" } }), ["tabs.textActive on tabs.tabBg, light"]);
+  // A transparent fill shows what is behind it: here the popup, not the page.
+  assert.deepEqual(low({ menu: { popupBg: "#000000", itemHighlight: "transparent", itemHighlightText: "#ffffff" } }).filter(line => line.includes("itemHighlight")), []);
+  assert.deepEqual(low({ menu: { itemHighlight: "transparent", itemHighlightText: "#ffffff" } }), ["menu.itemHighlightText on menu.popupBg, light"]);
+  // Icons need 3:1, text 4.5:1. #888888 is 3.5:1 on white.
+  assert.deepEqual(low({ accordion: { bg: "#ffffff", triggerHover: "#ffffff", text: "#000000", contentText: "#000000", icon: "#888888" } }), []);
+  assert.deepEqual(low({ accordion: { bg: "#ffffff", triggerHover: "#ffffff", text: "#000000", contentText: "#888888", icon: "#000000" } }), ["accordion.contentText on accordion.bg, light", "accordion.contentText on accordion.bg, dark"]);
+});
+
+test("contrast report: a foundation color that is unreadable in unchanged components is named once, and left out components are not checked", () => {
+  const design = create();
+  design.foundation.color.overrides.light.success = "#ccffcc";
+  assert.deepEqual(lowContrasts(design).map(({ text, fill }) => `${text} on ${fill}`), ["color.onSuccess on color.success", "color.success on color.background"]);
+  assert.equal(contrasts(design, resolve(design).light, "toast").filter(({ low }) => low).length, 1);
+  design.include = ["button"];
+  assert.deepEqual(lowContrasts(design).map(({ text, fill }) => `${text} on ${fill}`), ["color.onSuccess on color.success"]);
 });

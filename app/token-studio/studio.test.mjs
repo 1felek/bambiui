@@ -810,3 +810,23 @@ test("starters: records of when they were editable are kept if changed, hidden i
   assert.match(css(), /--bui-button-height: 44px/);
   assert.deepEqual(errors.splice(0), []);
 });
+
+test("studio: a component's panel lists what is hard to read, in both modes, and changes no color", async () => {
+  const panel = async (sel, components) => {
+    const design = { ...create(), components };
+    await open("studio", { [systemKey + "a"]: { name: "Mine", created: 1, catalog: list.length, design }, [viewKey]: { active: "a", sel } });
+    for (let i = 0; i < 100 && !$$("h2").some(e => e.textContent === `${list.find(({ id }) => id === sel).name} properties`); i++) await wait(50);
+    const heading = $$("h2").find(e => e.textContent === "Hard to read"), rows = [];
+    for (let at = heading?.nextElementSibling; at && at.localName !== "details"; at = at.nextElementSibling) rows.push(at.textContent);
+    assert.deepEqual(saved().design.components, components);
+    return rows;
+  };
+  const [intro, ...table] = await panel("table", { table: { selectedBg: "#111111" } });
+  assert.equal(intro, "Text should reach at least 4.5:1 and icons 3:1.");
+  assert.equal(table.length, 1);
+  assert.match(table[0], /^table\.text \/ table\.selectedBg, light1\.\d\d too low$/);
+  assert.match((await panel("toast", { toast: { error: "#ffcccc" } })).at(-1), /^toast\.error \/ toast\.bg, light1\.\d\d too low$/);
+  assert.match((await panel("toast", { toast: { error: "#330000" } })).at(-1), /^toast\.error \/ toast\.bg, dark1\.\d\d too low$/, "in the mode that is not shown");
+  assert.deepEqual(await panel("tabs", { tabs: { tabBg: "#000000", tabActiveBg: "#000000", text: "#ffffff", textActive: "#ffffff" } }), []);
+  assert.deepEqual(await panel("button", {}), []);
+});

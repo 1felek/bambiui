@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { resolve as resolvePath } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
-import { byId, cap, contrastRatio, create, decode, derived, encode, groups, list, modes, patch, refs, resolve, roles, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
+import { byId, create, decode, derived, encode, groups, list, lowContrasts, patch, ratioText, refs, resolve, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
 import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
 import { Bridge, type Command } from "./bridge.ts";
 import { CliError, hold, systemError } from "./files.ts";
@@ -118,32 +118,7 @@ function describe(design: Design, wanted: string[], examples: Record<string, str
   return `${parts.join("\n\n")}\n\nAllowed values by type\n${[...types].map(type => `  ${type}: ${allowed[type]}`).join("\n")}`;
 }
 
-/** Text tokens and the token behind each. Without one, the text is on the page. */
-const behind: Record<string, string> = {
-  text: "bg", description: "bg", placeholder: "bg", link: "bg", contentText: "bg", label: "", legend: "", plainText: "", outlineText: "", softText: "softBg", pressedText: "pressedBg", itemHighlightText: "itemHighlight", chipText: "chipBg",
-  confirmText: "confirmBg", activeText: "activeBg", textActive: "tabActiveBg", headerText: "headerBg", mediaText: "mediaBg", currentText: "currentBg", addonText: "addonBg", onDanger: "danger",
-};
-export function lowContrast(design: Design) {
-  const colors = resolve(design), found: string[] = [];
-  for (const mode of modes) {
-    const page = colors[mode]["color.background"];
-    const check = (where: string, text: string | null, fill: string) => {
-      const ratio = text ? contrastRatio(text, fill) : 21;
-      if (ratio < 4.5) found.push(`${where} in ${mode} mode: ${text} on ${fill} is ${(Math.floor(ratio * 100) / 100).toFixed(2)}:1`);
-    };
-    for (const [text, fill] of [["foreground", "background"], ["mutedForeground", "background"], ["mutedForeground", "muted"], ...roles.map(role => [`on${cap(role)}`, role])]) check(`color.${text} on color.${fill}`, colors[mode][`color.${text}`], colors[mode][`color.${fill}`]);
-    for (const id of design.include) {
-      // An untouched component only repeats what the foundation says.
-      const own = design.components[id];
-      if (!own) continue;
-      const has = (key: string) => byId.get(id)!.tokens.some(token => token.key === key && token.type === "color");
-      for (const [text, fill] of Object.entries(behind)) if (has(text) && (text in own || fill in own)) {
-        check(`${id}.${text}${has(fill) ? ` on ${id}.${fill}` : ""}`, paint(colors[mode], value(design, id, text)), (has(fill) ? paint(colors[mode], value(design, id, fill)) : null) ?? page);
-      }
-    }
-  }
-  return found;
-}
+export const lowContrast = (design: Design) => lowContrasts(design).map(({ text, fill, mode, colors, ratio }) => `${text} on ${fill} in ${mode} mode: ${colors.join(" on ")} is ${ratioText(ratio)}:1`);
 function warnings(design: Design) {
   const found = lowContrast(design), rest = found.length - 12;
   return found.length ? `\n\nHard to read, below 4.5:1:\n${found.slice(0, 12).map(line => `  ${line}`).join("\n")}${rest > 0 ? `\n  and ${rest} more` : ""}` : "";

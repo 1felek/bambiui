@@ -499,6 +499,14 @@ test("studio: a command says how long it is good for, counted from the tab's own
   assert.ok((await call).failed);
 });
 
+test("project: a change that makes text hard to read is reported, one that does not is not", async () => {
+  const a = agent(project().dir), change = async components => (await a.call("update_design", { target: "project", changes: { components } })).text.split("Hard to read, below 4.5:1:\n")[1];
+  assert.equal((await a.call("create_design", { target: "project", from: "defaults" })).failed, false);
+  assert.match(await change({ table: { selectedBg: "#111111" } }), /^ {2}table\.text on table\.selectedBg in light mode: #\w{6} on #111111 is 1\.\d\d:1$/);
+  assert.match(await change({ table: null, toast: { error: "#ffcccc" } }), /^ {2}toast\.error on toast\.bg in light mode: #ffcccc on #\w{6} is 1\.\d\d:1$/);
+  assert.equal(await change({ toast: null, tabs: { tabBg: "#000000", tabActiveBg: "#000000", text: "#ffffff", textActive: "#ffffff" } }), undefined);
+});
+
 test("the catalog and the starters have no low contrast to report", () => {
   for (const design of [create(), ...starters.map(starter => starter.design())]) assert.deepEqual(lowContrast(design), []);
   assert.equal(list.length, 52);

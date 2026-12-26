@@ -2,15 +2,24 @@
 import { Fragment } from "react";
 import { colorTokenKeys, type ColorTokenKey } from "./foundation/color-engine.ts";
 import type { FontFamily } from "./foundation/schema.ts";
-import { byId, contrastRatio, fontList, literal, refs, section, sections, shadowLimits, value, type Component, type Design, type Mode, type Resolved, type Shadow, type Token, type TokenValue } from "./core.ts";
+import { radiusField, spacingField, typographyNumericFields, type NumericBounds } from "./foundation/units.ts";
+import { byId, contrasts, fontList, literal, modes, ratioText, refs, section, sections, shadowLimits, value, type Component, type Contrast, type Design, type Mode, type Resolved, type Shadow, type Token, type TokenValue } from "./core.ts";
 import { BackButton, ColorPicker, DraftText, NumberInput, NumberRow, parseHex, Slider } from "./controls";
 import { edit, setBrandColor, show, useStudio } from "./store";
 import styles from "./studio.module.css";
 
-const textPairs: [ColorTokenKey, ColorTokenKey][] = [
-  ["foreground", "background"], ["mutedForeground", "muted"], ["onPrimary", "primary"], ["onSecondary", "secondary"],
-  ["onSuccess", "success"], ["onWarning", "warning"], ["onDanger", "danger"], ["onInfo", "info"],
-];
+const ContrastRow = ({ text, fill, ratio, low, mode }: Contrast & { mode?: Mode }) =>
+  <div className={styles.contrast} data-low={low || undefined}><span>{text} / {fill}{mode && `, ${mode}`}</span><b>{ratioText(ratio)} {low ? "too low" : "ok"}</b></div>;
+
+/** What is hard to read in one component, in both modes. It has many pairs, so only the low ones are listed. */
+function ComponentContrast({ component, design, colors }: { component: Component; design: Design; colors: Resolved }) {
+  const low = modes.flatMap(mode => contrasts(design, colors[mode], component.id).filter(pair => pair.low).map(pair => ({ ...pair, mode })));
+  return low.length > 0 && <>
+    <h2>Hard to read</h2>
+    <p className={styles.hint}>Text should reach at least 4.5:1 and icons 3:1.</p>
+    {low.map(pair => <ContrastRow key={`${pair.text} ${pair.fill} ${pair.mode}`} {...pair} />)}
+  </>;
+}
 
 function ColorPanel({ design, colors, mode }: { design: Design; colors: Resolved; mode: Mode }) {
   const overrides = design.foundation.color.overrides[mode];
@@ -38,22 +47,19 @@ function ColorPanel({ design, colors, mode }: { design: Design; colors: Resolved
     </div>)}
     <h2>Contrast</h2>
     <p className={styles.hint}>Text should reach at least 4.5:1.</p>
-    {textPairs.map(([text, fill]) => {
-      const ratio = contrastRatio(colors[mode][`color.${text}`], colors[mode][`color.${fill}`]), low = ratio < 4.5;
-      return <div className={styles.contrast} data-low={low || undefined} key={text}><span>{text} / {fill}</span><b>{(Math.floor(ratio * 100) / 100).toFixed(2)} {low ? "too low" : "ok"}</b></div>;
-    })}
+    {contrasts(design, colors[mode]).map(pair => <ContrastRow key={`${pair.text} ${pair.fill}`} {...pair} text={pair.text.slice(6)} fill={pair.fill.slice(6)} />)}
   </>;
 }
 
-function SizePanel({ design, domain, title, hint, max }: { design: Design; domain: "spacing" | "shape"; title: string; hint: string; max: number }) {
+function SizePanel({ design, domain, title, hint, limits }: { design: Design; domain: "spacing" | "shape"; title: string; hint: string; limits: NumericBounds }) {
   return <>
     <h2>{title}</h2><p className={styles.hint}>{hint}</p>
-    {(["sm", "md", "lg"] as const).map(key => <NumberRow key={key} id={`f-${key}`} label={key} value={design.foundation[domain][key]} min={0} max={max}
+    {(["sm", "md", "lg"] as const).map(key => <NumberRow key={key} id={`f-${key}`} label={key} value={design.foundation[domain][key]} min={limits.min} max={limits.max}
       onChange={next => edit(d => { d.foundation[domain][key] = next; }, `${domain}.${key}`)} />)}
   </>;
 }
 
-const typeLimits = [["fontSize", 10, 32, 1], ["fontWeight", 100, 900, 100], ["lineHeight", 0.8, 3, 0.05], ["letterSpacing", -5, 10, 0.1]] as const;
+const typeSteps = [["fontSize", 1], ["fontWeight", 100], ["lineHeight", 0.05], ["letterSpacing", 0.1]] as const;
 
 function TypePanel({ design }: { design: Design }) {
   const type = design.foundation.typography;
@@ -63,7 +69,7 @@ function TypePanel({ design }: { design: Design }) {
       <select id="f-family" value={type.fontFamily} onChange={e => edit(d => { d.foundation.typography.fontFamily = e.target.value as FontFamily; })}>
         {["system", "serif", "mono"].map(name => <option key={name}>{name}</option>)}
       </select></span></div>
-    {typeLimits.map(([key, min, max, step]) => <NumberRow key={key} id={`f-${key}`} label={key} value={type[key]} min={min} max={max} step={step}
+    {typeSteps.map(([key, step]) => <NumberRow key={key} id={`f-${key}`} label={key} value={type[key]} min={typographyNumericFields[key].min} max={typographyNumericFields[key].max} step={step}
       onChange={next => { if (key !== "fontWeight" || Number.isInteger(next)) edit(d => { d.foundation.typography[key] = next; }, `type.${key}`); }} />)}
   </>;
 }
@@ -121,6 +127,7 @@ function ComponentPanel({ component, closed, ...context }: { component: Componen
     {Object.keys(own).length > 0
       ? <p><button type="button" className={styles.btn} onClick={() => edit(d => { delete d.components[component.id]; })}>Reset {component.name}</button></p>
       : <p className={styles.hint}>Changes apply to every variant.</p>}
+    <ComponentContrast component={component} design={context.design} colors={context.colors} />
     {sections.map(name => {
       const tokens = component.tokens.filter(token => section(token) === name), changed = tokens.filter(({ key }) => key in own).length;
       if (!tokens.length) return null;
@@ -140,8 +147,8 @@ export function PropertyPanel({ colors }: { colors: Resolved }) {
   return <div className={styles.props} key={`${opened} ${sel}`}>
     {component ? <ComponentPanel component={component} closed={closed} design={design} colors={colors} mode={mode} />
       : sel === "color" ? <ColorPanel design={design} colors={colors} mode={mode} />
-      : sel === "spacing" ? <SizePanel design={design} domain="spacing" title="Spacing" hint="Padding and gaps in components come from these three steps, in px." max={64} />
-      : sel === "shape" ? <SizePanel design={design} domain="shape" title="Corners" hint="sm is for controls, md for popups, lg for dialogs, in px." max={48} />
+      : sel === "spacing" ? <SizePanel design={design} domain="spacing" title="Spacing" hint="Padding and gaps in components come from these three steps, in px." limits={spacingField} />
+      : sel === "shape" ? <SizePanel design={design} domain="shape" title="Corners" hint="sm is for controls, md for popups, lg for dialogs, in px." limits={radiusField} />
       : <TypePanel design={design} />}
   </div>;
 }
