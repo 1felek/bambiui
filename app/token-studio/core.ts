@@ -19,7 +19,8 @@ export type Resolved = Record<Mode, Record<string, string>>;
 export type FileKind = "css" | "tokens" | "tailwind" | "json" | "dtcg";
 const draft = (f: FoundationDocument): Foundation => JSON.parse(JSON.stringify(f));
 const createFoundationDraft = () => draft(createFoundation());
-const fontCssOf: Record<string, string> = fontFamilyCss;
+// Without a prototype, so a font named "constructor" finds nothing here.
+const fontCssOf: Record<string, string> = Object.assign(Object.create(null), fontFamilyCss);
 export const create = (): Design => ({ foundation: createFoundationDraft(), components: {}, include: list.map((c) => c.id) });
 const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 const plain = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -220,10 +221,21 @@ function css(design: Design) {
   const motion = parts.length ? `\n@media (prefers-reduced-motion: reduce) {\n  [class^="bui-"], [class*=" bui-"] { transition: none !important; animation: none !important; }\n}\n` : "";
   return `${tokensCss(design)}${positioner}${parts.map((c) => `\n/* ${c.name} */\n${c.css.trim()}\n`).join("")}${motion}`;
 }
+/**
+ * Matches where the nearest data-bui-mode is dark. A selector cannot ask for the nearest one, so each step takes back the one before:
+ * inside dark, but not in a light part of it, unless in a dark part of that, but not in a light part of that. It ends on light:
+ * past these four levels a dark: style can be missing in a dark part, but never shows in a light one.
+ * All of it is in :where(), so utilities keep the specificity of one class.
+ */
+function darkVariant() {
+  const inside = (...path: Mode[]) => { const parts = path.map((m) => `[data-bui-mode="${m}"]`).join(" "); return `:is(${parts}, ${parts} *)`; };
+  return `&:where(${inside("dark")}:not(${inside("dark", "light")}:not(${inside("dark", "light", "dark")}:not(${inside("dark", "light", "dark", "light")}))))`;
+}
 function tailwind() {
   const colors = [...semantic, ...derived].map((r) => `  --color-${kebab(r.slice(6))}: var(${variable(r)});`);
   return `/* Tailwind v4. Import after tailwindcss and bambiui.css. */
-@custom-variant dark (&:where([data-bui-mode="dark"], [data-bui-mode="dark"] *));
+/* dark: applies where the nearest data-bui-mode is dark, down to a dark part in a light part of a dark one. It never applies where the nearest is light. */
+@custom-variant dark (${darkVariant()});
 
 @theme inline {
 ${colors.join("\n")}
@@ -257,7 +269,7 @@ function dtcg(design: Design) {
       if (t.type === "font") return [t.key, v === "typography.fontFamily" ? alias("fontFamily") : { $type: "fontFamily", $value: (fontCssOf[String(v)] ?? String(v)).split(",").map((n) => n.trim()) }];
       if (t.type === "shadow") return [t.key, v === "none" ? shade({ ...shadows.sm, blur: 0, y: 0, opacity: 0 }) : typeof v === "object" ? shade(v) : alias("shadow")];
       if (t.type === "line") return [t.key, { $type: "strokeStyle", $value: v }];
-      if (typeof v === "number") return [t.key, t.type === "weight" ? { $type: "fontWeight", $value: v } : t.unit === "" ? num(v) : t.unit === "%" ? num(v / 100) : dim(v)];
+      if (typeof v === "number") return [t.key, t.type === "weight" ? { $type: "fontWeight", $value: v } : t.unit === "" ? num(v) : t.unit === "%" ? num(v / 100) : t.unit === "ms" ? { $type: "duration", $value: { value: v, unit: "ms" } } : dim(v)];
       if (t.type === "weight") return [t.key, alias("fontWeight")];
       if (t.type === "leading") return [t.key, alias("number")];
       return [t.key, v === "none" ? dim(0) : v === "full" ? dim(9999) : alias("dimension")];

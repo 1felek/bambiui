@@ -46,7 +46,9 @@ Each has its own undo history, which lasts until the page is reloaded. The name 
 
 Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode="dark"` switches a page, or one part of it. Popups are portaled to `<body>` and take its mode, so inside a part with its own mode their `Portal` needs a `container` in that part. The studio does this for its side-by-side previews by giving `<body>` the mode of the preview in use. A component token points at a foundation token (`color.primary`, `spacing.md`) or holds its own value.
 
-- `bambiui.css` (tokens and styles), `tokens.css`, `tailwind.css` (Tailwind v4 theme), `tokens.json` (W3C Design Tokens), and TSX per component.
+The `dark:` variant in `tailwind.css` applies where the nearest `data-bui-mode` is dark. CSS that works in every browser of Tailwind v4 cannot ask for the nearest one at any depth, so the selector spells out four levels: light in dark in light in dark. In a dark part nested deeper than that, `dark:` styles are missing; where the nearest mode is light they never apply. The variant adds no specificity.
+
+- `bambiui.css` (tokens and styles), `tokens.css`, `tailwind.css` (Tailwind v4 theme), `tokens.json` (W3C Design Tokens, [Format Module 2025.10](https://www.designtokens.org/tr/2025.10/format/)), and TSX per component.
 - `bambiui.json`: `{ format: "bambiui.design", version: 1, foundation, components, include }`. `components` holds changed tokens only.
 - Design code: `bui1_` and base64url JSON of what differs from the defaults. `decode` in `core.ts` reads both and treats them as untrusted input.
 - `decode` refuses unknown components, tokens and foundation fields by name, in both forms. Unknown keys at the top level of a `bambiui.json`, such as `output` or `$schema`, do not stop it from loading.
