@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { JSDOM, VirtualConsole } from "jsdom";
+import { lowContrast } from "../../cli/mcp.ts";
 import { create, encode, files, groups, list } from "./core.ts";
 import { starters } from "./starters.ts";
 import { startersKey, storageKey, systemKey, viewKey } from "./store.ts";
@@ -809,4 +810,28 @@ test("starters: records of when they were editable are kept if changed, hidden i
   assert.equal(trigger().textContent, "Fawn copy", "the work of someone who never switched is open");
   assert.match(css(), /--bui-button-height: 44px/);
   assert.deepEqual(errors.splice(0), []);
+});
+
+test("studio: a component's panel lists what is hard to read, in both modes, and changes no color", async () => {
+  const panel = async (sel, components) => {
+    const design = { ...create(), components };
+    await open("studio", { [systemKey + "a"]: { name: "Mine", created: 1, catalog: list.length, design }, [viewKey]: { active: "a", sel } });
+    for (let i = 0; i < 100 && !$$("h2").some(e => e.textContent === `${list.find(({ id }) => id === sel).name} properties`); i++) await wait(50);
+    const heading = $$("h2").find(e => e.textContent === "Hard to read"), rows = [];
+    for (let at = heading?.nextElementSibling; at && at.localName !== "details"; at = at.nextElementSibling) rows.push(at.textContent);
+    assert.deepEqual(saved().design.components, components);
+    // The agent's answer about the same design names the same pairs, modes and ratios.
+    const told = lowContrast({ ...design, include: [sel] }).map(line => line.replace(/^(.+) on (.+) in (\w+) mode: .+ is ([\d.]+):1$/, "$1 / $2, $3$4 too low"));
+    assert.deepEqual(rows.slice(1).sort(), told.sort(), `${sel}: the panel and the agent`);
+    return rows;
+  };
+  const [intro, ...table] = await panel("table", { table: { selectedBg: "#111111" } });
+  assert.equal(intro, "Text should reach at least 4.5:1, graphics and icons 3:1.");
+  assert.equal(table.length, 1);
+  assert.match(table[0], /^table\.text \/ table\.selectedBg, light1\.\d\d too low$/);
+  assert.match((await panel("toast", { toast: { error: "#ffcccc" } })).at(-1), /^toast\.error \/ toast\.bg, light1\.\d\d too low$/);
+  assert.match((await panel("toast", { toast: { error: "#330000" } })).at(-1), /^toast\.error \/ toast\.bg, dark1\.\d\d too low$/, "in the mode that is not shown");
+  assert.deepEqual(await panel("tabs", { tabs: { tabBg: "#000000", tabActiveBg: "#000000", text: "#ffffff", textActive: "#ffffff" } }), []);
+  assert.ok((await panel("accordion", { accordion: { bg: "#ffffff", triggerHover: "#ffffff", icon: "#cccccc" } })).some(row => /^accordion\.icon \/ accordion\.bg, light1\.\d\d too low$/.test(row)), "an icon");
+  assert.deepEqual(await panel("button", {}), []);
 });

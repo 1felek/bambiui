@@ -24,8 +24,6 @@ export type FoundationDocument = Readonly<{
   shape: Readonly<Record<SizeKey, number>>;
   typography: Readonly<Record<keyof typeof typographyNumericFields, number> & { fontFamily: FontFamily }>;
 }>;
-export type SharedDomain = (typeof sharedDomains)[number];
-export type FoundationDomain = "color" | SharedDomain;
 
 export function createFoundation(): FoundationDocument {
   return {
