@@ -273,11 +273,12 @@ try {
         return context.getImageData(0, 0, image.width, image.height);
       }, 0`);
       /** The share of pixels that differ between two pictures of one element. Below 1% it is only the smoothing of text. */
-      const difference = (a, b) => evaluate(`Promise.all(${JSON.stringify([a, b])}.map(pixels)).then(([a, b]) => {
-        let changed = 0;
-        for (let i = 0; i < a.data.length; i += 4) if ([0, 1, 2].some(c => Math.abs(a.data[i + c] - b.data[i + c]) > 24)) changed++;
-        return changed / (a.data.length / 4);
-      })`);
+      await evaluate(`window.changed = (a, b) => {
+        let count = 0;
+        for (let i = 0; i < a.length; i += 4) if ([0, 1, 2].some(c => Math.abs(a[i + c] - b[i + c]) > 24)) count++;
+        return count / (a.length / 4);
+      }, 0`);
+      const difference = (a, b) => evaluate(`Promise.all(${JSON.stringify([a, b])}.map(pixels)).then(([a, b]) => changed(a.data, b.data))`);
       /**
        * The contrast of the mark along this edge with both of its neighbors, the lower one, read from 3px outside the element to 8px inside.
        * A mark is a band that starts at the edge, give or take a pixel, and has another color on each side. Text lies further in. 1 without a mark.
@@ -347,6 +348,12 @@ try {
             await evaluate(`target.removeAttribute("data-active")`);
             await four(`${starter} ${name}`, on, reach);
             await shot(`states-${name.toLowerCase().replace(" ", "-")}-${starter.toLowerCase()}`);
+          }
+          await show("Progress");
+          // A value starts at the edge: at rest the bar without one keeps the track in view on both sides.
+          for (const mode of modes) {
+            const [height, before, bar, after] = await evaluate(`(() => { const bar = ${q(stage(mode, "Indeterminate", ".bui-progress-indicator"))}, b = bar.getBoundingClientRect(), t = bar.parentElement.getBoundingClientRect(); return [b.height / bar.parentElement.clientHeight, (b.left - t.left) / t.width, b.width / t.width, (t.right - b.right) / t.width]; })()`);
+            if (height !== 1 || Math.min(before, bar, after) < 0.2) weak.push(`${starter} ${mode} Progress without a value: ${[height, before, bar, after].map(n => n.toFixed(2))}`);
           }
           for (const [name, id, variant, control] of lists) {
             await show(name);
@@ -426,6 +433,54 @@ try {
           await compare(`${name}: ${selector} active and not`, off, await picture(0));
           await close();
         }
+        // An invalid control is told apart from every other state and keeps its height. Copies of one control, a state each, need two pictures: focus is in one place at a time.
+        const kinds = ["plain", "invalid", "disabled", "read-only", "focused", "invalid focused"];
+        for (const [name, selector, inner] of [["Input", ".bui-input"], ["Textarea", ".bui-input"], ["Native select", ".bui-input"], ["Input group", ".bui-input-group", ".bui-input"], ["Number field", ".bui-number-field-group"], ["OTP field", ".bui-otp-field-input"], ["Checkbox", ".bui-checkbox"], ["Radio group", ".bui-radio"], ["Switch", ".bui-switch"], ["Slider", ".bui-slider-thumb"], ["Select", ".bui-select-trigger"], ["Autocomplete", ".bui-autocomplete-input"], ["Combobox", ".bui-combobox-control"]]) {
+          await show(name);
+          // The slider has no such example. A node test shows that Base UI marks its thumb.
+          const slider = name === "Slider", native = /^(Input|Textarea)/.test(name);
+          await take(stage("light", slider ? "Default" : "Invalid", selector));
+          const heights = await evaluate(`(() => {
+            const marked = e => ${inner ? `e.querySelector("${inner}")` : "e"}, { width, height } = target.getBoundingClientRect(), row = Math.ceil(height) + 12;
+            if (!${slider} && !marked(target).hasAttribute("data-invalid")) throw Error("Base UI marks it");
+            const sheet = document.createElement("div");
+            sheet.style.cssText = "position: fixed; inset: 0 auto auto 0; z-index: 99; background: Canvas; width: " + (Math.round(width) + 24) + "px; height: " + 6 * row + "px";
+            window.copies = ${JSON.stringify(kinds)}.map((state, i) => {
+              const e = target.cloneNode(true), own = marked(e);
+              for (const name of ["data-invalid", "data-disabled", "data-readonly", "readonly"]) own.removeAttribute(name);
+              if (state.startsWith("invalid")) own.setAttribute("data-invalid", "");
+              if (state === "disabled") own.setAttribute("data-disabled", "");
+              if (state === "read-only") own.setAttribute("${native ? "readonly" : "data-readonly"}", "");
+              e.style.cssText += "; position: absolute; inset: auto; translate: none; left: 12px; width: " + Math.round(width) + "px; top: " + (i * row + 6) + "px";
+              return sheet.appendChild(e);
+            });
+            target.closest("[data-bui-mode]").append(sheet);
+            window.target = sheet;
+            return copies.map(e => e.getBoundingClientRect().height);
+          })()`);
+          if (new Set(heights).size > 1) same.push(`${name}: a state changes the height, ${heights}`);
+          const seen = [];
+          for (const i of [4, 5]) {
+            await evaluate(`(() => { const e = copies[${i}], able = "input, textarea, select, button, [tabindex='0']", to = e.matches(able) ? e : e.querySelector(able); to.focus({ preventScroll: true }); if (!to.matches(":focus-visible")) throw Error("${name}: no visible focus"); })()`);
+            seen.push(await picture(0));
+          }
+          if (screenshots) for (const [i, data] of seen.entries()) await writeFile(join(shots, `forced-states-${name.toLowerCase().replace(" ", "-")}-${i}.png`), Buffer.from(data, "base64"));
+          const pairs = [["plain", "invalid"], ["disabled", "invalid"], ["read-only", "invalid"], ["read-only", "plain"], ["read-only", "disabled"], ["focused", "invalid"], ["invalid", "invalid focused"], ["focused", "invalid focused"]].filter(pair => !pair.includes("read-only") || !(slider || name === "Native select"));
+          const shares = await evaluate(`Promise.all(${JSON.stringify(seen)}.map(pixels)).then(([first, second]) => ${JSON.stringify(pairs.map(pair => pair.map(state => kinds.indexOf(state))))}.map(pair => {
+            const row = first.height / 6, size = first.width * row * 4, [a, b] = pair.map(i => (i === 5 ? second : first).data.subarray(i * size, (i + 1) * size));
+            return changed(a, b);
+          }))`);
+          pairs.forEach(([a, b], i) => { if (shares[i] < 0.01) same.push(`${name}: ${a} and ${b}`); });
+          await evaluate("target.remove()");
+        }
+        await show("Progress");
+        await take(stage("light", "Indeterminate", ".bui-progress-track"));
+        const waiting = await picture(0);
+        await take(stage("light", "Default", ".bui-progress-track"));
+        for (const value of [0, 40, 100]) {
+          await evaluate(`target.firstElementChild.style.width = "${value}%", 0`);
+          await compare(`Progress: no value and ${value}%`, waiting, await picture(0));
+        }
         // Parts that are only a background, hidden here, and states no key or click reaches in the examples, taken away or set.
         const hide = `target.style.visibility = "hidden"; for (const child of target.children) child.style.visibility = "visible"`, toggle = state => `target.toggleAttribute("${state}")`;
         for (const [name, ...parts] of [
@@ -466,13 +521,30 @@ try {
         // A node test shows that Base UI sets this on every part inside an invalid field.
         await evaluate(`for (const e of document.querySelectorAll('[data-variant-name="Default"] [class^="bui-slider"]')) e.setAttribute("data-invalid", "")`);
         for (const [part, prop] of [["thumb", "borderTopColor"], ["indicator", "backgroundColor"]]) if ((await styles(stage("light", "Default", `.bui-slider-${part}`), [prop]))[0] !== danger) wrong.push(`Slider ${part}: no danger color`);
-        for (const [name, selector] of [["Select", ".bui-select-trigger"], ["Combobox", ".bui-combobox-control"], ["Autocomplete", ".bui-autocomplete-input"], ["Number field", ".bui-number-field-group"], ["OTP field", ".bui-otp-field-input"], ["Checkbox", ".bui-checkbox"], ["Radio group", ".bui-radio"], ["Switch", ".bui-switch"]]) {
+        for (const [name, selector] of [["Select", ".bui-select-trigger"], ["Combobox", ".bui-combobox-control"], ["Autocomplete", ".bui-autocomplete-input"], ["Number field", ".bui-number-field-group"], ["OTP field", ".bui-otp-field-input"], ["Checkbox", ".bui-checkbox"], ["Radio group", ".bui-radio"], ["Switch", ".bui-switch"], ["Input", ".bui-input"], ["Textarea", ".bui-input"], ["Input group", ".bui-input-group"]]) {
           await show(name);
-          const control = stage("light", "ReadOnly", selector), locked = await styles(control, look);
-          assert.ok(await evaluate(`${q(control)}.hasAttribute("data-readonly")`), `${name}: Base UI marks it`);
-          await evaluate(`for (const e of [${q(control)}, ...${q(control)}.querySelectorAll("*")]) e.removeAttribute("data-readonly")`);
+          const control = stage("light", "ReadOnly", selector);
+          if (!await evaluate(`Boolean(${q(control)})`)) { wrong.push(`${name}: no ReadOnly example`); continue; }
+          // Input and Textarea only have the attribute of HTML.
+          const locked = await styles(control, look), native = /^(Input|Textarea)/.test(name), attribute = native ? "readonly" : "data-readonly";
+          assert.ok(await evaluate(`Boolean(${q(control)}.closest("[${attribute}]") ?? ${q(control)}.querySelector("[${attribute}]"))`), `${name}: it is marked`);
+          if (native) {
+            const field = `(${q(control)}.querySelector("input") ?? ${q(control)})`;
+            await evaluate(`window.target = ${field}; target.scrollIntoView({ block: "center" }); target.focus(); target.select(); 0`);
+            assert.deepEqual(await evaluate(`[document.activeElement === target, target.tabIndex, target.selectionEnd - target.selectionStart === target.value.length, getComputedStyle(target).opacity, getComputedStyle(target).cursor]`), [true, 0, true, "1", "text"], `${name}: its text can be reached, read and selected`);
+            await rest();
+          }
+          await evaluate(`for (const e of [${q(control)}, ...${q(control)}.querySelectorAll("*")]) e.removeAttribute("${attribute}")`);
           if (JSON.stringify(locked) === JSON.stringify(await styles(control, look))) wrong.push(`${name}: read-only looks editable`);
           await show("Button");
+        }
+        await show("Field");
+        await evaluate(`${q(stage("light", "Default", ".bui-input"))}.readOnly = true, 0`);
+        if ((await styles(stage("light", "Default", ".bui-input"), ["borderTopStyle"]))[0] !== "dashed") wrong.push("Field: read-only looks editable");
+        // What :read-only would match too.
+        for (const [name, variant] of [["Input", "Disabled"], ["Native select", "Default"]]) {
+          await show(name);
+          if ((await styles(stage("light", variant, ".bui-input"), ["borderTopStyle"]))[0] !== "solid") wrong.push(`${name} ${variant}: looks read-only`);
         }
         assert.deepEqual(wrong, []);
       });
