@@ -206,9 +206,9 @@ test("studio: the answer says when the browser could not save the change, and no
     for (const { text, failed } of [await set(30), await set(31), await a.call("create_design", { target: "studio", from: "defaults", name: "Calm" })]) assert.ok(!failed && !/not saved/i.test(text), text);
   }
   t.state.unsaved = true;
-  assert.match((await set(32)).text, /Changed in “Calm”\n.+\n\nNot saved: .*“Calm” is lost/);
+  assert.match((await set(32)).text, /Changed in “Calm”\n.+\n\nNot saved: .*“Calm” as it is now is lost/);
   assert.match((await set(32)).text, /Nothing changed: .*\n\nNot saved/, "also when it tries again");
-  assert.match((await a.call("create_design", { target: "studio", from: "defaults", name: "Dune" })).text, /^Created “Dune” in the studio and opened it\. Undo does not remove it.*\n\nNot saved: .*“Dune” is lost/);
+  assert.match((await a.call("create_design", { target: "studio", from: "defaults", name: "Dune" })).text, /^Created “Dune” in the studio and opened it\. Undo does not remove it.*\n\nNot saved: .*“Dune” as it is now is lost/);
   t.stop();
   a.end();
   await a.exit;

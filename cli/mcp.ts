@@ -125,7 +125,7 @@ function warnings(design: Design) {
 }
 
 /** For the answer after a change in the studio. */
-const saving = ({ name, unsaved }: Reply) => unsaved ? `\n\nNot saved: the browser's storage is full or blocked, so “${name}” is lost when the studio's tab closes. Tell the user, and offer to copy it to the project.` : "";
+const saving = ({ name, unsaved }: Reply) => unsaved ? `\n\nNot saved: the browser's storage is full or blocked, so “${name}” as it is now is lost when the studio's tab closes. Tell the user, and offer to copy it to the project.` : "";
 
 /* ---------- tools ---------- */
 function openInBrowser(url: string) {
