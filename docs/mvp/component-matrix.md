@@ -2,12 +2,13 @@
 
 Status: evidence for the plan the owner approved in principle on 2026-12-26; the reviewer's verdict is recorded in [roadmap.md](roadmap.md).
 
-**Now: 44 PASS, 8 PARTIAL, 0 FAIL**, with S6-01 (#50) and S6-02 (#51). PASS means the automated checks found nothing open. It is not visual or screen reader acceptance: those are UNVERIFIED for every row.
+**Now: 46 PASS, 6 PARTIAL, 0 FAIL**, with S6-01 (#50), S6-02 (#51) and S6-03 (#52). PASS means the automated checks found nothing open. It is not visual or screen reader acceptance: those are UNVERIFIED for every row.
 
 - **Audit, at `3706f4a`:** all 52 families, measured in headless Chrome on macOS from CLI output on a page without studio styles, and in the built studio. 22 PASS, 27 PARTIAL, 3 FAIL.
 - **Main at `e99e747`:** the audit's `components.mjs` gave the same results in the built studio, so the audit's counts still held.
 - **S6-01:** BF-17, BF-18, BF-19, BF-50, BF-51, BF-52 and BF-68 are fixed. Only the rows they touch changed: radio-group, select, combobox, context-menu, toast, tabs, navigation-menu, item, table, badge, alert, breadcrumb, pagination and input-group. For these the names, focus, Tab stops and Breadcrumb contrast were measured again in the built studio with real key events and Chrome's accessibility tree. axe-core and the sweep over the tokens were not run again; every other cell is the audit's.
 - **S6-02:** BF-20, BF-21 and BF-22 are fixed, and of BF-54 the reduced motion and most read-only styles. Changed rows: toggle, toggle-group, toolbar, radio-group, switch, slider, select, combobox, autocomplete, menu, context-menu, menubar, tabs, navigation-menu, progress, meter, skeleton and pagination. Measured in the built studio, with forced colors and reduced motion emulated in Chrome, not on Windows. The indeterminate Progress bar was found on the way; it was already so at the audit.
+- **S6-03:** BF-23 is fixed, which changes the rows skeleton and spinner; the test of the four durations is the evidence.
 
 | Component | Group | Docs link | Composition | Variants | Tokens with effect | State CSS | Light/dark | Portal/scope | Keyboard (stops) | AX | TSX | Standalone | Tests | Overall |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -55,8 +56,8 @@ Status: evidence for the plan the owner approved in principle on 2026-12-26; the
 | kbd | Beyond | 200 | native+button+tooltip | 10 | 18/18 | – | PASS | N/A | PASS (3) | PASS | PASS | PASS | B | PASS |
 | alert | Beyond | 200 | native | 13 | 18/18 | hf | PASS | N/A | PASS (4) | PASS | PASS | PASS | B | PASS |
 | empty | Beyond | n/a | native+avatar+button | 6 | 25/25 | – | PASS | N/A | PASS (5) | PASS | PASS | PASS | B | PASS |
-| skeleton | Beyond | 200 | native | 8 | 8/8 | – | PASS | N/A | N/A | PASS | PASS | PASS | B | PARTIAL BF-23 |
-| spinner | Beyond | 200 | native+button | 8 | 14/14 | – | PASS | N/A | PASS (2) | PASS | PASS | PASS | B | PARTIAL BF-23 |
+| skeleton | Beyond | 200 | native | 8 | 8/8 | – | PASS | N/A | N/A | PASS | PASS | PASS | B | PASS |
+| spinner | Beyond | 200 | native+button | 8 | 14/14 | – | PASS | N/A | PASS (2) | PASS | PASS | PASS | B | PASS |
 | breadcrumb | Beyond | 200 | native+menu | 9 | 14/14 | hfo | PASS | via menu | PASS (19) | PASS | PASS | PASS | B | PASS |
 | pagination | Beyond | 200 | native | 11 | 20/20 | hfdc | PASS | N/A | PASS (61) | PASS | PASS | PASS | B | PASS |
 | button-group | Beyond | 200 | native+button+input+menu | 11 | 17/17 | hfo | PASS | via menu | PASS (26) | PASS | PASS | PASS | B | PASS |
