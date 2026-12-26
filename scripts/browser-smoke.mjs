@@ -23,7 +23,7 @@ try {
     const check = async (name, task) => { await task(); console.log(`PASS ${name}`); };
     const size = async (width, height = 900) => { await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await frame(); };
     const open = async (path, ready) => { await send("Page.navigate", { url: origin + path }); await wait(`location.pathname === ${JSON.stringify(path)} && document.readyState === "complete" && ${ready}`); await evaluate("document.fonts.ready.then(() => true)"); await frame(); };
-    const shot = async name => { if (screenshots) { await frame(); await writeFile(join(shots, `${name}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64")); } };
+    const shot = async name => { if (screenshots) { await frame(); await writeFile(join(shots, `${name}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true })).data, "base64")); } };
     /** Clicks the visible control with this exact text or accessible label. */
     const press = async (text, scope = "body") => {
       await evaluate(`(() => { document.querySelector("[data-smoke]")?.removeAttribute("data-smoke");
@@ -275,14 +275,17 @@ try {
         for (let i = 0; i < a.data.length; i += 4) if ([0, 1, 2].some(c => Math.abs(a.data[i + c] - b.data[i + c]) > 24)) changed++;
         return changed / (a.data.length / 4);
       })`);
-      /** The best contrast that a band of color along this edge has with both of its neighbors, from 2px outside the element to 6px inside. */
+      /**
+       * The contrast of the mark along this edge with both of its neighbors, the lower one, read from 3px outside the element to 8px inside.
+       * A mark is a band of one color that starts at the edge, give or take a pixel, and has another color on each side. Text lies further in. 1 without a mark.
+       */
       const markContrast = async edge => {
-        const colors = await evaluate(`pixels(${JSON.stringify(await picture(2))}).then(({ data, width, height }) => Array.from({ length: 8 }, (_, i) => {
+        const colors = await evaluate(`pixels(${JSON.stringify(await picture(3))}).then(({ data, width, height }) => Array.from({ length: 11 }, (_, i) => {
           const [x, y] = ${edge === "bottom" ? "[width >> 1, height - 1 - i]" : "[width - 1 - i, height >> 1]"};
           return "#" + [0, 1, 2].map(c => data[(y * width + x) * 4 + c].toString(16).padStart(2, "0")).join("");
         }))`);
-        const bands = colors.filter((color, i) => color !== colors[i - 1]);
-        return Math.max(...bands.map((color, i) => Math.min(...[bands[i - 1], bands[i + 1]].filter(Boolean).map(next => contrastRatio(color, next)))));
+        const starts = colors.flatMap((color, i) => color === colors[i - 1] ? [] : [i]);
+        return Math.max(1, ...starts.slice(1, -1).map((start, i) => start < 2 || start > 4 ? 1 : Math.min(contrastRatio(colors[start], colors[start - 1]), contrastRatio(colors[start], colors[starts[i + 2]]))));
       };
       const starterNames = ["Fawn", "Moss", "Flint"], modes = ["light", "dark"], weak = [];
       const marked = async (label, edge) => { const ratio = await markContrast(edge); if (ratio < 3) weak.push(`${label} ${ratio.toFixed(2)}`); };
@@ -360,6 +363,8 @@ try {
 
       await check("states: forced colors keep every state, track and placeholder visible", async () => {
         const same = [], compare = async (label, a, b) => { if (await difference(a, b) < 0.01) same.push(label); };
+        /** What is on or highlighted is filled, not only outlined. */
+        const filled = async label => { if (!await evaluate(`(() => { const e = document.body.appendChild(document.createElement("i")); e.style.background = "Highlight"; const color = getComputedStyle(e).backgroundColor; e.remove(); return getComputedStyle(target).backgroundColor === color; })()`)) same.push(`${label}: no fill`); };
         await system("Fawn");
         await press("Light");
         await media({ "forced-colors": "active", "prefers-reduced-motion": "reduce" });
@@ -378,6 +383,7 @@ try {
           await rest();
           const on = await picture();
           await compare(`${name}: on and off`, off, on);
+          if (["Toggle", "Toggle group", "Toolbar", "Tabs"].includes(name)) await filled(name);
           if (name === "Switch") await shot("forced-switch");
           if (name === "Table") continue;
           await evaluate(`target = document.querySelector("[data-smoke-state]"), 0`);
@@ -399,6 +405,7 @@ try {
           await show(name);
           await listOption(id, stage("light", variant, control));
           const on = await picture(0);
+          await filled(name);
           if (id !== "combobox") await shot(`forced-${id}`);
           await tap("ArrowDown");
           assert.ok(!await evaluate(`target.hasAttribute("data-highlighted")`), `${name}: the highlight moved on`);
@@ -415,18 +422,27 @@ try {
           await compare(`${name}: ${selector} active and not`, off, await picture(0));
           await close();
         }
-        for (const [name, variant, ...parts] of [
-          ["Slider", "Default", "track", "indicator", "thumb"], ["Progress", "Default", "track", "indicator"], ["Meter", "Default", "track", "indicator"], ["Skeleton", "Default", ""], ["Skeleton", "Wave", ""],
-          ["Tabs", "Default", "indicator"], ["Separator", "Default", ""], ["Switch", "Default", "thumb"], ["Spinner", "Default", ""],
+        // Parts that are only a background, hidden here, and states no key or click reaches in the examples, taken away or set.
+        const hide = `target.style.visibility = "hidden"; for (const child of target.children) child.style.visibility = "visible"`, toggle = state => `target.toggleAttribute("${state}")`;
+        for (const [name, ...parts] of [
+          ["Slider", ["Default", "slider-track"], ["Default", "slider-indicator"], ["Default", "slider-thumb"]], ["Progress", ["Default", "progress-track"], ["Default", "progress-indicator"]], ["Meter", ["Default", "meter-track"], ["Default", "meter-indicator"]],
+          ["Skeleton", ["Default", "skeleton"], ["Wave", "skeleton"]], ["Spinner", ["Default", "spinner"]], ["Tabs", ["Default", "tabs-indicator"]], ["Separator", ["Default", "separator"]],
+          ["Switch", ["Default", "switch-thumb"], ["ReadOnly", "switch-thumb"]], ["Radio group", ["ReadOnly", "radio-indicator"]], ["Toolbar", ["Default", "toolbar-separator"]], ["OTP field", ["Grouped", "otp-field-separator"]],
+          ["Badge", ["WithDot", "badge-dot"]], ["Button group", ["SplitButton", "button-group-divider"]], ["Table", ["Loading", "table-skeleton"]], ["Scroll area", ["Default", "scroll-area-thumb"]],
+          ["Context menu", ["Default", "context-menu-area", toggle("data-popup-open")]],
+          ["Menu", [null, "menu-separator"], [null, 'menu-item[data-tone="danger"][data-highlighted]', toggle("data-highlighted")], [null, "menu-item", toggle("data-popup-open")]],
+          ["Navigation menu", [null, "navigation-menu-link", toggle("data-active")]],
         ]) {
           await show(name);
-          for (const part of parts) {
-            const id = `bui-${name.toLowerCase()}${part && `-${part}`}`;
-            await take(stage("light", variant, `.${id}`));
+          await rest();
+          for (const [variant, part, change = hide] of parts) {
+            // Without a variant it is in the popup that the studio draws open.
+            const at = variant ? stage("light", variant, `.bui-${part}`) : `div[data-bui-mode="light"] .bui-${name.toLowerCase().replace(" ", "-")}-popup .bui-${part}`;
+            await evaluate(`window.target = ${q(at)}; target.scrollIntoView({ block: "center" }); 0`);
+            if (part.includes("danger")) await filled(name + " danger");
             const seen = await picture(2);
-            await evaluate(`target.style.visibility = "hidden"; for (const child of target.children) child.style.visibility = "visible"; 0`);
-            await soon();
-            await compare(`${id}: is not visible`, seen, await picture(2));
+            await evaluate(`${change}; 0`);
+            await compare(`${variant ?? "drawn open"} .bui-${part}: ${change === hide ? "is not visible" : "with and without its state"}`, seen, await picture(2));
           }
         }
         await media({});
