@@ -205,6 +205,7 @@ test("contrast pairs: a rule that recolors, or puts a fill behind, what had none
     ["card", ".bui-card .bui-button:hover { color: var(--bui-button-soft-text); }", "button.softText on button.plainHover over bg"],
     ["card", ".bui-card-footer.bui-card-footer { background: var(--bui-color-danger); }", "button.plainText on color.danger"],
     ["form", ".bui-form { background: var(--bui-color-danger); }", "field.label on color.danger"],
+    ["kbd", '.bui-kbd.bui-kbd[data-variant="plain"] { background: var(--bui-kbd-bg); }', "color.foreground on bg"],
   ]) {
     const part = list.find(part => part.id === id), { css } = part;
     part.css += `\n${rule}`;
