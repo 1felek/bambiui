@@ -260,7 +260,8 @@ try {
       /** Keeps one element as window.target, away from pointer and focus. */
       const take = async selector => { await evaluate(`window.target = ${q(selector)}; target.scrollIntoView({ block: "center" }); 0`); await rest(); };
       const rest = async () => { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await evaluate("document.activeElement.blur()"); await soon(); };
-      const box = (around = 0) => evaluate(`(() => { const r = target.getBoundingClientRect(); return { x: r.x - ${around}, y: r.y - ${around}, width: r.width + ${2 * around}, height: r.height + ${2 * around}, scale: 1 }; })()`);
+      /** Whole pixels: text makes some elements a fraction wide, and a clip between pixels blurs the picture. */
+      const box = (around = 0) => evaluate(`(() => { const r = target.getBoundingClientRect(), x = Math.round(r.x), y = Math.round(r.y); return { x: x - ${around}, y: y - ${around}, width: Math.round(r.right) - x + ${2 * around}, height: Math.round(r.bottom) - y + ${2 * around}, scale: 1 }; })()`);
       const picture = async (around = 4) => (await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true, clip: await box(around) })).data;
       // A fresh page, since a note of the check before would lie over the pictures.
       await open("/studio", q("nav"));
