@@ -18,6 +18,29 @@ let script, window, clipboard;
 const $ = selector => window.document.querySelector(selector);
 const $$ = selector => [...window.document.querySelectorAll(selector)];
 const wait = ms => new Promise(done => setTimeout(done, ms));
+/** Timers and frames the page has planned for the next 100 ms. React and Base UI work in these; notes and toasts that go away by themselves come later. */
+const planned = new Map();
+function watch(window) {
+  planned.clear();
+  for (const [plan, cancel] of [["setTimeout", "clearTimeout"], ["requestAnimationFrame", "cancelAnimationFrame"]]) {
+    const start = window[plan].bind(window), stop = window[cancel].bind(window);
+    window[plan] = (run, delay = 0, ...args) => {
+      const id = start((...given) => { planned.delete(plan + id); run(...given); }, delay, ...args);
+      if (delay <= 100) planned.set(plan + id, run);
+      return id;
+    };
+    window[cancel] = id => { planned.delete(plan + id); stop(id); };
+  }
+}
+/** Waits for a condition, however slow the machine is. The bound only ends a run that would never end. */
+async function until(met, what) {
+  for (const end = Date.now() + 20_000; !met(); await wait(1)) assert.ok(Date.now() < end, `waited 20 s for ${what}`);
+}
+/** Nothing is planned any more, so what the page shows is final, and what did not happen will not. */
+async function settled() {
+  await new Promise(setImmediate); // promises first: they can plan more
+  await until(() => !planned.size, "the page to finish its work");
+}
 const button = (text, root = "") => $$(`${root} button`).find(e => (e.getAttribute("aria-label") ?? e.textContent) === text);
 /** The studio's own style element: Base UI adds some of its own to the head. */
 const css = () => $$("style").find(e => e.textContent.includes("--bui-color-background:")).textContent;
@@ -28,15 +51,15 @@ const saved = () => { const view = read(viewKey); return { ...view, design: read
 async function click(element) {
   for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) element.dispatchEvent(new window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
   element.click();
-  await wait(30);
+  await settled();
 }
 async function type(element, value, blur = false) {
   const proto = { SELECT: window.HTMLSelectElement, TEXTAREA: window.HTMLTextAreaElement }[element.tagName] ?? window.HTMLInputElement;
   if (blur) element.focus();
   Object.getOwnPropertyDescriptor(proto.prototype, "value").set.call(element, value);
   element.dispatchEvent(new window.Event(element.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
-  await wait(20);
-  if (blur) { element.blur(); await wait(20); }
+  await settled();
+  if (blur) { element.blur(); await settled(); }
 }
 async function open(page, storage = {}, userAgent) {
   window?.close();
@@ -54,9 +77,11 @@ async function open(page, storage = {}, userAgent) {
   window.navigator.clipboard = { writeText: async text => { clipboard = text; } };
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
   if (userAgent) Object.defineProperty(window.navigator, "userAgent", { value: userAgent });
+  watch(window);
   window.eval(script);
   window.start(page, sources);
-  await wait(300);
+  await until(() => $("#root").hasChildNodes(), "the page to appear");
+  await settled();
 }
 
 before(async () => {
@@ -156,19 +181,19 @@ test("examples: every dialog, list, tab list, menu and table has a name, open or
       opener.focus();
       await click(opener);
       if (opener.tagName === "INPUT") opener.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
-      await wait(20);
+      await settled();
       check(variant.dataset.variantName);
       window.document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-      await wait(20);
+      await settled();
     }
     for (const area of $$(".bui-context-menu-area")) {
       const where = `${area.closest("[data-variant-name]").dataset.variantName}, right click`;
       area.dispatchEvent(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
-      await wait(20);
+      await settled();
       assert.equal($$("[role=menu]").length, where.startsWith("Disabled") ? 0 : 1, where);
       check(where);
       window.document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-      await wait(20);
+      await settled();
     }
     // Without these the loop could pass by opening nothing.
     const expected = { select: "listbox", combobox: "listbox", autocomplete: "listbox", dialog: "dialog", drawer: "dialog", popover: "dialog", "alert-dialog": "alertdialog", toast: "dialog", menu: "menu", "context-menu": "menu", table: "table", tabs: "tablist" }[id];
@@ -179,7 +204,7 @@ test("examples: every dialog, list, tab list, menu and table has a name, open or
 
 test("examples: focus stays near when the control in use goes away or is disabled", async t => {
   const show = async (component, variant) => { await open("studio"); await click(button(component, "nav")); return text => button(text, `[data-variant-name="${variant}"]`); };
-  const use = async element => { element.focus(); await click(element); await wait(50); };
+  const use = async element => { element.focus(); await click(element); };
   /** A disabled button keeps focus in jsdom but not in browsers. */
   const focused = () => { const e = window.document.activeElement; return e === window.document.body || e.disabled ? "nothing" : e.getAttribute("aria-label") ?? e.textContent; };
   await t.test("badge: the next one, the one before the last, and what replaces them", async () => {
@@ -214,7 +239,6 @@ test("examples: focus stays near when the control in use goes away or is disable
   for (const [variant, opener, name] of [["StaysUntilClosed", "Stays open", "Dismiss"], ["WithAction", "With action", "Undo"]]) await t.test(`toast: where it came from, after ${name}`, async () => {
     await use((await show("Toast", variant))(opener));
     await use(button(name, ".bui-toast-viewport"));
-    await wait(100);
     assert.equal($$(".bui-toast-viewport .bui-toast").length, 0);
     assert.equal(focused(), opener);
   });
@@ -230,11 +254,10 @@ test("examples: focus stays near when the control in use goes away or is disable
     await use(opener);
     await use(opener);
     await use(dismiss());
-    await wait(100);
     assert.equal(left(), 1);
     field.focus();
     dismiss().click();
-    await wait(100);
+    await settled();
     assert.equal(left(), 0);
     assert.ok(window.document.activeElement === field, `focus went to ${focused()}`);
   });
@@ -244,7 +267,7 @@ test("examples: focus stays near when the control in use goes away or is disable
     const used = dismiss();
     used.focus();
     find("Stays open").click();
-    await wait(100);
+    await settled();
     assert.equal(left(), 2);
     assert.ok(window.document.activeElement === used, `focus went to ${focused()}`);
   });
@@ -256,7 +279,7 @@ test("examples: focus stays near when the control in use goes away or is disable
     dismiss().focus();
     leave();
     dismiss().click();
-    await wait(100);
+    await settled();
     assert.equal(left(), 0);
     assert.equal(focused(), expected);
   });
@@ -294,7 +317,7 @@ test("studio: token edits reach the CSS, and undo, redo and reset work", async (
 test("studio: search narrows the list by name or group, Enter opens the first and Escape clears", async () => {
   await open("studio");
   const nav = 'nav[aria-label="Foundations and components"]', input = $(`${nav} input`), names = () => $$(`${nav} button`).map(e => e.textContent);
-  const press = async (key, more) => { input.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, ...more })); await wait(20); };
+  const press = async (key, more) => { input.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, ...more })); await settled(); };
   const all = names();
   assert.equal(all.length, list.length + 4);
   for (const text of [" CHECK", "checkbox-group"]) {
@@ -328,11 +351,9 @@ test("studio: popups open with the mode of the preview they belong to", async ()
     const trigger = $(`[data-bui-mode="${mode}"] [data-variant-name="Default"] button`);
     trigger.focus();
     await click(trigger);
-    await wait(100);
     assert.ok($("body > [data-base-ui-portal] .bui-menu-popup"), "the popup is portaled to body");
     assert.equal(window.document.body.dataset.buiMode, mode);
     await click(trigger);
-    await wait(100);
   }
   errors.length = 0;
 });
@@ -407,7 +428,7 @@ async function make(name, from = "New") { await openPanel(); await click(button(
 function otherTab(key, value, silent = false) {
   if (value === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, value);
   if (!silent) window.dispatchEvent(new window.StorageEvent("storage", { key, newValue: value }));
-  return wait(30);
+  return settled();
 }
 
 test("systems: the design saved before there were several becomes the reader's own", async () => {
@@ -484,7 +505,7 @@ test("systems: create, rename, duplicate, switch, delete, and all of it after a 
 
 test("systems: Escape drops an unfinished name, Enter keeps it", async () => {
   await open("studio");
-  const key = name => { $("#system-name").dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true })); return wait(30); };
+  const key = name => { $("#system-name").dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true })); return settled(); };
   await make("Draft");
   $("#system-name").focus();
   await type($("#system-name"), "Nope");
@@ -610,7 +631,7 @@ function agentServer() {
     requests.push(request);
     if (request.hello) respond(204); else answer = respond;
   });
-  const send = async (command, more) => { answer(200, { id: requests.length, command, ...more }); await wait(50); return requests.at(-1).done; };
+  const send = async (command, more) => { answer(200, { id: requests.length, command, ...more }); await settled(); return requests.at(-1).done; };
   return { requests, send };
 }
 
@@ -630,7 +651,8 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
   const note = () => $$('[role="status"]').at(-1).textContent;
 
   window.location.hash = "#agent=5123.0123456789abcdefKEY";
-  await wait(50);
+  await until(() => $('[aria-label="AI agent"]'), "the question before connecting");
+  await settled(); // nothing may follow the question
   assert.match(bar(), /Connect only if you asked it to/);
   assert.deepEqual([requests.length, window.location.hash], [0, ""], "nothing is contacted, and the key left the address");
   await click(button("Connect", '[aria-label="AI agent"]'));
@@ -663,7 +685,7 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
 
   // The tab slept, and the agent was told that its command failed.
   const known = Object.keys(stored());
-  await wait(20);
+  await wait(20); // real time has to pass: more than the 5 ms below
   const late = await send({ type: "create", name: "Late", code: encode(design) }, { within: 5 });
   assert.deepEqual(Object.keys(stored()), known, "an expired command changes nothing");
   assert.match(late.error, /too late, so it did nothing/);
@@ -680,7 +702,7 @@ test("agent: a command that names a system applies to that one or to nothing", a
   await open("studio", { [a]: record("Alpha", 1), [`${systemKey}b`]: record("Beta", 2), [viewKey]: { active: "b", sel: "button" } });
   const { send } = agentServer(), height = n => ({ components: { button: { height: n } } }), heights = () => Object.fromEntries(Object.entries(stored()).map(([name, { design }]) => [name, design.components.button?.height]));
   window.location.hash = "#agent=5123.0123456789abcdefKEY";
-  await wait(50);
+  await until(() => $('[aria-label="AI agent"]'), "the question before connecting");
   await click(button("Connect", '[aria-label="AI agent"]'));
 
   const beta = (await send({ type: "read" })).reply;
