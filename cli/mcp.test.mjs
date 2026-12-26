@@ -1,12 +1,13 @@
 /* Builds the CLI and talks to `bambiui mcp` over its streams, as an agent, and to its local server, as a studio tab. */
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { create, decode, encode, files, list, patch } from "../app/token-studio/core.ts";
 import { starters } from "../app/token-studio/starters.ts";
 import { lowContrast } from "./mcp.ts";
@@ -177,6 +178,50 @@ test("studio: reads, changes, creates and copies through the tab, and never fall
   assert.equal(p.read("bambiui.json"), kept);
   a.end();
   assert.equal(await a.exit, 0, "the server stops with its input");
+});
+
+test("project: calls sent together run in the order they arrived, the copy from the studio too", async () => {
+  const p = project(), a = agent(p.dir), t = await tab(a, { design: patch(create(), { components: { card: { padding: 28 } } }).design });
+  await t.start();
+  const height = n => ({ target: "project", changes: { components: { button: { height: n } } } });
+  for (let round = 0; round < 5; round++) {
+    const all = await Promise.all([a.call("create_design", { target: "project", from: "studio" }), a.call("update_design", height(50 + round)), a.call("add_components", { ids: ["button"] }), a.call("get_design", { target: "project" })]);
+    assert.ok(all.every(({ failed }) => !failed), JSON.stringify(all));
+    const { components } = JSON.parse(p.read("bambiui.json"));
+    assert.deepEqual([components.card, components.button], [{ padding: 28 }, { height: 50 + round }]);
+    assert.ok(all[3].text.includes(`"height":${50 + round}`), "a read comes after the changes before it");
+  }
+  assert.ok(!p.has("bambiui.json.lock"));
+});
+
+test("project: a CLI beside a server that keeps changing the design loses nothing, in 50 runs", async () => {
+  const p = project(), a = agent(p.dir), names = list.map(({ id }) => id).filter(id => id !== "button").slice(0, 50);
+  await a.call("create_design", { target: "project", from: "defaults" });
+  writeFileSync(join(p.dir, "bambiui.json"), JSON.stringify({ ...JSON.parse(p.read("bambiui.json")), include: ["button"] }));
+  let running = true, height = 40;
+  const problems = [];
+  const server = (async () => {
+    for (let n = 0; running; n++) {
+      const next = 30 + n % 30, { failed, text } = await a.call("update_design", { target: "project", changes: { components: { button: { height: next } } } });
+      if (failed) problems.push(text); else height = next;
+      const { include, components } = JSON.parse(p.read("bambiui.json"));
+      if (!include || components.button?.height !== height) problems.push(`the change to ${height} is lost`);
+    }
+  })();
+  const added = [];
+  for (const name of names) {
+    try { await promisify(execFile)(process.execPath, [bin, "add", name], { cwd: p.dir }); added.push(name); } catch (error) {
+      if (error.code !== 1 || p.has(`src/components/bui/${name}.tsx`)) problems.push(`${name}: ${error.stderr}`);
+    }
+  }
+  running = false;
+  await server;
+  const { include, components } = JSON.parse(p.read("bambiui.json")), css = p.read("src/bambiui.css");
+  assert.deepEqual(problems, []);
+  assert.deepEqual(added.filter(name => !include.includes(name)), []);
+  assert.ok(added.length > 40, `${added.length} of 50 worked`);
+  assert.equal(components.button.height, height);
+  assert.ok(css.endsWith(files(decode(p.read("bambiui.json"))).css), "the CSS is that of the configuration");
 });
 
 test("studio: only the studio's origin with the key is answered", async () => {
