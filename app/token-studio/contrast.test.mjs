@@ -34,7 +34,7 @@ const markup = {
   switch: `<label class="~-label">x<span class="~"><i class="~-thumb" mark="background"/></span></label>`,
   slider: `<div class="~"><p class="~-header">x</p><div class="~-control" none="a graphic with its value beside it"><div class="~-track"><i class="~-indicator"/><i class="~-thumb"/></div></div></div>`,
   select: `<div><button class="~-trigger">x</button>${popup}</div>`,
-  combobox: `<div><div class="~-control"><span class="~-chip">x<button class="~-chip-remove"><svg icon=""/></button></span><input class="~-input">x<ph>x</ph></input><button class="~-button">x</button></div><button class="~-search">x</button>${popup.replace("</div>", `<p class="~-empty">x</p></div>`)}</div>`,
+  combobox: `<div><div class="~-control"><span class="~-chip">x<button class="~-chip-remove"><svg icon=""/></button></span><input class="~-input">x<ph>x</ph></input><button class="~-button">x</button></div>${popup.replace("</div>", `<input class="~-search">x<ph>x</ph></input><p class="~-empty">x</p></div>`)}</div>`,
   autocomplete: `<div><input class="~-input">x<ph>x</ph></input>${popup.replace("</div>", `<p class="~-empty">x</p></div>`)}</div>`,
   menu: popup.replace("</div>", `<i class="~-arrow" none="the tip of the popup"/></div>`),
   "context-menu": `<div class="~-area">x</div>`,
@@ -58,7 +58,7 @@ const markup = {
   item: `<a class="~"><span class="~-media" data-variant="icon"><svg icon=""/></span><b>x</b><p class="~-description">x</p><p class="~-header">x</p><p class="~-footer">x</p><p class="~-actions">x${ghost}</p></a>`,
   table: `<div><p class="~-bar">x</p><div class="~-box"><table class="~"><caption class="~-caption">x</caption><thead><tr><th>x<button class="~-sort">x<svg class="~-sort-icon" icon=""/></button></th></tr></thead><tbody><tr><td>x</td><td class="~-empty">x</td></tr><tr><td>x<button class="~-icon"><svg icon=""/></button></td><td class="~-detail">x</td><td><i class="~-skeleton" none="a stand-in for text"/></td></tr></tbody><tfoot><tr><td>x</td></tr></tfoot></table></div></div>`,
   badge: `<span class="~">x<i class="~-dot" none="a dot in the color of the text beside it"/><button class="~-remove"><svg icon=""/></button></span>`,
-  kbd: `<kbd class="~">x</kbd>`,
+  kbd: `<div><kbd class="~">x</kbd><div class="bui-tooltip-popup"><kbd class="~" data-variant="plain">x</kbd></div></div>`,
   alert: `<div class="~"><span class="~-icon" icon=""/><b>x</b><p class="~-description">x</p><button class="~-action">x</button><button class="~-close">x</button></div>`,
   empty: `<div class="~"><span class="~-media" data-variant="icon"><svg icon=""/></span><b>x</b><p class="~-description">x</p>${ghost}</div>`,
   skeleton: `<i class="~" none="a stand-in for text"/>`,
@@ -66,7 +66,7 @@ const markup = {
   breadcrumb: `<nav class="~"><a class="~-link">x</a><button class="~-menu">x</button><span class="~-separator" icon=""/><b class="~-page">x</b></nav>`,
   pagination: `<nav class="~"><a class="~-link">x</a><span class="~-gap">x</span><p class="~-status">x</p><p class="~-size">x</p></nav>`,
   "button-group": `<div class="~"><span class="~-text">x</span><i class="~-divider" none="a line"/></div>`,
-  "input-group": `<div class="~"><span class="~-addon">x</span><input class="bui-input">x</input>${ghost}</div>`,
+  "input-group": `<div class="~"><span class="~-addon">x</span><input class="bui-input">x<ph>x</ph></input>${ghost}</div>`,
   textarea: `<p class="~-count">x</p>`,
   "native-select": `<div class="~"><select class="bui-input">x<option>x</option></select><svg icon="" over="select"/></div>`,
 };
@@ -161,18 +161,22 @@ function derive(id) {
       };
       const color = from => { for (let at = from; at < chain.length; at++) { const value = own(at, "color"); if (value && value !== "inherit") return real(value, at); } };
       const mark = element.getAttribute("mark"), front = mark ? real(own(0, mark), 0) : color(0);
-      if (none(front)) continue; // the page's own text, or nothing drawn
+      if (front !== undefined && none(front) || mark && !front) continue; // nothing drawn
       const fills = [];
+      let behind; // the component whose rule draws the first fill
       for (let at = mark === "background" ? 1 : 0; at < chain.length; at++) {
         const value = real(own(at, "background"), at);
         if (none(value)) continue;
         const fill = name(value);
+        behind ??= matched[at].findLast(({ set }) => "background" in set).part;
         if (!fills.includes(fill)) fills.push(fill);
         if (fill.startsWith("color.")) break; // never transparent
       }
-      const fore = name(front), owner = token => (token?.startsWith("color.") ? "" : token?.includes(".") ? token.split(".")[0] : token && id);
-      // Another component's own pairs are in its list. Its text counts here only right in front of a fill that is not its own.
-      if (![id, ""].includes(owner(fore)) && [owner(fore), "", undefined].includes(owner(fills[0]))) continue;
+      if (!front && !fills.length) continue; // the page's own text on the page
+      // Text without a color of its own takes the page's, which is the foreground. On a fill it has to be readable all the same.
+      const fore = front ? name(front) : "color.foreground";
+      // Another component's own pairs are in its list. Its text counts here only right in front of a fill that this one draws.
+      if (/^(?!color\.).+\./.test(fore) && behind !== id) continue;
       (mark || element.hasAttribute("icon") ? icon : text).add(`${fore} on ${fills.join(" over ") || "page"}`);
     }
     states.forEach(({ element: on, attribute, values }) => { if (values[0] === null) on.removeAttribute(attribute); else on.setAttribute(attribute, values[0]); });

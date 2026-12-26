@@ -856,7 +856,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-button-group-divider { background: CanvasText; }` },
 { id: "input-group", name: "Input group", needs: ["input", "button", "kbd", "spinner", "menu"], docs: ["https://base-ui.com/react/components/input", "Base UI Input docs"], tokens: [
   space("gap", "spacing.md"), color("addonText", "color.mutedForeground"), color("addonBg", "color.muted"), size("buttonHeight", 30, 20, 56), space("buttonPaddingX", "spacing.md"), size("iconSize", 16, 10, 32),
-], pairs: ["addonText on input.bg", "addonText on addonBg over input.bg", "button.plainText on input.bg"], css: `
+], pairs: ["input.text on input.bg", "input.placeholder on input.bg", "addonText on input.bg", "addonText on addonBg over input.bg", "button.plainText on input.bg"], css: `
 .bui-input-group { box-sizing: border-box; display: flex; align-items: center; gap: var(--bui-input-group-gap); width: 100%; min-height: var(--bui-input-height); padding: 0 var(--bui-input-padding-x); border: var(--bui-input-border-width) var(--bui-input-border-style) var(--bui-input-border); border-radius: var(--bui-input-radius); box-shadow: var(--bui-input-shadow); background: var(--bui-input-bg); color: var(--bui-input-text); }
 .bui-input-group:has(> .bui-input[data-invalid]) { border-color: var(--bui-input-invalid); }
 .bui-input-group:has(> .bui-input:focus-visible) { outline: 2px solid var(--bui-input-border-focus); outline-offset: -1px; }
@@ -887,7 +887,7 @@ textarea.bui-textarea:disabled { opacity: 0.5; cursor: not-allowed; }
 .bui-textarea-count[data-over] { color: var(--bui-textarea-count-over); }` },
 { id: "native-select", name: "Native select", needs: ["field"], docs: ["https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/select", "select on MDN"], tokens: [
   size("smallHeight", 32, 20, 56), space("smallPaddingX", "spacing.md"), size("iconSize", 16, 8, 32), color("icon", "color.mutedForeground"),
-], icons: ["icon on input.bg"], css: `
+], pairs: ["input.text on input.bg"], icons: ["icon on input.bg"], css: `
 .bui-native-select { display: inline-grid; align-items: center; width: 100%; }
 .bui-native-select > :is(select, svg) { grid-area: 1 / 1; }
 .bui-native-select > select { appearance: none; padding-inline-end: calc(2 * var(--bui-input-padding-x) + var(--bui-native-select-icon-size)); text-overflow: ellipsis; cursor: pointer; }
