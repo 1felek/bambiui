@@ -248,16 +248,24 @@ export const replaceDesign = (design: Design) => edit(current => { Object.assign
 export const resetDesign = () => replaceDesign((starters.find(({ id }) => id === current().from)?.design ?? create)());
 export const setBrandColor = (color: string) => edit(design => { design.foundation.color.source = color; }, "brand");
 
-/** The open system as it is right now, for an agent. */
-export function openedSystem() {
-  sync();
-  const { name, design } = current();
-  return { name, design };
+/** Throws when the open system is none that the agent means, before anything is read or changed. */
+function onlyIn(meant: string[]) {
+  if (!meant.includes(state.id)) throw new Error(`Nothing was changed: “${current().name}” is open in the studio now, and it is not the design system you read. Ask the user which one they mean, or read this one with get_design, then ask again.`);
 }
 
-/** An agent's changes to the open system: one undo step, and like any edit a starter gets a copy. Shows a component it changed. Throws when a change is not valid. */
-export function patchSystem(changes: unknown) {
-  if (!ready()) throw new Error("the open system was deleted in another tab, and another one is open now");
+/** The open system as it is right now, for an agent. */
+export function openedSystem(meant?: string[]) {
+  sync();
+  if (meant) onlyIn(meant);
+  const { id, name, design } = current();
+  return { id, name, design };
+}
+
+/** An agent's changes to the open system: one undo step, and like any edit a starter gets a copy. Shows a component it changed. Throws when a change is not valid, or another system is open than those `meant`. CLI 0.5.0 does not say which it means. */
+export function patchSystem(changes: unknown, meant?: string[]) {
+  const same = ready();
+  if (meant) onlyIn(meant);
+  else if (!same) throw new Error("the open system was deleted in another tab, and another one is open now");
   const { design, changed } = patch(state.design, changes);
   if (!changed.length) return changed;
   gesture = { key: "", at: 0 };

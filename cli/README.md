@@ -35,9 +35,11 @@ claude mcp add bambiui -- npx -y bambiui@latest mcp
 
 Other agents take the same command in their MCP settings: `npx` with the arguments `-y`, `bambiui@latest`, `mcp`.
 
-- In the studio: the agent opens [the studio](https://bambiui.com/studio) in your browser and you press Connect. It then works on the design system you have open, and you see and can undo each change. The connection is a server on `127.0.0.1` with a key that changes on every start; it answers only the studio.
+- In the studio: the agent opens [the studio](https://bambiui.com/studio) in your browser and you press Connect. It then works on the design system you have open, and you see and can undo each change. If you open another system, the agent has to read that one before it can change it or copy it to the project. The connection is a server on `127.0.0.1` with a key that changes on every start; it answers only the studio.
 - In the project: the agent changes `bambiui.json` and writes the CSS again. It can also copy a design from the studio to the project, or back.
 - `--cwd <path>` sets the project folder, `--no-open` prints the link instead of opening a browser, and `--studio <url>` connects to another copy of the studio.
+
+Version 0.5.1 changes a design in the studio only when it is the one the agent read. Agents that still run 0.5.0 change whichever is open, so start a new session after updating. If the agent asks you to reload the studio, that tab is from before 0.5.1.
 
 Version 0.5 adds the MCP server. Version 0.4 adds 14 components Base UI does not have, such as card, badge, alert and pagination. It reads projects set up with 0.3; run `npx bambiui@latest add card` to use one there. If 0.3 says "unknown component" about a design from the studio, use `npx bambiui@latest`.
 

@@ -10,7 +10,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { byId, cap, contrastRatio, create, decode, derived, encode, groups, list, modes, patch, refs, resolve, roles, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
 import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
-import { Bridge } from "./bridge.ts";
+import { Bridge, type Command } from "./bridge.ts";
 import { CliError, hold, systemError } from "./files.ts";
 import { projectFolder, readConfig, run } from "./run.ts";
 
@@ -21,7 +21,7 @@ type Target = "studio" | "project";
 export type McpContext = { cwd: string; version: string; examples: Record<string, string> };
 
 const instructions = `bambiui makes design systems for Base UI React components: a foundation (brand color, spacing, corners, type) and tokens per component that point at it.
-Every call names its target. "studio" is the design system open in the user's browser, where they see each change at once and can undo it; call connect_studio first. "project" is bambiui.json in this project, and its generated CSS.
+Every call names its target. "studio" is the design system open in the user's browser, where they see each change at once and can undo it; call connect_studio first. The user can open another system at any time, so read the studio's design before you change it or copy it to the project; both are refused when another system is open than the one you were last told about. "project" is bambiui.json in this project, and its generated CSS.
 Prefer the studio when the user wants to look and adjust, and copy the result with create_design (target "project", from "studio") when they want it in their code.
 Look tokens up with get_component before changing them. Prefer foundation changes for a change of the whole look, and references such as color.primary or shape.md over fixed values, so light mode, dark mode and later changes keep working. Read the contrast warnings a change returns.`;
 
@@ -47,7 +47,7 @@ const tools = [
   },
   {
     name: "get_component", title: "Read component tokens",
-    description: "The tokens of one or more components: current value, type, allowed range or references, and the resolved color in light and dark. Call it before changing a component, since token names differ between components.",
+    description: "The tokens of one or more components: current value, type, allowed range or references, and the resolved color in light and dark. In the studio it also names the open system. Call it before changing a component, since token names differ between components.",
     inputSchema: object({ target, ids, example: { type: "boolean", description: "Also return the React example, with the bui-* classes and data attributes of every variant." } }, ["target", "ids"]),
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -58,7 +58,7 @@ const tools = [
   },
   {
     name: "update_design", title: "Change the design",
-    description: "Changes foundation values, component tokens or the included components. Send only what changes; null goes back to the default. Either all changes apply or none, and errors say what is allowed. In the studio it is one undo step, and changing a starter (Fawn, Moss, Flint) makes a copy. In the project it writes bambiui.json and the CSS. Returns each value before and after.",
+    description: "Changes foundation values, component tokens or the included components. Read the studio's design first. Send only what changes; null goes back to the default. Either all changes apply or none, and errors say what is allowed. In the studio it is one undo step, and changing a starter (Fawn, Moss, Flint) makes a copy. In the project it writes bambiui.json and the CSS. Returns each value before and after.",
     inputSchema: object({ target, changes: object({
       foundation: object({
         color: object({
@@ -79,7 +79,7 @@ const tools = [
   },
   {
     name: "create_design", title: "Create or copy a design",
-    description: "Starts a design, and copies one between the studio and the project. In the studio it adds a new system and opens it; the others stay. In the project it REPLACES the design in bambiui.json and writes the CSS, or sets both up when there is none yet.",
+    description: "Starts a design, and copies one between the studio and the project. In the studio it adds a new system and opens it; the others stay. In the project it REPLACES the design in bambiui.json and writes the CSS, or sets both up when there is none yet; to copy the studio there, read its design first.",
     inputSchema: object({ target, from: { type: "string", description: "\"defaults\", \"studio\" (the open system), \"project\", or a design code that starts with bui1_." }, name: { type: "string", maxLength: 60, description: "Name of the new system in the studio. A project's design has no name." } }, ["target", "from"]),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
@@ -159,14 +159,14 @@ function openInBrowser(url: string) {
 
 function createTools({ version, examples }: McpContext, root: string, bridge: Bridge, browser: boolean) {
   let last: Promise<unknown> = Promise.resolve();
-  /** Calls that read or write the project run one after another, in the order they arrived. Call it before the first `await` of a tool. */
-  const inTurn = <T>(work: () => T | Promise<T>): Promise<T> => {
-    const mine = last.then(work);
+  /** Calls that read or write the project run one after another, in the order they arrived. Call it before the first `await` of a tool. One that was cancelled before its turn does nothing. */
+  const inTurn = <T>(signal: AbortSignal, work: () => T | Promise<T>): Promise<T> => {
+    const mine = last.then(() => { signal.throwIfAborted(); return work(); });
     last = mine.catch(() => { /* the caller answers it */ });
     return mine;
   };
-  /** Holds the project's lock, against other programs. Not for work that waits for the studio. */
-  const locked = <T>(work: () => T | Promise<T>) => hold(projectFolder(root), work);
+  /** Holds the project's lock, against other programs. Not for work that waits for the studio, or for anything else: once it has begun, a cancellation does not stop it. */
+  const locked = <T>(signal: AbortSignal, work: () => T | Promise<T>) => hold(projectFolder(root), work, signal);
   /** Runs a command of the CLI. Needs the lock. */
   const lines = async (args: string[], design?: Design) => {
     const out: string[] = [];
@@ -180,10 +180,19 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
     try { project(); } catch (error) { if (!(error instanceof CliError) || !error.message.startsWith("No bambiui.json")) throw error; exists = false; }
     return lines([exists ? "update" : "init"], design);
   };
-  const read = async (from: Target): Promise<{ design: Design; name: string }> => {
-    if (from === "project") return inTurn(() => ({ design: project(), name: "bambiui.json" }));
-    const { name, code } = await bridge.send({ type: "read" });
-    return { design: decode(code), name: `“${name}” in the studio` };
+  /** Nothing follows a cancelled call: every step after the studio's answer would be one nobody asked for. It does not wait for that answer either, so the calls behind it go on. */
+  const ask = async (command: Command, signal: AbortSignal) => {
+    const cancelled = new Promise<never>((_, fail) => signal.addEventListener("abort", () => fail(signal.reason), { once: true }));
+    const reply = await Promise.race([bridge.send(command, signal), cancelled]);
+    signal.throwIfAborted();
+    return reply;
+  };
+  /** For an answer that shows a design. */
+  const read = async (from: Target, signal: AbortSignal): Promise<{ design: Design; name: string }> => {
+    if (from === "project") return inTurn(signal, () => ({ design: project(), name: "bambiui.json" }));
+    const reply = await ask({ type: "read" }, signal), design = decode(reply.code);
+    bridge.report(reply);
+    return { design, name: `“${reply.name}” in the studio` };
   };
   const targetOf = (args: Arguments): Target => {
     if (args.target !== "studio" && args.target !== "project") throw new Error('target: expected "studio" or "project"');
@@ -197,61 +206,75 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
   };
   let opened = false;
 
-  const handlers: Record<string, (args: Arguments) => Promise<string> | string> = {
-    async connect_studio() {
+  const handlers: Record<string, (args: Arguments, signal: AbortSignal) => Promise<string> | string> = {
+    async connect_studio(_, signal) {
       const url = await bridge.link();
+      signal.throwIfAborted();
       if (!bridge.connected) {
         const first = !opened;
         opened = true;
         if (first && browser) openInBrowser(url);
         // Without a browser to open, waiting would only keep the link from the user.
         if (first && !browser || !await bridge.arrival(45_000)) return `Not connected yet. Ask the user to open this link on this computer and press Connect, then call connect_studio again:\n${url}\nIf their browser blocks it, as Safari can, Chrome, Edge or Firefox should work.`;
+        signal.throwIfAborted();
       }
       opened = false; // a tab that closes later is opened again
-      const { name, design } = await read("studio");
+      const { name, design } = await read("studio", signal);
       return `Connected. ${name} is open, with ${Object.keys(design.components).length} components changed from the defaults.`;
     },
     list_components: () => groups.map(([group, members]) => `${group}\n${members.map(id => `  ${id}: ${byId.get(id)!.name}`).join("\n")}`).join("\n"),
-    async get_component(args) {
-      const wanted = idsOf(args), { design } = await read(targetOf(args));
-      return describe(design, wanted, args.example === true ? examples : null);
+    async get_component(args, signal) {
+      const wanted = idsOf(args), { name, design } = await read(targetOf(args), signal);
+      return `${name}\n\n${describe(design, wanted, args.example === true ? examples : null)}`;
     },
-    async get_design(args) {
-      const { name, design } = await read(targetOf(args)), { color, spacing, shape, typography } = design.foundation;
+    async get_design(args, signal) {
+      const { name, design } = await read(targetOf(args), signal), { color, spacing, shape, typography } = design.foundation;
       const left = list.filter(({ id }) => !design.include.includes(id)).map(({ id }) => id), changed = Object.entries(design.components);
       return `${name}\n\nFoundation\n${Object.entries({ color, spacing, shape, typography }).map(([key, v]) => `  ${key}: ${JSON.stringify(v)}`).join("\n")}\n\nComponent tokens that differ from the defaults${changed.length ? "" : ": none"}\n${changed.map(([id, v]) => `  ${id}: ${JSON.stringify(v)}`).join("\n")}\n\nLeft out of the CSS: ${left.join(", ") || "none"}${warnings(design)}`;
     },
-    async update_design(args) {
+    async update_design(args, signal) {
       if (targetOf(args) === "project") {
-        return inTurn(() => locked(async () => {
+        return inTurn(signal, () => locked(signal, async () => {
           const { design, changed } = patch(project(), args.changes);
           return changed.length ? `Changed\n${changed.map(line => `  ${line}`).join("\n")}\n\n${await write(design)}${warnings(design)}` : "Nothing changed: the design already had these values.";
         }));
       }
-      const { name, code, changed = [] } = await bridge.send({ type: "patch", changes: args.changes });
-      return changed.length ? `Changed in “${name}”\n${changed.map(line => `  ${line}`).join("\n")}${warnings(decode(code))}` : `Nothing changed: “${name}” already had these values.`;
+      const reply = await ask({ type: "patch", changes: args.changes, system: bridge.meant() }, signal), { name, changed = [] } = reply, hard = warnings(decode(reply.code));
+      bridge.report(reply);
+      return changed.length ? `Changed in “${name}”\n${changed.map(line => `  ${line}`).join("\n")}${hard}` : `Nothing changed: “${name}” already had these values.`;
     },
-    async create_design(args) {
+    async create_design(args, signal) {
       const to = targetOf(args), { from } = args;
       if (typeof from !== "string") throw new Error('from: expected "defaults", "studio", "project" or a design code');
       if (args.name !== undefined && (typeof args.name !== "string" || !args.name.trim() || args.name.length > 60)) throw new Error("name: expected 1 to 60 characters");
-      const load = async () => (from === "defaults" ? create() : from === "studio" || from === "project" ? (await read(from)).design : decode(from));
+      /** The open system. A copy to the project replaces its design, so it has to be of the system the agent read. A new system in the studio only adds. */
+      const load = async () => {
+        const reply = await ask({ type: "read", ...(to === "project" && { system: bridge.meant() }) }, signal), design = decode(reply.code);
+        // At once, not after the write: that can wait, and another tab may have taken over by its end.
+        if (to === "project") bridge.report(reply);
+        return { design, name: reply.name };
+      };
       if (to === "project") {
-        // The studio is asked at once, and calls that came later wait for this one to be written.
-        const asked = from === "project" ? null : load();
+        // The studio is asked at once and without the lock, and calls that came later wait for this one to be written.
+        const asked = from === "studio" ? load() : null, given = from === "defaults" ? create() : from === "studio" || from === "project" ? null : decode(from);
         asked?.catch(() => { /* reported in its turn */ });
-        return inTurn(async () => {
-          const source = asked ? await asked : null;
-          return locked(async () => { const design = source ?? project(); return `${await write(design)}${warnings(design)}`; });
+        return inTurn(signal, async () => {
+          const open = await asked;
+          return locked(signal, async () => {
+            const design = open?.design ?? given ?? project();
+            return `${open ? `Copied “${open.name}” from the studio.\n` : ""}${await write(design)}${warnings(design)}`;
+          });
         });
       }
-      const source = await load();
-      const { name } = await bridge.send({ type: "create", name: args.name as string | undefined, code: encode(source) });
-      return `Created “${name}” in the studio and opened it.${warnings(source)}`;
+      const open = from === "studio" ? await load() : null;
+      const source = open?.design ?? (from === "defaults" ? create() : from === "project" ? (await read("project", signal)).design : decode(from));
+      const made = await ask({ type: "create", name: args.name as string | undefined, code: encode(source) }, signal);
+      bridge.report(made);
+      return `Created “${made.name}” in the studio${open ? `, a copy of “${open.name}”,` : ""} and opened it.${warnings(source)}`;
     },
-    add_components(args) {
+    add_components(args, signal) {
       const ids = idsOf(args);
-      return inTurn(() => locked(() => lines(["add", ...ids])));
+      return inTurn(signal, () => locked(signal, () => lines(["add", ...ids])));
     },
   };
   return handlers;
@@ -269,10 +292,10 @@ export async function mcp(args: string[], context: McpContext) {
   } catch (error) { throw new CliError((error as Error).message); }
   const bridge = new Bridge(options.studio), handlers = createTools(context, resolvePath(context.cwd, options.cwd), bridge, !options["no-open"]);
   const serverInfo = { name: "bambiui", title: "bambiui", version: context.version }, capabilities = { tools: {} };
-  const running = new Map<string | number, { cancelled: boolean }>(), work = new Set<Promise<void>>();
+  const running = new Map<string | number, AbortController>(), work = new Set<Promise<void>>();
   const write = (message: object) => { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n"); };
 
-  async function result(method: unknown, params: NonNullable<Request["params"]>): Promise<object> {
+  async function result(method: unknown, params: NonNullable<Request["params"]>, signal: AbortSignal): Promise<object> {
     if (method === "initialize") return { protocolVersion: legacy.find(version => version === params.protocolVersion) ?? legacy[0], capabilities, serverInfo, instructions };
     if (method === "server/discover") return { supportedVersions: [modern], capabilities, instructions };
     if (method === "ping") return {};
@@ -281,7 +304,7 @@ export async function mcp(args: string[], context: McpContext) {
     const { name, arguments: input = {} } = params;
     if (typeof name !== "string" || !Object.hasOwn(handlers, name)) throw new ProtocolError(-32602, `Unknown tool: ${name}`);
     if (input === null || typeof input !== "object" || Array.isArray(input)) throw new ProtocolError(-32602, "arguments: expected an object");
-    try { return { content: [{ type: "text", text: await handlers[name](input as Arguments) }], isError: false }; }
+    try { return { content: [{ type: "text", text: await handlers[name](input as Arguments, signal) }], isError: false }; }
     catch (error) { return { content: [{ type: "text", text: systemError(error) ?? (error as Error).message }], isError: true }; }
   }
 
@@ -291,20 +314,19 @@ export async function mcp(args: string[], context: McpContext) {
     if (message === null || typeof message !== "object" || Array.isArray(message) || typeof message.method !== "string") return write({ id: null, error: { code: -32600, message: "Expected one JSON-RPC request" } });
     const { id, method } = message, params = message.params ?? {};
     if (id === undefined || id === null) {
-      const job = method === "notifications/cancelled" && running.get(params.requestId as string | number);
-      if (job) job.cancelled = true;
+      if (method === "notifications/cancelled") running.get(params.requestId as string | number)?.abort();
       return;
     }
-    const job = { cancelled: false }, asked = params._meta?.[meta + "protocolVersion"];
+    const job = new AbortController(), { signal } = job, asked = params._meta?.[meta + "protocolVersion"];
     running.set(id, job);
     try {
       if (asked !== undefined && asked !== modern) throw new ProtocolError(-32022, "Unsupported protocol version", { supported: [modern], requested: asked });
-      const value = await result(method, params);
+      const value = await result(method, params, signal);
       // Earlier revisions do not know these fields.
-      if (!job.cancelled) write({ id, result: asked === undefined ? value : { resultType: "complete", ...value, ...((method === "server/discover" || method === "tools/list") && { ttlMs: 3_600_000, cacheScope: "public" }), _meta: { [meta + "serverInfo"]: serverInfo } } });
+      if (!signal.aborted) write({ id, result: asked === undefined ? value : { resultType: "complete", ...value, ...((method === "server/discover" || method === "tools/list") && { ttlMs: 3_600_000, cacheScope: "public" }), _meta: { [meta + "serverInfo"]: serverInfo } } });
     } catch (error) {
       const { code = -32603, message, data } = error as Partial<ProtocolError> & Error;
-      if (!job.cancelled) write({ id, error: { code, message, ...(data !== undefined && { data }) } });
+      if (!signal.aborted) write({ id, error: { code, message, ...(data !== undefined && { data }) } });
     } finally { running.delete(id); }
   }
 

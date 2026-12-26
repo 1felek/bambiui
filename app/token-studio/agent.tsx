@@ -22,33 +22,57 @@ function parseLink(text: string | null): Address | null {
   return match && { port: match[1], key: match[2] };
 }
 
-/** Kept for this tab while connected, so a reload connects again without asking. */
+/**
+ * The reader agreed for this tab. `agreed` lasts while they move between pages of the site, and sessionStorage takes it across a reload.
+ * A tab opened or copied from this one gets the sessionStorage too, but it is not loaded by a reload, so it asks.
+ */
+let agreed: Address | null = null;
 const remember = (link: Address | null) => {
+  agreed = link;
   try { if (link) sessionStorage.setItem(linkKey, `${link.port}.${link.key}`); else sessionStorage.removeItem(linkKey); } catch { /* storage is blocked */ }
 };
-const remembered = () => { try { return parseLink(sessionStorage.getItem(linkKey)); } catch { return null; } };
+function remembered() {
+  if (agreed) return { link: agreed, ask: false };
+  try {
+    const link = parseLink(sessionStorage.getItem(linkKey)), loaded = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    // A page that was opened from the studio, reloaded and then left for the studio by a link is no reload of the studio.
+    const reloaded = loaded?.type === "reload" && new URL(loaded.name).pathname === location.pathname;
+    // Asked once: without this, reloading instead of answering would connect.
+    if (!reloaded) sessionStorage.removeItem(linkKey);
+    return link && { link, ask: !reloaded };
+  } catch { return null; /* storage is blocked */ }
+}
 
-type Command = { type?: unknown; changes?: unknown; name?: unknown; code?: unknown };
+type Command = { type?: unknown; system?: unknown; changes?: unknown; name?: unknown; code?: unknown };
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** The command comes from outside, so the store and `decode` check every part of it, as they do for a pasted design. */
-function carryOut(command: Command, say: (text: string) => void) {
+/**
+ * The command comes from outside, so the store and `decode` check every part of it, as they do for a pasted design.
+ * `copies` has the copy that this connection made of a starter. Commands sent before the agent heard of it still name the starter.
+ */
+function carryOut(command: Command, copies: Map<string, string>, say: (text: string) => void) {
+  const system = command.system === undefined ? undefined : String(command.system);
+  const meant = system === undefined ? undefined : [system, copies.get(system) ?? system];
   let changed: string[] | undefined;
   if (command.type === "patch") {
-    changed = patchSystem(command.changes);
+    changed = patchSystem(command.changes, meant);
     if (changed.length) say(`changed ${changed.length === 1 ? changed[0].split(":")[0] : plural(changed.length, "value")}`);
   } else if (command.type === "create") {
     const name = typeof command.name === "string" ? command.name.trim().slice(0, 60) : "";
     say(`created “${addSystem(name || undefined, decode(String(command.code)))}”`);
   } else if (command.type !== "read") throw new Error("This studio does not know that command. Reload it, or use npx bambiui@latest.");
-  const { name, design } = openedSystem();
-  return { name, code: encode(design), changed };
+  const { id, name, design } = openedSystem(command.type === "read" ? meant : undefined);
+  if (system !== undefined && system !== id) copies.set(system, id);
+  copies.delete(id); // the agent hears that the starter itself is open, so from now on it means that
+  return { system: id, name, code: encode(design), changed };
 }
 
 async function serve({ port, key }: Address, signal: AbortSignal, on: (status: Status) => void, say: (text: string) => void) {
   const tab = Math.random().toString(36).slice(2);
+  const copies = new Map<string, string>();
   let done: object | undefined, connected = false, failures = 0;
   while (!signal.aborted) {
+    const asked = [Date.now(), performance.now()];
     try {
       // By number: browsers treat 127.0.0.1 as local without asking a name server.
       const response = await fetch(`http://127.0.0.1:${port}/`, {
@@ -61,8 +85,10 @@ async function serve({ port, key }: Address, signal: AbortSignal, on: (status: S
       failures = 0;
       if (!connected) { connected = true; on("on"); }
       if (response.status === 204) continue;
-      const { id, command } = await response.json() as { id: number; command: Command };
-      try { done = { id, reply: carryOut(command, say) }; } catch (error) { done = { id, error: (error as Error).message }; }
+      const { id, command, within = Infinity } = await response.json() as { id: number; command: Command; within?: number };
+      // The agent gave up on it while this tab slept. Two clocks: the first goes on while the computer sleeps, the second can't be set back.
+      if (Math.max(Date.now() - asked[0], performance.now() - asked[1]) > within) { done = { id, error: "The studio tab was asleep and got this too late, so it did nothing. Ask again." }; continue; }
+      try { done = { id, reply: carryOut(command, copies, say) }; } catch (error) { done = { id, error: (error as Error).message }; }
     } catch {
       if (signal.aborted) return;
       if (!connected || ++failures > 3) return on("lost");
@@ -111,7 +137,8 @@ function subscribe(listener: () => void) {
   if (listeners.size === 1) {
     addEventListener("hashchange", readAddress);
     const before = readAddress() ? null : remembered();
-    if (before) connect(before);
+    if (before?.ask) set({ link: before.link, status: "ask", last: null });
+    else if (before) connect(before.link);
   }
   return () => {
     listeners.delete(listener);

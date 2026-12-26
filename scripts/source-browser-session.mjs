@@ -169,6 +169,7 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
       chrome.kill("SIGKILL");
       await Promise.race([exited, delay(3000)]);
     }
+    chrome?.stderr.destroy(); // Chrome's updater can outlive it and would keep this process waiting
     server?.closeAllConnections(); if (server) await new Promise((done) => server.close(done));
     if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }

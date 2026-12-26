@@ -57,8 +57,9 @@ function heldBy(path: string) {
 /**
  * Runs `work` while no other run writes to the project in `folder`, which is its real path. `work` starts by reading what it changes.
  * A lock that a killed run left stays until a person deletes it: two runs that both removed it could both go on.
+ * When `cancelled` aborts before the lock is taken, `work` never starts and no lock is made. After that it is finished, like after Ctrl+C.
  */
-export async function hold<T>(folder: string, work: () => T | Promise<T>): Promise<T> {
+export async function hold<T>(folder: string, work: () => T | Promise<T>, cancelled?: AbortSignal): Promise<T> {
   const path = join(folder, lockName), mine = `${process.pid} ${randomBytes(12).toString("hex")}\n`, early = released + pause - performance.now();
   if (early > 0) await sleep(early);
   // While this run waits, Ctrl+C stops it at once. While it has the lock, that waits until the files are complete and the lock is gone.
@@ -72,6 +73,7 @@ export async function hold<T>(folder: string, work: () => T | Promise<T>): Promi
   for (const signal of signals) process.on(signal, stop);
   try {
     for (const until = Date.now() + patience; !held;) {
+      cancelled?.throwIfAborted(); // nothing between here and the first step of `work` waits
       try { take(path, mine); held = true; } catch (error) {
         const there = codeOf(error) === "EEXIST";
         if (!there && !busy(error)) throw new CliError(`${lockName} cannot be written: ${reason(error)}. Nothing was written.`);

@@ -8,15 +8,20 @@ import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-export type Command = { type: "read" } | { type: "patch"; changes: unknown } | { type: "create"; name?: string; code: string };
-/** What the studio answers: the open system after the command, and what the command changed. */
-export type Reply = { name: string; code: string; changed?: string[] };
-type Job = { id: number; command: Command; done: (error: Error | null, reply?: Reply) => void };
+/** `system` is the one the agent means. The studio refuses when another is open. */
+export type Command = { type: "read"; system?: string } | { type: "patch"; changes: unknown; system: string } | { type: "create"; name?: string; code: string };
+/** What the studio answers: the open system after the command, and what the command changed. A studio from before CLI 0.5.1 leaves `system`, its id, out. */
+export type Reply = { name: string; code: string; system?: string; changed?: string[] };
+/** `until` is on the clock of performance.now(), which changes to the time of day do not move. */
+type Job = { id: number; until: number; command: Command; done: (error: Error | null, reply?: Reply) => void };
 type Message = { tab?: unknown; hello?: unknown; done?: { id?: unknown; error?: unknown; reply?: unknown } };
 
 const limit = 1_000_000;
 /** How long a request waits for a command, how long a tab may be silent between two, and how long it may take to answer. */
 export const times = { hold: 25_000, silence: 4_000, answer: 15_000 };
+/** The tab has to start a command this much before `times.answer` is over, so its answer still arrives. */
+const wayBack = 1_000;
+const notConnected = "No studio tab is connected. Call connect_studio.";
 
 async function body(request: IncomingMessage): Promise<Message | null> {
   let text = "";
@@ -30,7 +35,10 @@ export class Bridge {
   private server: Server | null = null;
   private tab: string | null = null;
   private seen = 0;
+  /** The system this tab was last reported to have open, to the agent. Null when the tab does not say which, undefined when nothing was reported yet. */
+  private reported: string | null | undefined;
   private waiting: ServerResponse | null = null;
+  private asked = 0;
   private queue: Job[] = [];
   private sent = new Map<number, Job>();
   private next = 1;
@@ -40,6 +48,17 @@ export class Bridge {
   constructor(studio: string) { this.studio = new URL("/studio", studio); }
 
   get connected() { return this.tab !== null && (this.waiting !== null || this.sent.size > 0 || Date.now() - this.seen < times.silence); }
+
+  /** Call it when an answer to the agent names the system of this reply, and only then: an agent can't mean one it was not told about. */
+  report({ system = null }: { system?: string | null }) { this.reported = system; }
+
+  /** The system a change, or a copy to the project, is meant for. */
+  meant() {
+    if (!this.connected) throw new Error(notConnected);
+    if (this.reported === null) throw new Error("Nothing was changed: this studio tab runs an earlier version, which can't tell which design system is open. Ask the user to reload the tab and to press Connect if it asks. Then read the design with get_design and ask again.");
+    if (this.reported === undefined) throw new Error('Nothing was changed: read the open design system first, with get_design or get_component and target "studio". The user can switch systems at any time, so a change or a copy has to follow a read.');
+    return this.reported;
+  }
 
   /** Starts listening when needed, and returns the link that connects a studio tab. */
   async link() {
@@ -62,17 +81,22 @@ export class Bridge {
     });
   }
 
-  send(command: Command) {
+  /** A command that is still queued when `signal` aborts is dropped. One the tab has already may still run there. */
+  send(command: Command, signal: AbortSignal) {
     return new Promise<Reply>((resolve, reject) => {
-      if (!this.connected) { reject(new Error("No studio tab is connected. Call connect_studio.")); return; }
+      if (!this.connected) { reject(new Error(notConnected)); return; }
+      if (signal.aborted) { reject(new Error("Cancelled.")); return; }
       const id = this.next++;
-      const job: Job = { id, command, done: (error, reply) => {
+      const job: Job = { id, until: performance.now() + times.answer - wayBack, command, done: (error, reply) => {
         clearTimeout(timer);
+        signal.removeEventListener("abort", cancel);
         this.sent.delete(id);
         this.queue = this.queue.filter(other => other !== job);
         if (error) reject(error); else resolve(reply!);
       } };
-      const timer = setTimeout(() => job.done(new Error("The studio did not answer. Ask the user to bring its tab to the front, then check with get_design whether the change arrived.")), times.answer);
+      const timer = setTimeout(() => job.done(new Error(`The studio did not answer. Ask the user to bring its tab to the front, then ${this.sent.has(id) ? "check with get_design whether the change arrived" : "ask again: this was not sent, so it did nothing"}.`)), times.answer);
+      const cancel = () => { if (this.queue.includes(job)) job.done(new Error("Cancelled.")); };
+      signal.addEventListener("abort", cancel);
       this.queue.push(job);
       this.flush();
     });
@@ -90,7 +114,8 @@ export class Bridge {
     if (!this.waiting || !this.queue.length) return;
     const job = this.queue.shift()!;
     this.sent.set(job.id, job);
-    this.reply(200, { id: job.id, command: job.command });
+    // A tab can sleep between its request and this answer. It counts from its own request, so the time this server held that is added.
+    this.reply(200, { id: job.id, command: job.command, within: Math.max(0, Math.round(job.until - this.asked)) });
   }
 
   /** Ends the request the tab has open. */
@@ -120,7 +145,9 @@ export class Bridge {
     if (message.hello === true && message.tab !== this.tab) {
       this.reply(409);
       for (const job of [...this.sent.values()]) job.done(new Error("Another studio tab took over. Check with get_design whether the change arrived."));
+      for (const job of this.queue) job.done(new Error("Another studio tab took over before this was sent to the studio, so it did nothing. Read the design with get_design, then ask again."));
       this.tab = message.tab;
+      this.reported = undefined;
     }
     if (message.tab !== this.tab) return refuse(409);
     this.seen = Date.now();
@@ -133,13 +160,14 @@ export class Bridge {
     if (done && job) {
       const reply = done.reply as Reply | undefined;
       if (typeof done.error === "string") job.done(new Error(done.error));
-      else if (typeof reply?.name === "string" && typeof reply.code === "string") job.done(null, { name: reply.name, code: reply.code, changed: Array.isArray(reply.changed) ? reply.changed.map(String) : undefined });
+      else if (typeof reply?.name === "string" && typeof reply.code === "string") job.done(null, { name: reply.name, code: reply.code, system: typeof reply.system === "string" ? reply.system : undefined, changed: Array.isArray(reply.changed) ? reply.changed.map(String) : undefined });
       else job.done(new Error("The studio sent an answer this version does not understand. Use npx bambiui@latest."));
     }
 
     this.reply(204); // a request this tab left open
     if (response.destroyed) return;
     this.waiting = response;
+    this.asked = performance.now();
     const timer = setTimeout(() => { if (this.waiting === response) this.reply(204); }, times.hold);
     response.on("close", () => { clearTimeout(timer); if (this.waiting === response) { this.waiting = null; this.seen = Date.now(); } });
     this.flush();
