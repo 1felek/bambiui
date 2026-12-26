@@ -9,11 +9,13 @@ import { BothIcon, DarkIcon, LightIcon, RedoIcon, UndoIcon } from "./icons";
 import { Mark } from "./mark";
 import { LiveStyles } from "./live-styles";
 import { Stages } from "./preview";
-import { PropertyPanel } from "./property-panel";
+import { firstField, PropertyPanel } from "./property-panel";
 import { copiedNote, foundations, isStarter, redo, resetDesign, show, undo, useStudio } from "./store";
 import styles from "./studio.module.css";
 import { SystemSwitcher } from "./system-switcher";
 
+/** Everything that is typed in has an undo of its own: text, dates and numbers, but not a slider or a checkbox. */
+const typedIn = (e: HTMLElement) => e.isContentEditable || e.tagName === "TEXTAREA" || e.tagName === "INPUT" && !/^(range|color|checkbox|radio|file|button|submit|reset|image)$/.test((e as HTMLInputElement).type);
 const views = [["design", "Design"], ["export", "Export"]] as const;
 const previewModes = [["light", "Light"], ["dark", "Dark"], ["both", "Both"]] as const;
 const modeIcons = { light: <LightIcon />, dark: <DarkIcon />, both: <BothIcon /> };
@@ -78,8 +80,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
   }, [note]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLInputElement;
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || /^(text|search|number|url|password|date)$|area/.test(target.type ?? "")) return;
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || typedIn(e.target as HTMLElement)) return;
       e.preventDefault();
       if (e.shiftKey) redo(); else undo();
     };
@@ -93,6 +94,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
 
   return <div className={`${styles.page} ${styles.screen} ${fontClassName}`} style={{ "--p": colors.light["color.primary"] } as React.CSSProperties}>
     <LiveStyles design={design} />
+    {view === "design" && <button type="button" className={styles.skip} onClick={() => firstField()?.focus()}>Skip to properties</button>}
     <header className={styles.header}>
       <h1 className={styles.hidden}>Token studio</h1>
       <Link href="/" className={styles.home} aria-label="bambiui home"><Mark className={styles.logo} /><span>bambiui</span></Link>
