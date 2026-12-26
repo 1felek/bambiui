@@ -491,12 +491,13 @@ try {
         const differ = (a, b) => a.some((part, i) => !b[i] || part.shadow !== b[i].shadow || part.colors.some((color, n) => contrastRatio(hex(color), hex(b[i].colors[n])) >= 1.25));
         /** What shows under the pointer and while the button is down. It is let go elsewhere, so nothing is clicked. */
         const pressed = async (selector, around) => {
+          // A scrollbar appears once its area is measured.
+          await wait(q(selector));
           const at = await evaluate(`(() => { const e = ${q(selector)}; window.target = ${around ? `e.closest("${around}")` : "e"}; target.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
           await mouse("mouseMoved", at);
           const hover = await evaluate("look()");
           await mouse("mousePressed", at);
           const down = await evaluate("look()");
-          await mouse("mouseMoved", { x: 1, y: 1 });
           await mouse("mouseReleased", { x: 1, y: 1 });
           return { hover, down };
         };
