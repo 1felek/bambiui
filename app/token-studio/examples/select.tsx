@@ -2,11 +2,10 @@
 import { Field } from "@base-ui/react/field";
 import { Select } from "@base-ui/react/select";
 
-const cities = [
-  { value: "ist", label: "Istanbul" },
-  { value: "ank", label: "Ankara" },
-  { value: "izm", label: "Izmir" },
-];
+const istanbul = { value: "ist", label: "Istanbul" };
+const ankara = { value: "ank", label: "Ankara" };
+const izmir = { value: "izm", label: "Izmir" };
+const cities = [istanbul, ankara, izmir];
 
 function Trigger({ placeholder }: { placeholder?: string }) {
   return (
@@ -35,7 +34,7 @@ function Popup({ children, ...props }: Select.Positioner.Props) {
     <Select.Portal>
       <Select.Positioner className="bui-positioner" sideOffset={6} alignItemWithTrigger={false} {...props}>
         <Select.Popup className="bui-select-popup">
-          <Select.List>{children ?? cities.map((city) => <Option key={city.value} city={city} />)}</Select.List>
+          <Select.List aria-label="Cities">{children ?? cities.map((city) => <Option key={city.value} city={city} />)}</Select.List>
         </Select.Popup>
       </Select.Positioner>
     </Select.Portal>
@@ -69,13 +68,13 @@ export const Grouped = () => (
     <Popup>
       <Select.Group>
         <Select.GroupLabel className="bui-select-group-label">Coast</Select.GroupLabel>
-        <Option city={cities[0]} />
-        <Option city={cities[2]} />
+        <Option city={istanbul} />
+        <Option city={izmir} />
       </Select.Group>
       <Select.Separator className="bui-select-separator" />
       <Select.Group>
         <Select.GroupLabel className="bui-select-group-label">Inland</Select.GroupLabel>
-        <Option city={cities[1]} />
+        <Option city={ankara} />
       </Select.Group>
     </Popup>
   </Select.Root>

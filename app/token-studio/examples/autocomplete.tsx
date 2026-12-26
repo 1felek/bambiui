@@ -1,6 +1,7 @@
 "use client";
 import type * as React from "react";
 import { Autocomplete } from "@base-ui/react/autocomplete";
+import { Field as FormField } from "@base-ui/react/field";
 
 const tags = ["accessibility", "animation", "bug", "design", "docs", "feature"];
 const groups = [
@@ -26,7 +27,7 @@ function Popup({ children }: { children?: React.ReactNode }) {
           <Autocomplete.Empty>
             <div className="bui-autocomplete-empty">No tags found.</div>
           </Autocomplete.Empty>
-          {children ?? <Autocomplete.List>{Item}</Autocomplete.List>}
+          {children ?? <Autocomplete.List aria-label="Tags">{Item}</Autocomplete.List>}
         </Autocomplete.Popup>
       </Autocomplete.Positioner>
     </Autocomplete.Portal>
@@ -73,7 +74,7 @@ export const Grouped = () => (
   <Autocomplete.Root items={groups} openOnInputClick>
     <Field />
     <Popup>
-      <Autocomplete.List>
+      <Autocomplete.List aria-label="Tags">
         {(group: (typeof groups)[number]) => (
           <Autocomplete.Group key={group.label} items={group.items}>
             <Autocomplete.GroupLabel className="bui-autocomplete-group-label">{group.label}</Autocomplete.GroupLabel>
@@ -97,4 +98,13 @@ export const Disabled = () => (
     <Field />
     <Popup />
   </Autocomplete.Root>
+);
+
+export const Invalid = () => (
+  <FormField.Root invalid>
+    <Autocomplete.Root items={tags}>
+      <Field />
+      <Popup />
+    </Autocomplete.Root>
+  </FormField.Root>
 );

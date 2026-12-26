@@ -43,7 +43,7 @@ function Site({ side, ...root }: NavigationMenu.Root.Props & { side?: "bottom" |
 
 export const Default = () => <Site />;
 
-export const Vertical = () => <Site orientation="vertical" side="right" />;
+export const Vertical = () => <Site orientation="vertical" data-orientation="vertical" side="right" />;
 
 export const SlowerOpening = () => <Site delay={400} />;
 

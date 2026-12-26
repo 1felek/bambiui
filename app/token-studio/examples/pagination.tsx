@@ -23,7 +23,7 @@ function visible(page: number, count: number) {
 }
 
 /* A step without a page to go to keeps its place, as a link that is announced as disabled. */
-function Step({ to, label, icon, children }: { to?: number; label: string; icon?: boolean; children: React.ReactNode }) {
+function Step({ to, label, icon, children }: { to: number | undefined; label: string; icon?: boolean; children: React.ReactNode }) {
   return (
     <li>
       <a
@@ -92,6 +92,7 @@ export const PreviousAndNext = () => (
 );
 
 // Without page addresses the steps are buttons, and the status says what changed.
+// With aria-disabled the button in use keeps focus on the first and last page.
 export function RowsPerPage() {
   const total = 128;
   const [size, setSize] = React.useState(20);
@@ -110,8 +111,8 @@ export function RowsPerPage() {
       </label>
       <span className="bui-pagination-status" role="status">{(page - 1) * size + 1} to {Math.min(page * size, total)} of {total}</span>
       <ul className="bui-pagination-list">
-        <li><button type="button" className="bui-pagination-link" data-icon="" aria-label="Previous page" disabled={page === 1} onClick={() => setPage(page - 1)}><Arrow back /></button></li>
-        <li><button type="button" className="bui-pagination-link" data-icon="" aria-label="Next page" disabled={page === count} onClick={() => setPage(page + 1)}><Arrow /></button></li>
+        <li><button type="button" className="bui-pagination-link" data-icon="" aria-label="Previous page" aria-disabled={page === 1} onClick={() => setPage(Math.max(1, page - 1))}><Arrow back /></button></li>
+        <li><button type="button" className="bui-pagination-link" data-icon="" aria-label="Next page" aria-disabled={page === count} onClick={() => setPage(Math.min(count, page + 1))}><Arrow /></button></li>
       </ul>
     </nav>
   );

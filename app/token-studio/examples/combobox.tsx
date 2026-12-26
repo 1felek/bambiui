@@ -1,6 +1,7 @@
 "use client";
 import type * as React from "react";
 import { Combobox } from "@base-ui/react/combobox";
+import { Field } from "@base-ui/react/field";
 
 const fruits = ["Apple", "Cherry", "Fig", "Grape", "Peach"];
 const groups = [
@@ -33,12 +34,13 @@ function Popup({ search, children }: { search?: React.ReactNode; children?: Reac
   return (
     <Combobox.Portal>
       <Combobox.Positioner className="bui-positioner" sideOffset={6}>
-        <Combobox.Popup className="bui-combobox-popup" aria-label="Fruits">
+        {/* With the search field inside, the popup is a dialog and needs a name of its own. */}
+        <Combobox.Popup className="bui-combobox-popup" aria-label={search ? "Pick a fruit" : undefined}>
           {search}
           <Combobox.Empty>
             <div className="bui-combobox-empty">No fruit found.</div>
           </Combobox.Empty>
-          {children ?? <Combobox.List>{Item}</Combobox.List>}
+          {children ?? <Combobox.List aria-label="Fruits">{Item}</Combobox.List>}
         </Combobox.Popup>
       </Combobox.Positioner>
     </Combobox.Portal>
@@ -79,7 +81,7 @@ export const Grouped = () => (
   <Combobox.Root items={groups}>
     <Control />
     <Popup>
-      <Combobox.List>
+      <Combobox.List aria-label="Fruits">
         {(group: (typeof groups)[number]) => (
           <Combobox.Group key={group.label} items={group.items}>
             <Combobox.GroupLabel className="bui-combobox-group-label">{group.label}</Combobox.GroupLabel>
@@ -120,6 +122,15 @@ export const Disabled = () => (
     <Control />
     <Popup />
   </Combobox.Root>
+);
+
+export const Invalid = () => (
+  <Field.Root invalid>
+    <Combobox.Root items={fruits}>
+      <Control />
+      <Popup />
+    </Combobox.Root>
+  </Field.Root>
 );
 
 function Chevron() {
