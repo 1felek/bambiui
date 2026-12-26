@@ -1,6 +1,6 @@
 # MVP acceptance
 
-Status: the plan is approved in principle (2026-12-26); the reviewer verdict is recorded in [roadmap.md](roadmap.md). State as of `3706f4a`.
+Status: the plan is approved in principle (2026-12-26); the reviewer verdict is recorded in [roadmap.md](roadmap.md). The column "Now" describes main `0b73122`, 2026-12-27. At the audited commit `3706f4a` it named 2 P1 and 33 P2 open, 3 FAIL in the matrix and a failing CLI gate.
 
 0.7.0 is accepted when the 0.5.1 gate and every gate in the table pass. The owner may waive a gate or a P2 finding in writing with a reason, but never P0, P1, the mandatory findings below or their tests. P3 findings need neither a fix nor a waiver. A closed issue is not evidence.
 
@@ -28,16 +28,16 @@ Automated gates pass on the release commit. Manual and pilot results from the be
 | Gate | Passes when | Now |
 | --- | --- | --- |
 | Checks | Every command in [baseline.md](baseline.md) exits 0 in CI on the release commit | Pass |
-| Findings | No P0, P1 or mandatory P2 open; every other open P2 has an owner waiver | 2 P1, 33 P2 open |
-| Format | Fixtures of every release since 0.3.0 load with equal values; the defaults snapshot is unchanged | Passed by hand, not in CI |
-| Components | 52 rows without FAIL; each PARTIAL names a finding or manual item | 3 FAIL |
-| Contrast | In three starters and both modes: 4.5:1 for text, 3:1 for the highlighted option, pressed, checked and selected states, and focus. Progress and meter are exempt where the value is also text (the bar is 2.13:1 in Fawn light) | BF-19, BF-21 |
-| CLI | The BF-04 to BF-07 tests pass on Linux and Windows | Fail |
+| Findings | No P0, P1 or mandatory P2 open; every other open P2 has an owner waiver | No P0 or P1 open. 13 P2 open, BF-34 in part: see [findings.md](findings.md) |
+| Format | Fixtures of every release since 0.3.0 load with equal values; the defaults snapshot is unchanged | Pass, in CI since #68 |
+| Components | 52 rows without FAIL; each PARTIAL names a finding or manual item | Pass: 40 PASS, 12 PARTIAL, 0 FAIL, in the automated checks |
+| Contrast | In three starters and both modes: 4.5:1 for text, 3:1 for the highlighted option, pressed, checked and selected states, and focus. Progress and meter are exempt where the value is also text (the bar is 2.13:1 in Fawn light) | Pass in CI, in Chromium |
+| CLI | The BF-04 to BF-07 tests pass on Linux and Windows | Pass |
 | Consumers | Vite and Next.js, plain CSS and Tailwind v4: all components render in CI without console errors | Passed by hand, not in CI |
 | Node.js | The packed CLI passes on 20, 22 and 24, on Linux and Windows | macOS by hand; Windows unverified |
-| MCP | Targeting, takeover, expiry and cancel tests pass; an SDK client passes in both modes; the previous published CLI works with the new studio | BF-02, BF-03, BF-10, BF-11 |
+| MCP | Targeting, takeover, expiry and cancel tests pass; an SDK client passes in both modes; the previous published CLI works with the new studio | Targeting, takeover, expiry and cancel tests pass. 0.5.0 worked with the studio of 0.5.1. The SDK client is not in CI (#63) |
 | Site | Hosted check exits 0 for `https://bambiui.com`; assets equal the release build | BF-33, deferred to Sprint 10 |
-| Release | The publishing checks and independent review above, for this version | BF-32, BF-41 |
+| Release | The publishing checks and independent review above, for this version | The gate of S5-01 is in place. Open: the rest of BF-41, and prerelease versions (#83) |
 | Licensing | Bundle files equal the list in [licensing](../licensing.md); historical grants unchanged | Pass |
 | Manual | Every item below has a result or a waiver | None done |
 | Pilot | S10-02 is accepted | Not started |

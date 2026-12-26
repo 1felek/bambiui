@@ -8,7 +8,7 @@ Status: **approved by the owner on 2026-12-26** as the MVP product contract. It 
 | --- | --- | --- |
 | React first; native Base UI composition, no wrapper API | Holds | |
 | Base UI is the primary foundation | Holds, version unstated | Say "Base UI 1.8" wherever coverage is claimed (BF-09) |
-| 52 families: all 37 of Base UI 1.8, plus 15 basics | Registered; not all accepted | At the baseline 22 pass, 27 partial, 3 fail. With the Sprint 6 changes: 46 pass, 6 partial, 0 fail in the automated checks: [component-matrix.md](component-matrix.md) |
+| 52 families: all 37 of Base UI 1.8, plus 15 basics | Registered; not all accepted | At the baseline 22 pass, 27 partial, 3 fail. With the Sprint 6 changes: 40 pass, 12 partial, 0 fail in the automated checks: [component-matrix.md](component-matrix.md) |
 | Studio first, local first | Holds | Say on the site that designs live only in this browser (BF-63) |
 | One engine for Studio, CLI and MCP | Holds, except contrast pairs | BF-16, fixed in S6-04: the studio and the agent use the pairs in the catalog |
 | CSS variables and plain CSS | Holds | |

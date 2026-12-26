@@ -1,6 +1,16 @@
 # Findings
 
-Status: the plan is approved in principle (2026-12-26); the reviewer verdict is recorded in [roadmap.md](roadmap.md). All findings are against `3706f4a760642954da105024e7a83513b9852916`, reproduced on macOS arm64 between 2026-12-25 and 2026-12-26. Nothing has been fixed.
+Status: the plan is approved in principle (2026-12-26); the reviewer verdict is recorded in [roadmap.md](roadmap.md). All findings are against `3706f4a760642954da105024e7a83513b9852916`, reproduced on macOS arm64 between 2026-12-25 and 2026-12-26. The entries below are kept as they were found: "actual" describes that commit, not today's code.
+
+**State on main `0b73122`, 2026-12-27.** The evidence is in the issue of each draft.
+
+| | Fixed | Open |
+| --- | --- | --- |
+| P1 | BF-01, BF-02 | none |
+| P2 | Sprint 5: BF-03 to BF-08, BF-10, BF-11, BF-14, BF-15, BF-32. Sprint 6: BF-16 to BF-23, BF-51 | Sprint 7: BF-25 to BF-31. Later: BF-09, BF-12, BF-13, BF-24, BF-33, and of BF-34 the rendering outside the studio (#60) |
+| P3 | Sprint 5: BF-35, BF-38, BF-47, BF-69. Sprint 6: BF-37, BF-50, BF-52, BF-53, BF-54, BF-62, BF-68 | all others. BF-36 and BF-41 are fixed in part; BF-49 is on hold |
+
+What the fixes left over has its own issue: #71 (long decimals), #79 (`dark:` from the fifth level on), #81 and #94 (forced colors), #91 and #92.
 
 - **Severity:** P0 critical security, data loss or fundamental release blocker; P1 significant correctness, security or MVP acceptance blocker; P2 important; P3 minor.
 - **Source** gives the audit agent's own finding IDs: A history and architecture, B CLI, C MCP, D components, E studio, F release, R independent review. The same defect found twice is one entry here.
