@@ -38,9 +38,11 @@ Each has its own undo history, which lasts until the page is reloaded. The name 
 - Starters used to be stored and editable, under the ids `first`, `moss` and `flint`. Those records stay in storage. A changed one is listed as the reader's own system, named "Moss copy" if it still had the starter's name; an untouched one is hidden. That is decided by comparing it with `starters.ts`, so when a starter changes, keep its earlier design for the comparison.
 - Nothing is written until something changes. A `design.include` as long as `catalog` means "everything" and grows with the catalog, per system.
 - There is no index to fall out of step: the list is whatever system records exist. Tabs on different systems never write the same record.
-- A tab takes in what other tabs saved when it happens, and looks again right before each change. When another tab changed the open system, this tab shows that version and drops its undo history for it, so undo can't take back the other tab's work. When another tab deleted it, this tab moves to another system or a starter, and a change meant for the deleted one is dropped.
-- A record that can't be read stays as it is. The menu says how many there are.
-- If storage is full or blocked, work goes on in this tab and the menu says it isn't saved.
+- A tab takes in what other tabs saved when it happens, and looks again right before each change. When another tab changed the open system, this tab shows that version and drops its undo history for it, so undo can't take back the other tab's work. When another tab deleted it, this tab moves to another system or a starter, and a change meant for the deleted one is dropped. A note says so for ten seconds, counted from when the tab is in view.
+- Work that is not saved is never dropped for another tab's. When another tab changed that system, this tab keeps its own version as a copy; when another tab deleted it, it stays in this tab.
+- A record that can't be read stays as it is. The menu says how many there are, the only design from before included.
+- If storage is full or blocked, work goes on in this tab, and a line below the header names the systems that are not saved until they are. Each write that works, and deleting a system, tries them again.
+- The first edit drops record fields this version doesn't know. When records get a new field, raise the design's `version`, so older tabs leave them alone.
 
 ## Output
 
@@ -125,7 +127,7 @@ Only the owner publishes. The first gate this serves is the one for [0.5.1](mvp/
   - A studio from before CLI 0.5.1 sends no id. The server then refuses patches and copies to the project and asks for a reload. CLI 0.5.0 sends none either, and its changes still land on whichever system is open.
 - A command is good for 14 seconds; the server gives up after 15. It comes with the time that may pass since the tab's own request (`within`), not a time of day, and the tab skips it when that is over, for example after it was frozen.
 - A cancelled call is dropped while it is queued for the studio, while it waits for its turn at the project or for `bambiui.json.lock`, and after the studio's answer; it then writes nothing, and the calls behind it go on. Once it has the lock its files are finished, since stopping between two would leave them apart. A command the tab already has may still run there: cancelling does not take it back. The reader can undo a patch, and delete a system that was created.
-- An agent's change is an ordinary `edit`: one undo step, saved, and on a starter it goes to a copy. A note and the popover of the header button show the last one.
+- An agent's change is an ordinary `edit`: one undo step, saved, and on a starter it goes to a copy. When the browser could not save it, the studio's answer has `unsaved` and the tool's answer says so; CLI 0.5.1 and earlier ignore that field. A note and the popover of the header button show the last one.
 - The key stays in `sessionStorage` (`bambiui.token-studio.agent.v1`) while connected, so a reload connects again, and so does coming back to the studio through links. Browsers copy `sessionStorage` to duplicated tabs and to those the studio opens, so any page load that is not a reload of the studio asks first.
 - The reader's instructions are on the docs page under `#agent`, with a shorter version on the landing page, behind the button in the studio's header and in `cli/README.md`. Where each agent keeps its MCP settings was checked on 2026-12-25.
 - The commands (`read`, `patch`, `create`) are a contract between the published CLI and the deployed studio. New fields are optional on both sides. Keep old ones working in the studio, deploy the studio before a CLI that needs it, and publish a CLI before the docs page mentions what it adds.

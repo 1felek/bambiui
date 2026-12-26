@@ -10,7 +10,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { byId, contrastGoals, create, decode, derived, encode, groups, list, lowContrasts, patch, ratioText, refs, resolve, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
 import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
-import { Bridge, type Command } from "./bridge.ts";
+import { Bridge, type Command, type Reply } from "./bridge.ts";
 import { CliError, hold, systemError } from "./files.ts";
 import { projectFolder, readConfig, run } from "./run.ts";
 
@@ -21,7 +21,7 @@ type Target = "studio" | "project";
 export type McpContext = { cwd: string; version: string; examples: Record<string, string> };
 
 const instructions = `bambiui makes design systems for Base UI React components: a foundation (brand color, spacing, corners, type) and tokens per component that point at it.
-Every call names its target. "studio" is the design system open in the user's browser, where they see each change at once and can undo it; call connect_studio first. The user can open another system at any time, so read the studio's design before you change it or copy it to the project; both are refused when another system is open than the one you were last told about. "project" is bambiui.json in this project, and its generated CSS.
+Every call names its target. "studio" is the design system open in the user's browser, where they see each change at once and can undo it, while a system you create there stays until they delete it; call connect_studio first. The user can open another system at any time, so read the studio's design before you change it or copy it to the project; both are refused when another system is open than the one you were last told about. "project" is bambiui.json in this project, and its generated CSS.
 Prefer the studio when the user wants to look and adjust, and copy the result with create_design (target "project", from "studio") when they want it in their code.
 Look tokens up with get_component before changing them. Prefer foundation changes for a change of the whole look, and references such as color.primary or shape.md over fixed values, so light mode, dark mode and later changes keep working. Read the contrast warnings a change returns.`;
 
@@ -124,6 +124,9 @@ function warnings(design: Design) {
   return found.length ? `\n\nHard to read. ${contrastGoals}\n${found.slice(0, 12).map(line => `  ${line}`).join("\n")}${rest > 0 ? `\n  and ${rest} more` : ""}` : "";
 }
 
+/** For the answer after a change in the studio. */
+const saving = ({ name, unsaved }: Reply) => unsaved ? `\n\nNot saved: the browser's storage is full or blocked, so “${name}” is lost when the studio's tab closes. Tell the user, and offer to copy it to the project.` : "";
+
 /* ---------- tools ---------- */
 function openInBrowser(url: string) {
   const [command, ...args] = process.platform === "darwin" ? ["open"] : process.platform === "win32" ? ["rundll32", "url.dll,FileProtocolHandler"] : ["xdg-open"];
@@ -216,7 +219,7 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
       }
       const reply = await ask({ type: "patch", changes: args.changes, system: bridge.meant() }, signal), { name, changed = [] } = reply, hard = warnings(decode(reply.code));
       bridge.report(reply);
-      return changed.length ? `Changed in “${name}”\n${changed.map(line => `  ${line}`).join("\n")}${hard}` : `Nothing changed: “${name}” already had these values.`;
+      return changed.length ? `Changed in “${name}”\n${changed.map(line => `  ${line}`).join("\n")}${saving(reply)}${hard}` : `Nothing changed: “${name}” already had these values.${saving(reply)}`;
     },
     async create_design(args, signal) {
       const to = targetOf(args), { from } = args;
@@ -245,7 +248,7 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
       const source = open?.design ?? (from === "defaults" ? create() : from === "project" ? (await read("project", signal)).design : decode(from));
       const made = await ask({ type: "create", name: args.name as string | undefined, code: encode(source) }, signal);
       bridge.report(made);
-      return `Created “${made.name}” in the studio${open ? `, a copy of “${open.name}”,` : ""} and opened it.${warnings(source)}`;
+      return `Created “${made.name}” in the studio${open ? `, a copy of “${open.name}”,` : ""} and opened it. Undo does not remove it, but the user can delete it there.${saving(made)}${warnings(source)}`;
     },
     add_components(args, signal) {
       const ids = idsOf(args);
