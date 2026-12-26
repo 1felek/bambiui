@@ -27,14 +27,13 @@ function ShowToast({ label, show }: { label: string; show: (manager: Manager) =>
 function ToastList() {
   const { toasts } = Toast.useToastManager();
   const before = React.useRef<HTMLElement | null>(null);
-  const empty = toasts.length === 0;
 
-  // When the last toast closes, Base UI returns focus to people who came with F6. This does it for those who came with Tab.
+  // Base UI returns focus only after F6. When a toast that had focus is removed, this returns it after Tab or a click too.
   React.useEffect(() => {
-    if (!empty) return;
+    if (document.activeElement !== document.body) return;
     before.current?.focus({ preventScroll: true });
     before.current = null;
-  }, [empty]);
+  }, [toasts]);
 
   return (
     <Toast.Viewport
@@ -43,7 +42,7 @@ function ToastList() {
         if (relatedTarget instanceof HTMLElement && !currentTarget.contains(relatedTarget)) before.current = relatedTarget;
       }}
       onBlur={({ currentTarget, target, relatedTarget }) => {
-        // Another window took over when the target is still active.
+        // Focus went elsewhere, so it stays there. If the target is still active, only the window changed.
         if (!currentTarget.contains(relatedTarget) && document.activeElement !== target) before.current = null;
       }}
     >

@@ -7,7 +7,7 @@ function Popup({ children, ...position }: ContextMenu.Positioner.Props) {
   return (
     <ContextMenu.Portal>
       <ContextMenu.Positioner className="bui-positioner" {...position}>
-        <ContextMenu.Popup className="bui-menu-popup">
+        <ContextMenu.Popup className="bui-menu-popup" aria-label="Actions">
           {children ?? (
             <>
               <ContextMenu.Item className="bui-menu-item">Copy</ContextMenu.Item>

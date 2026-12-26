@@ -38,7 +38,7 @@ async function type(element, value, blur = false) {
   await wait(20);
   if (blur) { element.blur(); await wait(20); }
 }
-async function open(page, storage = {}) {
+async function open(page, storage = {}, userAgent) {
   window?.close();
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", error => { if (!/Could not parse CSS|Not implemented/.test(error.message)) errors.push(error.message); });
@@ -53,6 +53,7 @@ async function open(page, storage = {}) {
   window.structuredClone = value => window.JSON.parse(JSON.stringify(value));
   window.navigator.clipboard = { writeText: async text => { clipboard = text; } };
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
+  if (userAgent) Object.defineProperty(window.navigator, "userAgent", { value: userAgent });
   window.eval(script);
   window.start(page, sources);
   await wait(300);
@@ -160,6 +161,15 @@ test("examples: every dialog, list, tab list, menu and table has a name, open or
       window.document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
       await wait(20);
     }
+    for (const area of $$(".bui-context-menu-area")) {
+      const where = `${area.closest("[data-variant-name]").dataset.variantName}, right click`;
+      area.dispatchEvent(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+      await wait(20);
+      assert.equal($$("[role=menu]").length, where.startsWith("Disabled") ? 0 : 1, where);
+      check(where);
+      window.document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      await wait(20);
+    }
     // Without these the loop could pass by opening nothing.
     const expected = { select: "listbox", combobox: "listbox", autocomplete: "listbox", dialog: "dialog", drawer: "dialog", popover: "dialog", "alert-dialog": "alertdialog", toast: "dialog", menu: "menu", "context-menu": "menu", table: "table", tabs: "tablist" }[id];
     if (expected) assert.ok(found.has(expected), `no ${expected} was seen`);
@@ -207,6 +217,36 @@ test("examples: focus stays near when the control in use goes away or is disable
     await wait(100);
     assert.equal($$(".bui-toast-viewport .bui-toast").length, 0);
     assert.equal(focused(), opener);
+  });
+  // `click()` on a button without focus stands in for a toast that times out.
+  const dismiss = () => button("Dismiss", ".bui-toast-viewport"), left = () => $$(".bui-toast-viewport .bui-toast").length;
+  await t.test("toast: one that closes later takes no focus from a field", async () => {
+    // Base UI treats all focus in jsdom as keyboard focus and moves it to the next toast. After a click in a browser it does not.
+    await open("studio", {}, "Chrome");
+    await click(button("Toast", "nav"));
+    const opener = button("Stays open"), field = $("input");
+    await use(opener);
+    await use(opener);
+    await use(dismiss());
+    await wait(100);
+    assert.equal(left(), 1);
+    field.focus();
+    dismiss().click();
+    await wait(100);
+    assert.equal(left(), 0);
+    assert.ok(window.document.activeElement === field, `focus went to ${focused()}`);
+  });
+  for (const [title, leave, expected] of [
+    ["stays away after it went elsewhere", () => { $("input").focus(); $("input").blur(); }, "nothing"],
+    ["returns after a switch to another window and back", () => window.document.activeElement.dispatchEvent(new window.FocusEvent("focusout", { bubbles: true })), "Stays open"],
+  ]) await t.test(`toast: focus ${title}`, async () => {
+    await use((await show("Toast", "StaysUntilClosed"))("Stays open"));
+    dismiss().focus();
+    leave();
+    dismiss().click();
+    await wait(100);
+    assert.equal(left(), 0);
+    assert.equal(focused(), expected);
   });
   errors.length = 0;
 });
