@@ -49,7 +49,9 @@ Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode
 States never rest on a faint background alone:
 
 - The active option of Select, Combobox and Autocomplete has an inset outline in the focus color. A pressed Toolbar button, the current Navigation menu link and the active tab have a line along one edge, in the color of their text. Keyboard focus stays a ring, and makes that line thicker. All of them reach 3:1 in the starters.
-- Read-only controls have a dashed edge wherever Base UI sets `data-readonly`. Input and Textarea do not get that attribute and look editable.
+- Read-only controls have a dashed edge: by `data-readonly` where Base UI sets it, and by the `readonly` attribute of HTML for Input and Textarea, also in an Input group. Their text keeps its color and can be selected.
+- Invalid controls have a danger-colored edge. In forced colors, where that color goes away, the edge is a double line, inside the focus ring.
+- A Progress bar without a value moves along the track. With reduced motion it rests in the middle, since a value starts at the edge.
 - `bambiui.css` ends with one `forced-colors` block (Windows High Contrast), then one for `prefers-reduced-motion`. The first is made of the `forced` rules in `catalog.ts`, one per line and with system colors only, of the exported components. A component that shows a state, a track or a separator only with a background or shadow needs such a rule.
 
 The `dark:` variant in `tailwind.css` applies where the nearest `data-bui-mode` is dark. CSS that works in every browser of Tailwind v4 cannot ask for the nearest one at any depth, so the selector spells out four levels: light in dark in light in dark. In a dark part nested deeper than that, `dark:` styles are missing; where the nearest mode is light they never apply. The variant adds no specificity.
