@@ -46,6 +46,12 @@ Each has its own undo history, which lasts until the page is reloaded. The name 
 
 Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode="dark"` switches a page, or one part of it. Popups are portaled to `<body>` and take its mode, so inside a part with its own mode their `Portal` needs a `container` in that part. The studio does this for its side-by-side previews by giving `<body>` the mode of the preview in use. A component token points at a foundation token (`color.primary`, `spacing.md`) or holds its own value.
 
+States never rest on a faint background alone:
+
+- The active option of Select, Combobox and Autocomplete has an inset outline in the focus color. A pressed Toolbar button, the current Navigation menu link and the active tab have a line along one edge, in the color of their text. Keyboard focus stays a ring, and makes that line thicker. All of them reach 3:1 in the starters.
+- Read-only controls have a dashed edge wherever Base UI sets `data-readonly`. Input and Textarea do not get that attribute and look editable.
+- `bambiui.css` ends with one `forced-colors` block (Windows High Contrast), then one for `prefers-reduced-motion`. The first is made of the `forced` rules in `catalog.ts`, one per line and with system colors only, of the exported components. A component that shows a state, a track or a separator only with a background or shadow needs such a rule.
+
 - `bambiui.css` (tokens and styles), `tokens.css`, `tailwind.css` (Tailwind v4 theme), `tokens.json` (W3C Design Tokens), and TSX per component.
 - `bambiui.json`: `{ format: "bambiui.design", version: 1, foundation, components, include }`. `components` holds changed tokens only.
 - Design code: `bui1_` and base64url JSON of what differs from the defaults. `decode` in `core.ts` reads both and treats them as untrusted input.

@@ -4,7 +4,7 @@
  */
 import { colorTokenKeys, contrastRatio, deriveRoleColors, generatePalette, mixColors } from "./foundation/color-engine.ts";
 import { createFoundation, fontFamilyCss, validateFoundation, type FoundationDocument } from "./foundation/schema.ts";
-import { byId, cap, derived, families, kebab, list, modes, refs, roles, semantic, shadowLimits, shadows, stops, textSteps, variable, type Shadow, type Token, type TokenType, type TokenValue } from "./catalog.ts";
+import { byId, cap, derived, families, forcedColors, kebab, list, modes, refs, roles, semantic, shadowLimits, shadows, stops, textSteps, variable, type Shadow, type Token, type TokenType, type TokenValue } from "./catalog.ts";
 
 export * from "./catalog.ts";
 export { contrastRatio };
@@ -217,7 +217,7 @@ const positioned = new Set(["select", "combobox", "autocomplete", "menu", "popov
 function css(design: Design) {
   const parts = included(design);
   const positioner = parts.some((c) => positioned.has(c.id)) ? "\n.bui-positioner { z-index: 60; }\n" : "";
-  const motion = parts.length ? `\n@media (prefers-reduced-motion: reduce) {\n  [class^="bui-"], [class*=" bui-"] { transition: none !important; animation: none !important; }\n}\n` : "";
+  const motion = parts.length ? `${forcedColors(parts)}\n@media (prefers-reduced-motion: reduce) {\n  [class^="bui-"], [class*=" bui-"], .bui-table-icon svg { transition: none !important; animation: none !important; }\n}\n` : "";
   return `${tokensCss(design)}${positioner}${parts.map((c) => `\n/* ${c.name} */\n${c.css.trim()}\n`).join("")}${motion}`;
 }
 function tailwind() {

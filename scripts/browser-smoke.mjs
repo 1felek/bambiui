@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { productTitle } from "../app/product-copy.ts";
-import { create, list } from "../app/token-studio/core.ts";
+import { contrastRatio, create, list } from "../app/token-studio/core.ts";
 import { withSourceBrowser } from "./source-browser-session.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url)), shots = join(root, ".next/browser-review");
@@ -243,6 +243,247 @@ try {
       await wait(`${trigger}.title !== ${JSON.stringify(made)}`);
       assert.match(await evaluate(draft), /^#[0-9a-f]{6}$/, "a switch because of another tab");
     });
+
+    // States you can see: marks, forced colors, invalid, read-only and reduced motion. Keys and clicks set a state where a control can take it.
+    {
+      const codes = { Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39, ArrowDown: 40, " ": 32 };
+      /** One frame is enough here: a picture waits for the next one itself. */
+      const soon = () => evaluate("new Promise(done => requestAnimationFrame(() => done(true)))");
+      const tap = async key => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, code: key === " " ? "Space" : key, windowsVirtualKeyCode: codes[key], ...(type === "keyDown" && { Enter: { text: "\r" }, " ": { text: " " } }[key]) }); await soon(); };
+      const media = async features => { await send("Emulation.setEmulatedMedia", { features: Object.entries(features).map(([name, value]) => ({ name, value })) }); await soon(); };
+      // Not the body, which takes the mode of the stage in use.
+      const stage = (mode, variant, selector) => `div[data-bui-mode="${mode}"] [data-variant-name="${variant}"] ${selector}`;
+      /** The element that shows in an open popup. A closed Select or Combobox can stay in the page, hidden. */
+      const popup = selector => `[...document.querySelectorAll(${JSON.stringify(`body > [data-base-ui-portal] ${selector}`)})].find(e => e.checkVisibility())`;
+      const show = async name => { await evaluate(`[...document.querySelectorAll("nav button")].find(e => e.textContent.trim() === ${JSON.stringify(name)}).click()`); await wait(`[...document.querySelectorAll("h2")].some(e => e.textContent === ${JSON.stringify(name)})`); };
+      const system = async name => { await click("header button[aria-expanded]"); await click(`header ul button[title="${name}"]`); await wait(`${q("header button[aria-expanded]")}.title === "${name}"`); };
+      /** Keeps one element as window.target, away from pointer and focus. */
+      const take = async selector => { await evaluate(`window.target = ${q(selector)}; target.scrollIntoView({ block: "center" }); 0`); await rest(); };
+      const rest = async () => { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); await evaluate("document.activeElement.blur()"); await soon(); };
+      const box = (around = 0) => evaluate(`(() => { const r = target.getBoundingClientRect(); return { x: r.x - ${around}, y: r.y - ${around}, width: r.width + ${2 * around}, height: r.height + ${2 * around}, scale: 1 }; })()`);
+      const picture = async (around = 4) => (await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true, clip: await box(around) })).data;
+      await evaluate(`window.pixels = async data => {
+        const image = Object.assign(new Image(), { src: "data:image/png;base64," + data });
+        await image.decode();
+        const context = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d");
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height);
+      }, 0`);
+      /** The share of pixels that differ between two pictures of one element. Below 1% it is only the smoothing of text. */
+      const difference = (a, b) => evaluate(`Promise.all(${JSON.stringify([a, b])}.map(pixels)).then(([a, b]) => {
+        let changed = 0;
+        for (let i = 0; i < a.data.length; i += 4) if ([0, 1, 2].some(c => Math.abs(a.data[i + c] - b.data[i + c]) > 24)) changed++;
+        return changed / (a.data.length / 4);
+      })`);
+      /** The best contrast that a band of color along this edge has with both of its neighbors, from 2px outside the element to 6px inside. */
+      const markContrast = async edge => {
+        const colors = await evaluate(`pixels(${JSON.stringify(await picture(2))}).then(({ data, width, height }) => Array.from({ length: 8 }, (_, i) => {
+          const [x, y] = ${edge === "bottom" ? "[width >> 1, height - 1 - i]" : "[width - 1 - i, height >> 1]"};
+          return "#" + [0, 1, 2].map(c => data[(y * width + x) * 4 + c].toString(16).padStart(2, "0")).join("");
+        }))`);
+        const bands = colors.filter((color, i) => color !== colors[i - 1]);
+        return Math.max(...bands.map((color, i) => Math.min(...[bands[i - 1], bands[i + 1]].filter(Boolean).map(next => contrastRatio(color, next)))));
+      };
+      const starterNames = ["Fawn", "Moss", "Flint"], modes = ["light", "dark"], weak = [];
+      const marked = async (label, edge) => { const ratio = await markContrast(edge); if (ratio < 3) weak.push(`${label} ${ratio.toFixed(2)}`); };
+      /** Moves the keyboard focus to window.target, which has to be a Tab stop. */
+      const focus = async () => {
+        await evaluate(`(() => { const all = [...document.querySelectorAll("a[href], button, input, [tabindex='0']")].filter(e => e.tabIndex === 0 && !e.disabled && e.checkVisibility()); all[all.indexOf(target) - 1].focus({ preventScroll: true }); })()`);
+        await tap("Tab");
+        assert.ok(await evaluate(`target.matches(":focus-visible")`), "the keyboard reaches it");
+      };
+      const place = () => evaluate(`JSON.stringify([target, ...target.parentElement.children, ...target.children].filter(e => !e.matches(".bui-tabs-indicator")).map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }))`);
+      /** Rest, focused, marked and focused, marked: all of window.target. */
+      const four = async (label, on, reach) => {
+        const seen = {}, before = await place();
+        seen.rest = await picture();
+        await reach();
+        seen.focused = await picture();
+        await on();
+        seen.both = await picture();
+        await rest();
+        seen.marked = await picture();
+        if (screenshots) for (const [state, data] of Object.entries(seen)) await writeFile(join(shots, `mark-${label.toLowerCase().replaceAll(" ", "-")}-${state}.png`), Buffer.from(data, "base64"));
+        if (await place() !== before) weak.push(`${label}: the mark moves the layout`);
+        for (const [a, b] of [["rest", "marked"], ["marked", "both"], ["focused", "both"], ["rest", "focused"]]) { const share = await difference(seen[a], seen[b]); if (share < 0.01) weak.push(`${label}: ${a} and ${b} look the same (${(share * 100).toFixed(2)}%)`); }
+      };
+      /** The next item of a list with roving focus, reached with the arrow key from the one that has the Tab stop. */
+      const next = async selector => { await evaluate(`${q(selector)}.focus({ preventScroll: true })`); await tap("ArrowRight"); assert.ok(await evaluate(`target.matches(":focus-visible")`), "the arrow key reaches it"); };
+      const listOption = async (id, open) => {
+        await take(open);
+        await evaluate("target.focus()");
+        await tap("ArrowDown");
+        await wait(`${popup(`.bui-${id}-item`)} && !${popup("[data-starting-style]")}`);
+        if (!await evaluate(`Boolean(${popup(`.bui-${id}-item[data-highlighted]`)})`)) await tap("ArrowDown");
+        await evaluate(`window.target = ${popup(`.bui-${id}-item[data-highlighted]`)}, 0`);
+      };
+      const close = async () => { await tap("Escape"); await wait(`!${popup('[class*="-popup"]')}`); await rest(); };
+      const lists = [["Select", "select", "Default", ".bui-select-trigger"], ["Combobox", "combobox", "Default", ".bui-combobox-input"], ["Autocomplete", "autocomplete", "Default", ".bui-autocomplete-input"]];
+
+      await check("states: active, pressed and current items have a mark of 3:1 in six modes, and focus shows on top of it", async () => {
+        await media({ "prefers-reduced-motion": "reduce" });
+        for (const starter of starterNames) {
+          await system(starter);
+          await press("Both");
+          for (const [name, on, reach, off, ...marks] of [
+            ["Toolbar", () => tap(" "), () => next(stage("light", "WithToggleGroup", ".bui-toolbar-button[data-pressed]")), ".bui-toolbar-button:not([data-pressed])", ["WithToggleGroup", ".bui-toolbar-button[data-pressed]", "bottom"]],
+            ["Tabs", () => tap("Enter"), () => next(stage("light", "Default", ".bui-tabs-tab[data-active]")), ".bui-tabs-tab:not([data-active])", ["Default", ".bui-tabs-tab[data-active]", "bottom"], ["Vertical", ".bui-tabs-tab[data-active]", "right"]],
+            // The example's link is always the current one, so here the attribute goes and comes back.
+            ["Navigation menu", () => evaluate(`target.setAttribute("data-active", "")`).then(soon), focus, ".bui-navigation-menu-trigger[data-active]", ["Default", ".bui-navigation-menu-trigger[data-active]", "bottom"]],
+          ]) {
+            await show(name);
+            for (const mode of modes) for (const [variant, selector, edge] of marks) {
+              await take(stage(mode, variant, selector));
+              await marked(`${starter} ${mode} ${name} ${variant}`, edge);
+            }
+            await take(stage("light", marks[0][0], off));
+            await evaluate(`target.removeAttribute("data-active")`);
+            await four(`${starter} ${name}`, on, reach);
+            await shot(`states-${name.toLowerCase().replace(" ", "-")}-${starter.toLowerCase()}`);
+          }
+          for (const [name, id, variant, control] of lists) {
+            await show(name);
+            for (const mode of modes) {
+              await evaluate(`window.target = ${q(`div[data-bui-mode="${mode}"] .bui-${id}-item[data-highlighted]`)}; target.scrollIntoView({ block: "center" }); 0`);
+              await marked(`${starter} ${mode} ${name}, drawn open`, "bottom");
+            }
+            if (starter !== "Moss") continue;
+            await listOption(id, stage("light", variant, control));
+            await marked(`${starter} light ${name}`, "bottom");
+            await shot(`states-${id}`);
+            await close();
+          }
+        }
+        await media({});
+        assert.deepEqual(weak, []);
+      });
+
+      await check("states: forced colors keep every state, track and placeholder visible", async () => {
+        const same = [], compare = async (label, a, b) => { if (await difference(a, b) < 0.01) same.push(label); };
+        await system("Fawn");
+        await press("Light");
+        await media({ "forced-colors": "active", "prefers-reduced-motion": "reduce" });
+        for (const [name, variant, selector] of [
+          ["Toggle", "Default", ".bui-toggle"], ["Toggle group", "Default", ".bui-toggle-group-item:not([data-pressed])"], ["Toolbar", "WithToggleGroup", ".bui-toolbar-button:not([data-pressed])"],
+          ["Checkbox", "Default", ".bui-checkbox"], ["Radio group", "Default", ".bui-radio[data-unchecked]"], ["Switch", "Default", ".bui-switch"], ["Tabs", "Default", ".bui-tabs-tab:not([data-active])"],
+          ["Accordion", "Default", ".bui-accordion-trigger"], ["Table", "SelectableRows", "tbody .bui-checkbox"],
+        ]) {
+          await show(name);
+          await take(stage("light", variant, selector));
+          const press = q(stage("light", variant, selector));
+          await evaluate(`${press}.setAttribute("data-smoke-state", "")`);
+          if (name === "Table") await evaluate(`target = target.closest("tr"), 0`);
+          const off = await picture();
+          await click("[data-smoke-state]");
+          await rest();
+          const on = await picture();
+          await compare(`${name}: on and off`, off, on);
+          if (name === "Switch") await shot("forced-switch");
+          if (name === "Table") continue;
+          await evaluate(`target = document.querySelector("[data-smoke-state]"), 0`);
+          await focus();
+          await compare(`${name}: on with and without focus`, on, await picture());
+        }
+        for (const [name, variant, selector, state] of [["Navigation menu", "Default", ".bui-navigation-menu-trigger[data-active]", "data-active"], ["Pagination", "Default", "[aria-current]", "aria-current"]]) {
+          await show(name);
+          await take(stage("light", variant, selector));
+          const on = await picture();
+          await focus();
+          await compare(`${name}: current with and without focus`, on, await picture());
+          await rest();
+          await evaluate(`target.removeAttribute("${state}")`);
+          await soon();
+          await compare(`${name}: current and not`, on, await picture());
+        }
+        for (const [name, id, variant, control] of [...lists, ["Menu", "menu", "Default", ".bui-button"]]) {
+          await show(name);
+          await listOption(id, stage("light", variant, control));
+          const on = await picture(0);
+          if (id !== "combobox") await shot(`forced-${id}`);
+          await tap("ArrowDown");
+          assert.ok(!await evaluate(`target.hasAttribute("data-highlighted")`), `${name}: the highlight moved on`);
+          await compare(`${name}: highlighted and plain`, on, await picture(0));
+          await close();
+        }
+        for (const [name, variant, selector, control, key] of [["Combobox", "Multiple", ".bui-combobox-chip", ".bui-combobox-input", "ArrowLeft"], ["Menubar", "Default", ".bui-menubar-trigger", ".bui-menubar-trigger", "Enter"]]) {
+          await show(name);
+          await take(stage("light", variant, selector));
+          const off = await picture(0);
+          await evaluate(`${q(stage("light", variant, control))}.focus()`);
+          await tap(key);
+          assert.ok(await evaluate(`target.matches("[data-popup-open], :focus")`), `${name}: the key reaches it`);
+          await compare(`${name}: ${selector} active and not`, off, await picture(0));
+          await close();
+        }
+        for (const [name, variant, ...parts] of [
+          ["Slider", "Default", "track", "indicator", "thumb"], ["Progress", "Default", "track", "indicator"], ["Meter", "Default", "track", "indicator"], ["Skeleton", "Default", ""], ["Skeleton", "Wave", ""],
+          ["Tabs", "Default", "indicator"], ["Separator", "Default", ""], ["Switch", "Default", "thumb"], ["Spinner", "Default", ""],
+        ]) {
+          await show(name);
+          for (const part of parts) {
+            const id = `bui-${name.toLowerCase()}${part && `-${part}`}`;
+            await take(stage("light", variant, `.${id}`));
+            const seen = await picture(2);
+            await evaluate(`target.style.visibility = "hidden"; for (const child of target.children) child.style.visibility = "visible"; 0`);
+            await soon();
+            await compare(`${id}: is not visible`, seen, await picture(2));
+          }
+        }
+        await media({});
+        assert.deepEqual(same, []);
+      });
+
+      await check("states: invalid and read-only controls look different", async () => {
+        const wrong = [], look = "borderTopStyle borderTopColor outlineStyle outlineColor backgroundColor".split(" ");
+        const styles = (selector, props) => evaluate(`(() => { const s = getComputedStyle(${q(selector)}); return ${JSON.stringify(props)}.map(p => s[p]); })()`);
+        const danger = await evaluate(`(() => { const e = document.body.appendChild(document.createElement("i")); e.style.color = "var(--bui-color-danger)"; const { color } = getComputedStyle(e); e.remove(); return color; })()`);
+        for (const [name, selector] of [["Combobox", ".bui-combobox-control"], ["Autocomplete", ".bui-autocomplete-input"]]) {
+          await show(name);
+          if (!await evaluate(`Boolean(${q(stage("light", "Invalid", selector))})`)) { wrong.push(`${name}: no Invalid example`); continue; }
+          if ((await styles(stage("light", "Invalid", selector), ["borderTopColor"]))[0] !== danger) wrong.push(`${name}: no danger color`);
+        }
+        await show("Slider");
+        // A node test shows that Base UI sets this on every part inside an invalid field.
+        await evaluate(`for (const e of document.querySelectorAll('[data-variant-name="Default"] [class^="bui-slider"]')) e.setAttribute("data-invalid", "")`);
+        for (const [part, prop] of [["thumb", "borderTopColor"], ["indicator", "backgroundColor"]]) if ((await styles(stage("light", "Default", `.bui-slider-${part}`), [prop]))[0] !== danger) wrong.push(`Slider ${part}: no danger color`);
+        for (const [name, selector] of [["Select", ".bui-select-trigger"], ["Combobox", ".bui-combobox-control"], ["Autocomplete", ".bui-autocomplete-input"], ["Number field", ".bui-number-field-group"], ["OTP field", ".bui-otp-field-input"], ["Checkbox", ".bui-checkbox"], ["Radio group", ".bui-radio"], ["Switch", ".bui-switch"]]) {
+          await show(name);
+          const control = stage("light", "ReadOnly", selector), locked = await styles(control, look);
+          assert.ok(await evaluate(`${q(control)}.hasAttribute("data-readonly")`), `${name}: Base UI marks it`);
+          await evaluate(`for (const e of [${q(control)}, ...${q(control)}.querySelectorAll("*")]) e.removeAttribute("data-readonly")`);
+          if (JSON.stringify(locked) === JSON.stringify(await styles(control, look))) wrong.push(`${name}: read-only looks editable`);
+          await show("Button");
+        }
+        assert.deepEqual(wrong, []);
+      });
+
+      await check("states: reduced motion stops every transition and animation, and popups still close", async () => {
+        await media({ "prefers-reduced-motion": "reduce" });
+        const moving = `[...new Set([...document.querySelectorAll('[class*="bui-"], [class*="bui-"] *')].flatMap(e => ["", "::before", "::after"].filter(part => { const s = getComputedStyle(e, part || null); return s.animationName !== "none" || s.transitionDuration.split(", ").some(time => parseFloat(time)); }).map(part => (e.getAttribute("class") ?? e.parentElement.getAttribute("class") + " > " + e.tagName) + part)))]`;
+        // The studio's own page stops all motion too. Without that rule the exported CSS is on its own.
+        assert.equal(await evaluate(`[...document.styleSheets].flatMap(sheet => [...sheet.cssRules].filter(rule => rule.media?.mediaText.includes("reduced-motion") && rule.cssRules[0].selectorText === "*").map(rule => sheet.deleteRule([...sheet.cssRules].indexOf(rule)))).length`), 1);
+        const found = {};
+        for (const { id, name } of list.filter(({ css }) => /transition|animation/.test(css))) {
+          await show(name);
+          const parts = await evaluate(moving);
+          if (parts.length) found[id] = parts;
+        }
+        for (const [name, id, key] of [["Dialog", "dialog", "Enter"], ["Alert dialog", "alert-dialog", "Enter"], ["Drawer", "drawer", "Enter"], ["Popover", "popover", "Enter"], ["Menu", "menu", "Enter"], ["Select", "select", "Enter"], ["Navigation menu", "navigation-menu", "Enter"], ["Tooltip", "tooltip"], ["Preview card", "preview-card"]]) {
+          await show(name);
+          await take(stage("light", "Default", `:is(button, a, [role="combobox"])`));
+          await focus();
+          if (key) await tap(key);
+          const opened = popup(`.bui-${id}-popup`);
+          await wait(opened);
+          const parts = await evaluate(moving);
+          if (parts.length) found[`${id} open`] = parts;
+          await tap("Escape");
+          await wait(`!${opened}`);
+        }
+        await media({});
+        assert.deepEqual(found, {});
+      });
+    }
 
     await check("agent: the header button opens the guide, inside the screen, and Escape closes it", async () => {
       await open("/studio", q("nav"));
