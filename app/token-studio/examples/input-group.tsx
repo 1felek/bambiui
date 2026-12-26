@@ -142,6 +142,13 @@ export const HeaderAbove = () => (
   </div>
 );
 
+export const ReadOnly = () => (
+  <div className="bui-input-group">
+    <span className="bui-input-group-addon" data-variant="filled">https://</span>
+    <Input className="bui-input" defaultValue="forest.house" readOnly aria-label="Site address" />
+  </div>
+);
+
 export const Invalid = () => (
   <Field.Root invalid>
     <div className="bui-input-group">

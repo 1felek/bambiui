@@ -76,13 +76,16 @@ const focusRing = "outline: 2px solid var(--bui-color-focus); outline-offset: 2p
 /* A line along the lower edge for what is pressed or current. Keyboard focus is a ring, and makes the line thicker. */
 const mark = "background-image: linear-gradient(currentColor, currentColor); background-position: bottom; background-repeat: no-repeat; background-size: 100% 2px;";
 const markFocused = "background-size: 100% 4px;";
-/* Read-only controls: a dashed edge and no pointer. */
-const readOnly = "border-style: dashed; border-color: var(--bui-color-muted-foreground); cursor: default;";
+/* Read-only controls: a dashed edge, and no pointer where there is no text to select. */
+const dashed = "border-style: dashed; border-color: var(--bui-color-muted-foreground);";
+const readOnly = `${dashed} cursor: default;`;
 /* Forced colors: what is on, current or highlighted. A focus ring that lies inside it moves in, off the edge. */
 const filled = "forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none;";
 const picked = `${filled} outline-color: CanvasText;`;
 const pickedInside = `${filled} outline-color: HighlightText; outline-offset: -4px;`;
 const hollow = "outline: 1px solid CanvasText; outline-offset: -1px; background: Canvas;";
+/* Invalid is a double edge there, since its color goes away. It is a border, so the focus ring can lie around it. */
+const flawed = "border: 3px double CanvasText; background-clip: padding-box;";
 const forcedPopup = (n: string) => `.bui-${n}-popup { outline: 1px solid CanvasText; outline-offset: -1px; }`;
 const forcedList = (n: string) => `${forcedPopup(n)}
 .bui-${n}-item[data-highlighted] { ${picked} }
@@ -127,8 +130,9 @@ const barCss = (n: string) => `
 .bui-${n}-value { font-variant-numeric: tabular-nums; }
 .bui-${n}-track { grid-column: 1 / -1; box-sizing: border-box; height: var(--bui-${n}-height); overflow: hidden; @edge; border-radius: var(--bui-${n}-radius); background: var(--bui-${n}-track); }
 .bui-${n}-indicator { border-radius: var(--bui-${n}-radius); background: var(--bui-${n}-indicator); transition: width 300ms; }
-${n === "progress" ? `.bui-progress-indicator[data-indeterminate] { width: 40%; animation: bui-progress 1.4s ease-in-out infinite alternate; }
-@keyframes bui-progress { from { transform: translateX(0); } to { transform: translateX(150%); } }` : ""}`;
+${n === "progress" ? `/* In the middle when it rests, for reduced motion: a value starts at the edge. */
+.bui-progress-indicator[data-indeterminate] { width: 40%; height: 100%; margin-inline: auto; animation: bui-progress 1.4s ease-in-out infinite alternate; }
+@keyframes bui-progress { from { transform: translateX(-75%); } to { transform: translateX(75%); } }` : ""}`;
 const barTokens = [size("height", 8, 2, 32), space("gap", "spacing.md"), radius("radius", "full"), color("track", "color.borderSubtle"), color("indicator", "color.primary"), color("label", "color.foreground")];
 /* Sets a component's own fill and tint variables per tone; its variants pick from them. */
 const tones = (n: string, names: string[]) => names.map((t) => `.bui-${n}[data-tone="${t}"] { --bui-${n}-fill: var(--bui-color-${t}); --bui-${n}-on-fill: var(--bui-color-on-${t}); --bui-${n}-tint: var(--bui-color-${t}-subtle); --bui-${n}-on-tint: var(--bui-color-on-${t}-subtle); --bui-${n}-line: var(--bui-color-on-${t}-subtle); }`).join("\n");
@@ -161,10 +165,13 @@ export const list: Component[] = [
 .bui-input { ${control("input")} }
 textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical; }
 .bui-input::placeholder { color: var(--bui-input-placeholder); opacity: 1; }
+/* Not :read-only, which matches disabled controls and every select too. */
+.bui-input[readonly] { ${dashed} }
 .bui-input[data-invalid] { border-color: var(--bui-input-invalid); }
 .bui-input:focus-visible { outline: 2px solid var(--bui-input-border-focus); outline-offset: -1px; }
 .bui-input[data-invalid]:focus-visible { outline-color: var(--bui-input-invalid); }
-.bui-input[data-disabled] { opacity: 0.5; cursor: not-allowed; }` },
+.bui-input[data-disabled] { opacity: 0.5; cursor: not-allowed; }`, forced: `
+.bui-input[data-invalid] { ${flawed} }` },
 { id: "field", name: "Field", needs: ["input"], tokens: [
   space("gap", "spacing.sm"), size("padding", 0, 0, 48), radius("radius", "none"), weight("labelWeight", 500), color("label", "color.foreground"), color("description", "color.mutedForeground"), color("error", "color.danger"),
 ], edge: { width: 0, border: "transparent" }, css: `
@@ -194,7 +201,8 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-number-field-button:hover { background: var(--bui-number-field-button-hover); }
 .bui-number-field-button[data-readonly] { background: none; cursor: default; }
 .bui-number-field-button[data-disabled] { cursor: not-allowed; }
-.bui-number-field-input { box-sizing: border-box; width: var(--bui-number-field-input-width); min-width: 0; margin: 0; padding: 0 var(--bui-number-field-input-padding); border: 0; border-inline: 1px solid var(--bui-number-field-border); border-radius: 0; background: transparent; color: inherit; text-align: center; font-variant-numeric: tabular-nums; ${text} outline: 0; }` },
+.bui-number-field-input { box-sizing: border-box; width: var(--bui-number-field-input-width); min-width: 0; margin: 0; padding: 0 var(--bui-number-field-input-padding); border: 0; border-inline: 1px solid var(--bui-number-field-border); border-radius: 0; background: transparent; color: inherit; text-align: center; font-variant-numeric: tabular-nums; ${text} outline: 0; }`, forced: `
+.bui-number-field-group[data-invalid] { ${flawed} }` },
 { id: "checkbox", name: "Checkbox", tokens: [
   size("size", 20, 14, 32), radius("radius", "shape.sm"), space("gap", "spacing.md"), color("bg", "color.background"), color("border", "color.border"), color("checkedBg", "color.primary"), color("checkedIcon", "color.onPrimary"),
 ], css: `
@@ -207,7 +215,8 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-checkbox[data-disabled] { opacity: 0.5; cursor: not-allowed; }
 .bui-checkbox-indicator { display: flex; width: 100%; height: 100%; }
 .bui-checkbox-indicator svg { display: block; width: 100%; height: 100%; }
-.bui-checkbox-indicator[data-unchecked] { display: none; }` },
+.bui-checkbox-indicator[data-unchecked] { display: none; }`, forced: `
+.bui-checkbox[data-invalid] { ${flawed} }` },
 { id: "radio-group", name: "Radio group", tokens: [
   size("size", 20, 14, 32), size("dotSize", 8, 4, 20), size("optionsGap", 12, 0, 48), radius("radius", "full"), space("gap", "spacing.md"), color("bg", "color.background"), color("border", "color.border"), color("checkedBg", "color.primary"), color("checkedDot", "color.onPrimary"),
 ], css: `
@@ -223,7 +232,8 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-radio-indicator { width: var(--bui-radio-group-dot-size); height: var(--bui-radio-group-dot-size); border-radius: var(--bui-radio-group-radius); background: var(--bui-radio-group-checked-dot); }
 .bui-radio-indicator[data-readonly] { background: var(--bui-color-foreground); }
 .bui-radio-indicator[data-unchecked] { display: none; }`, forced: `
-.bui-radio .bui-radio-indicator { background: Highlight; }` },
+.bui-radio .bui-radio-indicator { background: Highlight; }
+.bui-radio[data-invalid] { ${flawed} }` },
 { id: "switch", name: "Switch", tokens: [
   size("width", 44, 24, 80), size("height", 24, 14, 44), size("padding", 3, 0, 8), radius("radius", "full"), space("gap", "spacing.md"), color("track", "color.border"), color("trackChecked", "color.primary"), color("thumb", "color.background"),
 ], edge: { width: 0, border: "transparent" }, css: `
@@ -242,7 +252,8 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-switch-thumb, .bui-switch-thumb[data-readonly] { background: ButtonText; }
 .bui-switch[data-checked]:not([data-readonly]) { border-color: Highlight; background: Highlight; }
 .bui-switch-thumb[data-checked]:not([data-readonly]) { background: HighlightText; }
-.bui-switch[data-readonly] { border-color: Canvas; }` },
+.bui-switch[data-readonly] { border-color: Canvas; }
+.bui-switch.bui-switch[data-invalid] { ${flawed} }` },
 { id: "slider", name: "Slider", tokens: [
   size("trackHeight", 6, 2, 24), size("length", 140, 60, 480), size("thumbSize", 20, 10, 40), radius("radius", "full"), color("track", "color.borderSubtle"), color("range", "color.primary"), color("thumb", "color.background"), color("thumbBorder", "color.primary"), size("thumbBorderWidth", 2, 0, 8), shadow("thumbShadow", "none"), space("labelGap", "spacing.sm"), color("label", "color.foreground"),
 ], edge: { width: 0, border: "transparent" }, css: `
@@ -261,7 +272,8 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-slider-control[data-disabled] { opacity: 0.5; cursor: not-allowed; }`, forced: `
 .bui-slider-track { outline: 1px solid CanvasText; }
 .bui-slider .bui-slider-indicator { background: Highlight; }
-.bui-slider-thumb { background: CanvasText; }` },
+.bui-slider-thumb { background: CanvasText; }
+.bui-slider-thumb[data-invalid] { ${flawed} background: Canvas; }` },
 { id: "progress", name: "Progress", tokens: barTokens, edge: { width: 0, border: "transparent" }, css: barCss("progress"), forced: `
 .bui-progress-track { outline: 1px solid CanvasText; }
 .bui-progress-indicator { background: Highlight; }` },
@@ -280,7 +292,8 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-select-trigger[data-invalid] { border-color: var(--bui-color-danger); }
 .bui-select-icon { display: flex; }${popupCss("select")}${activeCss("select")}
 .bui-select-item-indicator { display: flex; width: 1em; height: 1em; }`, forced: `
-${forcedList("select")}` },
+${forcedList("select")}
+.bui-select-trigger[data-invalid] { ${flawed} }` },
 { id: "menu", name: "Menu", needs: ["button"], tokens: [
   ...popup(), ...items("color.primary", "color.onPrimary"), color("separator", "color.borderSubtle"), color("danger", "color.danger"), color("onDanger", "color.onDanger"),
 ], css: `${popupCss("menu")}
@@ -431,7 +444,8 @@ ${forcedPopup("tooltip")}` },
 .bui-otp-field-input[data-invalid] { border-color: var(--bui-otp-field-invalid); }
 .bui-otp-field-input:focus { outline: 2px solid var(--bui-otp-field-border-focus); outline-offset: -1px; }
 .bui-otp-field-input[data-disabled] { opacity: 0.5; cursor: not-allowed; }`, forced: `
-.bui-otp-field-separator { background: CanvasText; }` },
+.bui-otp-field-separator { background: CanvasText; }
+.bui-otp-field-input[data-invalid] { ${flawed} }` },
 { id: "autocomplete", name: "Autocomplete", tokens: [
   size("height", 40, 24, 64), space("paddingX", "spacing.md"), radius("radius", "shape.sm"), color("bg", "color.background"), color("text", "color.foreground"), color("placeholder", "color.mutedForeground"), color("border", "color.border"),
   ...popup(), ...items("color.primarySubtle", "color.onPrimarySubtle"),
@@ -444,7 +458,8 @@ ${forcedPopup("tooltip")}` },
 .bui-autocomplete-input[data-invalid]:focus-visible { outline-color: var(--bui-color-danger); }
 .bui-autocomplete-input[data-disabled] { opacity: 0.5; cursor: not-allowed; }${popupCss("autocomplete")}${activeCss("autocomplete")}
 .bui-autocomplete-empty { padding: var(--bui-spacing-md); color: var(--bui-color-muted-foreground); }`, forced: `
-${forcedList("autocomplete")}` },
+${forcedList("autocomplete")}
+.bui-autocomplete-input[data-invalid] { ${flawed} }` },
 { id: "combobox", name: "Combobox", tokens: [
   size("height", 40, 24, 64), space("paddingX", "spacing.md"), radius("radius", "shape.sm"), color("bg", "color.background"), color("text", "color.foreground"), color("placeholder", "color.mutedForeground"), color("border", "color.border"),
   color("chipBg", "color.primarySubtle"), color("chipText", "color.onPrimarySubtle"), radius("chipRadius", "shape.sm"),
@@ -469,6 +484,7 @@ button.bui-combobox-control { justify-content: space-between; cursor: pointer; }
 .bui-combobox-item-indicator { display: flex; }
 .bui-combobox-empty { padding: var(--bui-spacing-md); color: var(--bui-color-muted-foreground); }`, forced: `
 ${forcedList("combobox")}
+.bui-combobox-control[data-invalid] { ${flawed} }
 .bui-combobox-chip { outline: 1px solid CanvasText; outline-offset: -1px; }
 .bui-combobox-chip[data-highlighted], .bui-combobox-chip:focus-within { outline: 3px solid Highlight; }` },
 { id: "context-menu", name: "Context menu", needs: ["menu"], tokens: [
@@ -848,6 +864,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
   space("gap", "spacing.md"), color("addonText", "color.mutedForeground"), color("addonBg", "color.muted"), size("buttonHeight", 30, 20, 56), space("buttonPaddingX", "spacing.md"), size("iconSize", 16, 10, 32),
 ], css: `
 .bui-input-group { box-sizing: border-box; display: flex; align-items: center; gap: var(--bui-input-group-gap); width: 100%; min-height: var(--bui-input-height); padding: 0 var(--bui-input-padding-x); border: var(--bui-input-border-width) var(--bui-input-border-style) var(--bui-input-border); border-radius: var(--bui-input-radius); box-shadow: var(--bui-input-shadow); background: var(--bui-input-bg); color: var(--bui-input-text); }
+.bui-input-group:has(> .bui-input[readonly]) { ${dashed} }
 .bui-input-group:has(> .bui-input[data-invalid]) { border-color: var(--bui-input-invalid); }
 .bui-input-group:has(> .bui-input:focus-visible) { outline: 2px solid var(--bui-input-border-focus); outline-offset: -1px; }
 .bui-input-group:has(> .bui-input[data-invalid]:focus-visible) { outline-color: var(--bui-input-invalid); }
@@ -864,7 +881,9 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-input-group .bui-input-group-button { flex: none; min-height: var(--bui-input-group-button-height); padding: 0 var(--bui-input-group-button-padding-x); border-radius: max(2px, calc(var(--bui-input-radius) - 2px)); }
 .bui-input-group .bui-input-group-button[data-icon] { width: var(--bui-input-group-button-height); padding: 0; }
 .bui-input-group > .bui-input-group-button:last-of-type { margin-inline-end: calc((var(--bui-input-height) - var(--bui-input-group-button-height)) / 2 - var(--bui-input-border-width) - var(--bui-input-padding-x)); }
-.bui-input-group-end { margin-inline-start: auto; }` },
+.bui-input-group-end { margin-inline-start: auto; }`, forced: `
+.bui-input-group:has(> .bui-input[data-invalid]) { ${flawed} }
+.bui-input-group > .bui-input[data-invalid] { margin-block: -2px; border: 0; }` },
 { id: "textarea", name: "Textarea", needs: ["field"], docs: ["https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/textarea", "textarea on MDN"], tokens: [
   size("minHeight", 88, 40, 480), size("maxHeight", 240, 80, 960), space("paddingY", "spacing.md"), color("count", "color.mutedForeground"), color("countOver", "color.danger"),
 ], css: `
