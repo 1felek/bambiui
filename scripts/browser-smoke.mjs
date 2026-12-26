@@ -210,7 +210,7 @@ const probe = `(() => {
   window.pointed = () => { for (const [selector, plain] of unmatched) {
     if (!/:(hover|active)(?![-\\w])/.test(plain)) continue;
     let found = [];
-    try { found = [...document.querySelectorAll(plain.replace(/:(hover|active)(?![-\\w])/g, ""))].filter(e => live(e) && e.checkVisibility()); } catch {}
+    try { found = [...document.querySelectorAll(plain.replace(/:(hover|active)(?![-\\w])/g, ":is(*)"))].filter(e => live(e) && e.checkVisibility()); } catch {}
     for (const e of found.filter(e => !(tried.get(selector) ?? tried.set(selector, new Set()).get(selector)).has(e)).slice(0, 3)) { tried.get(selector).add(e); e.scrollIntoView({ block: "center", behavior: "instant" }); const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (e.contains(document.elementFromPoint(x, y))) return { x, y, press: /:active(?![-\\w])/.test(plain) }; }
   } };
   /** Keyboard focus on every element that takes it. The key before it makes the browser show it. */
@@ -870,7 +870,7 @@ try {
         if (at.press) await mouse("mousePressed", at, { button: "left", buttons: 1, clickCount: 1 });
         await soon();
         await evaluate("scan()");
-        if (at.press) { await away(); await mouse("mouseReleased", { x: 1, y: 1 }, { button: "left", buttons: 0, clickCount: 1 }); }
+        if (at.press) { await away(); await mouse("mouseReleased", { x: 1, y: 1 }, { button: "left", buttons: 0, clickCount: 1 }); await evaluate("document.activeElement.blur()"); }
       }
       await away();
     };
