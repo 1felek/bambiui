@@ -237,18 +237,19 @@ const agentWith = (session, project) => {
   /** Every stored system, by name, with the height of its button. */
   const systems = () => evaluate(`Object.fromEntries(Object.entries({ ...localStorage }).filter(([key]) => key.startsWith("bambiui.token-studio.system.v1.")).map(([, text]) => JSON.parse(text)).map(({ name, design }) => [name, design.components.button?.height ?? null]))`);
   const choose = async name => { await click("header button[aria-expanded]"); await press(name, "header"); await wait(`${q("header button[aria-expanded]")}.textContent === ${JSON.stringify(name)}`); };
+  let link;
+  /** The agent's question in the open studio. Asked for once: the server waits before it gives its link again. */
+  const ask = async () => { [link] = link ? [link] : /http\S+#agent=\S+/.exec((await call("connect_studio", {})).text); await evaluate(`location.href = ${JSON.stringify(link)}`); await wait(bar); };
   /** Opens the studio with two systems, uses Beta, and lets the agent in. */
   const connect = async () => {
-    const [link] = /http\S+#agent=\S+/.exec((await call("connect_studio", {})).text);
     for (const name of ["Alpha", "Beta"]) await evaluate(`localStorage.setItem("bambiui.token-studio.system.v1.smoke-${name}", ${JSON.stringify(JSON.stringify({ name, created: 1, design: create(), catalog: list.length }))})`);
     await open("/studio", q("nav"));
     await choose("Beta");
-    await evaluate(`location.href = ${JSON.stringify(link)}`);
-    await wait(bar);
+    await ask();
     await press("Connect", '[aria-label="AI agent"]');
     await wait(connected);
   };
-  return { call, read, set, systems, choose, connect, connected, stop: () => server.kill() };
+  return { call, read, set, systems, choose, ask, connect, connected, stop: () => server.kill() };
 };
 
 try {
@@ -1192,9 +1193,90 @@ try {
 
   /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
   const frozen = async session => {
-    const { send, evaluate, open } = { ...session, ...tools(session) }, { call, read, systems, connect, stop } = agentWith(session, join(downloads, "frozen"));
+    const { send, evaluate, open, wait, click, press, tap, show, shot } = { ...session, ...tools(session) }, { call, read, set, systems, ask, connect, connected, stop } = agentWith(session, join(downloads, "frozen"));
     try {
       await open("/studio", q("nav"));
+      // Where the keyboard is: the name or the text of the control.
+      const at = "((e = document.activeElement) => e.labels?.[0]?.textContent ?? e.getAttribute('aria-label') ?? (e === document.body ? 'body' : e.textContent))()";
+      const on = async (name, after) => assert.equal(await evaluate(at), name, after);
+      const type = async text => { for (const letter of text) await tap(letter); };
+      const enter = async (selector, text) => { await click(selector); await evaluate(`${q(selector)}.select()`); await type(text); };
+      const title = "document.querySelector('nav [aria-current]').textContent", refused = "document.querySelector('[role=alert]')?.textContent";
+
+      await check("focus: the properties are near, and what a button removes hands focus on", async () => {
+        await tap("Tab");
+        await on("Skip to properties");
+        assert.ok(await evaluate("(({ x, y, width, height }) => width > 40 && height > 20 && document.activeElement.contains(document.elementFromPoint(x + width / 2, y + height / 2)))(document.activeElement.getBoundingClientRect())"), "the skip link shows");
+        await shot("skip-link");
+        await tap("Enter");
+        assert.ok(await evaluate("document.activeElement.id.startsWith('t-')"), "a property control");
+        await enter("#t-height", "50");
+        await tap("Shift+Tab");
+        await on("height: Back to default");
+        await tap("Enter");
+        await on("height", "after ×");
+        await tap("ArrowUp");
+        await evaluate(`[...document.querySelectorAll("button")].find(e => e.textContent === "Reset Button").focus()`);
+        await tap("Enter");
+        await on("Button properties", "after Reset");
+      });
+
+      await check("errors: a refused entry is marked, and a sentence names the limits", async () => {
+        const border = `getComputedStyle(${q("#t-height")}).borderColor`, calm = await evaluate(border);
+        await enter("#t-height", "999");
+        assert.notEqual(await evaluate(border), calm);
+        assert.equal(await evaluate(`${q("#t-height")}.getAttribute("aria-invalid")`), "true");
+        await shot("invalid-typed");
+        await tap("Tab");
+        assert.match(await evaluate(refused) ?? "", /^height must be a number from \d+ to \d+\. It is still 40\.$/);
+        assert.equal(await evaluate(`${q("#t-height")}.value`), "40");
+        await shot("invalid-refused");
+        // Leaving with the mouse: the sentence may not move the button away from under the pointer.
+        await enter("#t-height", "999");
+        const last = "[...document.querySelectorAll('summary')].at(-1)", open = `${last}.parentElement.open`, before = await evaluate(open);
+        await evaluate(`${last}.id = "last"`);
+        await click("#last");
+        await wait(refused);
+        assert.equal(await evaluate(open), !before, "the click counts");
+      });
+
+      await check("undo: in an email example it is for the text, not the design", async () => {
+        await enter("#t-height", "50");
+        await show("Input group");
+        await click("input[type=email]");
+        await type("ab");
+        const mac = process.platform === "darwin";
+        for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: mac ? 4 : 2, ...(mac && type === "keyDown" && { commands: ["undo"] }) });
+        await wait(`${q("input[type=email]")}.value !== "ab"`);
+        assert.equal((await systems())["Fawn copy"], 50);
+      });
+
+      await check("agent: its question, connection and edits leave the keyboard where it belongs", async () => {
+        const choose = async text => { await evaluate(`[...document.querySelectorAll('[aria-label="AI agent"] button, #agent-help button')].find(e => e.textContent === ${JSON.stringify(text)}).focus()`); await tap("Enter"); };
+        await ask();
+        await choose("Not now");
+        await on("Connect agent", "after Not now");
+        await ask();
+        await evaluate(`window.trail = []; document.addEventListener("focusin", e => trail.push(e.target.getAttribute("aria-label")))`);
+        await choose("Connect");
+        await wait(connected);
+        await on("Agent connected", "once connected");
+        assert.ok((await evaluate("trail")).includes("AI agent"), "the bar after Connect");
+        await read();
+        await press("Color", "nav");
+        await enter("#brand-hex", "12");
+        assert.ok(!(await set("badge", 30)).failed);
+        await wait(`document.body.textContent.includes("Agent changed badge.height.")`);
+        assert.deepEqual(await evaluate(`[${title}, document.activeElement.id, document.activeElement.value]`), ["Color", "brand-hex", "12"]);
+        await click("main h2:not(nav h2)");
+        await set("badge", 31);
+        await wait(`${title} === "Badge"`);
+        await evaluate(`${q('header [aria-label="Agent connected"]')}.focus()`);
+        await tap("Enter");
+        await choose("Disconnect");
+        await on("Connect agent", "after Disconnect");
+      });
+
       await connect();
       await read();
       await check("agent: a command that timed out while the tab was frozen changes nothing when it wakes", async () => {

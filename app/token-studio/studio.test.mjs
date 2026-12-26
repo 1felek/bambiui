@@ -698,6 +698,91 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
   assert.deepEqual([bar(), window.sessionStorage.length], [undefined, kept - 1]);
 });
 
+test("agent: focus goes on when its control leaves, and a field in use keeps it", async () => {
+  await open("studio");
+  const bar = '[aria-label="AI agent"]', now = () => { const e = window.document.activeElement; return e.id || e.getAttribute("aria-label"); };
+  const ask = async () => { window.location.hash = "#agent=5123.0123456789abcdefKEY"; await until(() => /Connect only/.test($(bar)?.textContent), "the question"); await settled(); };
+  const use = async text => { const control = button(text, bar); control.focus(); await click(control); };
+  let answer;
+  window.fetch = () => new Promise((done, fail) => { answer = status => status ? done({ status, ok: status < 300 }) : fail(new Error("gone")); });
+  await ask();
+  await use("Connect");
+  assert.equal(now(), "AI agent", "Connect leaves the bar");
+  await use("Cancel");
+  assert.equal(now(), "Connect agent");
+  await ask();
+  await use("Connect");
+  answer(500);
+  await until(() => button("Try again", bar), "the failed connection");
+  await use("Try again");
+  assert.equal(now(), "AI agent", "Try again leaves the bar too");
+  answer(500);
+  await until(() => button("Close", bar), "the failed connection");
+  await use("Close");
+  assert.equal(now(), "Connect agent");
+
+  await click(button("Color", "nav"));
+  await ask();
+  await use("Connect");
+  const connected = answer, field = $("#brand-hex");
+  field.focus();
+  await type(field, "#12");
+  connected(204);
+  await until(() => button("Agent connected", "header"), "the connection");
+  await settled();
+  assert.deepEqual([now(), field.value], ["brand-hex", "#12"], "a connection takes no focus from a field");
+});
+
+test("agent: a change to the token in use, or a new system, moves focus instead of losing it", async () => {
+  await open("studio");
+  const { send } = agentServer(), now = () => window.document.activeElement;
+  window.location.hash = "#agent=5123.0123456789abcdefKEY";
+  await until(() => $('[aria-label="AI agent"]'), "the question");
+  await click(button("Connect", '[aria-label="AI agent"]'));
+  await type($("#t-radius"), "custom");
+  $('[aria-label="radius value"]').focus();
+  await send({ type: "patch", changes: { components: { button: { radius: "full" }, badge: { height: 30 } } } });
+  assert.deepEqual([now().id, saved().sel], ["t-radius", "button"]);
+  await send({ type: "create", name: "Calm", code: encode(create()) });
+  assert.equal(now().textContent, "Button properties");
+  await click(button("Input", "nav"));
+  const example = $("[data-variant-name] input");
+  example.focus();
+  await send({ type: "patch", changes: { components: { badge: { height: 30 } } } });
+  assert.ok(now() === example && saved().sel === "input", "a field of an example is in use too");
+  example.blur();
+  await send({ type: "patch", changes: { components: { badge: { height: 31 } } } });
+  assert.equal(saved().sel, "badge");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("studio: every refused entry says what is valid and what stays, until the next one", async () => {
+  await open("studio");
+  const said = () => $$("[role=alert]").map(e => e.textContent), refuse = async (field, text) => { await type(field, text, true); return said().join(); };
+  assert.equal(await refuse($("#t-height"), ""), "height must be a number from 24 to 64. It is still 40.");
+  assert.equal($("#t-height").getAttribute("aria-describedby"), $("[role=alert]").id);
+  await type($("#t-height"), "41");
+  assert.deepEqual(said(), [], "gone with the next entry");
+  await refuse($("#t-height"), "7");
+  await click(button("Undo"));
+  assert.deepEqual([said(), $("#t-height").value], [[], "40"], "gone with another value");
+  await type($("#t-fontFamily"), "custom");
+  assert.match(await refuse($('[aria-label="fontFamily names"]'), "9;x"), /^fontFamily must be font names .* It is still /);
+  await click(button("Type", "nav"));
+  assert.match(await refuse($("#f-fontWeight"), "450.5"), /^fontWeight must be a whole number from 100 to 900\. It is still 400\.$/);
+  await click(button("Color", "nav"));
+  assert.match(await refuse($("#c-primary"), "red"), /^primary must be a color such as #1a2b3c\. It is still #/);
+  const press = async key => { $("#c-primary").dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true })); await settled(); };
+  await type($("#c-primary"), "#12");
+  await press("Enter");
+  assert.equal(said().length, 1, "Enter answers as leaving does");
+  await press("Escape");
+  assert.deepEqual(said(), []);
+  await openPanel();
+  assert.match(await refuse($("#system-name"), "  "), /^This can't be empty\. It is still Fawn copy\.$/);
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test("agent: a command that names a system applies to that one or to nothing", async () => {
   const a = `${systemKey}a`, record = (name, created) => JSON.stringify({ name, created, design: create(), catalog: list.length });
   await open("studio", { [a]: record("Alpha", 1), [`${systemKey}b`]: record("Beta", 2), [viewKey]: { active: "b", sel: "button" } });
