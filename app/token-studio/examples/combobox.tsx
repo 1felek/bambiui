@@ -1,6 +1,7 @@
 "use client";
 import type * as React from "react";
 import { Combobox } from "@base-ui/react/combobox";
+import { Field } from "@base-ui/react/field";
 
 const fruits = ["Apple", "Cherry", "Fig", "Grape", "Peach"];
 const groups = [
@@ -121,6 +122,15 @@ export const Disabled = () => (
     <Control />
     <Popup />
   </Combobox.Root>
+);
+
+export const Invalid = () => (
+  <Field.Root invalid>
+    <Combobox.Root items={fruits}>
+      <Control />
+      <Popup />
+    </Combobox.Root>
+  </Field.Root>
 );
 
 function Chevron() {
