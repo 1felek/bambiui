@@ -9,7 +9,8 @@ export type OutputFile = FileKind | "tsx";
 type View = { sel: string; mode: PreviewMode; file: OutputFile; tsx: string; closed: string[] };
 /** A named design with its own undo history, so undo can't carry one system's state into another. `from` is the starter it was copied from. */
 type System = { id: string; name: string; created: number; from?: string; design: Design; past: Design[]; future: Design[] };
-type State = View & Pick<System, "design" | "past" | "future"> & { id: string; systems: System[]; unreadable: number; unsaved: boolean; copied: { name: string; from: string } | null };
+/** `opened` goes up when another system opens, but not when a change to a starter goes on in its copy, so what is being edited stays on screen. */
+type State = View & Pick<System, "design" | "past" | "future"> & { id: string; systems: System[]; unreadable: number; unsaved: boolean; copied: { name: string; from: string } | null; opened: number };
 
 /**
  * Browser-local. Separate from the records of earlier versions, which only /examples/page-editor reads.
@@ -21,7 +22,7 @@ export const storageKey = "bambiui.token-studio.v1", systemKey = "bambiui.token-
 export const startersKey = "bambiui.token-studio.starters.v1";
 const begin: System[] = starters.map(({ id, name, design }, created) => ({ id, name, created, design: design(), past: [], future: [] })), [first] = begin;
 export const isStarter = (id: string) => starters.some(starter => starter.id === id);
-const initial: State = { design: first.design, past: first.past, future: first.future, id: first.id, systems: begin, unreadable: 0, unsaved: false, copied: null, sel: "button", mode: "light", file: "css", tsx: "button", closed: [] };
+const initial: State = { design: first.design, past: first.past, future: first.future, id: first.id, systems: begin, unreadable: 0, unsaved: false, copied: null, opened: 0, sel: "button", mode: "light", file: "css", tsx: "button", closed: [] };
 let state = initial;
 let loaded = false;
 let gesture = { key: "", at: 0 };
@@ -32,7 +33,8 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const current = () => state.systems.find(({ id }) => id === state.id)!;
 
 function set(next: Partial<State>) {
-  state = { ...state, ...next };
+  const opened = next.opened ?? state.opened + (next.id === undefined || next.id === state.id ? 0 : 1);
+  state = { ...state, ...next, opened };
   const { design, past, future } = current();
   state = { ...state, design, past, future };
   listeners.forEach(notify => notify());
@@ -169,7 +171,7 @@ export function edit(apply: (design: Design) => void, key = "") {
   apply(design);
   if (isStarter(state.id)) {
     if (JSON.stringify(design) === JSON.stringify(state.design)) return;
-    const from = current().name, copied = { name: addSystem(`${from} copy`, state.design, state.id), from };
+    const from = current().name, copied = { name: addSystem(`${from} copy`, state.design, state.id, state.opened), from };
     set({ copied });
     setTimeout(() => { if (state.copied === copied) set({ copied: null }); }, 5000);
   }
@@ -197,9 +199,9 @@ export function redo() {
   save();
 }
 
-function activate(id: string, systems = state.systems) {
+function activate(id: string, systems = state.systems, opened?: number) {
   gesture = { key: "", at: 0 };
-  set({ systems, id });
+  set({ systems, id, opened });
   saveView();
 }
 
@@ -208,14 +210,14 @@ export function openSystem(id: string) {
   if (state.systems.some(system => system.id === id)) activate(id);
 }
 
-/** Adds a system and opens it. `from` is the starter "Reset all" takes it back to. Returns its name, which gets a number when the wanted one is taken. */
-export function addSystem(asked?: string, design = create(), from?: string) {
+/** Adds a system and opens it. `from` is the starter "Reset all" takes it back to. Returns its name, which gets a number when the wanted one is taken. Only `edit` passes `opened`. */
+export function addSystem(asked?: string, design = create(), from?: string, opened?: number) {
   sync();
   const wanted = asked ?? names.find(name => !state.systems.some(system => system.name === name)) ?? names[0];
   let name = wanted;
   for (let n = 2; state.systems.some(system => system.name === name); n++) name = `${wanted} ${n}`;
   const system = { id: newId(), name, created: Date.now(), from, design: structuredClone(design), past: [], future: [] };
-  activate(system.id, [...state.systems, system]);
+  activate(system.id, [...state.systems, system], opened);
   save();
   return name;
 }

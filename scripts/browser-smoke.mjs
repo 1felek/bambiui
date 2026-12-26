@@ -166,6 +166,84 @@ try {
       assert.match(await readFile(join(downloads, "bambiui.css"), "utf8"), /--bui-button-height: 52px/);
     });
 
+    await check("studio: the first edit on a starter works like one on a copy, and a real switch drops drafts", async () => {
+      const trigger = q("header button[aria-expanded]"), keys = { ArrowRight: 39, Enter: 13, Escape: 27, "#": 51 };
+      const key = async (key, text = key.length === 1 ? key : undefined) => {
+        const event = { key, code: key.length > 1 ? key : "", windowsVirtualKeyCode: keys[key] ?? key.toUpperCase().charCodeAt(0) };
+        await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", text, ...event });
+        await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+      };
+      const type = async text => { for (const letter of text) await key(letter); };
+      const named = name => wait(`${trigger}.title === ${JSON.stringify(name)}`);
+      const choose = async name => { await click("header button[aria-expanded]"); await click(`header ul button[title=${JSON.stringify(name)}]`); await named(name); };
+      /** Opens Fawn, or a new copy of it, on this page of the panel, and keeps the control so a replaced one is noticed. */
+      const begin = async (kind, page, selector) => {
+        await choose("Fawn");
+        if (kind === "copy") { await click("header button[aria-expanded]"); await press("Duplicate", "header"); await key("Escape"); await wait(`${trigger}.title !== "Fawn" && !${q("#system-name")}`); }
+        await press(page, "nav");
+        await evaluate(`(() => { window.control = ${q(selector)}; control.focus(); if (control.select) control.select(); })()`);
+      };
+      /** What was stored, what the control shows, and if it is still the same one with focus. */
+      const result = async path => {
+        await frame();
+        return evaluate(`(() => { const { active } = JSON.parse(sessionStorage.getItem("bambiui.token-studio.view.v1")), saved = JSON.parse(localStorage.getItem("bambiui.token-studio.system.v1." + active));
+          return { stored: saved?.design.foundation.${path}, shown: control.value, focus: document.activeElement === control ? "kept" : "on " + document.activeElement.tagName }; })()`);
+      };
+      const edits = {
+        typing: async kind => { await begin(kind, "Spacing", "#f-md"); await type("16"); return result("spacing.md"); },
+        arrows: async kind => { await begin(kind, "Spacing", '[aria-label="sm slider"]'); for (let i = 0; i < 5; i++) await key("ArrowRight"); return result("spacing.sm"); },
+        drag: async kind => {
+          await begin(kind, "Spacing", '[aria-label="lg slider"]');
+          const { x, y } = await evaluate("(() => { const r = control.getBoundingClientRect(); return { x: r.x + 8 + (control.value - control.min) / (control.max - control.min) * (r.width - 16), y: r.y + r.height / 2 }; })()");
+          const mouse = (type, by, buttons) => send("Input.dispatchMouseEvent", { type, x: x + by, y, button: "left", buttons, clickCount: 1 });
+          await mouse("mousePressed", 0, 1);
+          for (let by = 10; by <= 140; by += 10) await mouse("mouseMoved", by, 1);
+          await mouse("mouseReleased", 140, 0);
+          return result("spacing.lg");
+        },
+        enter: async kind => { await begin(kind, "Color", "#brand-hex"); await type("#2563eb"); await key("Enter", "\r"); return result("color.source"); },
+        // The browser's color dialog sends its events to the input it was opened from.
+        color: async kind => {
+          await begin(kind, "Color", "#brand");
+          for (const color of ["#112233", "#223344", "#334455"]) {
+            await evaluate(`Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(control, "${color}"); control.dispatchEvent(new Event("input", { bubbles: true })); 0`);
+            await frame();
+          }
+          return result("color.source");
+        },
+      };
+      await open("/studio", q("nav"));
+      const starter = {}, copy = {};
+      for (const [name, run] of Object.entries(edits)) { starter[name] = await run("starter"); copy[name] = await run("copy"); }
+      const done = (stored, shown = String(stored)) => ({ stored, shown, focus: "kept" });
+      assert.ok(copy.drag.stored > 30, `the drag moves far: ${copy.drag.stored}`);
+      const expected = { typing: done(16), arrows: done(9), drag: done(copy.drag.stored), enter: done("#2563eb"), color: done("#334455") };
+      assert.deepEqual(copy, expected, "on a copy");
+      assert.deepEqual(starter, expected, "on a starter");
+
+      // Undo takes back the edit, not the copy it made.
+      await edits.enter("starter");
+      const made = await evaluate(`${trigger}.title`), draft = `${q("#brand-hex")}.value`;
+      await press("Undo");
+      assert.notEqual(await evaluate(draft), "#2563eb");
+      assert.deepEqual(await evaluate(`[${trigger}.title, ${q('[aria-label="Undo"]')}.disabled]`), [made, true]);
+
+      const source = await evaluate(draft), unfinished = async () => {
+        await evaluate(`(() => { const e = ${q("#brand-hex")}; e.focus(); e.select(); })()`);
+        await type("#12");
+        assert.equal(await evaluate(draft), "#12");
+      };
+      await unfinished();
+      await choose("Fawn");
+      assert.equal(await evaluate(draft), source, "a switch in the menu, back to the starter it came from");
+      await choose(made);
+      await unfinished();
+      // Another tab deletes the open system. Focus stays in the field, so only a new field drops the draft.
+      await evaluate(`(() => { const other = document.body.appendChild(document.createElement("iframe")); other.contentWindow.localStorage.removeItem("bambiui.token-studio.system.v1." + JSON.parse(sessionStorage.getItem("bambiui.token-studio.view.v1")).active); other.remove(); })()`);
+      await wait(`${trigger}.title !== ${JSON.stringify(made)}`);
+      assert.match(await evaluate(draft), /^#[0-9a-f]{6}$/, "a switch because of another tab");
+    });
+
     await check("agent: the header button opens the guide, inside the screen, and Escape closes it", async () => {
       await open("/studio", q("nav"));
       const isOpen = `${q("#agent-help")}.matches(":popover-open")`;

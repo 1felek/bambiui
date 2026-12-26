@@ -15,6 +15,14 @@ npx bambiui update bui1_…    # after changing the design
 
 Generated CSS is replaced on every run, so change the design rather than that file. A file bambiui did not write is never replaced without `--overwrite`, and if one file is refused, none are written.
 
+Everything stays inside the project folder. An output that a symlink or Windows junction leads out of it is refused, also with `--overwrite`; links that stay inside work. In a monorepo, run the CLI in the package that owns the files, or name that package:
+
+```sh
+npx bambiui init --cwd packages/ui
+```
+
+Two outputs cannot be the same file, and none can be `bambiui.json` or `package.json`. Names that differ only in upper and lower case count as the same on every system.
+
 ## Your AI agent
 
 `npx bambiui mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so your own agent can create design systems and change any token of any component. In Claude Code:

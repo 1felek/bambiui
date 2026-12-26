@@ -134,9 +134,10 @@ function ComponentPanel({ component, closed, ...context }: { component: Componen
 }
 
 export function PropertyPanel({ colors }: { colors: Resolved }) {
-  const { id, design, sel, mode: preview, closed } = useStudio();
+  const { opened, design, sel, mode: preview, closed } = useStudio();
   const mode = preview === "dark" ? "dark" : "light", component = byId.get(sel);
-  return <div className={styles.props} key={`${id} ${sel}`}>
+  // Another system starts with fresh controls. The copy a first change makes keeps them, or the control in use would lose its focus and drag.
+  return <div className={styles.props} key={`${opened} ${sel}`}>
     {component ? <ComponentPanel component={component} closed={closed} design={design} colors={colors} mode={mode} />
       : sel === "color" ? <ColorPanel design={design} colors={colors} mode={mode} />
       : sel === "spacing" ? <SizePanel design={design} domain="spacing" title="Spacing" hint="Padding and gaps in components come from these three steps, in px." max={64} />
