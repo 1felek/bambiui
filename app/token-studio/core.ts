@@ -4,7 +4,7 @@
  */
 import { colorTokenKeys, contrastRatio, deriveRoleColors, generatePalette, mixColors } from "./foundation/color-engine.ts";
 import { createFoundation, fontFamilyCss, validateFoundation, type FoundationDocument } from "./foundation/schema.ts";
-import { byId, cap, derived, families, forcedColors, kebab, list, modes, refs, roles, semantic, shadowLimits, shadows, stops, textSteps, variable, type Shadow, type Token, type TokenType, type TokenValue } from "./catalog.ts";
+import { byId, cap, derived, families, forcedColors, foundationPairs, kebab, list, modes, refs, roles, semantic, shadowLimits, shadows, stops, textSteps, variable, type Shadow, type Token, type TokenType, type TokenValue } from "./catalog.ts";
 
 export * from "./catalog.ts";
 export { contrastRatio };
@@ -199,12 +199,45 @@ function shared({ spacing, shape, typography: y }: Foundation): [string, string]
     ...Object.entries(textSteps).map(([k, n]): [string, string] => [`text.${k}`, `${+(y.fontSize * n).toFixed(3)}px`]), ...Object.entries(shadows).map(([k, v]): [string, string] => [`shadow.${k}`, shadowCss(v)])];
 }
 // Some examples are built on another family (a menu opens from a bui-button), so they bring it along.
-function included(design: Design) {
+export function included(design: Design) {
   const ids = new Set<string>();
   const add = (id: string) => { if (!ids.has(id)) { ids.add(id); byId.get(id)!.needs?.forEach(add); } };
   design.include.forEach(add);
   return list.filter((c) => ids.has(c.id));
 }
+
+/* ---------- contrast ---------- */
+/** `text` and `fill` are names: a token of a component such as `toast.error`, or the reference it stands for while it is unchanged. */
+export type Contrast = { text: string; fill: string; colors: [string, string]; ratio: number; low: boolean };
+/** Text and icons on what is really behind them in one mode: the foundation's own pairs without an id, or those of a component. The pairs come from the catalog. */
+export function contrasts(design: Design, colors: Record<string, string>, id?: string): Contrast[] {
+  const c = id ? byId.get(id)! : undefined, found = new Map<string, Contrast>();
+  /** What a name in a pair stands for: `bg`, `input.bg`, `color.muted` or `page`. */
+  const read = (name: string) => {
+    if (name === "page") name = "color.background";
+    if (name.startsWith("color.")) return { name, v: name, own: false };
+    const [key, owner = id!] = name.split(".").reverse(), v = String(value(design, owner, key));
+    return { name: `${owner}.${key}`, v, own: design.components[owner]?.[key] !== undefined };
+  };
+  for (const [pairs, least] of [[c ? c.pairs ?? [] : foundationPairs, 4.5], [c?.icons ?? [], 3]] as const) for (const pair of pairs) {
+    const [text, ...fills] = pair.split(/ on | over /).map(read), fill = fills.find(({ v }) => v !== "transparent") ?? read("page");
+    if (text.v === "transparent") continue; // hidden on purpose
+    const label = ({ name, v }: typeof text) => (text.own || fill.own ? name : v), hex: [string, string] = [colors[text.v] ?? text.v, colors[fill.v] ?? fill.v], ratio = contrastRatio(...hex);
+    const key = `${label(text)} on ${label(fill)}`;
+    if (!found.has(key)) found.set(key, { text: label(text), fill: label(fill), colors: hex, ratio, low: ratio < least });
+  }
+  return [...found.values()];
+}
+/** Everything too low in the exported parts of a design, each pair once per mode. */
+export function lowContrasts(design: Design): (Contrast & { mode: Mode })[] {
+  const R = resolve(design);
+  return modes.flatMap((mode) => {
+    const low = [undefined, ...included(design).map((c) => c.id)].flatMap((id) => contrasts(design, R[mode], id)).filter((pair) => pair.low);
+    return [...new Map(low.map((pair) => [`${pair.text} on ${pair.fill}`, { ...pair, mode }])).values()];
+  });
+}
+/** Rounded down, so 4.499 does not read as 4.5. */
+export const ratioText = (ratio: number) => (Math.floor(ratio * 100) / 100).toFixed(2);
 
 /* ---------- writers ---------- */
 function tokensCss(design: Design) {
