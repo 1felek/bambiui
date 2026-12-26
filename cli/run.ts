@@ -60,33 +60,48 @@ function inside(root: string, path: string, what: string) {
 
 const label = ({ what, path }: Omit<Place, "real">) => (what === path ? path : `The ${what} path ${path}`);
 
-/** Where a path ends once every link is followed, for files that do not exist yet too. `realpath` fails on those, and `existsSync` does not see a dangling link. `links` is shared by the whole walk: with a limit per branch, a few links that each name another twice would take hours. */
-function follow(path: string, links = { left: 40 }): string {
+/** Limits for one whole walk, not for each branch: a few links that each name another twice would take hours. `text` counts the characters of the link targets, and `failed` keeps an error other than a missing file. */
+const walk = () => ({ links: 40, text: 4096, failed: "" });
+
+/** Where a path ends once every link is followed, for files that do not exist yet too. `realpath` fails on those, and `existsSync` does not see a dangling link. */
+function follow(path: string, left = walk()): string {
+  const endless = () => new CliError("leads back to itself or goes through too many links.");
   try { return realpathSync.native(path); } catch (error) {
-    const { code } = error as NodeJS.ErrnoException;
-    if (code === "ELOOP") throw new CliError("is a link that leads back to itself.");
-    if (code !== "ENOENT" && code !== "ENOTDIR") throw new CliError(`cannot be followed (${code}).`);
+    const { code = "unknown error" } = error as NodeJS.ErrnoException;
+    if (code === "ELOOP") throw endless();
+    if (code !== "ENOENT" && code !== "ENOTDIR") left.failed ||= code;
   }
   let link;
   try { link = readlinkSync(path); } catch { /* not a link */ }
-  // Joined as text: `join` would drop "folder/..", which leads elsewhere when that folder is a link.
   if (link !== undefined) {
-    if (!links.left--) throw new CliError("leads back to itself or goes through more than 40 links.");
-    return follow(isAbsolute(link) ? link : follow(dirname(path), links) + sep + link, links);
+    left.links--;
+    left.text -= link.length;
+    if (left.links < 0 || left.text < 0) throw endless();
+    // Joined as text: `join` would drop "folder/..", which leads elsewhere when that folder is a link.
+    return follow(isAbsolute(link) ? link : follow(dirname(path), left) + sep + link, left);
   }
+  const folder = dirname(path);
+  if (folder === path) return path; // a Windows drive or share that is not there
   // Following the folder can end next to another link, so look again until nothing changes.
-  const next = join(follow(dirname(path), links), basename(path));
-  return next === path ? path : follow(next, links);
+  const next = join(follow(folder, left), basename(path));
+  return next === path ? path : follow(next, left);
 }
 
+const outside = (root: string, real: string) => leaves(follow(root), real);
+
 function place(root: string, what: string, path: string): Place {
-  try { return { what, path, real: follow(join(root, path)) }; } catch (error) { throw error instanceof CliError ? new CliError(`${label({ what, path })} ${error.message}`) : error; }
+  const left = walk();
+  let real;
+  try { real = follow(join(root, path), left); } catch (error) { throw error instanceof CliError ? new CliError(`${label({ what, path })} ${error.message}`) : error; }
+  // Outside, the place is known well enough to refuse it. Inside, a link may hide behind the part that can't be read.
+  if (left.failed && !outside(root, real)) throw new CliError(`${label({ what, path })} cannot be followed (${left.failed}).`);
+  return { what, path, real };
 }
 
 /** The place of an output, refused when a link takes it out of the project. */
 function locate(root: string, what: string, path: string): Place {
   const found = place(root, what, path);
-  if (leaves(follow(root), found.real)) throw new CliError(`${label(found)} leads out of the project through a link, to ${visible(found.real)}. Run bambiui in the package that owns the files, or name that folder with --cwd.`);
+  if (outside(root, found.real)) throw new CliError(`${label(found)} leads out of the project through a link, to ${visible(found.real)}. Run bambiui in the package that owns the files, or name that folder with --cwd.`);
   return found;
 }
 
