@@ -257,7 +257,7 @@ const trigger = ['button.bui-button[tabindex="0"]:is([data-base-ui-tooltip-trigg
 /** All that our markup may have different from the stored one, by family: a selector, and an attribute that is new there or the element it was. Each has to occur. */
 const differences = {
   // The trigger is a `Button`, which writes the tab index that a button has anyway, as every other popup's trigger does.
-  tooltip: [trigger], kbd: [trigger],
+  tooltip: [[...trigger]], kbd: [[...trigger]],
   // Outside a `Field` it is Base UI's control too, which has an id of its own and says that it is disabled.
   "native-select": [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"], ['.bui-native-select > select:disabled[data-disabled=""]', "data-disabled"]],
   // `SpinnerStatus` is always a `span`. One of eight variants was a `div`; the CSS makes both `display: flex`.
@@ -269,17 +269,21 @@ const opens = { toast: "button", tooltip: "button", kbd: "button", "preview-card
 const uses = "input:not([type=hidden]), textarea, select, button, [tabindex='0']";
 /** Pictures of all variants of these families, closed, after each opening and after each use, in one page. So a prop that acts only later shows too. */
 async function pictures(which, families) {
-  const on = page(), { h, window, $$, settled } = on, taken = {}, met = new Set(), known = which === "current" ? differences : {};
+  const on = page(), { h, window, $, $$, settled } = on, taken = {}, met = new Set(), known = which === "current" ? differences : {};
   for (const id of families) {
     const opener = opens[id] ?? "[aria-haspopup], [role=combobox], [aria-expanded]";
     await on.show(h("div", null, Object.entries(window[which][id]).map(([name, Example]) => h("section", { key: name, "data-variant-name": name }, h(Example)))));
     taken[`${id}, closed`] = picture(on, known[id], met);
     for (const [i, element] of $$(opener).entries()) {
       if (!element.isConnected || element.disabled || element.getAttribute("aria-disabled") === "true") continue;
+      const what = `${id}, ${element.closest("section")?.dataset.variantName}`;
       await on.focus(element);
+      if (id === "tooltip") taken[`${what}, focused ${i}`] = picture(on, known[id], met);
       await on.click(element, element.matches(".bui-context-menu-area") ? "contextmenu" : "click");
       if (element.tagName === "INPUT") await on.key("ArrowDown", element);
-      taken[`${id}, ${element.closest("section")?.dataset.variantName}, opened by ${i}`] = picture(on, known[id], met);
+      taken[`${what}, opened by ${i}`] = picture(on, known[id], met);
+      await on.click($(".bui-dialog-backdrop") ?? window.document.body);
+      taken[`${what}, pressed outside ${i}`] = picture(on, known[id], met);
       await on.key("Escape");
     }
     for (const [i, control] of $$(uses).entries()) {
@@ -697,6 +701,7 @@ test("kbd and spinner: every look, what screen readers get, and what is written 
   assert.deepEqual(await at(h(Kbd, null, h("span", { "aria-hidden": "true" }, "⌘"), h(KbdHidden, null, "Command")), ".bui-kbd-hidden"), { class: "bui-kbd-hidden" });
   for (const size of ["small", "large"]) assert.deepEqual(await at(h(Spinner, { size, tone: "current" }), ".bui-spinner"), { class: "bui-spinner", "data-size": size, "data-tone": "current", "aria-hidden": "true" });
   assert.deepEqual(await at(h(Spinner), ".bui-spinner"), { class: "bui-spinner", "aria-hidden": "true" });
+  assert.deepEqual(await at(h(Spinner, { "aria-hidden": "false", role: "img", "aria-label": "Loading" }), ".bui-spinner"), { class: "bui-spinner", "aria-hidden": "false", role: "img", "aria-label": "Loading" });
   assert.deepEqual(await at(h(SpinnerStatus, { orientation: "vertical" }, h(Spinner), h(SpinnerHidden, null, "Loading")), ".bui-spinner-status"), { class: "bui-spinner-status", "data-orientation": "vertical", role: "status" });
   assert.equal($("[role=status]").textContent, "Loading");
   assert.deepEqual(await at(h(SpinnerStatus, { role: "alert" }), ".bui-spinner-status"), { class: "bui-spinner-status", role: "alert" });
@@ -898,6 +903,23 @@ test("tooltip: focus and pointer open it, Escape closes it, one provider shares 
       await enter($("#two"));
       assert.deepEqual(shown().filter(text => text === "About two"), expected);
     }
+  });
+  await t.test("the showcase that follows the pointer does so on the same axis as the stored one", async () => {
+    const styles = await Promise.all(["stored", "current"].map(async which => {
+      const own = page(), { window } = own;
+      placed(own);
+      await own.show(own.h(window[which].tooltip.FollowsCursor));
+      const trigger = own.$("button"), move = type => trigger.dispatchEvent(new window.MouseEvent(type, { bubbles: type === "mousemove", clientX: 560, clientY: 410 }));
+      for (const type of ["mouseenter", "mousemove"]) move(type);
+      for (const end = Date.now() + 20_000; !own.$(".bui-positioner"); await new Promise(done => setTimeout(done, 5))) assert.ok(Date.now() < end, "it opens after its delay");
+      await own.settled();
+      move("mousemove");
+      await own.settled();
+      assert.deepEqual(own.errors, []);
+      return own.$(".bui-positioner").getAttribute("style");
+    }));
+    assert.equal(styles[1], styles[0]);
+    assert.match(styles[1], /translate\(560px, 392px\)/, "at the pointer from side to side, above the trigger as before");
   });
   await t.test("distance 8, with an arrow 10, or what the app says; container, handle and disabled", async () => {
     for (const [props, expected] of [[null, [8, "top", "center"]], [{ arrow: true }, [10, "top", "center"]], [{ side: "bottom", align: "start", sideOffset: 3 }, [3, "bottom", "start"]], [{ positioner: { className: "mine", side: "right" } }, [8, "right", "center"]]]) {
