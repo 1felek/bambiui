@@ -1429,11 +1429,34 @@ try {
       await open("/studio", q("nav"));
       await evaluate(reach);
       await evaluate(`Storage.prototype.setItem = () => { throw new Error("full"); }, navigator.clipboard.writeText = () => Promise.reject(new Error("no")), 0`);
-      for (const name of names) { await choose(name); await click("#t-height"); await tap("ArrowUp"); }
+      await choose(names[0]);
+      // The first edit that is not saved, far down the page, with the field at the top of the screen. The agent's question below makes the page long enough for that.
+      const question = q('[aria-label="AI agent"]'), arrive = `new Promise(done => { addEventListener("hashchange", () => requestAnimationFrame(() => requestAnimationFrame(() => done(scrollY)))); location.hash = "#agent=5123.0123456789abcdefKEY"; })`;
+      await size(320, 256);
+      await evaluate(arrive);
+      await click("#t-height");
+      await evaluate(`scrollBy(0, ${q("#t-height")}.getBoundingClientRect().top - 12)`);
+      const place = `Math.round(${q("#t-height")}.getBoundingClientRect().top)`, before = await evaluate(place);
+      assert.ok(before < 20, `the field is at the top, at ${before}`);
+      await tap("ArrowUp");
+      await wait(`${q("header + [role=status]")}.textContent`);
+      await shot("small-320x256-not-saved");
+      assert.equal(await evaluate(place), before, "the field in use stays where it is");
+      const seen = await evaluate(`[...document.querySelectorAll("body *")].filter(e => !e.children.length && /not saved/i.test(e.textContent) && !e.closest("script, style")).map(e => { const r = e.getBoundingClientRect(), f = ${q("#t-height")}.getBoundingClientRect(); return { status: Boolean(e.closest("[role=status], [role=alert]")), hidden: Boolean(e.closest("[aria-hidden=true]")), shown: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && (r.top >= f.bottom || r.bottom <= f.top) }; })`);
+      assert.deepEqual(seen, [{ status: true, hidden: false, shown: false }, { status: false, hidden: true, shown: true }], "said once to screen readers, and once on screen, clear of the field");
+      await size(1440);
+      await choose(names[1]);
+      await click("#t-height");
+      await tap("ArrowUp");
       await press("Export", "header");
       await press("Copy init command");
-      await evaluate(`location.hash = "#agent=5123.0123456789abcdefKEY", 0`);
-      await wait(`document.body.textContent.includes("are not saved") && ${q("textarea[readonly]")} && ${q('[aria-label="AI agent"]')}`);
+      await wait(`document.body.textContent.includes("are not saved") && ${q("textarea[readonly]")}`);
+      await size(320, 256);
+      await evaluate("document.activeElement.blur(), scrollTo(0, 0)");
+      await evaluate(arrive);
+      assert.ok(await evaluate(`(({ top, bottom }) => top >= 0 && bottom <= innerHeight + 1)(${question}.getBoundingClientRect())`), "an agent's question comes into view");
+      await click("#import");
+      assert.equal(await evaluate("scrollY"), await evaluate(arrive), "but not while a field is in use");
       const bars = `[${q("main")}, ...document.querySelectorAll("main ~ [role=region]")].flatMap((e, i, all) => Math.abs(e.getBoundingClientRect().bottom - (all[i + 1]?.getBoundingClientRect().top ?? document.documentElement.scrollHeight - scrollY)) > 1 ? [(e.ariaLabel ?? "the screen") + " does not end where the next bar or the page does"] : [])`;
       await at("export", "document", bars);
       await size(1440);
@@ -1444,7 +1467,7 @@ try {
       for (const key of "999") await tap(key);
       await tap("Tab");
       await wait(q("#t-height + [role=alert]"));
-      await at("design", "document", `[...${preview}, ...${bars}]`);
+      await at("design", "document", `[...${preview}, ...${bars}, ...(innerWidth <= 380 && ${trigger}.offsetWidth < 200 ? ["the header has no room for the name"] : [])]`);
       await byTab("design", "document");
       await size(1440);
       await press("Color", "nav");
@@ -1452,7 +1475,7 @@ try {
       await press("Connect agent", "header");
       await at("guide", q("#agent-help"));
       await evaluate(`${q("#agent-help")}.hidePopover()`);
-      await at("menu", menu, `(e => e.contains(document.elementFromPoint(e.getBoundingClientRect().x + 20, e.getBoundingClientRect().y + 18)) ? [] : ["the open system is out of view"])(${q("header li [aria-current]")})`, `scrollTo(0, 0), ${trigger}.ariaExpanded === "true" && ${trigger}.click()`, `${trigger}.click()`);
+      await at("menu", menu, `(e => e.contains(document.elementFromPoint(e.getBoundingClientRect().x + 20, e.getBoundingClientRect().y + 18)) ? [] : ["the open system is out of view"])(${q("header li [aria-current]")}).concat(${menu}.getBoundingClientRect().bottom <= innerHeight && ${trigger}.getBoundingClientRect().top >= 0 ? [] : ["the menu or its button is not on the screen"])`, `scrollTo(0, 0), ${trigger}.ariaExpanded === "true" && ${trigger}.click()`, `${trigger}.click()`);
       await byTab("menu", menu);
       await evaluate(`Object.keys(localStorage).filter(key => key.includes(".small-")).forEach(key => localStorage.removeItem(key))`);
       await size(1440);
@@ -1462,7 +1485,7 @@ try {
   };
 
   const whole = async session => {
-    const { evaluate } = session, { size, open, show, press } = tools(session);
+    const { send, evaluate } = session, { frame, size, open, show, press } = tools(session);
     await check("text: token names, chosen references and commands are not cut or broken inside a word", async () => {
       const found = [], split = `(node, words) => [...node.data.matchAll(words)].filter(({ 0: word, index }) => { const range = document.createRange(); range.setStart(node, index); range.setEnd(node, index + word.length); return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size > 1; }).map(([word]) => word)`;
       const text = (selector, words) => evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].flatMap(e => { const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), out = []; while (walk.nextNode()) out.push(...(${split})(walk.currentNode, ${words})); return out; })`);
@@ -1475,13 +1498,26 @@ try {
           found.push(...await evaluate(`(() => { const pen = document.createElement("canvas").getContext("2d"); return [...document.querySelectorAll("[data-panel] select")].filter(e => { pen.font = getComputedStyle(e).font; return e.clientWidth - pen.measureText(e.value).width < 28; }).map(e => e.value); })()`));
         }
       }
+      // A place to break in the label may not end up in the name of its field, as Chromium tells it to screen readers.
+      for (const name of ["Button", "Navigation menu", "Color"]) {
+        await evaluate(`[...document.querySelectorAll("nav button")].find(e => e.textContent === "${name}").click()`);
+        await frame();
+        const fields = (await send("Accessibility.getFullAXTree")).nodes.filter(({ role }) => /^(combobox|spinbutton|textbox)$/i.test(role?.value)).map(({ name }) => name?.value);
+        const labels = await evaluate(`[...document.querySelectorAll("[data-panel] label")].filter(e => e.checkVisibility()).map(e => e.textContent)`);
+        assert.ok(labels.length > 5, `${name} has fields`);
+        found.push(...labels.filter(label => label !== "source" && !fields.includes(label)).map(label => `${name}: no field is named ${label}`));
+      }
       await size(390);
       await press("Connect agent", "header");
       found.push(...await text("#agent-help pre", "/\\S*-\\S*/g"));
       await open("/docs", q("h1"));
-      found.push(...await evaluate(`[...document.querySelectorAll("pre")].filter(e => getComputedStyle(e).colorScheme !== "dark").map(() => "a light scrollbar on dark code")`));
+      const light = where => evaluate(`[...document.querySelectorAll("pre")].filter(e => getComputedStyle(e).colorScheme !== "dark").map(() => "a light scrollbar on dark code, ${where}")`);
+      found.push(...await light("docs"));
       await size(1440);
       await open("/studio", q("nav"));
+      await press("Export", "header");
+      assert.ok(await evaluate(`Boolean(${q("main pre")})`), "the export shows code");
+      found.push(...await light("export"));
       assert.deepEqual([...new Set(found)], []);
     });
   };
