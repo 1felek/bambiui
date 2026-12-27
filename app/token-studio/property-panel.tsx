@@ -42,7 +42,7 @@ function ColorPanel({ design, colors, mode }: { design: Design; colors: Resolved
       <span className={styles.ctl}>
         {key in overrides && <BackButton name={key} title="Back to generated" onClick={() => edit(d => { delete d.foundation.color.overrides[mode][key]; })} />}
         <ColorPicker label={`${key} picker`} value={colors[mode][`color.${key}`]} onChange={color => change(key, color)} />
-        <DraftText id={`c-${key}`} value={colors[mode][`color.${key}`]} maxLength={7} parse={parseHex} rule={`${key} must be a color such as #1a2b3c.`} onCommit={color => change(key, color)} />
+        <DraftText id={`c-${key}`} label={key} value={colors[mode][`color.${key}`]} maxLength={7} parse={parseHex} rule={`${key} must be a color such as #1a2b3c.`} onCommit={color => change(key, color)} />
       </span>
     </div>)}
     <h2>Contrast</h2>
@@ -104,7 +104,7 @@ function TokenRow({ component, token, design, colors, mode }: { component: Compo
           ? <ColorPicker label={`${key} picker`} value={current as string} onChange={change} />
           : <i className={styles.dot} style={current === "transparent" ? undefined : { background: colors[mode][current as string] }} />)}
         {numeric && <NumberInput label={`${key} value`} value={current} {...limits} onChange={change} />}
-        <select id={id} data-narrow={numeric || undefined} value={custom ? "custom" : current as string}
+        <select id={id} aria-label={key} data-narrow={numeric || undefined} value={custom ? "custom" : current as string}
           onChange={e => change(e.target.value === "custom" ? literal(design, current, mode, type) : e.target.value)}>
           {options.map(ref => <option key={ref}>{ref}</option>)}
           {type !== "line" && <option value="custom">Custom</option>}
