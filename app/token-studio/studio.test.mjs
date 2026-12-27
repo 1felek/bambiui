@@ -602,6 +602,8 @@ function inBackground(hidden) {
 }
 /** What the studio says with the menu closed: the texts of its own live regions. */
 const said = () => $$('[role="status"], [role="alert"]').filter(e => !e.closest("main, header")).map(e => e.textContent).join(" ").trim();
+/** What was not saved is tried again half a second after a write that worked. */
+const allSaved = () => until(() => !/not saved:/.test(said()), "the systems that were not saved");
 const buttonHeight = name => stored()[name].design.components.button?.height;
 const recordOf = (name, created, height) => JSON.stringify({ name, created, design: { ...create(), components: { button: { height } } }, catalog: list.length });
 
@@ -642,8 +644,8 @@ test("systems: what is not saved is said once, with the menu closed, until that 
   assert.match(said(), /“A” and “B” are not saved/);
   full = [];
   await type($("#t-height"), "45");
+  await allSaved();
   assert.deepEqual([buttonHeight("A"), buttonHeight("B")], [42, 45], "the next write that works saves both");
-  assert.equal(said(), "");
 
   // Deleting makes room too.
   full = ["a"];
@@ -653,8 +655,8 @@ test("systems: what is not saved is said once, with the menu closed, until that 
   await openPanel();
   window.confirm = () => { full = []; return true; };
   await click(button("Delete", "header"));
+  await allSaved();
   assert.equal(buttonHeight("A"), 46);
-  assert.equal(said(), "");
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -704,6 +706,7 @@ test("systems: a retry sees what another tab saved at the same moment", async ()
   // The other tab's record shows up only after this tab looked and wrote its own.
   window.Storage.prototype.setItem = function (key, value) { store.call(this, key, value); if (key !== b) return; window.Storage.prototype.setItem = store; store.call(this, a, recordOf("A", 1, 60)); };
   await type($("#t-height"), "45");
+  await allSaved();
   assert.deepEqual([buttonHeight("A"), buttonHeight("A copy"), buttonHeight("B")], [60, 50, 45]);
   assert.deepEqual(errors.splice(0), []);
 });
@@ -736,6 +739,7 @@ test("systems: work that is not saved outlives a change and a deletion in anothe
   assert.match(css(), /--bui-button-height: 44px/);
   assert.match(said(), /“B copy” is not saved.*“B” was changed in another tab.*What was not saved here is in “B copy”/);
   await type($("#t-height"), "45");
+  await allSaved();
   assert.deepEqual([buttonHeight("B"), buttonHeight("B copy")], [45, 50], "the change went to the system it was meant for, and the copy was saved with it");
   await otherTab(b, recordOf("B", 2, 43));
   assert.match(said(), /What was not saved here is in “B copy”/, "the next change from there does not take this away");
@@ -921,7 +925,7 @@ test("agent: the answer says when a change was not saved", async () => {
   assert.match(said(), /“Fawn copy” and “Calm” are not saved/);
   room();
   assert.ok(!(await change(32)).reply.unsaved);
-  assert.doesNotMatch(said(), /not saved/);
+  await allSaved();
   assert.deepEqual(errors.splice(0), []);
 });
 

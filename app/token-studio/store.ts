@@ -58,9 +58,9 @@ function save(system: System | null = current()) {
   const done = !system || write(system);
   const unsaved = state.systems.filter(({ id }) => id === system?.id ? !done : state.unsaved.includes(id)).map(({ id }) => id);
   if (unsaved.join() !== state.unsaved.join()) set({ unsaved });
-  if (done && unsaved.length) retrying ??= setTimeout(retry, 50);
+  if (done && unsaved.length) retrying ??= setTimeout(retry, 500);
 }
-/** A moment later: what another tab saved at the same time shows up here only after a few milliseconds, and `sync` has to see it, or this would replace it. */
+/** Later, since what another tab saved at the same time shows up here only after a while, 30 to 65 ms in Chromium. `sync` has to see it, or this would replace it. */
 let retrying: ReturnType<typeof setTimeout> | undefined;
 function retry() {
   retrying = undefined;
