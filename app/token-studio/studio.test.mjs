@@ -62,7 +62,8 @@ async function type(element, value, blur = false) {
   await settled();
   if (blur) { element.blur(); await settled(); }
 }
-async function open(page, storage = {}, userAgent) {
+/** `prepare` runs before the page does. */
+async function open(page, storage = {}, userAgent, prepare) {
   window?.close();
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", error => { if (!/Could not parse CSS|Not implemented/.test(error.message)) errors.push(error.message); });
@@ -79,6 +80,7 @@ async function open(page, storage = {}, userAgent) {
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
   if (userAgent) Object.defineProperty(window.navigator, "userAgent", { value: userAgent });
   watch(window);
+  prepare?.();
   window.eval(script);
   window.start(page, sources);
   await until(() => $("#root").hasChildNodes(), "the page to appear");
@@ -627,6 +629,11 @@ test("systems: Escape drops an unfinished name, Enter keeps it", async () => {
   await key("Enter");
   assert.equal(trigger().textContent, "Yes");
   assert.equal(window.document.activeElement, trigger());
+  await openPanel();
+  $("#system-name").focus();
+  await type($("#system-name"), " ");
+  await key("Enter");
+  assert.match($("header [role=alert]")?.textContent ?? "", /can't be empty/, "an empty name keeps the menu open and says why");
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -682,22 +689,195 @@ test("systems: damaged and unknown records are kept, not listed and not overwrit
   await open("studio", broken);
   await brand("#111111");
   await make("Second");
-  assert.match($("header").textContent, /2 saved systems can't be read\. Nothing was deleted\./);
+  assert.match($("header").textContent, /3 saved systems can't be read\. Nothing was deleted\./);
   assert.deepEqual(systemNames(), [...starterNames, "Fawn copy", "Second"]);
   for (const [key, text] of Object.entries(broken)) if (key !== viewKey) assert.equal(window.localStorage.getItem(key), text);
   assert.deepEqual(errors.splice(0), []);
 });
 
+/** Storage without room for the records that `full` picks. Returns how to end it. */
+function failing(full = () => true) {
+  const store = window.Storage.prototype.setItem;
+  window.Storage.prototype.setItem = function (key, value) { if (full(key)) throw new Error("full"); store.call(this, key, value); };
+  return () => { window.Storage.prototype.setItem = store; };
+}
+/** Holds back the end of the notes that stay ten seconds. Returns how to let that time pass. */
+function tenSeconds() {
+  const due = new Map(), start = window.setTimeout, stop = window.clearTimeout;
+  window.setTimeout = (run, delay, ...args) => { if (delay !== 10_000) return start(run, delay, ...args); const id = {}; due.set(id, run); return id; };
+  window.clearTimeout = id => { if (!due.delete(id)) stop(id); };
+  return () => { const runs = [...due.values()]; due.clear(); runs.forEach(run => run()); return settled(); };
+}
+function inBackground(hidden) {
+  Object.defineProperty(window.document, "hidden", { configurable: true, value: hidden });
+  window.document.dispatchEvent(new window.Event("visibilitychange"));
+  return settled();
+}
+/** What the studio says with the menu closed: the texts of its own live regions. */
+const said = () => $$('[role="status"], [role="alert"]').filter(e => !e.closest("main, header")).map(e => e.textContent).join(" ").trim();
+/** What was not saved is tried again half a second after a write that worked. */
+const allSaved = () => until(() => !/not saved:/.test(said()), "the systems that were not saved");
+const buttonHeight = name => stored()[name].design.components.button?.height;
+const recordOf = (name, created, height) => JSON.stringify({ name, created, design: { ...create(), components: { button: { height } } }, catalog: list.length });
+
 test("systems: a full disk keeps the work in this tab and says so", async () => {
   await open("studio");
-  window.Storage.prototype.setItem = () => { throw new Error("full"); };
+  failing();
   await make("Second");
   await brand("#222222");
   await choose("Fawn");
   await choose("Second");
   assert.equal(await source(), "#222222");
+  assert.equal(trigger().getAttribute("aria-expanded"), "false");
+  assert.match(said(), /“Second” is not saved/);
   await openPanel();
-  assert.match($('header [role="alert"]').textContent, /Not saved/);
+  assert.match($('header [aria-label="Design systems"]').textContent, /Not saved: Second\./);
+});
+
+test("systems: what is not saved is said once, with the menu closed, until that system is saved", async () => {
+  await open("studio", { [`${systemKey}a`]: recordOf("A", 1, 40), [`${systemKey}b`]: recordOf("B", 2, 40), [viewKey]: { active: "a", sel: "button" } });
+  let full = ["a"];
+  failing(key => full.some(id => key === systemKey + id));
+  let changes = 0;
+  const observer = new window.MutationObserver(records => { changes += records.filter(({ target }) => /not saved/.test(target.textContent)).length; });
+  for (const region of $$('[role="status"]')) observer.observe(region, { childList: true, characterData: true, subtree: true });
+  await type($("#t-height"), "41");
+  assert.equal(trigger().getAttribute("aria-expanded"), "false");
+  assert.match(said(), /“A” is not saved/);
+  await type($("#t-height"), "42");
+  assert.equal(changes, 1, "in a live region that was there before, and once for two edits");
+  observer.disconnect();
+
+  await choose("B");
+  await type($("#t-height"), "43");
+  assert.equal(buttonHeight("B"), 43);
+  assert.match(said(), /“A” is not saved/, "saving B leaves the warning about A");
+  full = ["a", "b"];
+  await type($("#t-height"), "44");
+  assert.match(said(), /“A” and “B” are not saved/);
+  full = [];
+  await type($("#t-height"), "45");
+  await allSaved();
+  assert.deepEqual([buttonHeight("A"), buttonHeight("B")], [42, 45], "the next write that works saves both");
+
+  // Deleting makes room too.
+  full = ["a"];
+  await choose("A");
+  await type($("#t-height"), "46");
+  await choose("B");
+  await openPanel();
+  window.confirm = () => { full = []; return true; };
+  await click(button("Delete", "header"));
+  await allSaved();
+  assert.equal(buttonHeight("A"), 46);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: a change and a deletion in another tab are told in this one", async () => {
+  const a = `${systemKey}a`, b = `${systemKey}b`;
+  await open("studio", { [a]: recordOf("A", 1, 40), [b]: recordOf("B", 2, 40), [viewKey]: { active: "a", sel: "button" } });
+  await otherTab(`${systemKey}c`, recordOf("C", 3, 40));
+  await otherTab(b, recordOf("B", 2, 41));
+  assert.equal(said(), "", "nothing about systems this tab did not work on");
+  await type($("#t-height"), "42");
+  await otherTab(a, recordOf("A", 1, 43));
+  assert.match(said(), /“A” was changed in another tab.*undo history starts over/);
+
+  // A tab in the background keeps the news until someone looks.
+  await inBackground(true);
+  await otherTab(a, null);
+  assert.equal(trigger().textContent, "B");
+  assert.doesNotMatch(said(), /deleted/);
+  await inBackground(false);
+  assert.match(said(), /“A” was deleted in another tab\. Another system is open here now\./);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: a note about another tab goes after ten seconds in view, not before it was seen", async () => {
+  const a = `${systemKey}a`;
+  await open("studio", { [a]: recordOf("A", 1, 40), [viewKey]: { active: "a", sel: "button" } });
+  const pass = tenSeconds();
+  await otherTab(a, recordOf("A", 1, 41));
+  assert.match(said(), /“A” was changed/);
+  await inBackground(true);
+  await otherTab(a, null);
+  await pass();
+  await inBackground(false);
+  assert.match(said(), /“A” was deleted/, "the time of the note before does not count");
+  await pass();
+  assert.equal(said(), "");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: a retry sees what another tab saved at the same moment", async () => {
+  const a = `${systemKey}a`, b = `${systemKey}b`;
+  await open("studio", { [a]: recordOf("A", 1, 40), [b]: recordOf("B", 2, 40), [viewKey]: { active: "a", sel: "button" } });
+  const store = window.Storage.prototype.setItem, room = failing(key => key === a);
+  await type($("#t-height"), "50");
+  room();
+  await choose("B");
+  // The other tab's record shows up only after this tab looked and wrote its own.
+  window.Storage.prototype.setItem = function (key, value) { store.call(this, key, value); if (key !== b) return; window.Storage.prototype.setItem = store; store.call(this, a, recordOf("A", 1, 60)); };
+  await type($("#t-height"), "45");
+  await allSaved();
+  assert.deepEqual([buttonHeight("A"), buttonHeight("A copy"), buttonHeight("B")], [60, 50, 45]);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: the first version's design gets no copy when another tab saves it", async () => {
+  const old = JSON.stringify({ design: create(), sel: "button", catalog: list.length }), first = `${systemKey}first`;
+  const record = design => JSON.stringify({ name: "My design", created: 0, design, catalog: list.length });
+  for (const [design, news] of [[create(), /^$/], [{ ...create(), components: { button: { height: 50 } } }, /^“My design” was changed in another tab/]]) {
+    let room;
+    await open("studio", { [storageKey]: old }, undefined, () => { room = failing(); });
+    assert.match(said(), /“My design” is not saved/);
+    room();
+    await otherTab(first, record(design));
+    await openPanel();
+    assert.deepEqual(systemNames(), [...starterNames, "My design"]);
+    assert.match(said(), news);
+  }
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: work that is not saved outlives a change and a deletion in another tab", async () => {
+  const b = `${systemKey}b`;
+  await open("studio", { [b]: recordOf("B", 2, 40), [viewKey]: { active: "b", sel: "button" } });
+  const pass = tenSeconds();
+  let room = failing(key => key.startsWith(systemKey));
+  await type($("#t-height"), "50");
+  room();
+  await otherTab(b, recordOf("B", 2, 44));
+  assert.equal(trigger().textContent, "B");
+  assert.match(css(), /--bui-button-height: 44px/);
+  assert.match(said(), /“B copy” is not saved.*“B” was changed in another tab.*What was not saved here is in “B copy”/);
+  await type($("#t-height"), "45");
+  await allSaved();
+  assert.deepEqual([buttonHeight("B"), buttonHeight("B copy")], [45, 50], "the change went to the system it was meant for, and the copy was saved with it");
+  await otherTab(b, recordOf("B", 2, 43));
+  assert.match(said(), /What was not saved here is in “B copy”/, "the next change from there does not take this away");
+  await pass();
+  assert.equal(said(), "");
+
+  room = failing(key => key.startsWith(systemKey));
+  await type($("#t-height"), "46");
+  await otherTab(b, null);
+  assert.equal(trigger().textContent, "B");
+  assert.match(said(), /“B” was deleted in another tab\. It stays in this one/);
+  await pass();
+  await type($("#t-height"), "48");
+  assert.doesNotMatch(said(), /deleted/, "told once");
+  room();
+  await type($("#t-height"), "47");
+  assert.equal(buttonHeight("B"), 47);
+
+  // From a later version, which this one can't read.
+  const later = JSON.stringify({ name: "B", design: { ...create(), version: 99 } });
+  await otherTab(b, later);
+  assert.match(said(), /“B” was changed in another tab, and this one can't read it\. Another system is open/);
+  await type($("#t-height"), "48");
+  assert.equal(window.localStorage.getItem(b), later);
+  assert.deepEqual(errors.splice(0), []);
 });
 
 test("systems: changes made in another tab are taken in, never overwritten", async () => {
@@ -806,6 +986,95 @@ test("agent: asks first, then carries out commands as undoable edits, and discon
   assert.deepEqual([bar(), window.sessionStorage.length], [undefined, kept - 1]);
 });
 
+test("agent: focus goes on when its control leaves, and a field in use keeps it", async () => {
+  await open("studio");
+  const bar = '[aria-label="AI agent"]', now = () => { const e = window.document.activeElement; return e.id || e.getAttribute("aria-label"); };
+  const ask = async () => { window.location.hash = "#agent=5123.0123456789abcdefKEY"; await until(() => /Connect only/.test($(bar)?.textContent), "the question"); await settled(); };
+  const use = async text => { const control = button(text, bar); control.focus(); await click(control); };
+  let answer;
+  window.fetch = () => new Promise((done, fail) => { answer = status => status ? done({ status, ok: status < 300 }) : fail(new Error("gone")); });
+  // Another bar of the same look, before this one.
+  const other = window.document.createElement("div");
+  await ask();
+  other.className = $(bar).className;
+  $("main").after(other);
+  await use("Connect");
+  assert.equal(now(), "AI agent", "Connect leaves the bar");
+  await use("Cancel");
+  assert.equal(now(), "Connect agent");
+  await ask();
+  await use("Connect");
+  answer(500);
+  await until(() => button("Try again", bar), "the failed connection");
+  await use("Try again");
+  assert.equal(now(), "AI agent", "Try again leaves the bar too");
+  answer(500);
+  await until(() => button("Close", bar), "the failed connection");
+  await use("Close");
+  assert.equal(now(), "Connect agent");
+
+  await click(button("Color", "nav"));
+  await ask();
+  await use("Connect");
+  const connected = answer, field = $("#brand-hex");
+  field.focus();
+  await type(field, "#12");
+  connected(204);
+  await until(() => button("Agent connected", "header"), "the connection");
+  await settled();
+  assert.deepEqual([now(), field.value], ["brand-hex", "#12"], "a connection takes no focus from a field");
+});
+
+test("agent: a change to the token in use, or a new system, moves focus instead of losing it", async () => {
+  await open("studio");
+  const { send } = agentServer(), now = () => window.document.activeElement;
+  window.location.hash = "#agent=5123.0123456789abcdefKEY";
+  await until(() => $('[aria-label="AI agent"]'), "the question");
+  await click(button("Connect", '[aria-label="AI agent"]'));
+  await type($("#t-radius"), "custom");
+  $('[aria-label="radius value"]').focus();
+  await send({ type: "patch", changes: { components: { button: { radius: "full" }, badge: { height: 30 } } } });
+  assert.deepEqual([now().id, saved().sel], ["t-radius", "button"]);
+  await send({ type: "create", name: "Calm", code: encode(create()) });
+  assert.equal(now().textContent, "Button properties");
+  await click(button("Input", "nav"));
+  const example = $("[data-variant-name] input");
+  example.focus();
+  await send({ type: "patch", changes: { components: { badge: { height: 30 } } } });
+  assert.ok(now() === example && saved().sel === "input", "a field of an example is in use too");
+  example.blur();
+  await send({ type: "patch", changes: { components: { badge: { height: 31 } } } });
+  assert.equal(saved().sel, "badge");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("studio: every refused entry says what is valid and what stays, until the next one", async () => {
+  await open("studio");
+  const said = () => $$("[role=alert]").map(e => e.textContent), refuse = async (field, text) => { await type(field, text, true); return said().join(); };
+  assert.equal(await refuse($("#t-height"), ""), "height must be a number from 24 to 64. It is still 40.");
+  assert.equal($("#t-height").getAttribute("aria-describedby"), $("[role=alert]").id);
+  await type($("#t-height"), "41");
+  assert.deepEqual(said(), [], "gone with the next entry");
+  await refuse($("#t-height"), "7");
+  await click(button("Undo"));
+  assert.deepEqual([said(), $("#t-height").value], [[], "40"], "gone with another value");
+  await type($("#t-fontFamily"), "custom");
+  assert.match(await refuse($('[aria-label="fontFamily names"]'), "9;x"), /^fontFamily must be font names .* It is still /);
+  await click(button("Type", "nav"));
+  assert.match(await refuse($("#f-fontWeight"), "450.5"), /^fontWeight must be a whole number from 100 to 900\. It is still 400\.$/);
+  await click(button("Color", "nav"));
+  assert.match(await refuse($("#c-primary"), "red"), /^primary must be a color such as #1a2b3c\. It is still #/);
+  const press = async key => { $("#c-primary").dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true })); await settled(); };
+  await type($("#c-primary"), "#12");
+  await press("Enter");
+  assert.equal(said().length, 1, "Enter answers as leaving does");
+  await press("Escape");
+  assert.deepEqual(said(), []);
+  await openPanel();
+  assert.match(await refuse($("#system-name"), "  "), /^This can't be empty\. It is still Fawn copy\.$/);
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test("agent: a command that names a system applies to that one or to nothing", async () => {
   const a = `${systemKey}a`, record = (name, created) => JSON.stringify({ name, created, design: create(), catalog: list.length });
   await open("studio", { [a]: record("Alpha", 1), [`${systemKey}b`]: record("Beta", 2), [viewKey]: { active: "b", sel: "button" } });
@@ -842,6 +1111,23 @@ test("agent: a command that names a system applies to that one or to nothing", a
   await choose("Fawn copy");
   assert.match((await send({ type: "patch", changes: height(52), system: fawn })).error, /“Fawn copy” is open/);
   assert.equal(heights()["Fawn copy"], 51);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("agent: the answer says when a change was not saved", async () => {
+  await open("studio");
+  const { send } = agentServer(), change = n => send({ type: "patch", changes: { components: { badge: { height: n } } } });
+  window.location.hash = "#agent=5123.0123456789abcdefKEY";
+  await until(() => $('[aria-label="AI agent"]'), "the question before connecting");
+  await click(button("Connect", '[aria-label="AI agent"]'));
+  assert.ok(!(await change(30)).reply.unsaved);
+  const room = failing();
+  assert.equal((await change(31)).reply.unsaved, true);
+  assert.equal((await send({ type: "create", name: "Calm", code: encode(create()) })).reply.unsaved, true);
+  assert.match(said(), /“Fawn copy” and “Calm” are not saved/);
+  room();
+  assert.ok(!(await change(32)).reply.unsaved);
+  await allSaved();
   assert.deepEqual(errors.splice(0), []);
 });
 
