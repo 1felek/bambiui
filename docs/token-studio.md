@@ -31,10 +31,10 @@ Approved by the owner on 2026-12-27; [#110](https://github.com/1felek/bambiui/is
 
 ```sh
 dir=$(mktemp -d) && cp scripts/react-18/*.json "$dir" && (cd "$dir" && npm ci --ignore-scripts)
-BAMBIUI_REACT="$dir" node --test app/token-studio/components.test.mjs
+BAMBIUI_REACT="$dir" node scripts/react-18/run.mjs
 ```
 
-It fails when the React or the types it used are not the pinned ones. CI does not run it yet.
+It prints the versions, the tests and the families, and fails when the React or the types it used are not the pinned ones. Without the script, a forgotten variable would test React 19 and pass. The `React 18` job in CI does the same; it is not a required check, and [React 18 is accepted](mvp/component-api.md#react-18-in-the-tests) only when all applicable families pass. In that test, take React from its `folder()`; one imported in Node.js stops the run.
 
 ## Saved design systems
 
