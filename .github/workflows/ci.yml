@@ -118,4 +118,6 @@ jobs:
           cd "$RUNNER_TEMP/react-18"
           npm ci --ignore-scripts
       - name: Component tests with React 18
+        env:
+          BAMBIUI_REACT: ${{ runner.temp }}/react-18
         run: node scripts/react-18/run.mjs
