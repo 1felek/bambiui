@@ -8,12 +8,13 @@ npx bambiui add button dialog
 npx bambiui update bui1_…    # after changing the design
 ```
 
-- `init` writes `bambiui.json` and `bambiui.css`, plus a Tailwind v4 theme when the project uses Tailwind 4. It then prints the import and install steps; it does not edit your layout or install packages.
+- `init` writes `bambiui.json` and `bambiui.css`, plus a Tailwind v4 theme when the project uses Tailwind 4. It then prints the import and install steps, for the package manager of the project or its workspace; it does not edit your layout or install packages.
 - `add` copies examples to `components/bui/`. They are yours to edit, and are not replaced without `--overwrite`.
 - `update` writes the CSS again from a new design, or from your edits to `bambiui.json`.
+- `init`, `add` and `update` name the packages that are missing, too old or of an unknown version, and go on.
 - `list` shows every component. `--dry-run` shows what would change. `--help` lists the path options, which are kept in `bambiui.json` under `output`.
 
-Generated CSS is replaced on every run, so change the design rather than that file. A file bambiui did not write is never replaced without `--overwrite`, and if one file is refused, none are written.
+Generated CSS is replaced on every run, so change the design rather than that file. A file that differs only in Windows line endings or a byte order mark counts as unchanged and is left alone. A file bambiui did not write is never replaced without `--overwrite`, and if one file is refused, none are written.
 
 Everything stays inside the project folder. An output that a symlink or Windows junction leads out of it is refused, also with `--overwrite`; links that stay inside work. In a monorepo, run the CLI in the package that owns the files, or name that package:
 
@@ -26,6 +27,22 @@ Two outputs cannot be the same file, and none can be `bambiui.json` or `package.
 Each file is replaced whole, so a run that fails leaves it old or new, never cut. If a run stops part way, the message says how to finish it. One run at a time writes to a project: others wait a few seconds for `bambiui.json.lock`. If a killed run left that file behind, the next one says so; delete it when no bambiui is running. Fields you add to `bambiui.json` yourself are kept.
 
 The files `add` copies today are examples: each shows the variants of one component, with sample text. Take the markup you need from them. Components to import and use as they are, such as `<Button variant="soft">`, are planned and are not in this version.
+
+## What it works with
+
+- All 37 families of Base UI 1.8, with Base UI 1.8.0 or a later 1.x, and 15 basics Base UI does not have. Families added after 1.8 are not covered. The Table example also needs `@tanstack/react-table` 9.
+- React 18 or 19, and Node.js 20 or later for the CLI.
+- Tailwind is optional. With version 4, put these lines in your main CSS file, after `@import "tailwindcss"`; `init` prints them with the paths of your project:
+
+  ```css
+  @import "./bambiui.tailwind.css";
+  @import "./bambiui.css" layer(components);
+  ```
+
+  The layer lets utilities change a component, as in `className="bui-button px-10"`. CSS of your own outside a layer, such as an `h2 { … }` rule of a project template, wins over the components as well, so put it in `@layer base`. Remove any other import of `bambiui.css`: without the layer it wins over every utility. Projects set up with 0.5 or earlier have that import. Without Tailwind, import the file plainly.
+- Components are light until `data-bui-mode="dark"` is set on `<html>`, also where the rest of the page turns dark with the system.
+
+The CLI reads the installed version of a package, else the range in `package.json`, or in a catalog of pnpm, Yarn or Bun. It looks in the project and in the folders above it, up to the root of the workspace or Git repository.
 
 ## Your AI agent
 

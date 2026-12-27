@@ -14,7 +14,8 @@ export default function Page() {
   return <Button className="bui-button">Save changes</Button>;
 }`;
 const theme = `@import "tailwindcss";
-@import "./bambiui.tailwind.css";`;
+@import "./bambiui.tailwind.css";
+@import "./bambiui.css" layer(components);`;
 const themed = `<div className="rounded-md bg-primary p-bui-md text-on-primary">Hello</div>`;
 
 export function Docs({ fontClassName }: { fontClassName: string }) {
@@ -28,6 +29,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
 
       <h2 id="install">1. Install Base UI</h2>
       <Code label="install command">npm install @base-ui/react</Code>
+      <p>bambiui is made for Base UI 1.8 and works with later 1.x versions. If your project has an older one, update it first.</p>
 
       <h2 id="init">2. Add your design</h2>
       <p>In the <Link href="/studio">studio</Link>, open Export and choose Copy design code. Then run this in your project folder. The code below is the design saved in this browser.</p>
@@ -35,7 +37,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <p>This writes <code>bambiui.json</code>, your design, and <code>bambiui.css</code>, its tokens and styles. The CLI prints where they are. Without a code, you get the default design.</p>
 
       <h2 id="css">3. Import the CSS</h2>
-      <p>Import it once, in your root layout or entry file. In a Next.js project that is <code>app/layout.tsx</code>:</p>
+      <p>Import it once, in your root layout or entry file. In a Next.js project that is <code>app/layout.tsx</code>. With Tailwind v4, skip this step and follow <a href="#tailwind">Tailwind v4</a> instead.</p>
       <Code label="CSS import">{`import "./bambiui.css";`}</Code>
 
       <h2 id="component">4. Use a component</h2>
@@ -100,14 +102,14 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       </ul>
 
       <h2 id="dark">Dark mode</h2>
-      <p>Set <code>data-bui-mode</code> on <code>&lt;html&gt;</code>. Without it, the page is light; it does not follow the system setting by itself.</p>
+      <p>Set <code>data-bui-mode</code> on <code>&lt;html&gt;</code>. Without it, the page is light; it does not follow the system setting by itself. If the rest of your page turns dark with the system, as a new Next.js project does, light components end up on a dark page: set the attribute, or keep the page light.</p>
       <Code label="dark mode example">{`<html lang="en" data-bui-mode="dark">`}</Code>
       <p>It also works on one part of the page. Popups render at the end of <code>&lt;body&gt;</code>, so give their <code>Portal</code> a <code>container</code> inside that part.</p>
 
       <h2 id="tailwind">Tailwind v4</h2>
-      <p>Tailwind is optional. If your project has v4, <code>init</code> also writes <code>bambiui.tailwind.css</code>. Import it in your main CSS file, after Tailwind, and keep the <code>bambiui.css</code> import from step 3.</p>
+      <p>Tailwind is optional. If your project has v4, <code>init</code> also writes <code>bambiui.tailwind.css</code>. Import both files in your main CSS file, after Tailwind, in place of the import from step 3. The paths are for a file in the same folder.</p>
       <Code label="Tailwind import">{theme}</Code>
-      <p>Utilities then use your tokens, and <code>dark:</code> follows <code>data-bui-mode</code>.</p>
+      <p>The layer lets utilities change a component, as in <code>className=&quot;bui-button px-10&quot;</code>. If <code>bambiui.css</code> is also imported without it, they do nothing there. Rules of your own outside a layer, such as an <code>{"h2 { … }"}</code> of a project template, win over the components too, so put them in <code>@layer base</code>. Utilities also know your tokens, and <code>dark:</code> follows <code>data-bui-mode</code>.</p>
       <Code label="Tailwind example">{themed}</Code>
 
       <h2 id="manual">Without the CLI</h2>
@@ -118,6 +120,20 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
         <li>Copy the components you need from the TSX tab. The interactive Table also needs <code>@tanstack/react-table</code>.</li>
       </ol>
       <p>For every option, run <code>npx bambiui --help</code>.</p>
+
+      <h2 id="limits">Coverage and limits</h2>
+      <ul>
+        <li>bambiui covers all 37 families of Base UI 1.8, and 15 basics Base UI doesn&apos;t have, such as Card, Badge and Table. It does not cover families that Base UI added after 1.8.</li>
+        <li>It is for React. Tailwind is optional, and only version 4 is supported.</li>
+        <li>Your design systems are saved in this browser only. There is no account and no sync, and clearing the browser&apos;s data for this site deletes them. To keep or move one, open Export and copy its design code.</li>
+        <li>Work on a design system in one tab at a time. If two tabs change it at the same moment, the last change stays.</li>
+      </ul>
+
+      <h2 id="license">License</h2>
+      <p>The CLI, the CSS and the examples are under the <a href="https://github.com/1felek/bambiui/blob/main/cli/LICENSE">MIT license</a>. The studio is not open source. Your designs are yours. The <a href="https://github.com/1felek/bambiui/blob/main/docs/licensing.md">licensing page</a> has the exact scope.</p>
+
+      <h2 id="help">Report a problem</h2>
+      <p>Open an <a href="https://github.com/1felek/bambiui/issues">issue on GitHub</a>. Add your design code and the versions of bambiui and Base UI. Issues are public, and there is no private way to report a security problem yet: open an issue that only asks for a contact, without the details.</p>
     </main>
     <SiteFooter />
   </div>;
