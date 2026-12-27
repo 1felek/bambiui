@@ -1146,6 +1146,13 @@ test("add: names the packages of the files it writes, and not of one it keeps", 
   assert.doesNotMatch(p.run("add", "table").out, /tanstack/);
   assert.match(p.run("add", "table", "--examples").out, /\n {2}npm install "@base-ui\/react@\^1\.8\.0" "@tanstack\/react-table@\^9\.3\.7"\n/);
   assert.ok(!p.has("node_modules"));
+  const out = join(work, "needy.mjs"), needy = repository(join(work, "needy")), k = project(), add = () => spawnSync(process.execPath, [out, "add", "field"], { cwd: k.dir, encoding: "utf8" }).stdout;
+  writeFileSync(needy.path("input.tsx"), `import "${tanstack}";\n${sources["input.tsx"]}`);
+  needy.build(out);
+  k.run("init");
+  assert.match(add(), /npm install .*"@tanstack\/react-table@/);
+  k.write(`${ui}/input.tsx`, `import "left-pad";\n${sources["input.tsx"]}`);
+  assert.match(add(), /^kept {2}src\/components\/bui\/input\.tsx[^]*\n {2}npm install "@base-ui\/react@\^1\.8\.0"\n/m);
   // pnpm writes "catalog:" for a package of its default catalog, so an old version there comes back whatever the command asks for.
   for (const [version, raised] of [["^8.21.3", true], ["^9.3.7", false]]) for (const listed of [{}, { [tanstack]: "^8.0.0" }]) {
     const w = workspace({ "pnpm-workspace.yaml": `packages:\n  - packages/*\ncatalog:\n  "${tanstack}": ${version}\n` }, { [base]: "1.8.0", ...listed });
