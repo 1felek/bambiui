@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { agentCommand, agentConfig, Code, codexCommand } from "./code";
-import { Segmented } from "./controls";
+import { KeepFocus, Segmented } from "./controls";
 import { decode, encode } from "./core.ts";
 import { PlugIcon } from "./icons";
 import { addSystem, openedSystem, patchSystem } from "./store";
@@ -172,6 +172,10 @@ function Guide() {
 
 const useAgent = () => useSyncExternalStore(subscribe, () => state, () => none);
 
+const plug = () => document.querySelector<HTMLElement>(`.${styles.plug}`), bar = () => document.querySelector<HTMLElement>(`.${styles.agent}`);
+const afterHelp = (control: Element) => control.closest(`.${styles.help}`) && plug;
+const afterBar = (control: Element) => control.closest(`.${styles.agent}`) && (() => bar() ?? plug());
+
 /**
  * In the header: says if an agent is connected, and opens the guide, or the connection once there is one.
  * The browser's own popover closes it on Escape or a press outside. `say` shows a short note.
@@ -180,7 +184,7 @@ export function AgentButton({ say }: { say: (text: string) => void }) {
   const { status, last } = useAgent(), on = status === "on";
   const label = on ? "Agent connected" : status === "connecting" ? "Connecting" : "Connect agent";
   useEffect(() => { if (last) say(`Agent ${last.text}.`); }, [last, say]);
-  return <>
+  return <KeepFocus next={afterHelp}>
     <button type="button" className={styles.plug} data-on={on || undefined} popoverTarget="agent-help" aria-label={label} title={label}><PlugIcon /><span>{label}</span></button>
     <div id="agent-help" popover="auto" className={styles.help} role="dialog" aria-labelledby="agent-help-title">
       {on ? <>
@@ -191,22 +195,22 @@ export function AgentButton({ say }: { say: (text: string) => void }) {
       </> : <Guide />}
       <p className={styles.links}><Link href="/docs#agent">Full guide and troubleshooting</Link><Link href="/docs">All docs</Link></p>
     </div>
-  </>;
+  </KeepFocus>;
 }
 
 /** What needs the reader's answer or attention: the question before connecting, and a connection that failed. */
 export function AgentBar() {
   const { link, status } = useAgent();
-  if (!link || status === "on") return null;
+  if (!link || status === "on") return <KeepFocus next={afterBar}>{null}</KeepFocus>;
   const text = {
     ask: "An AI agent on this computer wants to see and change your design systems. Connect only if you asked it to.",
     connecting: "Connecting to your agent. Your browser may ask to allow access to this device.",
     lost: "No connection to the agent. It may have stopped, or this browser blocks local connections, as Safari can.",
     replaced: "The agent is now connected to another studio tab.",
   }[status];
-  return <div className={styles.agent} role="region" aria-label="AI agent">
+  return <KeepFocus next={afterBar}><div className={styles.agent} role="region" aria-label="AI agent" tabIndex={-1}>
     <p role="status">{text}</p>
     {(status === "ask" || status === "lost") && <button type="button" className={`${styles.btn} ${styles.main}`} onClick={() => connect(link)}>{status === "ask" ? "Connect" : "Try again"}</button>}
     <button type="button" className={styles.btn} onClick={close}>{status === "ask" ? "Not now" : status === "connecting" ? "Cancel" : "Close"}</button>
-  </div>;
+  </div></KeepFocus>;
 }
