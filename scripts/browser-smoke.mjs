@@ -1195,7 +1195,7 @@ try {
   const hold = matches => { let release; held = { matches, until: new Promise(done => { release = () => { held = null; done(); }; }) }; return release; };
   /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
   const frozen = async session => {
-    const { send, evaluate, wait, origin, open } = { ...session, ...tools(session) }, { call, read, systems, connect, stop } = agentWith(session, join(downloads, "frozen"));
+    const { send, evaluate, wait, origin, open, press, frame } = { ...session, ...tools(session) }, { call, read, systems, connect, stop } = agentWith(session, join(downloads, "frozen"));
     try {
       await check("agent: a link that arrives at any stage of loading asks, once, and leaves the address", async () => {
         const link = "#agent=5123.0123456789abcdefKEY", bar = q('[aria-label="AI agent"]');
@@ -1218,12 +1218,24 @@ try {
             await evaluate(arrive);
           } finally { release(); }
           await asks(stage);
+          await press("Not now");
+          await evaluate(`new Promise(done => { addEventListener("hashchange", () => done(true), { once: true }); location.hash = "#other"; })`);
+          await frame();
+          assert.equal(await evaluate(`Boolean(${bar})`), false, `${stage}: an answered link does not come back`);
           await send("Page.navigate", { url: "about:blank" });
         }
         const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: `{ const write = history.replaceState; history.replaceState = function (...args) { history.replaceState = write; window.kept = true; location.hash = "${link}"; return write.apply(this, args); }; }` });
         await send("Page.navigate", { url: `${origin}/studio` });
         await asks("just before the router writes the address");
         await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+
+        await send("Page.navigate", { url: `${origin}/${link}` });
+        await wait(`location.pathname === "/" && document.readyState === "complete" && ${q("h1")}`);
+        await evaluate("window.same = true");
+        await press("Open the studio");
+        await wait(`location.pathname === "/studio" && ${q("header [popovertarget]")}`);
+        await frame();
+        assert.deepEqual(await evaluate(`[window.same, Boolean(${bar})]`), [true, false], "a link on another page is not for the studio");
       });
       await open("/studio", q("nav"));
       await connect();
