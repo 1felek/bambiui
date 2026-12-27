@@ -7,6 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { JSDOM } from "jsdom";
 import { contrastRatio, contrasts, create, decode, encode, files, groups, kebab, list, lowContrasts, modes, normalize, patch, refs, resolve, semantic, shadowLimits, shadows, textSteps, value } from "./core.ts";
+import { closure } from "./sources.ts";
 import { starters } from "./starters.ts";
 import { createFoundation } from "./foundation/schema.ts";
 
@@ -14,8 +15,15 @@ import { createFoundation } from "./foundation/schema.ts";
 const { exports: baseUi } = JSON.parse(readFileSync(new URL("../../node_modules/@base-ui/react/package.json", import.meta.url), "utf8"));
 const notFamilies = ["csp-provider", "direction-provider", "merge-props", "radio", "types", "unstable-use-media-query", "use-render"];
 const eligible = Object.keys(baseUi).filter(path => /^\.\/[a-z-]+$/.test(path)).map(path => path.slice(2)).filter(id => !notFamilies.includes(id));
-const folder = new URL("./examples/", import.meta.url);
-const example = id => readFileSync(new URL(`${id}.tsx`, folder), "utf8");
+const folder = new URL("./components/", import.meta.url);
+const sources = Object.fromEntries(readdirSync(folder, { recursive: true }).filter(path => /\.tsx?$/.test(path)).map(path => [path.replaceAll("\\", "/"), readFileSync(new URL(path.replaceAll("\\", "/"), folder), "utf8")]));
+const showcases = JSON.parse(readFileSync(new URL("./showcases.json", import.meta.url), "utf8"));
+/** The classes a source gives its elements: `className="a b"`, and `cx("a", className)` in a component. A class in any other form is an error, since it would go unchecked. */
+const classes = (text, where) => {
+  const found = [...text.matchAll(/\bclassName="([^"]+)"|\bcx\(\s*"([^"]+)"/g)].flatMap(([, plain, own]) => (plain ?? own).split(" "));
+  for (const [, words] of text.matchAll(/["'`]([^"'`\n]*\bbui-[^"'`\n]*)["'`]/g)) for (const name of words.match(/(?<![\w-])bui-[\w-]+/g) ?? []) assert.ok(found.includes(name), `${where}: ${name} is in a form this test does not read`);
+  return found;
+};
 const defined = css => new Set([...css.matchAll(/(--bui-[\w-]+):/g)].map(m => m[1]));
 const used = css => new Set([...css.matchAll(/var\((--bui-[\w-]+)\)/g)].map(m => m[1]));
 
@@ -25,7 +33,7 @@ test("catalog: every eligible Base UI family once, plus the ones Base UI lacks",
   assert.deepEqual(beyond, ["card", "item", "table", "badge", "kbd", "alert", "empty", "skeleton", "spinner", "breadcrumb", "pagination", "button-group", "input-group", "textarea", "native-select"]);
   assert.deepEqual(list.map(({ id }) => id).sort(), [...eligible, ...beyond].sort());
   assert.deepEqual(groups.flatMap(([, ids]) => ids).sort(), [...eligible, ...beyond].sort());
-  assert.deepEqual(readdirSync(folder).map(name => name.replace(".tsx", "")).sort(), [...eligible, ...beyond].sort());
+  assert.deepEqual(Object.keys(sources).filter(path => path.startsWith("examples/")).map(path => path.slice(9, -4)).sort(), [...eligible, ...beyond].sort());
 });
 
 test("css: each component exports alone with every variable defined, and every token is read", () => {
@@ -34,10 +42,13 @@ test("css: each component exports alone with every variable defined, and every t
     const { css } = files({ ...create(), include: [id] });
     assert.deepEqual([...used(css)].filter(name => !defined(css).has(name)), [], id);
     for (const { key } of tokens) assert.ok(read.has(`--bui-${id}-${kebab(key)}`), `${id}.${key} is never read`);
-    for (const [, value] of example(id).matchAll(/className="([^"]+)"/g)) for (const name of value.split(" ")) {
-      if (!["bui-progress-label", "bui-meter-label", "bui-drawer-content"].includes(name)) assert.ok(css.includes(`.${name}`), `${id} uses .${name}, which its own export lacks`);
+    // The example and every component it is made of.
+    const example = `examples/${id}.tsx`, found = new Set(closure(sources, [example, ...(`${id}.tsx` in sources ? [`${id}.tsx`] : [])]).flatMap(path => classes(sources[path], path)));
+    for (const name of found) {
+      if (!["bui-progress-label", "bui-meter-label", "bui-drawer-content"].includes(name)) assert.match(css, new RegExp(`\\.${name}(?![\\w-])`), `${id} uses .${name}, which its own export lacks`);
     }
-    assert.match(example(id), /^export (const|function) Default\b/m, `${id} has a Default variant`);
+    assert.deepEqual(classes(showcases[id], id).filter(name => !found.has(name)), [], `${id}: classes of the stored showcase that its source has no more`);
+    assert.match(sources[example], /^export (const|function) Default\b/m, `${id} has a Default variant`);
   }
 });
 
