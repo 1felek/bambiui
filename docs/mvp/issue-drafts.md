@@ -222,7 +222,7 @@ Status: the plan was approved in principle by the owner on 2026-12-26; the revie
 - **Out of scope:** new families, variants, tokens or packages; a runtime package; changes to defaults, design codes or `bambiui.json`; replacing user files unasked; publishing.
 - **Findings:** none; owner decision of 2026-12-27.
 - **History:** issue #110.
-- **Depends on:** the last merge of Sprint 7, because package a moves every example; the owner's approval of component-api.md.
+- **Depends on:** the last merge of Sprint 7, because package a moves every example; the owner's approval of component-api.md; before a is merged, the site built from `live` and not from `main`.
 - **Accept:** lines 1 to 11 of [its acceptance](component-api.md#acceptance), on one commit.
 - **Tests:** as named in those lines. Existing tests stay, and none is weakened.
 - **Review:** Engine does a and c to f, CLI does b, Studio does g; someone else reviews each. The reviewer uses three components of the package in an empty project, only with what the CLI wrote.

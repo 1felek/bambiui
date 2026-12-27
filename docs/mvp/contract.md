@@ -39,6 +39,7 @@ These bind every change from now on. Where the baseline does not meet one yet, t
    - The studio renders the files the CLI installs. There is one implementation.
    - The files belong to the user. `update` never changes them. `add` replaces a file only when it is named together with `--overwrite`, and an old showcase only in the same way.
    - A class or attribute that an installed component uses is not renamed within design format version 1.
+   - Under rule 3, the site shows components only after the CLI that installs them is published. Until then it is not built from `main`: [component-api.md](component-api.md#work-packages).
 
 ## Out of scope for the MVP
 

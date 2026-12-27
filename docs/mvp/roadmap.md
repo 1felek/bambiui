@@ -25,7 +25,7 @@ It approves the plan, not any fix. It read the code behind the six mandatory fin
 
 **Changes from the starting hypothesis.** The broken first edit (BF-01) moves from Sprint 7 to 5, and command targeting (BF-02, with BF-03) from Sprint 9 to 5: BF-01 and BF-02 are the only P1s, and all three are live today. Publishing checks move from Sprint 10 to S5-01, so they cover every release. The format freeze comes before the component work that could otherwise change designs people already have.
 
-**Amendment for #110, 2026-12-27.** S8-00 makes `add` install reusable components instead of showcases: [component-api.md](component-api.md). It starts after the last merge of Sprint 7 and is finished before S8-02 starts. S8-01 runs beside it; both change `cli/run.ts`, so they merge one after the other. 0.6.0 is not published before S8-00 and S8-02 are accepted. The review above did not cover this amendment.
+**Amendment for #110, 2026-12-27.** S8-00 makes `add` install reusable components instead of showcases: [component-api.md](component-api.md). It starts after the last merge of Sprint 7 and is finished before S8-02 starts. S8-01 runs beside it; both change `cli/run.ts`, so they merge one after the other. 0.6.0 is not published before S8-00 and S8-02 are accepted. Until it is, the site is not built from `main`, because it would show components the published CLI does not install. The review above did not cover this amendment.
 
 ## Dependencies
 
@@ -95,7 +95,8 @@ Then the studio is deployed, published 0.5.0 is tried against it, and the owner 
 | Owner: deploy the studio before the CLI | S5-05 |
 | Owner: approve the table of pressed styles (P3) | S6-02 |
 | Owner: decide BF-49 (P3) | Its part of S6-03 only |
-| Owner: approve the [component API](component-api.md#decisions-for-the-owner) and its eight decisions | S8-00 |
+| Owner: approve the [component API](component-api.md#decisions-for-the-owner) and its nine decisions | S8-00 |
+| Owner: before S8-00a is merged, let the host build the site from the branch `live`; after 0.6.0 is published, from `main` again | S8-00a, 0.6.0 |
 | Owner: hosting (BF-33, BF-65, BF-66) and npm deprecation (BF-64), in Sprint 10 | S10-01 |
 | Owner: publish 0.5.1, 0.6.0, 0.7.0-beta.1 and 0.7.0 | Each release |
 | A person with Claude Code, Codex, Cursor and VS Code | S9-03 |
@@ -130,5 +131,5 @@ BF-56 (option elements), Web Locks for BF-12, npm trusted publishing with proven
 
 | Question | State |
 | --- | --- |
-| #110: the eight decisions in [component-api.md](component-api.md#decisions-for-the-owner) | With the owner. S8-00 does not start before |
+| #110: the nine decisions in [component-api.md](component-api.md#decisions-for-the-owner) | With the owner. S8-00 does not start before |
 | BF-49: may the default of `avatar.lineHeight` change? | Not covered by decision 3. On hold until the owner approves it with a stated migration strategy. P3, and it blocks nothing |
