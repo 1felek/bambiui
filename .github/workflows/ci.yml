@@ -117,7 +117,6 @@ jobs:
           cp scripts/react-18/*.json "$RUNNER_TEMP/react-18"
           cd "$RUNNER_TEMP/react-18"
           npm ci --ignore-scripts
-          npm install --ignore-scripts --no-save --force react@19.2.8 react-dom@19.2.8
       - name: Component tests with React 18
         env:
           BAMBIUI_REACT: ${{ runner.temp }}/react-18
