@@ -1,0 +1,289 @@
+# Component API: architecture
+
+Status: **proposal for [#110](https://github.com/1felek/bambiui/issues/110), awaiting the owner's approval. Nothing here is built.** Until it is, `add` copies showcases, as [the CLI's README](../../cli/README.md) says.
+
+Written against main `0b73122`, CLI 0.5.1. Companions: [seven proposals with code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md).
+
+**In short.** `add button` installs a `Button` you import and use. It is a thin layer of source over Base UI, owned by the user. The studio renders the same files. What `add` copies today becomes a usage example of those components, on request with `--examples`. No package, no change to tokens, CSS, design codes or `bambiui.json`.
+
+```tsx
+import { Button } from "@/components/bui/button";
+
+<Button variant="soft" onClick={save}>Save changes</Button>
+```
+
+## Audit
+
+### Where the source goes today
+
+There is one text per family, `app/token-studio/examples/<id>.tsx`, and every way out delivers it byte for byte:
+
+| Way out | How it gets the text | What the user sees |
+| --- | --- | --- |
+| Studio preview | `examples.ts` registers the modules, `preview.tsx:4,17` renders each export | Named variants |
+| Landing page | `landing.tsx:9-15` imports seven of the modules | Samples |
+| TSX tab, copy and download | `app/studio/page.tsx:13-15` reads the folder at build time, `export-view.tsx:12,59,92` shows it | "Every variant of one component", as `button.tsx` |
+| Packed CLI | `scripts/build-cli.mjs:7-15` puts the folder into the bundle | – |
+| `add` | `cli/run.ts:261` writes `<components>/<id>.tsx` | `button.tsx` with `Default`, `Soft`, `Outline` … |
+| MCP `get_component` with `example` | `cli/mcp.ts:51,116,203` | The same text, "Example, button.tsx" |
+| MCP `add_components` | `cli/mcp.ts:87-88,250-252` calls `add` | "Add component examples" |
+
+So the ways out agree. What they deliver is the problem.
+
+### Findings
+
+1. **Nothing to import.** All 52 files export functions without props, with their content fixed: `export const Soft = () => <Button className="bui-button" data-variant="soft">Share</Button>` (`examples/button.tsx:6`). To use one, a user has to take it apart.
+2. **The file name promises a component.** `components/bui/button.tsx` exports no `Button`.
+3. **The useful part is hidden and repeated.** The showcases contain small helpers of the right shape, private and full of sample text: `Shell` in `dialog.tsx:7` and `menu.tsx:7`, `Popup` and `Option` in `select.tsx`. Portal and positioner are written out in 16 files, `className="bui-button` 95 times, the arrow or check icon is defined in 12 files.
+4. **The API is only a convention.** `data-variant="sotf"` compiles, because React does not check `data-*` attributes. The valid values are in the CSS alone.
+5. **The docs teach the long way.** `docs.tsx:11-15` tells users to put `bui-button` on Base UI's Button by hand.
+6. **`needs` is about CSS, not files.** `included` (`core.ts:202-207`) brings the CSS of related families along. `add` writes only the files it was asked for. That works today because no example imports another.
+7. **`library` belongs to a showcase.** The catalog gives Table `@tanstack/react-table` (`catalog.ts:696`), but only the interactive examples need it. The import is at the top of the file, so users who want a plain table get it too.
+8. **A drawn copy.** `popups.tsx` draws twelve popups open, as plain markup with the classes. It stays: it is a picture for tuning tokens and is never delivered. The contrast test's markup is the same kind of thing.
+9. **License text.** [licensing.md](../licensing.md) names `examples/` as MIT. A new folder has to be added there.
+
+### What is in people's projects
+
+The published packages 0.3.0, 0.4.0, 0.5.0 and 0.5.1 were downloaded from npm and their example texts compared:
+
+| | Examples | Different from the release before |
+| --- | --- | --- |
+| 0.3.0 | 38 | – |
+| 0.4.0 | 52 | 0 changed, 14 new |
+| 0.5.0, 0.5.1 | 52 | 0 changed |
+| main `0b73122`, unpublished | 52 | 16 changed, and Sprint 7 may change more |
+
+**There are exactly 52 published texts, one per family.** A table of 52 short hashes, about 1 KB, tells an unedited one from an edited one. Every one of them has an export named `Default`, which no component will have.
+
+## Architecture
+
+```text
+app/token-studio/components/            components/bui/ in a project
+  cx.ts                          ───▶     cx.ts
+  button.tsx                     ───▶     button.tsx
+  examples/button.tsx            ───▶     examples/button.tsx      only with --examples
+```
+
+- **One folder, the same shape everywhere.** Examples move to `components/examples/` and import `../button`. The relative path is right in the repository, in a project and in a download, so nothing is rewritten on the way and every text stays identical.
+- **One map.** `sources` holds each text by its path (`"button.tsx"`, `"cx.ts"`, `"examples/button.tsx"`). The studio page and `build-cli.mjs` fill it from the folder. The TSX tab, `add` and the MCP tools read it.
+- **One small module, `app/token-studio/sources.ts`**, without DOM or Node, for all three: `closure(paths)` follows relative imports, dependencies first; `packages(paths)` lists the packages they import; `exportsOf(text)` lists exported names. All read the import and export lines of our own files, whose form a test fixes. No second list to maintain.
+- **The studio renders what it ships.** `examples.ts` registers the examples, which import the components. There is no other implementation.
+- The CSS, tokens, `bui-*` classes and data attributes stay as they are. They are now a promise to installed files too: a class or attribute that a shipped component uses is not renamed within design format version 1.
+
+A component is then one entry in `catalog.ts`, one file in `components/`, one in `components/examples/` and one line in `examples.ts`.
+
+## Conventions
+
+### Exports: flat names
+
+`Dialog`, `DialogTrigger`, `DialogPopup`, not `Dialog.Popup`. The root has the family's name. A part has the family's name and Base UI's part name. Our own parts are named after their class: `bui-dialog-actions` is `DialogActions`.
+
+| | Flat | Namespace object |
+| --- | --- | --- |
+| From a server component | Works | Fails. `export const NS = { Trigger }` in a `"use client"` file, used as `<NS.Trigger>` on a server page, stops `next build` with "Element type is invalid … got: undefined". A client file's exports are references that cannot be dotted into |
+| Unused parts | Each export stands alone | An object keeps all of them |
+| Reading and searching | One name, one meaning | Looks like Base UI, so `Dialog.Popup` could be ours or theirs |
+| Cost | Long import lines | – |
+
+Base UI can offer a namespace because its index files are not client files. Ours have code in them.
+
+### Plain or wrapped
+
+A part without a class of ours is re-exported: `export const Select = Base.Root`. Nothing is lost, generics included. A part with a class is wrapped, always in the same way:
+
+```tsx
+export type DialogTitleProps = Base.Title.Props;
+export const DialogTitle = React.forwardRef<HTMLHeadingElement, DialogTitleProps>(function DialogTitle({ className, ...props }, ref) {
+  return <Base.Title ref={ref} className={cx("bui-dialog-title", className)} {...props} />;
+});
+```
+
+- **Every prop of Base UI passes through**, `render` included, with Base UI's own types. That is the way out of anything we did not think of. Base UI's parts can also stand between ours, with or without a `bui-*` class.
+- **`forwardRef`**, because [the contract](contract.md) supports React 18 and 19. On React 18 a plain function drops the ref: with `<Menu.Trigger render={<Button />}>` it was `null`, with a warning, and Base UI needs that element to place the popup. On 19 both ways work.
+- **`className`** is added after ours. Base UI's form with a function of the state works as well, through `cx`. Tailwind utilities win over `bui-*` only when `bambiui.css` is in a layer (BF-24, in [#59](https://github.com/1felek/bambiui/issues/59)).
+- A generic part that is wrapped is cast to Base UI's type: `as typeof Base.Root`.
+
+### Variant, size and tone
+
+Props with only the values the CSS has: `variant?: "soft" | "outline" | "ghost"`. They set `data-variant`, `data-size` and `data-tone`; a flag such as `striped` sets `data-striped=""`. The default look has no name, since there is no rule for one, so `variant="solid"` on a Button is a type error. A `data-*` attribute written by hand still wins. Invalid stays Base UI's `invalid` on a `Field`.
+
+### What a wrapper bundles
+
+Only nesting that is the same in every use and leaves the app nothing to decide:
+
+- A positioned popup is Portal, Positioner and Popup. `side`, `align`, `sideOffset` and `alignOffset` are props; `positioner` and `portal` take the rest, typed by Base UI. `arrow` draws the arrow and widens the distance to today's value.
+- A dialog's popup is Portal, Backdrop and Popup.
+- An item contains its text and check mark, a Select trigger its arrow, a Checkbox its mark. A prop or children replace the icon.
+- A trigger has no look of its own: `render={<Button variant="soft" />}`.
+
+### Server and client
+
+`"use client"` is on every file that imports an interactive part of Base UI or uses state or effects. Files of native markup have none, so a Card or a Table renders on the server without JavaScript. A native part gets `render` through Base UI's public `useRender` where the app has to choose the element, such as a router link or a heading level. That works without the directive.
+
+### Between families
+
+A file imports a sibling only to reuse the very same part: `ContextMenuItem` is `MenuItem` from `./menu`. Otherwise the app composes: a `ButtonGroup` takes the app's `Button`s and imports nothing. No cycles. Whatever a file imports has to be in the CSS closure of its `needs`; a test checks it.
+
+### Who owes what in accessibility
+
+Base UI: roles, keys, focus, links between parts. Ours: names of icon-only buttons and landmarks (replaceable), hidden decoration, a required prop in TypeScript where a name has no default, forced colors and reduced motion in the CSS. The app: names of fields, lists, dialogs and tables, text, heading levels, and what happens on an event. The matrix says it per family.
+
+## CLI
+
+### `add`
+
+`npx bambiui add dialog` writes `dialog.tsx`, `cx.ts` and the CSS. `--examples` adds `examples/dialog.tsx` and what it imports, here `button.tsx`.
+
+| A file that is there already | Named in the command | Only needed by a named one |
+| --- | --- | --- |
+| Same text, line endings and BOM aside | Unchanged | Unchanged |
+| Different, and has every export the new files import from it | Refused; `--overwrite` replaces it | **Kept**, and said so |
+| Different, and an export is missing | Refused; `--overwrite` replaces it | Refused, with the missing names. `--overwrite` does **not** reach it: name it in the command as well |
+
+- As today, one refusal means that nothing is written. Examples are named files too.
+- The third column is what keeps an edited `menu.tsx` safe when someone runs `add context-menu --overwrite`.
+- "Has every export" is read from the text of the user's file. With `export *` in it the CLI cannot know. It then keeps the file and says that it could not check.
+- A dependency the user moved elsewhere is written again at its place, because the new file imports it there. Files the user already has are not searched or changed.
+- Files are written dependencies first, after `bambiui.json` and the CSS. A run that stops half way leaves no file that imports a missing one, and running it again finishes.
+- Imports are relative, so aliases do not matter. `--components`, `--cwd`, links, the lock, atomic replacement and path checks work as before; each new file goes through the same `locate`, `separate`, `save` and `replace`.
+- Packages: the CLI prints what the written files import and `package.json` lacks. TanStack Table is named only with `--examples`. It installs nothing and edits no layout.
+
+`list`, `init` and `update` keep their meaning. **`update` never touches component files**: it writes CSS. A newer version of a component comes with `add button --overwrite`, and `--dry-run` and version control show what that means.
+
+`include` in `bambiui.json` says which CSS is written. It is not a list of installed files. `add` adds the named families to it; siblings come in through `needs`. Removing a family from it deletes no file.
+
+### How the CLI knows its own files
+
+It compares text with what it would write, and with the 52 old hashes. The hash only makes the message better:
+
+```text
+Nothing was written. These files exist and hold something else:
+  components/bui/button.tsx   an example of bambiui 0.3 to 0.5, not edited
+  components/bui/dialog.tsx   an example of bambiui 0.3 to 0.5, edited
+  components/bui/menu.tsx     not written by this version of bambiui
+```
+
+An old example that was not edited is still **not** replaced without being asked: the app may import `Soft` from it. No manifest, no header comment in the files, no new field in `bambiui.json`.
+
+### Studio and MCP
+
+- **TSX tab:** "Component" shows the reusable source, "Usage" the examples. Under the first, the other files it needs, each with copy and download. The saved choice `tsx` keeps working and means the component.
+- **`get_component`:** always lists the exports. `source: true` adds the component's text and the names of its dependencies, `example: true` the usage, as before. Both are optional, so old calls work.
+- **`add_components`:** the same function as `add`, with `examples: true` as an option. It still never overwrites. The studio's own protocol does not change.
+- A test compares all of them with the folder: the same bytes in the studio's props, the TSX tab, the packed CLI, an installed project and the MCP answer.
+
+## Migration from 0.3, 0.4 and 0.5
+
+Nothing happens to a project until someone runs `add` for a name. Design codes, `bambiui.json`, tokens and CSS are not part of this change.
+
+| Situation | What happens | What the user can do |
+| --- | --- | --- |
+| Old showcase at `button.tsx`, not edited | `add button` is refused and says what it is | `add button --overwrite` |
+| The same, and the app imports `Soft` from it | As above. After `--overwrite`, TypeScript marks each import | `add button --examples --overwrite`, then import from `./bui/examples/button`: same names, same markup |
+| Edited showcase | Refused, "edited" | Move the edits out first, or choose another folder |
+| Wants old and new side by side | – | `add button --components src/components/ui`. The path is kept in `bambiui.json` and used from then on; old files stay |
+| `dialog` is new, `button.tsx` is an old showcase | `add dialog` works; it does not import `button.tsx` | – |
+| `add dialog --examples` in that project | Refused: `button.tsx` has no `Button`, which `examples/dialog.tsx` imports | `add dialog button --examples --overwrite` |
+| App uses Base UI with `bui-*` classes | Keeps working | Nothing |
+| Some families installed, others not | Each is separate | – |
+| Monorepo, own paths | As before: `--cwd`, `--components` | – |
+| Same command twice | "unchanged" | – |
+| A run was stopped | Every file is old or new | The same command again |
+| CLI 0.5.1 run on a new project by mistake | It refuses, since the files differ. With `--overwrite` it writes showcases | Use `bambiui@latest` |
+
+No codemod: exports of a showcase have no counterpart in a component, so there is nothing to rename mechanically.
+
+## Acceptance
+
+#110 is accepted when 1 to 11 pass on one commit; 12 to 15 are the consumer gate ([#60](https://github.com/1felek/bambiui/issues/60)), which needs #110 first. Numbers are for all 52 families unless said otherwise.
+
+| # | Measured by | Passes when |
+| --- | --- | --- |
+| 1 | Node test over `components/` | 52 files; each has the exports of its matrix row; none has `Default` or text from a showcase; imports are only `react`, `@base-ui/react/*`, `./cx` and siblings; no cycle; import closure within the CSS closure |
+| 2 | Type test | Every public prop of the matrix compiles in use, and a wrong `variant` does not; strict, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`; types of React 18 and 19 |
+| 3 | Markup comparison | Each showcase of today, 366 at `0b73122`, gives the same markup before and after, closed and open, except for differences listed with a reason |
+| 4 | jsdom, React 18 and 19 | For every wrapped part: the ref reaches the named element, `className` as text and as function, `style`, an extra attribute, an event handler, and `render` where offered |
+| 5 | Existing suites | The names, ids, focus, keyboard, selector, contrast and forced color checks pass on the new examples, none removed or weakened |
+| 6 | One source | The bytes are equal in the folder, the studio, the packed CLI, a project and MCP |
+| 7 | `add` | One test per cell of the table in [`add`](#add), each also with `--dry-run`, and through MCP without overwriting |
+| 8 | Migration | One test per row of the table above that has a command, starting from the real texts of 0.3.0 and 0.5.1 kept as fixtures |
+| 9 | Safety | Link, junction, collision, lock and interrupted-write tests also cover dependency and example files, on Linux and Windows |
+| 10 | Compatibility | Fixtures of codes and configs, and the defaults, are unchanged; the published CLI has no dependencies |
+| 11 | Docs | `/docs`, both READMEs, [token-studio.md](../token-studio.md) and [licensing.md](../licensing.md) say what the release does; an independent reviewer follows them in an empty project |
+| 12 | Consumers | The **packed** CLI installs all 52 into Vite and Next.js, each with plain CSS and Tailwind v4. A page per family, written against the installed API, passes its own children, handler and `className`. `next build` and `vite build` with strict TypeScript, no console error, no hydration error |
+| 13 | Behavior there, in Chromium | Controlled and uncontrolled values of every family with a value; the keys of every interactive family, from the same table as the browser smoke; a ref on every root; disabled, read-only and invalid where the matrix has them; a popup in a `container` with its own mode; light and dark |
+| 14 | Same look there | With `--examples` from the packed CLI: background, text color, height, radius and padding of Button, Input, Select popup, Dialog and Tabs equal the studio's |
+| 15 | Platforms | The packed CLI on Node.js 20, 22 and 24, Linux and Windows. React 18 on Vite, plain CSS |
+
+An example from the repository, or one that only renders, proves nothing for 12 and 13. The pilot ([#65](https://github.com/1felek/bambiui/issues/65)) asks people to build something of their own with the installed components.
+
+## Work packages
+
+Each is one reviewable pull request with the docs of what it changes. Size is relative: S, M or L.
+
+| | Work | Size | After | Shared files |
+| --- | --- | --- | --- | --- |
+| **a** | Source layout: `components/`, examples moved with `git mv`, `cx.ts`, `sources.ts`, both builds, tests 1, 3, 4 as a harness; `button`, `input`, `field` | M | Sprint 7 | `examples/*`, `examples.ts`, `app/studio/page.tsx`, `studio.tsx`, `landing.tsx`, `build-cli.mjs`, test paths |
+| **b** | CLI and MCP: closure, the table of `add`, `--examples`, hashes, tests 6 to 9 | L | a | `cli/run.ts`, `cli/mcp.ts`, `cli/index.ts`, `cli/*.test.mjs` |
+| **c** | `dialog`, `select`, `combobox`, `tabs`, `table`, `menu`, `checkbox` | L | a | `examples/`, one file per family |
+| **d** | 15 forms and actions: `button-group`, `toggle`, `toggle-group`, `toolbar`, `fieldset`, `form`, `number-field`, `otp-field`, `checkbox-group`, `radio-group`, `switch`, `slider`, `textarea`, `native-select`, `input-group` | L | c | As c |
+| **e** | 10 popups: `autocomplete`, `context-menu`, `menubar`, `alert-dialog`, `drawer`, `popover`, `preview-card`, `tooltip`, `navigation-menu`, `toast` | L | c | As c |
+| **f** | 17 for display and navigation: `accordion`, `collapsible`, `avatar`, `progress`, `meter`, `scroll-area`, `separator`, `card`, `item`, `badge`, `kbd`, `alert`, `empty`, `skeleton`, `spinner`, `breadcrumb`, `pagination` | M | c | As c |
+| **g** | Studio's TSX tab, `/docs`, landing copy, READMEs, licensing, acceptance 1 to 11 on one commit | M | b, d, e, f | `export-view.tsx`, `store.ts`, `docs.tsx`, `landing.tsx`, `product-copy.ts` |
+
+- **d, e and f can run at the same time**: they touch different files. b runs beside c.
+- Between a and g, main has families with and without a component. `add` names the ones that are not ready and refuses them, and `prepublish-cli.mjs` refuses to publish while there is one. A fix for 0.5 meanwhile starts from the tag `v0.5.1`.
+- `cli/run.ts` is shared with [#59](https://github.com/1felek/bambiui/issues/59) (versions, line endings, printed steps). They merge one after the other. #59 first is simpler, because b needs its comparison without line endings. `cli/mcp.ts` is shared with Sprint 9.
+- Order for the MVP: #110 (a to g) → #60 → the 0.6.0 gate → #65 → 0.7.0. The graph is in [roadmap.md](roadmap.md#dependencies).
+
+## Risks
+
+| Risk | Answer |
+| --- | --- |
+| Moving 52 files collides with other branches | a starts after the last Sprint 7 merge, and nothing else touches the examples until it lands |
+| A wrapper changes behavior unnoticed | Tests 3 and 4 before each family is accepted; the keyboard table afterwards |
+| Base UI changes a type or part in a later 1.x | The files are in the user's project and fail in their type check, not silently. `positioner` and `portal` keep Base UI's names |
+| Users edit a component and want the next version too | Version control. A three-way merge is out of scope |
+| The check for exports misreads a user's file | It only decides between keeping and refusing, never replaces. TypeScript has the last word |
+| `render={<Button />}` on many triggers is long | It is Base UI's own pattern, and the examples show it |
+| The studio page and the bundle grow, because both hold two texts per family | The seven components are 19 KB of text together. g records the size of the page and the bundle |
+
+## Rejected
+
+- **A runtime package.** Not user-owned; excluded by the contract.
+- **A factory** such as `part(Base.Title, "bui-dialog-title")`. Shorter for us, but the user gets a small framework to learn before the first edit.
+- **`cx` inside every file.** Saves one file and repeats it about fifty times. With one file, a project can change how classes merge in one place.
+- **React 19 only**, with `ref` as a prop. Shorter source, but breaks a supported version.
+- **All popup parts by hand**, as in Base UI. Six more lines at every use, always the same.
+- **Every positioner prop on the popup.** A dozen names to keep in step with Base UI, for rare use.
+- **`TableRow`, `TableCell`.** They would add nothing to `tr` and `td`.
+- **Installing examples by default, or asking.** The user wants a component.
+- **A lock file or hashes in `bambiui.json`.** Comparing texts is enough.
+- **`bambiui migrate`.** See above: there is nothing mechanical to do.
+- **New names for the files** (`button.ui.tsx`), to avoid old showcases. A permanent cost for a one-time problem.
+
+## Decisions for the owner
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| 1 | Replace "no wrapper API" in the contract with "a thin, user-owned source layer, no runtime package"? | Yes. It is the point of #110 |
+| 2 | Flat names (`DialogPopup`) rather than `Dialog.Popup`? | Yes. The other form fails in server components |
+| 3 | Keep React 18? | Yes, as promised. It costs `forwardRef`. Dropping it would make the source shorter and can be decided later |
+| 4 | Default look without a name (`variant` left out)? | Yes. A named one needs no new CSS, but gives two ways to say the same |
+| 5 | Keep shipping examples, with `--examples`? | Yes. It is the way for apps that import a showcase, and the look can be tested outside the studio |
+| 6 | Refuse, rather than replace, old showcases that were not edited? | Yes. An app may import them |
+| 7 | Extend the MIT scope to `app/token-studio/components/`? | Yes. It is the same grant for what the CLI gives users, but the text is yours to change |
+| 8 | Should 0.6.0 say it is a breaking change of `add`? | Yes, first line of the release notes: the same command installs something else |
+
+## Evidence
+
+Tried on 2026-12-27 in a folder outside the repository, with the code of [the proposals](component-api-proposals.md), macOS, Chrome headless:
+
+- **Types:** the seven families, their examples and the usage snippets compile with the types of React 19 and of React 18. Wrong values were rejected as intended.
+- **Markup:** all 58 showcases of the seven families, rendered old and new in jsdom, 23 of them again with a popup opened by a click: 80 of 81 snapshots are the same. The other one is `Table`, `Loading`: its box now has a name and is a focus stop. The same result on React 18.3.1 and 19.2.8.
+- **Next.js 16.5.3:** a server page with Dialog, Select, Tabs, Table, Badge and Textarea was built and prerendered; the namespace form failed.
+- **Keys in Chrome:** button, dialog, select, tabs, combobox and a submenu, by real key events, with controlled values, refs, a class function, a portal container and the distance of an arrow.
+- **Closure and exports:** a prototype gave the file lists above, and found that an old `button.tsx` has no `Button` and an edited new one has.
+- **npm:** four packages, downloaded and read, not run.
+
+Not checked: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.
