@@ -15,7 +15,7 @@ It approves the plan, not any fix. It read the code behind the six mandatory fin
 | 5 Architecture Reconciliation & Security | S5-01 to S5-06 | The 0.5.1 gate passes | 0.5.1 |
 | 6 Component & Design Engine Acceptance | S6-01 to S6-05 | No FAIL in the matrix; CI catches such defects | |
 | 7 Studio Experience & Accessibility | S7-01 to S7-04 | Studio P2 findings are closed | |
-| 8 CLI & Consumer Acceptance | S8-01, S8-02 | Real consumers render in CI | 0.6.0 |
+| 8 CLI & Consumer Acceptance | S8-00, S8-01, S8-02 | `add` installs reusable components, and real consumers use them in CI | 0.6.0 |
 | 9 MCP Acceptance | S9-01 to S9-03 | SDK and named agents pass | 0.7.0-beta.1, published before S9-03 |
 | 10 Pilot & MVP Release | S10-01 to S10-03 | All gates pass | 0.7.0 |
 
@@ -24,6 +24,8 @@ It approves the plan, not any fix. It read the code behind the six mandatory fin
 **The 0.5.1 gate:** BF-01, BF-02 and BF-04 to BF-07 are fixed, without waivers, each with a regression test that fails on `3706f4a`; the publishing checks and an independent review pass. All six drafts block it for their P1 and P2 scope, and S5-01 for its publishing checks. Details: [acceptance.md](acceptance.md#release-gate-for-051).
 
 **Changes from the starting hypothesis.** The broken first edit (BF-01) moves from Sprint 7 to 5, and command targeting (BF-02, with BF-03) from Sprint 9 to 5: BF-01 and BF-02 are the only P1s, and all three are live today. Publishing checks move from Sprint 10 to S5-01, so they cover every release. The format freeze comes before the component work that could otherwise change designs people already have.
+
+**Amendment for #110, 2026-12-27.** S8-00 makes `add` install reusable components instead of showcases: [component-api.md](component-api.md). It starts after the last merge of Sprint 7 and is finished before S8-02 starts. S8-01 runs beside it; both change `cli/run.ts`, so they merge one after the other. 0.6.0 is not published before S8-00 and S8-02 are accepted. The review above did not cover this amendment.
 
 ## Dependencies
 
@@ -46,6 +48,13 @@ flowchart LR
   S601 --> S802[S8-02 Consumers in CI]
   S602 --> S802
   S801 --> S802
+  S7[Sprint 7 merged] --> S800a[S8-00a Source layout]
+  S800a --> S800b[S8-00b CLI and MCP] --> S800g[S8-00g Studio, docs, acceptance]
+  S800a --> S800c[S8-00c Seven families]
+  S800c --> S800d[S8-00d Forms] --> S800g
+  S800c --> S800e[S8-00e Popups] --> S800g
+  S800c --> S800f[S8-00f Display] --> S800g
+  S800g --> S802
   S901 --> S903[S9-03 Real clients]
   S501[S5-01 Gate main and publishing] --> S1001[S10-01 Release and site]
   S603 --> S1002[S10-02 Pilot]
@@ -59,7 +68,7 @@ flowchart LR
   S1001 --> S1002 --> S1003[S10-03 Release candidate]
 ```
 
-**Critical path, by number of steps:** S5-03 → S5-04 → S8-01 → S8-02 → S10-02 → S10-03, six steps. Every other path has at most five. The pilot depends on people and is the least predictable step.
+**Critical path, by number of steps, from the end of Sprint 7:** S8-00a → S8-00c → S8-00d, e or f → S8-00g → S8-02 → S10-02 → S10-03, seven steps. Before #110 it was S5-03 → S5-04 → S8-01 → S8-02 → S10-02 → S10-03; its first two steps are done. The pilot depends on people and is the least predictable step.
 
 S9-02 holds only P3 work, so nothing waits for it. The audit found no SDK client affected by BF-43.
 
@@ -86,6 +95,7 @@ Then the studio is deployed, published 0.5.0 is tried against it, and the owner 
 | Owner: deploy the studio before the CLI | S5-05 |
 | Owner: approve the table of pressed styles (P3) | S6-02 |
 | Owner: decide BF-49 (P3) | Its part of S6-03 only |
+| Owner: approve the [component API](component-api.md#decisions-for-the-owner) and its eight decisions | S8-00 |
 | Owner: hosting (BF-33, BF-65, BF-66) and npm deprecation (BF-64), in Sprint 10 | S10-01 |
 | Owner: publish 0.5.1, 0.6.0, 0.7.0-beta.1 and 0.7.0 | Each release |
 | A person with Claude Code, Codex, Cursor and VS Code | S9-03 |
@@ -120,4 +130,5 @@ BF-56 (option elements), Web Locks for BF-12, npm trusted publishing with proven
 
 | Question | State |
 | --- | --- |
+| #110: the eight decisions in [component-api.md](component-api.md#decisions-for-the-owner) | With the owner. S8-00 does not start before |
 | BF-49: may the default of `avatar.lineHeight` change? | Not covered by decision 3. On hold until the owner approves it with a stated migration strategy. P3, and it blocks nothing |
