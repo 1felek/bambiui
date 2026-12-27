@@ -1301,10 +1301,77 @@ try {
     if (failed.length) throw new AggregateError(failed, failed.map(error => error.message).join("\n\n"));
   };
 
+  /** An invalid control that is held down, in forced colors. It runs in the browser of the frozen tab, which has the most time left. */
+  const heldInvalid = async session => {
+    const { send, evaluate, wait } = session, { open, press, tap, soon, media, show, system } = tools(session);
+    await open("/studio", q("nav"));
+    await system("Fawn");
+    await press("Light");
+    await check("states: an invalid control keeps its mark, its focus and a pressed look while held, in light and dark forced colors", async () => {
+      const wrong = [], down = { button: "left", buttons: 1, clickCount: 1 }, space = { key: " ", code: "Space", windowsVirtualKeyCode: 32 };
+      const box = () => evaluate(`(() => { const r = target.getBoundingClientRect(), x = Math.round(r.x), y = Math.round(r.y); return { x: x - 6, y: y - 6, width: Math.round(r.right) - x + 12, height: Math.round(r.bottom) - y + 12, scale: 1 }; })()`);
+      const picture = async () => (await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true, clip: await box() })).data;
+      /** Down from 5px above the middle of the control to 5px inside, then a point 6px inside: "#rrggbb" each. */
+      await evaluate(`window.look = async data => {
+        const image = Object.assign(new Image(), { src: "data:image/png;base64," + data });
+        await image.decode();
+        const context = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d");
+        context.drawImage(image, 0, 0);
+        return Array.from({ length: 13 }, (_, y) => "#" + [...context.getImageData(image.width >> 1, y, 1, 1).data].slice(0, 3).map(c => c.toString(16).padStart(2, "0")).join(""));
+      }, 0`);
+      /** A line, then a gap of one pixel, then what is inside, each 3:1 to the one before. The gap to a focus ring further out is wider. */
+      const marked = colors => { const edges = colors.slice(4).flatMap((color, i) => contrastRatio(colors[i + 3], color) >= 3 ? [i + 4] : []); return edges.some((at, i) => i > 1 && at === edges[i - 1] + 1); };
+      // A popup that opens would end the press. Its trigger does not get to hear of the mouse, so the press lasts and can be seen.
+      await evaluate(`for (const type of ["pointerdown", "mousedown"]) addEventListener(type, e => window.still && e.stopPropagation(), true)`);
+      for (const [name, variant, selector, key] of [["Checkbox", "Invalid", ".bui-checkbox", " "], ["Radio group", "Invalid", ".bui-radio", " "], ["Switch", "Invalid", ".bui-switch", " "], ["Select", "Invalid", ".bui-select-trigger", " "], ["Combobox", "SearchInsidePopup", "button.bui-combobox-control", " "], ["Slider", "Invalid", ".bui-slider-thumb"]]) {
+        await show(name);
+        await evaluate(`window.target = ${q(`[data-variant-name="${variant}"] ${selector}`)}; target.scrollIntoView({ block: "center" }); window.still = ${/^(Select|Combobox)$/.test(name)}; ${name === "Combobox" ? `target.setAttribute("data-invalid", "")` : ""}; 0`);
+        for (const scheme of ["light", "dark"]) {
+          await media({ "forced-colors": "active", "prefers-color-scheme": scheme, "prefers-reduced-motion": "reduce" });
+          // Any key makes the browser show the focus.
+          await evaluate(`(target.querySelector("input") ?? target).focus({ preventScroll: true })`);
+          await tap("Shift");
+          const { x, y, width, height } = await box(), at = { x: x + width / 2, y: y + height / 2 }, rest = await evaluate(`look(${JSON.stringify(await picture())})`);
+          const held = async how => {
+            const label = `${scheme}: ${name} held with ${how}`, data = await picture(), colors = await evaluate(`look(${JSON.stringify(data)})`);
+            // Enlarged, since the mark is three pixels wide.
+            if (screenshots) await writeFile(join(shots, `forced-invalid-held-${name.toLowerCase().replace(" ", "-")}-${how.split(" ").at(-1).toLowerCase()}-${scheme}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png", clip: { ...await box(), scale: 6 } })).data, "base64"));
+            if (!marked(colors)) wrong.push(`${label}: no mark, ${colors.slice(4).join(" ")}`);
+            if (!await evaluate(`target.matches(":focus-visible, :has(:focus-visible)") && getComputedStyle(target).outlineStyle === "solid"`)) wrong.push(`${label}: no focus ring`);
+            return colors;
+          };
+          if (!marked(rest)) wrong.push(`${scheme}: ${name} at rest: no mark, ${rest.slice(4).join(" ")}`);
+          await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+          await send("Input.dispatchMouseEvent", { type: "mousePressed", ...at, ...down });
+          await soon();
+          assert.ok(await evaluate(`target.matches(":active")`), `${name}: the press reaches it`);
+          const pressed = await held("the mouse");
+          // As far from what is on as the starters' fills are from each other; a Switch is on after the first press of Space.
+          if (contrastRatio(pressed[12], rest[12]) < 1.25) wrong.push(`${scheme}: ${name} does not look pressed, ${rest[12]} and ${pressed[12]}`);
+          await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1, y: 1, ...down, buttons: 0 });
+          if (!key) continue;
+          await send("Input.dispatchKeyEvent", { type: "keyDown", text: " ", ...space });
+          await soon();
+          await held("Space");
+          await send("Input.dispatchKeyEvent", { type: "keyUp", ...space });
+          await soon();
+          if (!await evaluate("still")) continue;
+          // Here it opens the popup.
+          await wait(`target.ariaExpanded === "true"`);
+          await tap("Escape");
+          await wait(`target.ariaExpanded === "false"`);
+        }
+      }
+      await media({});
+      assert.deepEqual(wrong, []);
+    });
+  };
+
   /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
   const frozen = async session => {
     const { send, evaluate, open } = { ...session, ...tools(session) }, { call, read, systems, connect, stop } = agentWith(session, join(downloads, "frozen"));
     try {
+      await heldInvalid(session);
       await open("/studio", q("nav"));
       await connect();
       await read();
