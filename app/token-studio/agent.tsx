@@ -121,24 +121,26 @@ function close() {
   set(none);
 }
 
-/** An event has the address with the link in it, even if the page wrote another one since. */
-const linkIn = (hash = location.hash) => hash.startsWith("#agent=") ? parseLink(hash.slice(7)) : null;
-const linkOf = (e?: HashChangeEvent) => linkIn(e && new URL(e.newURL).hash);
+function linkIn(url: string) {
+  const { hash } = new URL(url);
+  return hash.startsWith("#agent=") ? parseLink(hash.slice(7)) : null;
+}
 
 /**
- * The last link that arrived before the button subscribed. Next.js notes the address when it starts, and writes that one back once the
- * page is ready: a link that came in between is gone from the address by then. This file runs before that write.
+ * The last link in the studio's address that nothing read yet. Next.js notes the address when it starts, and writes that one back once the
+ * page is ready: a link that came in between is gone from the address by then. This file runs before that write. Once the button is there,
+ * `readAddress` takes each link right after this. The event has the address with the link in it, even if the page wrote another one since.
  */
 let early: Address | null = null;
-const noteEarly = (e?: HashChangeEvent) => { early = linkOf(e) ?? early; };
+const noteEarly = (url: string) => { if (new URL(url).pathname.startsWith("/studio")) early = linkIn(url) ?? early; };
 if (typeof window !== "undefined") {
-  noteEarly();
-  addEventListener("hashchange", noteEarly);
+  noteEarly(location.href);
+  addEventListener("hashchange", e => noteEarly(e.newURL));
 }
 
 /** Takes a link out of the address: the key does not belong in one that is copied. */
 function readAddress(e?: HashChangeEvent) {
-  const here = linkIn(), link = here ?? linkOf(e) ?? early;
+  const here = linkIn(location.href), link = here ?? (e ? linkIn(e.newURL) : null) ?? early;
   early = null;
   if (!link) return false;
   if (here) history.replaceState(null, "", location.pathname + location.search);
@@ -151,7 +153,6 @@ function readAddress(e?: HashChangeEvent) {
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (listeners.size === 1) {
-    removeEventListener("hashchange", noteEarly);
     addEventListener("hashchange", readAddress);
     const before = readAddress() ? null : remembered();
     if (before?.ask) set({ link: before.link, status: "ask", last: null });
