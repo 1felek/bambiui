@@ -21,7 +21,7 @@ let sources;
 before(() => {
   copy.complete();
   copy.build(bin);
-  sources = Object.fromEntries(readdirSync(copy.path(""), { recursive: true }).filter(path => /\.tsx?$/.test(path)).map(path => [path.replaceAll("\\", "/"), readFileSync(copy.path(path), "utf8")]));
+  sources = copy.sources();
 });
 after(() => { for (const child of children) child.kill(); rmSync(work, { recursive: true, force: true, maxRetries: 10 }); });
 
@@ -193,7 +193,7 @@ test("project: get_component gives exports, source, imports and example apart, a
   const text = `\n\nSource, field.tsx:\n${sources["field.tsx"]}\nFiles it imports, which add_components installs too: cx.ts, input.tsx\nPackages it imports: ${packages(sources, ["field.tsx"]).join(", ")}`, shown = `\n\nExample, examples/field.tsx:\n${sources["examples/field.tsx"]}`;
   assert.deepEqual([plain, source, example].map(answer => [answer.includes(head), answer.includes(text), answer.includes(shown), answer.includes("\nSource, "), answer.includes("\nExample, ")]), [[true, false, false, false, false], [true, true, false, true, false], [true, false, true, false, true]], source);
   assert.ok(both.includes(`${text}${shown}`) && both.includes(`\n\nExample, examples/table.tsx:\n${sources["examples/table.tsx"]}`));
-  assert.ok(!(await a.call("add_components", { ids: ["field"] })).failed);
+  for (const examples of [undefined, false, "true"]) assert.ok(!(await a.call("add_components", { ids: ["field"], examples })).failed);
   assert.deepEqual(installed(), Object.fromEntries(["cx.ts", "field.tsx", "input.tsx"].map(path => [path, sources[path]])));
   const { text: added } = await a.call("add_components", { ids: ["field", "table"], examples: true }), wanted = closure(sources, ["field.tsx", "examples/field.tsx", "table.tsx", "examples/table.tsx"]);
   assert.deepEqual(installed(), Object.fromEntries(wanted.map(path => [path, sources[path]])));
@@ -224,13 +224,15 @@ test("project: add_components never replaces a file that is different, and its r
 
 test("project: a family without a component is told by get_component and refused by add_components, and cx is no family", async () => {
   const out = join(work, "partial.mjs"), partial = repository(join(work, "partial"));
-  partial.complete();
-  partial.without(["card", "dialog"]);
+  partial.plain();
+  partial.without(["avatar", "tabs"]);
+  writeFileSync(partial.path("button.tsx"), `export * from "./cx";\n/* ${"-".repeat(200)} */\n`);
   partial.build(out);
-  const { a, all } = await readyWith({}, out), before = all(), card = (await a.call("get_component", { target: "project", ids: ["card"], source: true, example: true })).text;
-  assert.ok(card.includes("\nThis version of bambiui has no component to install for it yet.") && !card.includes("\nSource, ") && !card.includes("Exports of"), card);
-  const refused = await a.call("add_components", { ids: ["button", "card", "dialog"] });
-  assert.deepEqual([refused.failed, refused.text.trim(), all()], [true, "Nothing was written. This version of bambiui has no component yet for: card, dialog.", before]);
+  const { a, all } = await readyWith({}, out), before = all(), told = (await a.call("get_component", { target: "project", ids: ["avatar"], source: true, example: true })).text;
+  assert.ok(told.includes("\nThis version of bambiui has no component to install for it yet.") && !told.includes("\nSource, ") && !told.includes("Exports of"), told);
+  const refused = await a.call("add_components", { ids: ["button", "avatar", "tabs"] });
+  assert.deepEqual([refused.failed, refused.text.trim(), all()], [true, "Nothing was written. This version of bambiui has no component yet for: avatar, tabs.", before]);
+  assert.match((await a.call("get_component", { target: "project", ids: ["button"] })).text, /\nExports of button\.tsx: unknown\n/);
   for (const ids of [["cx"], ["button", "cx"]]) for (const name of ["add_components", "get_component"]) assert.ok((await a.call(name, { target: "project", ids })).failed, name);
   assert.ok(!/\bcx\b/.test((await a.call("list_components")).text));
   assert.deepEqual(all(), before);

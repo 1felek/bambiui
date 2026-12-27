@@ -51,7 +51,7 @@ What happens to a file that is there already:
 
 Only the exports of a kept file are compared, by name, so test your app after you add to it. If they cannot be told from its text, as with `export *`, the file is kept and the message says that nothing was checked. `--overwrite` prints the exports a file loses. Look first with `--dry-run`.
 
-The components share `cx.ts`. `npx bambiui add cx --overwrite` updates that one file and nothing else, and it can affect every component that imports it. With `add cx`, `--components` holds for that run only and is not saved.
+The components share `cx.ts`. `npx bambiui add cx --overwrite` updates that one file and nothing else, and it can affect every component that imports it. With `add cx` alone, `--components` holds for that run only and is not saved, and options for other files are refused.
 
 ### From 0.3, 0.4 or 0.5
 

@@ -108,12 +108,12 @@ Token names, their values and all defaults hold within format version 1. A desig
 
 `add` installs components. Its rules, with a table for files that are there already, are in [component-api.md](mvp/component-api.md#add); `save` in `cli/run.ts` applies them, for the MCP server too.
 
-- **What it writes** comes from the folder, so a new component needs no change here. `closure` in `sources.ts` follows the imports. `build-cli.mjs` stops when one leads nowhere or files import each other. A family without a component is refused by name, all of them at once.
+- **What it writes** comes from the folder, so a new component needs no change here. `closure` in `sources.ts` follows the imports. `build-cli.mjs` stops when one leads nowhere or files import each other. So a component or an example that uses another family waits until that one has a component. A family without a component is refused by name, all of them at once.
 - **What it can't tell:** `exportsOf` reads text and runs nothing. `null`, as for `export *`, means unknown, and the messages say so; they never call a file compatible.
 - **Packages** of a file are its imports that are not relative. An alias such as `@/lib` would count as one, so component sources use relative imports only.
 - **Old examples:** the bundle has the SHA-256 of the 52 texts that 0.3.0 to 0.5.1 wrote, from `fixtures/showcases.json`. It only makes the message better.
 - **`cx.ts`** is a shared helper with its own name in `add`, not a family. What it exports has to stay compatible with components that are installed already.
-- **Tests:** `cli/repository.mjs` builds a CLI in which families without a component have a stand-in.
+- **Tests:** `cli/repository.mjs` builds a CLI in which families without a component have a stand-in, and another one all of stand-ins where some are missing. No test counts on a family being built or not.
 
 A project can be hostile, or only linked in an unusual way, so the CLI trusts no path in it. `cli/run.ts` follows every link of an output, dangling ones and Windows junctions included, before it reads or writes one, and compares the real path with the project's. An output outside is refused, for `bambiui.json` and the MCP tools too, and `--overwrite` does not change that. Reads and writes then use the real path, so links inside the project stay links. A design may be read from anywhere. `separate` refuses outputs that are the same file or lie inside one another, by path without case and Unicode form, and by device and inode. Control characters are refused in output paths. Limits:
 

@@ -15,7 +15,7 @@ const requireClean = () => {
 
 /** How many families the published package promises: docs/mvp/contract.md. A new family raises it. */
 const families = 52;
-/** `add` refuses a family without a component, so a package with one is not complete. Whatever cannot be read counts as missing. */
+/** `add` refuses a family without a component, so a package with one is not complete. Whatever cannot be read counts as missing. This sees names, not whether they work: the tests that follow are the other half of the check, and they run always. */
 const requireComponents = async () => {
   try {
     const source = name => new URL(`../app/token-studio/${name}`, import.meta.url);

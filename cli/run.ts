@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { byId, create, decode, files, groups, normalize, type Design } from "../app/token-studio/core.ts";
@@ -36,8 +36,8 @@ type Config = { design: Design; output: Output; document: Record<string, unknown
 /** An output as the person wrote it, and `real`, the file it ends at once every link is followed. Reads and writes use `real`, so links stay links. */
 type Place = { what: string; path: string; real: string };
 type Write = Place & { text: string; kind: "config" | "generated" | "source" };
-/** A write beside what is there. For a source, `id` is the word that names it, `named` whether the person did, and `wanted` what other files of the run import from it. */
-type Found = Write & { name: string; check: () => void; old: string | null; state: "new" | "same" | "changed"; id?: string; named?: boolean; wanted?: Set<string> };
+/** A write beside what is there. For a source, `id` is the word that names it, `named` whether the person did, `wanted` what other files of the run import from it, and `asked` its name here when the file on the disk differs from it in case. */
+type Found = Write & { name: string; check: () => void; old: string | null; state: "new" | "same" | "changed"; id?: string; asked?: string; named?: boolean; wanted?: Set<string> };
 /** `showcases` has a hash for each example that `add` copied in 0.3 to 0.5, by component. */
 export type Context = { cwd: string; version: string; sources: Sources; showcases: Record<string, string>; tested: Tested; print: (line: string) => void; /** Used by init and update in place of a design in `args`. */ design?: Design; /** The caller has the lock already. */ held?: boolean };
 
@@ -244,6 +244,9 @@ function look(root: string, write: Write): Found {
   // A link may have appeared since the first check. Node.js cannot check and write in one step, so a small gap stays.
   const check = () => { if (locate(root, what, path).real !== real) throw new CliError(`${name} changed during the run. Run the command again.`); };
   const old = existsSync(real) ? readText(real, name) : null;
+  // Where upper and lower case do not count, the file that is there can have another name than the one asked for.
+  const listed = old === null || write.kind !== "source" ? [] : readdirSync(dirname(join(root, path))), own = basename(path), found = listed.includes(own) ? undefined : listed.find(one => one.toLowerCase() === own.toLowerCase());
+  if (found) return { ...write, name: label({ what, path: `${dirname(path)}/${found}` }), path: `${dirname(path)}/${found}`, asked: own, check, old, state: sameText(old!, text) ? "same" : "changed" };
   return { ...write, name, check, old, state: old === null ? "new" : sameText(old, text) ? "same" : "changed" };
 }
 
@@ -288,15 +291,18 @@ function origin({ kind, id, what, old }: Found, showcases: Record<string, string
   return "not written by this version of bambiui";
 }
 
-/** What an app could no longer import from the replaced files. */
-function lostExports(found: Found[], dryRun: boolean) {
-  return found.filter(one => one.kind === "source" && one.state === "changed" && !isKept(one)).flatMap(({ path, old, text }) => {
-    const had = exportsOf(old!), has = exportsOf(text);
-    if (!had || !has) return [`The exports of your ${path} cannot be told from its text, so look at what your app imports from it.`];
-    const lost = had.filter(name => !has.includes(name));
-    return lost.length ? [`${path} ${dryRun ? "would no longer export" : "no longer exports"}: ${lost.join(", ")}`] : [];
-  });
+/** What an app could no longer import from a replaced file. */
+function lostExports(one: Found, dryRun = false) {
+  const { path, old, text } = one;
+  if (one.kind !== "source" || one.state !== "changed" || isKept(one)) return [];
+  const had = exportsOf(old!), has = exportsOf(text);
+  if (!had || !has) return [`The exports of your ${path} cannot be told from its text, so look at what your app imports from it.`];
+  const lost = had.filter(name => !has.includes(name));
+  return lost.length ? [`${path} ${dryRun ? "would no longer export" : "no longer exports"}: ${lost.join(", ")}`] : [];
 }
+
+/** A helper is replaced under components that import it. */
+const reach = ({ what, path, named, state }: Found) => (what.endsWith("helper") && named && state === "changed" ? [`The components in your project import ${path}, so this change can affect them, the ones you edited too.`] : []);
 
 /** Everything is checked before the first file is written, so a refusal leaves the project as it was. */
 function save(found: Found[], { overwrite, dryRun, print, finish, showcases }: { overwrite: boolean; dryRun: boolean; print: Context["print"]; finish: string; showcases: Record<string, string> }) {
@@ -312,7 +318,7 @@ function save(found: Found[], { overwrite, dryRun, print, finish, showcases }: {
   // The configuration goes first: from it, `update` makes the CSS again. Then the CSS, and a component after what it imports, so a run that stops leaves no import without its file.
   const order = ["config", "generated", "source"], changes = found.filter(one => one.state !== "same" && !kept.includes(one)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   changes.forEach(writable);
-  if (!dryRun) replace(changes, finish);
+  if (!dryRun) replace(changes.map(one => ({ ...one, effect: [...lostExports(one), ...reach(one)].map(line => line.replace(/\.?$/, ".")).join(" ") })), finish);
   for (const one of found) {
     const { path, state, wanted } = one, checked = kept.includes(one) && lacks(one);
     print(kept.includes(one) ? `kept  ${path}  (yours differs; ${checked && wanted!.size ? `only its exports were checked: ${[...wanted!].join(", ")}` : `${checked ? "" : "its exports cannot be told from its text, so "}nothing was checked`})`
@@ -376,7 +382,8 @@ function write(root: string, command: string, rest: string[], options: Options, 
     design = normalize({ ...design, include: [...design.include, ...families] });
   }
   /** Only a shared file was named: nothing but that file changes, bambiui.json and the CSS included. */
-  const alone = command === "add" && !families.length;
+  const alone = command === "add" && !families.length, idle = (["css", "tailwind", "no-tailwind", "examples"] as const).filter(name => options[name]);
+  if (alone && idle.length) throw new CliError(`Nothing was written. ${named(`add ${names.join(" ")}`, root, elsewhere)} writes only that file, so ${idle.map(name => `--${name}`).join(" and ")} would do nothing. Leave ${idle.length > 1 ? "them" : "it"} out.`);
 
   const out = files(design), added = gather(root, output.components, sources, names.flatMap(name => shared.get(name) ?? [`${name}.tsx`, ...(options.examples ? [`examples/${name}.tsx`] : [])]));
   const others: Write[] = [
@@ -388,9 +395,10 @@ function write(root: string, command: string, rest: string[], options: Options, 
   separate(root, [...added, ...others], place(root, "components", output.components));
   const again = command !== "add" && (command === "init" || !options.overwrite) ? `Run ${named(`update${options.overwrite ? " --overwrite" : ""}`, root, elsewhere)} to finish.` : "Run the same command again to finish.";
   save(alone ? added : [...added, ...others.map(write => look(root, write))], { overwrite: options.overwrite, dryRun: options["dry-run"], print, finish: again, showcases });
-  const lost = lostExports(added, options["dry-run"]);
+  const lost = added.flatMap(one => lostExports(one, options["dry-run"]));
   if (lost.length) print(`\n${lost.join("\n")}`);
-  for (const { path, state, named } of added.filter(({ what }) => what.endsWith("helper"))) if (named && state === "changed") print(`\nThe components in your project import ${path}, so this change can affect them, the ones you edited too.`);
+  for (const line of added.flatMap(reach)) print(`\n${line}`);
+  for (const { path, asked } of added) if (asked) print(`\n${path} differs from ${asked} in upper and lower case. On Linux, an import of "./${asked.replace(/\.tsx?$/, "")}" does not find it, so rename it.`);
   if (alone) return;
 
   const step = (lead: string, text: string) => { const { line, where } = onProject(text, root, elsewhere); print(`\n${lead}${where}:\n  ${line}`); };

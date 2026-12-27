@@ -1,6 +1,6 @@
 /* For the tests of the CLI: a copy of this repository to build it from, with other components. */
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { list } from "../app/token-studio/core.ts";
@@ -14,15 +14,17 @@ function standIn(id) {
   return `import * as React from "react";\nimport { cx } from "./cx";\n\n/* Stands in for the component until it is built. ${"-".repeat(400)} */\nexport type ${name}Props = React.ComponentPropsWithoutRef<"div">;\nexport const ${name} = React.forwardRef<HTMLDivElement, ${name}Props>(function ${name}({ className, ...props }, ref) {\n  return <div ref={ref} className={cx("bui-${id}", className)} {...props} />;\n});\n`;
 }
 
-/** Copies what the CLI is built from into `copy`. `build(out)` bundles it, `path(name)` is a file of its components, and `without(ids)` and `complete()` change which families have one. */
+/** Copies what the CLI is built from into `copy`. `build(out)` bundles it, `path(name)` is a file of its components, and `sources()` has them all. `complete()` gives a stand-in to every family without a component. `plain()` gives one to all, with examples that import nothing, so that `without(ids)` can take any away, whichever are built. */
 export function repository(copy) {
   for (const path of ["cli", "app/token-studio", "scripts", "package.json"]) cpSync(join(root, path), join(copy, path), { recursive: true, filter: from => !from.endsWith("dist") });
   symlinkSync(join(root, "node_modules"), join(copy, "node_modules"), "junction"); // which needs no rights on Windows
   const path = name => join(copy, folder, name);
+  const sources = () => Object.fromEntries(readdirSync(path(""), { recursive: true }).filter(name => /\.tsx?$/.test(name)).map(name => [name.replaceAll("\\", "/"), readFileSync(path(name), "utf8")]));
   return {
-    path,
+    path, sources,
     build: out => { execFileSync(process.execPath, [join(copy, "scripts/build-cli.mjs"), out], { cwd: copy }); return readFileSync(out, "utf8"); },
-    without: ids => ids.forEach(id => rmSync(path(`${id}.tsx`), { force: true })),
+    without: ids => ids.forEach(id => rmSync(path(`${id}.tsx`))),
+    plain: () => list.forEach(({ id }) => { writeFileSync(path(`${id}.tsx`), standIn(id)); writeFileSync(path(`examples/${id}.tsx`), `"use client";\nexport const Default = () => <div className="bui-${id}" />;\n`); }),
     complete: () => list.filter(({ id }) => !existsSync(path(`${id}.tsx`))).forEach(({ id }) => writeFileSync(path(`${id}.tsx`), standIn(id))),
   };
 }

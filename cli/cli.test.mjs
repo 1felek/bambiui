@@ -14,7 +14,7 @@ import { closure, exportsOf } from "../app/token-studio/sources.ts";
 import { judge, packagesIn, spans, versionOf } from "./detect.ts";
 import { repository, root } from "./repository.mjs";
 
-const work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-cli-"))), bin = join(work, "bambiui.mjs"), copy = repository(join(work, "repository"));
+const work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-cli-"))), bin = join(work, "bambiui.mjs"), copy = repository(join(work, "repository")), other = repository(join(work, "other")), odd = join(work, "stand-ins.mjs");
 /** What the CLI in these tests delivers, by path: the repository's own files and the stand-ins. */
 let sources;
 let count = 0;
@@ -35,7 +35,18 @@ before(() => {
   execFileSync(process.execPath, [join(root, "scripts/build-cli.mjs")]);
   copy.complete();
   copy.build(bin);
-  sources = Object.fromEntries(readdirSync(copy.path(""), { recursive: true }).filter(path => /\.tsx?$/.test(path)).map(path => [path.replaceAll("\\", "/"), readFileSync(copy.path(path), "utf8")]));
+  sources = copy.sources();
+  // Another CLI, all of stand-ins: Avatar and Tabs are not there, files import each other through several others, and Input needs a package.
+  const long = "-".repeat(200);
+  other.plain();
+  other.without(["avatar", "tabs"]);
+  for (const [path, text] of Object.entries({
+    "card.tsx": `export * from "./badge";\nimport * as kbd from "./kbd";\nimport { cx } from "./cx";\nexport const Card = [kbd, cx, "${long}"];\n`,
+    "badge.tsx": `import { Kbd } from "./kbd";\nexport { cx } from "./cx";\nexport const Badge = [Kbd, "${long}"];\n`, "kbd.tsx": `import { join } from "./join";\nexport const Kbd = [join, "${long}"];\n`, "join.ts": `export const join = "${long}";\n`,
+    "field.tsx": 'export { Input as FieldControl } from "./input";\nexport const Field = 1;\n', "input.tsx": 'import "@tanstack/react-table";\nexport const Input = 1;\n',
+    "examples/dialog.tsx": '"use client";\nimport { Button } from "../button";\nexport const Default = () => <Button>Open</Button>;\n',
+  })) writeFileSync(other.path(path), text);
+  other.build(odd);
 });
 after(() => rmSync(work, { recursive: true, force: true }));
 
@@ -792,8 +803,7 @@ const steps = {
   "update --overwrite": [p => { p.run("init", "--css", "css/a.css"); p.write("css/a.css", "theirs"); }, ["update", encode(design), "--overwrite"], ["update", encode(design), "--overwrite"]],
   "init": [() => {}, ["init", encode(design), "--css", "new/folder/a.css", "--tailwind", "new/a.css"], ["update"]],
   "init --overwrite": [p => p.write("src/a.css", "theirs"), ["init", encode(design), "--css", "src/a.css", "--overwrite"], ["update", "--overwrite"]],
-  "add": [p => { p.run("init"); const config = JSON.parse(p.read("bambiui.json")); p.write("bambiui.json", JSON.stringify({ ...config, include: ["button"] })); }, ["add", "card", "dialog"], ["add", "card", "dialog"]],
-  "add with what it imports": [p => p.run("init"), ["add", "field", "--examples"], ["add", "field", "--examples"]],
+  "add": [p => { p.run("init"); const config = JSON.parse(p.read("bambiui.json")); p.write("bambiui.json", JSON.stringify({ ...config, include: ["button"] })); }, ["add", "field", "--examples"], ["add", "field", "--examples"]],
   "add --overwrite": [p => { p.run("init"); p.run("add", "button", "--examples"); for (const name of ["button.tsx", "examples/button.tsx"]) p.write(`src/components/bui/${name}`, `// mine${"-".repeat(200)}`); rmSync(join(p.dir, "src/components/bui/cx.ts")); }, ["add", "button", "--examples", "--overwrite"], ["add", "button", "--examples", "--overwrite"]],
 };
 for (const how of ["error", "cut", "kill"]) {
@@ -974,10 +984,14 @@ test("update keeps the fields of bambiui.json that this version does not know", 
 
 /* ---------- add ---------- */
 const ui = "src/components/bui", published = JSON.parse(readFileSync(join(root, "app/token-studio/fixtures/showcases.json"), "utf8"));
+/** What `init` writes, the same for each of these tests. */
+let fresh;
+/** Runs the other CLI in a project. */
+const oddly = p => (...args) => { const { status, stdout, stderr } = spawnSync(process.execPath, [odd, ...args], { cwd: p.dir, encoding: "utf8" }); return { code: status, out: stdout, err: stderr }; };
 /** A project that is set up, with these files in its components folder. */
 function ready(files = {}) {
   const p = project({ dependencies: { [base]: "1.8.0", [tanstack]: "9.3.7" } });
-  p.run("init");
+  if (!fresh) { p.run("init"); fresh = contents(p.dir); } else put(p.dir, fresh);
   put(join(p.dir, ui), files);
   return { ...p, include: ids => p.write("bambiui.json", JSON.stringify({ ...JSON.parse(p.read("bambiui.json")), include: ids })) };
 }
@@ -989,7 +1003,7 @@ const refusal = lines => `Nothing was written. ${lines}\n`;
 test("add: each family alone brings exactly the files it imports, with the bytes of the repository, also into a folder of its own", async () => {
   const real = path => readFileSync(join(root, "app/token-studio/components", path)), built = list.map(({ id }) => id).filter(id => existsSync(join(root, "app/token-studio/components", `${id}.tsx`)));
   assert.ok(built.length >= 3);
-  await sideBySide(built.flatMap(id => [[], ["--components", "lib/my ui"], ["--examples"]].map(flags => async () => {
+  await sideBySide(built.flatMap(id => [["--components", "lib/my ui"], ["--examples"]].map(flags => async () => {
     const p = ready(), { code, out, err } = await start(p.dir, ["add", id, ...flags]), folder = flags[1] ?? ui, wanted = closure(sources, [`${id}.tsx`, ...(flags[0] === "--examples" ? [`examples/${id}.tsx`] : [])]);
     assert.equal(code, 0, err);
     assert.deepEqual(readdirSync(join(p.dir, folder), { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name).slice(join(p.dir, folder).length + 1).replaceAll("\\", "/")).sort(), [...wanted].sort(), id);
@@ -1008,32 +1022,24 @@ test("add: each family alone brings exactly the files it imports, with the bytes
 });
 
 test("add: families without a component are refused by name, with nothing written, also when others are ready", () => {
-  const out = join(work, "partial.mjs"), partial = repository(join(work, "partial"));
-  partial.complete();
-  partial.without(["card", "dialog"]);
-  partial.build(out);
   const p = ready();
   p.include(["button"]);
-  const before = tree(p.dir), run = (...args) => spawnSync(process.execPath, [out, ...args], { cwd: p.dir, encoding: "utf8" });
-  for (const flags of flagSets) for (const names of [["button", "card", "field", "dialog"], ["card", "dialog"], ["cx", "card", "dialog"]]) {
-    const { status, stderr, stdout } = run("add", ...names, "--examples", ...flags);
-    assert.deepEqual([status, stdout, stderr, tree(p.dir)], [1, "", refusal("This version of bambiui has no component yet for: card, dialog."), before]);
+  const before = tree(p.dir), run = oddly(p);
+  for (const flags of flagSets) for (const names of [["button", "avatar", "field", "tabs"], ["avatar", "tabs"], ["cx", "avatar", "tabs"]]) {
+    const { code, out, err } = run("add", ...names, "--examples", ...flags);
+    assert.deepEqual([code, out, err, tree(p.dir)], [1, "", refusal("This version of bambiui has no component yet for: avatar, tabs."), before]);
   }
-  assert.match(run("list").stdout, /\bdialog\b/);
-  assert.equal(run("add", "button").status, 0);
+  assert.match(run("list").out, /\btabs\b/);
+  // Empty is often used with Avatar and Button. Only one of them can be installed.
+  assert.match(run("add", "empty").out, /\nGoes well with: button\. To install it:\n {2}npx bambiui add button\n/);
+  // An example would come without the component it shows, so such a CLI is not built, and that family has to wait for the other one.
+  const example = other.path("examples/button.tsx"), text = readFileSync(example, "utf8");
+  writeFileSync(example, `import "../tabs";\n${text}`);
+  try { assert.throws(() => other.build(join(work, "never.mjs")), /examples\/button\.tsx imports \.\.\/tabs, which is not one of the component sources/); } finally { writeFileSync(example, text); }
 });
 
 test("add: what files import is followed through other files, each once, and what a build must not contain stops it", () => {
-  const out = join(work, "graph.mjs"), graph = repository(join(work, "graph")), long = "-".repeat(200);
-  graph.complete();
-  const texts = {
-    "card.tsx": `export * from "./badge";\nimport * as kbd from "./kbd";\nimport { cx } from "./cx";\nexport const Card = [kbd, cx, "${long}"];\n`,
-    "badge.tsx": `import { Kbd } from "./kbd";\nexport { cx } from "./cx";\nexport const Badge = [Kbd, "${long}"];\n`, "kbd.tsx": `import { join } from "./join";\nexport const Kbd = [join, "${long}"];\n`, "join.ts": `export const join = "${long}";\n`,
-  };
-  for (const [path, text] of Object.entries(texts)) writeFileSync(graph.path(path), text);
-  graph.build(out);
-  const at = p => (...args) => { const { status, stdout, stderr } = spawnSync(process.execPath, [out, ...args], { cwd: p.dir, encoding: "utf8" }); return { code: status, out: stdout, err: stderr }; };
-  const p = ready(), run = at(p);
+  const p = ready(), run = oddly(p);
   assert.deepEqual(run("add", "card").out.match(/^created.+/gm), ["join.ts", "kbd.tsx", "cx.ts", "badge.tsx", "card.tsx"].map(path => `created  ${ui}/${path}`));
   // Card takes everything of Badge and Kbd, so their exports cannot be compared one by one.
   p.write(`${ui}/badge.tsx`, "export const Badge = 1;\n");
@@ -1045,10 +1051,13 @@ test("add: what files import is followed through other files, each once, and wha
   assert.ok(!p.has(`${ui}/join.ts`));
   // A second shared file is updated by its own name too.
   assert.match(run("add", "join").out, /^created {2}src\/components\/bui\/join\.ts\n$/);
-  writeFileSync(graph.path("join.ts"), 'import { Badge } from "./badge";\nexport const join = Badge;\n');
-  assert.throws(() => graph.build(out), /import each other: (kbd\.tsx → join\.ts → badge\.tsx|badge\.tsx → kbd\.tsx → join\.ts|join\.ts → badge\.tsx → kbd\.tsx)/);
-  rmSync(graph.path("join.ts"));
-  assert.throws(() => graph.build(out), /kbd\.tsx imports \.\/join, which is not one of the component sources/);
+  const joined = readFileSync(other.path("join.ts"), "utf8"), never = join(work, "never.mjs");
+  try {
+    writeFileSync(other.path("join.ts"), 'import { Badge } from "./badge";\nexport const join = Badge;\n');
+    assert.throws(() => other.build(never), /import each other: (kbd\.tsx → join\.ts → badge\.tsx|badge\.tsx → kbd\.tsx → join\.ts|join\.ts → badge\.tsx → kbd\.tsx)/);
+    rmSync(other.path("join.ts"));
+    assert.throws(() => other.build(never), /kbd\.tsx imports \.\/join, which is not one of the component sources/);
+  } finally { writeFileSync(other.path("join.ts"), joined); }
 });
 
 /* The table in docs/mvp/component-api.md#add: what is there, by how the command reaches it. mcp.test.mjs has the same without --overwrite. */
@@ -1094,7 +1103,9 @@ for (const [name, args, path, text, flags, expected] of [
 
 test("add: --overwrite reaches only the named files, and both kinds of refusal come together", () => {
   const p = ready({ "input.tsx": edited("input.tsx"), "cx.ts": edited("cx.ts"), "field.tsx": edited("field.tsx") });
-  assert.equal(p.run("add", "field", "--overwrite").code, 0);
+  const first = p.run("add", "field", "--overwrite");
+  assert.equal(first.code, 0);
+  assert.doesNotMatch(first.out, /can affect them/, "the kept helper has not changed");
   assert.deepEqual([p.read(`${ui}/field.tsx`), p.read(`${ui}/input.tsx`), p.read(`${ui}/cx.ts`)], [sources["field.tsx"], edited("input.tsx"), edited("cx.ts")]);
   p.write(`${ui}/field.tsx`, "// mine");
   p.write(`${ui}/cx.ts`, "// mine");
@@ -1116,6 +1127,7 @@ test("add: a dependency that was moved away is written again at its place, and t
 test("add: what goes well with a component is named when it is not there, and never installed", () => {
   const p = ready(), beside = /\nGoes well with: ([^.]+)\. To install (it|them):\n {2}npx bambiui (add .+)\n/;
   const first = p.run("add", "card").out.match(beside);
+  assert.ok(!closure(sources, ["card.tsx"]).some(path => ["button.tsx", "field.tsx"].includes(path)), "Card imports neither; if it does one day, take another family here");
   assert.deepEqual(first?.slice(1), ["button, field", "them", "add button field"]);
   assert.ok(!p.has(`${ui}/button.tsx`) && !p.has(`${ui}/field.tsx`));
   assert.ok(p.read("src/bambiui.css").includes(".bui-field"), "its CSS is there");
@@ -1146,12 +1158,10 @@ test("add: names the packages of the files it writes, and not of one it keeps", 
   assert.doesNotMatch(p.run("add", "table").out, /tanstack/);
   assert.match(p.run("add", "table", "--examples").out, /\n {2}npm install "@base-ui\/react@\^1\.8\.0" "@tanstack\/react-table@\^9\.3\.7"\n/);
   assert.ok(!p.has("node_modules"));
-  const out = join(work, "needy.mjs"), needy = repository(join(work, "needy")), k = project(), add = () => spawnSync(process.execPath, [out, "add", "field"], { cwd: k.dir, encoding: "utf8" }).stdout;
-  writeFileSync(needy.path("input.tsx"), `import "${tanstack}";\n${sources["input.tsx"]}`);
-  needy.build(out);
+  const k = project(), add = () => oddly(k)("add", "field").out;
   k.run("init");
   assert.match(add(), /npm install .*"@tanstack\/react-table@/);
-  k.write(`${ui}/input.tsx`, `import "left-pad";\n${sources["input.tsx"]}`);
+  k.write(`${ui}/input.tsx`, 'import "left-pad";\nexport const Input = 2;\n');
   assert.match(add(), /^kept {2}src\/components\/bui\/input\.tsx[^]*\n {2}npm install "@base-ui\/react@\^1\.8\.0"\n/m);
   // pnpm writes "catalog:" for a package of its default catalog, so an old version there comes back whatever the command asks for.
   for (const [version, raised] of [["^8.21.3", true], ["^9.3.7", false]]) for (const listed of [{}, { [tanstack]: "^8.0.0" }]) {
@@ -1161,6 +1171,35 @@ test("add: names the packages of the files it writes, and not of one it keeps", 
     assert.match(out, /pnpm add "@tanstack\/react-table@\^9\.3\.7"/);
     assert.equal(out.includes("Raise a version from a catalog in the catalog itself, then install again."), raised, out);
   }
+});
+
+test("add: a run that stops after it replaced files says what those no longer export, and only those", async () => {
+  const mine = { "cx.ts": `${edited("cx.ts")}export const other = 1;\n`, "button.tsx": published.button, "input.tsx": published.input }, args = ["add", "cx", "button", "input", "--overwrite"];
+  const lost = id => `${ui}/${id}.tsx no longer exports: ${exportsOf(published[id]).join(", ")}.`, helper = `${ui}/cx.ts no longer exports: other. The components in your project import ${ui}/cx.ts, so this change can affect them, the ones you edited too.`;
+  let replaced = 0;
+  for (let nth = 1; replaced < 3; nth++) {
+    const p = ready(mine), { code, out, err } = await start(p.dir, args, { FAIL: `renameSync:${nth}:error` }), now = installedIn(p.dir);
+    replaced = Object.keys(mine).filter(path => now[path] !== mine[path]).length;
+    if (code === 0) { assert.ok(replaced === 3 && nth > 3, "all of them were replaced one by one"); break; }
+    assert.deepEqual([code, out], [1, ""]);
+    for (const [path, text] of [["cx.ts", helper], ["button.tsx", lost("button")], ["input.tsx", lost("input")]]) assert.equal(err.includes(text), now[path] !== mine[path], `${path}, rename ${nth}: ${err}`);
+    assert.equal(err.trimEnd().split("\n").length, 1);
+  }
+});
+
+test("add: a file whose name differs in upper and lower case is named as it is, and the message says what Linux makes of it", () => {
+  const p = ready({ "Button.tsx": edited("button.tsx") }), same = p.has(`${ui}/button.tsx`), note = `\n${ui}/Button.tsx differs from button.tsx in upper and lower case. On Linux, an import of "./button" does not find it, so rename it.\n`;
+  if (!same) { // a disk that tells them apart: two files
+    assert.match(p.run("add", "button").out, /^created {2}src\/components\/bui\/button\.tsx$/m);
+    return assert.deepEqual(installedIn(p.dir), { ...pick(["button.tsx", "cx.ts"]), "Button.tsx": edited("button.tsx") });
+  }
+  assert.ok(p.run("add", "button").err.includes(`\n  ${ui}/Button.tsx  not written`));
+  for (const [state, ...flags] of [["would write", "--overwrite", "--dry-run"], ["updated", "--overwrite"], ["unchanged"]]) {
+    const { code, out } = p.run("add", "button", ...flags);
+    assert.ok(code === 0 && out.includes(`${state}  ${ui}/Button.tsx\n`) && out.includes(note), out);
+  }
+  assert.deepEqual(installedIn(p.dir), { "Button.tsx": sources["button.tsx"], "cx.ts": sources["cx.ts"] });
+  assert.ok(!p.run("add", "input").out.includes("upper and lower case"));
 });
 
 /* ---------- the shared helper ---------- */
@@ -1192,6 +1231,13 @@ test("add cx: a different one is refused, and --overwrite replaces that file alo
   assert.deepEqual(contents(p.dir), before);
   assert.equal(p.run("add", "cx", "--overwrite").out, `updated  ${ui}/cx.ts\n${warning}`);
   assert.deepEqual(contents(p.dir), { ...before, [`${ui}/cx.ts`]: sources["cx.ts"] });
+});
+
+test("add cx: an option for other files is refused, not ignored", () => {
+  const p = ready(), before = tree(p.dir);
+  for (const [flags, said] of [[["--css", "new.css"], "--css would do nothing. Leave it out."], [["--tailwind", "a.css", "--examples"], "--tailwind and --examples would do nothing. Leave them out."], [["--no-tailwind", "--dry-run"], "--no-tailwind would do nothing. Leave it out."]]) assert.deepEqual([p.run("add", "cx", ...flags), tree(p.dir)], [{ code: 1, out: "", err: refusal(`"npx bambiui add cx" writes only that file, so ${said}`) }, before]);
+  assert.equal(p.run("add", "cx", "button", "--css", "new.css").code, 0);
+  assert.ok(p.has("new.css"));
 });
 
 test("add cx: it is no family, and links, the lock and an unreadable file stop it as they stop any other", async () => {
@@ -1245,20 +1291,16 @@ test("migration: old and new side by side, other families, and an example that n
   const only = ready({ "button.tsx": published.button });
   assert.equal(only.run("add", "button", "--components", "src/components/bambi").code, 0);
   assert.deepEqual([JSON.parse(only.read("bambiui.json")).output.components, only.read(`${ui}/button.tsx`), only.has("src/components/bambi/cx.ts")], ["src/components/bambi", published.button, true]);
-  // The example of Field takes only Field's own parts, so one that shows Button is put in its place.
-  const out = join(work, "shows.mjs"), shows = repository(join(work, "shows"));
-  shows.complete();
-  writeFileSync(shows.path("examples/dialog.tsx"), `"use client";\nimport { Button } from "../button";\nexport const Default = () => <Button>Open</Button>;\n`);
-  shows.build(out);
-  const run = (...args) => spawnSync(process.execPath, [out, ...args], { cwd: q.dir, encoding: "utf8" }), q = ready({ "button.tsx": published.button });
-  assert.equal(run("add", "dialog").status, 0);
+  // An example that shows Button, whatever the real ones show.
+  const q = ready({ "button.tsx": published.button }), run = oddly(q);
+  assert.equal(run("add", "dialog").code, 0);
   const before = tree(q.dir);
   for (const flags of flagSets) {
-    const { status, stderr } = run("add", "dialog", "--examples", ...flags);
-    assert.deepEqual([status, stderr, tree(q.dir)], [1, refusal(`These files are yours and lack what the new files import from them:\n  ${ui}/button.tsx  lacks Button; ${unedited}\n--overwrite replaces only what the command names. To replace them too, add to it: button --overwrite`), before]);
+    const { code, err } = run("add", "dialog", "--examples", ...flags);
+    assert.deepEqual([code, err, tree(q.dir)], [1, refusal(`These files are yours and lack what the new files import from them:\n  ${ui}/button.tsx  lacks Button; ${unedited}\n--overwrite replaces only what the command names. To replace them too, add to it: button --overwrite`), before]);
   }
-  assert.equal(run("add", "dialog", "button", "--examples", "--overwrite").status, 0);
-  assert.equal(q.read(`${ui}/button.tsx`), sources["button.tsx"]);
+  assert.equal(run("add", "dialog", "button", "--examples", "--overwrite").code, 0);
+  assert.equal(q.read(`${ui}/button.tsx`), readFileSync(other.path("button.tsx"), "utf8"));
 });
 
 test("the packed CLI installs the repository's bytes, and holds the hashes of the 52 published examples", async () => {
