@@ -1392,7 +1392,7 @@ try {
         await evaluate(`[...document.querySelectorAll("nav button")].find(e => e.textContent === "${name}").click()`);
         await frame();
         const fields = (await send("Accessibility.getFullAXTree")).nodes.filter(({ role }) => /^(combobox|spinbutton|textbox)$/i.test(role?.value)).map(({ name }) => name?.value);
-        const labels = await evaluate(`[...document.querySelectorAll("[data-panel] label")].map(e => e.textContent)`);
+        const labels = await evaluate(`[...document.querySelectorAll("[data-panel] label")].filter(e => e.checkVisibility()).map(e => e.textContent)`);
         assert.ok(labels.length > 5, `${name} has fields`);
         found.push(...labels.filter(label => label !== "source" && !fields.includes(label)).map(label => `${name}: no field is named ${label}`));
       }
