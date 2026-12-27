@@ -1,49 +1,41 @@
 "use client";
 import type * as React from "react";
-import { Dialog } from "@base-ui/react/dialog";
+import { Button } from "../button";
+import { Dialog, DialogActions, DialogClose, DialogDescription, DialogPopup, DialogTitle, DialogTrigger } from "../dialog";
 
-type ShellProps = Omit<Dialog.Root.Props, "children"> & { label: string; children?: React.ReactNode };
+type SaveDialogProps = Omit<React.ComponentProps<typeof Dialog>, "children"> & { label: string; children?: React.ReactNode };
 
-function Shell({ label, children, ...root }: ShellProps) {
+function SaveDialog({ label, children, ...root }: SaveDialogProps) {
   return (
-    <Dialog.Root {...root}>
-      <Dialog.Trigger className="bui-button" data-variant="soft">{label}</Dialog.Trigger>
-      <Dialog.Portal>
-        {root.modal !== false && <Dialog.Backdrop className="bui-dialog-backdrop" />}
-        <Dialog.Popup className="bui-dialog-popup">
-          <Dialog.Title className="bui-dialog-title">Save your changes?</Dialog.Title>
-          <Dialog.Description className="bui-dialog-description">
-            Your latest edits are lost if you close without saving.
-          </Dialog.Description>
-          {children}
-          <div className="bui-dialog-actions">
-            <Dialog.Close className="bui-button" data-variant="ghost">Cancel</Dialog.Close>
-            <Dialog.Close className="bui-button">Save</Dialog.Close>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Dialog {...root}>
+      <DialogTrigger render={<Button variant="soft" />}>{label}</DialogTrigger>
+      <DialogPopup backdrop={root.modal === false ? false : undefined}>
+        <DialogTitle>Save your changes?</DialogTitle>
+        <DialogDescription>Your latest edits are lost if you close without saving.</DialogDescription>
+        {children}
+        <DialogActions>
+          <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
+          <DialogClose render={<Button />}>Save</DialogClose>
+        </DialogActions>
+      </DialogPopup>
+    </Dialog>
   );
 }
 
-export const Default = () => <Shell label="Open dialog" />;
+export const Default = () => <SaveDialog label="Open dialog" />;
 
-export const NonModal = () => <Shell label="Open non-modal" modal={false} />;
+export const NonModal = () => <SaveDialog label="Open non-modal" modal={false} />;
 
-export const StaysOpenOnOutsideClick = () => <Shell label="Open persistent" disablePointerDismissal />;
+export const StaysOpenOnOutsideClick = () => <SaveDialog label="Open persistent" disablePointerDismissal />;
 
 export const LongContent = () => (
-  <Shell label="Open long dialog">
-    {Array.from({ length: 24 }, (_, index) => (
-      <p key={index} className="bui-dialog-description">Change {index + 1} is waiting to be saved.</p>
-    ))}
-  </Shell>
+  <SaveDialog label="Open long dialog">
+    {Array.from({ length: 24 }, (_, index) => <p key={index} className="bui-dialog-description">Change {index + 1} is waiting to be saved.</p>)}
+  </SaveDialog>
 );
 
 export const Nested = () => (
-  <Shell label="Open first dialog">
-    <div className="bui-dialog-actions">
-      <Shell label="Open second dialog" />
-    </div>
-  </Shell>
+  <SaveDialog label="Open first dialog">
+    <DialogActions><SaveDialog label="Open second dialog" /></DialogActions>
+  </SaveDialog>
 );
