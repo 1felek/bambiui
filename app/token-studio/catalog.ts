@@ -100,8 +100,8 @@ const ringInText = "outline-color: currentColor;";
 const filled = "forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; box-shadow: none;";
 const picked = `${filled} outline-color: CanvasText;`;
 const pickedInside = `${filled} outline-color: HighlightText; outline-offset: -4px;`;
-/* Pressed there, on or off. Important, since the colors of the pressed rules above would show in what is filled. */
-const pushed = "forced-color-adjust: none; border-color: ButtonText; background: ButtonText !important; color: ButtonFace !important; box-shadow: none !important; outline-color: CanvasText;";
+/* Pressed there, on or off. Important, since the colors of the pressed rules above would show in what is filled. Not background, which would fill the gap of an invalid edge. */
+const pushed = "forced-color-adjust: none; border-color: ButtonText; background-color: ButtonText !important; background-image: none !important; color: ButtonFace !important; box-shadow: none !important; outline-color: CanvasText;";
 const pushedInside = `${pushed.replace("CanvasText", "ButtonFace")} outline-offset: -4px;`;
 const hollow = "outline: 1px solid CanvasText; outline-offset: -1px; background: Canvas;";
 /* Invalid is a double edge there, since its color goes away. It is a border, so the focus ring can lie around it. */
@@ -323,7 +323,8 @@ textarea.bui-input { padding-block: var(--bui-input-padding-x); resize: vertical
 .bui-slider .bui-slider-indicator { background: Highlight; }
 .bui-slider-thumb { background: CanvasText; }
 .bui-slider-thumb[data-invalid] { ${flawed} background: Canvas; }
-.bui-slider-thumb:is(:active, [data-dragging]:focus-within):not([data-disabled]) { background: Highlight !important; }` },
+.bui-slider-thumb:is(:active, [data-dragging]:focus-within):not([data-disabled]) { background: Highlight !important; }
+.bui-slider-thumb[data-invalid]:is(:active, [data-dragging]:focus-within):not([data-disabled]) { forced-color-adjust: none; border-color: CanvasText; background: Canvas !important; box-shadow: inset 0 0 0 40px Highlight; outline-color: CanvasText; }` },
 { id: "progress", name: "Progress", tokens: barTokens, pairs: ["label on page"], edge: { width: 0, border: "transparent" }, css: barCss("progress"), forced: `
 .bui-progress-track { outline: 1px solid CanvasText; }
 .bui-progress-indicator { background: Highlight; }` },
@@ -491,6 +492,7 @@ ${forcedPopup("tooltip")}` },
 .bui-toolbar-button${down}, .bui-toolbar-link${down} { ${sunk} ${ringInText} }
 .bui-toolbar-button[data-pressed]${down} { ${deep} outline-offset: -4px; }
 .bui-toolbar-input { box-sizing: border-box; width: 3.5rem; min-height: calc(var(--bui-toolbar-height) - 4px); margin: 0 2px; padding: 0 var(--bui-spacing-md); border: 1px solid var(--bui-color-border); border-radius: var(--bui-shape-sm); background: var(--bui-toolbar-bg); color: inherit; ${text} }
+.bui-toolbar-input[readonly] { ${dashed} }
 .bui-toolbar-input:focus-visible { outline: 2px solid var(--bui-color-focus); outline-offset: -1px; }
 .bui-toolbar-button[data-disabled] { opacity: 0.5; cursor: not-allowed; }
 .bui-toolbar-separator { align-self: stretch; width: 1px; margin: 4px; background: var(--bui-toolbar-separator); }
@@ -502,7 +504,8 @@ ${forcedPopup("tooltip")}` },
   space("gap", "spacing.md"), size("indent", 28, 0, 64), size("padding", 0, 0, 48), radius("radius", "none"), color("text", "color.foreground"),
 ], pairs: ["text on page"], edge: { width: 0, border: "transparent" }, css: `
 .bui-checkbox-group { display: grid; gap: var(--bui-checkbox-group-gap); @edge; padding: var(--bui-checkbox-group-padding); border-radius: var(--bui-checkbox-group-radius); }
-.bui-checkbox-group .bui-checkbox-label { ${text} color: var(--bui-checkbox-group-text); }
+/* Small text and a small gap still leave 24px from one option to the next. */
+.bui-checkbox-group .bui-checkbox-label { min-height: calc(24px - var(--bui-checkbox-group-gap)); ${text} color: var(--bui-checkbox-group-text); }
 .bui-checkbox-group-item { margin-inline-start: var(--bui-checkbox-group-indent); }` },
 { id: "otp-field", name: "OTP field", needs: ["field"], tokens: [
   size("size", 40, 24, 72), space("gap", "spacing.sm"), radius("radius", "shape.sm"), color("bg", "color.background"), color("text", "color.foreground"), color("border", "color.border"), color("borderFilled", "color.primary"), color("borderFocus", "color.focus"), color("invalid", "color.danger"),
@@ -738,6 +741,9 @@ ${forcedPopup("preview-card")}` },
 @keyframes bui-table-pulse { to { opacity: 0.4; } }
 .bui-table-hidden { ${hidden} }`, forced: `
 .bui-table tbody > tr[data-selected] { outline: 2px solid Highlight; outline-offset: -2px; }
+.bui-table-sort-icon { color: ButtonText; }
+.bui-table-sort-icon path { opacity: 1; }
+.bui-table-sort[data-sorted="asc"] [data-part="down"], .bui-table-sort[data-sorted="desc"] [data-part="up"] { opacity: 0; }
 .bui-table-icon${down} { ${pushed} }
 .bui-table-skeleton { ${hollow} }` },
 { id: "card", name: "Card", needs: ["button", "field"], docs: null, tokens: [
@@ -934,7 +940,7 @@ ${tones("alert", ["info", "success", "warning", "danger"])}
 .bui-spinner-status[data-orientation="vertical"] { display: flex; flex-direction: column; justify-content: center; min-height: 120px; }
 .bui-spinner-hidden { ${hidden} }
 @keyframes bui-spinner { to { transform: rotate(360deg); } }`, forced: `
-.bui-spinner, .bui-spinner[data-tone="current"] { border-color: GrayText; border-top-color: Highlight; }` },
+.bui-spinner, .bui-spinner[data-tone="current"] { border-color: CanvasText; border-top-color: Canvas; }` },
 { id: "kbd", name: "Kbd", needs: ["button", "tooltip"], docs: ["https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/kbd", "kbd element on MDN"], tokens: [
   size("height", 22, 14, 48), size("smallHeight", 18, 12, 40), size("largeHeight", 30, 18, 64), size("paddingX", 6, 0, 24), space("gap", "spacing.sm"), radius("radius", "shape.sm"), color("bg", "color.muted"), color("text", "color.foreground"), color("border", "color.border"), size("depth", 2, 0, 6),
 ], pairs: ["text on bg", "tooltip.text on tooltip.bg"], type: { fontSize: 12, fontWeight: 500 }, css: `
@@ -1018,7 +1024,8 @@ textarea.bui-textarea:disabled { opacity: 0.5; cursor: not-allowed; }
 .bui-native-select[data-size="small"] { width: auto; }
 .bui-native-select[data-size="small"] > select { min-height: var(--bui-native-select-small-height); padding-inline: var(--bui-native-select-small-padding-x) calc(2 * var(--bui-native-select-small-padding-x) + var(--bui-native-select-icon-size)); }
 .bui-native-select[data-size="small"] > svg { margin-inline-end: var(--bui-native-select-small-padding-x); }
-.bui-native-select > select[multiple] { padding: var(--bui-spacing-sm); overflow: auto; cursor: default; }` },
+.bui-native-select > select[multiple] { padding: var(--bui-spacing-sm); overflow: auto; cursor: default; }`, forced: `
+.bui-native-select > svg { color: ButtonText; }` },
 ];
 const kebabKey = (id: string, key: string) => `--bui-${id}-${kebab(key)}`;
 /** Expand the shorthands of a component's CSS and add the tokens they read. */

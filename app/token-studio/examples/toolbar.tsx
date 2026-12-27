@@ -36,6 +36,13 @@ export const WithInput = () => (
   </Toolbar.Root>
 );
 
+export const ReadOnlyInput = () => (
+  <Toolbar.Root className="bui-toolbar" aria-label="Page">
+    <Toolbar.Button className="bui-toolbar-button">Next</Toolbar.Button>
+    <Toolbar.Input className="bui-toolbar-input" defaultValue="12" readOnly aria-label="Current page" />
+  </Toolbar.Root>
+);
+
 export const WithToggleGroup = () => (
   <Toolbar.Root className="bui-toolbar" aria-label="Alignment">
     <ToggleGroup className="bui-toolbar-group" defaultValue={["left"]} aria-label="Align">
