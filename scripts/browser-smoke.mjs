@@ -805,6 +805,49 @@ try {
         assert.deepEqual(wrong, []);
       });
 
+      await check("states: a read-only Toolbar input looks different from an editable and a disabled one, in six modes and forced colors", async () => {
+        const same = [], emulate = palette => media({ "prefers-reduced-motion": "reduce", ...(palette && { "forced-colors": "active", "prefers-color-scheme": palette }) });
+        // Marked as Base UI does it.
+        const as = { "read-only": "target.readOnly = true, 0", editable: "target.readOnly = false, 0", disabled: `target.readOnly = false, target.setAttribute("data-disabled", ""), target.setAttribute("aria-disabled", "true"), 0` };
+        await evaluate(`window.edges = (states, seen = {}) => {
+          for (const mode of ["light", "dark"]) {
+            window.target = document.querySelector('div[data-bui-mode="' + mode + '"] [data-variant-name="ReadOnlyInput"] .bui-toolbar-input');
+            if (!target.readOnly) throw Error("The example is read-only");
+            seen[mode] = Object.fromEntries(Object.entries(states).map(([name, code]) => { eval(code); const s = getComputedStyle(target); return [name, { edge: s.borderTopStyle + s.outlineStyle + s.backgroundColor + s.opacity, text: [s.color, s.opacity, s.cursor].join(" ") }]; }));
+            target.removeAttribute("data-disabled"); target.removeAttribute("aria-disabled"); target.readOnly = true;
+          }
+          return seen;
+        }, 0`);
+        for (const starter of ["Moss", "Flint", "Fawn"]) {
+          await system(starter);
+          await press("Both");
+          await show("Toolbar");
+          for (const palette of ["", ...modes]) {
+            await emulate(palette);
+            for (const [mode, seen] of Object.entries(await evaluate(`edges(${JSON.stringify(as)})`))) {
+              const label = `${starter} ${mode}${palette && `, forced ${palette}`}`;
+              for (const other of ["editable", "disabled"]) if (seen["read-only"].edge === seen[other].edge) same.push(`${label}: like the ${other} one`);
+              assert.equal(seen["read-only"].text, seen.editable.text, `${label}: its text stays as it was`);
+            }
+          }
+        }
+        for (const palette of ["", ...modes]) {
+          await emulate(palette);
+          await take(stage("light", "ReadOnlyInput", ".bui-toolbar-input"));
+          await shot(`toolbar-read-only-${palette ? `forced-${palette}` : "normal"}`);
+          const seen = {};
+          for (const [state, code] of Object.entries(as)) { await evaluate(code); seen[state] = await picture(); }
+          await evaluate(`target.removeAttribute("data-disabled"), target.removeAttribute("aria-disabled"), target.readOnly = true, 0`);
+          for (const other of ["editable", "disabled"]) if (await difference(seen["read-only"], seen[other]) < 0.01) same.push(`${palette || "normal"} colors, on the screen: like the ${other} one`);
+        }
+        await media({});
+        await evaluate("target.focus(), target.select(), 0");
+        await tap("5");
+        assert.deepEqual(await evaluate("[document.activeElement === target, target.value, target.selectionEnd - target.selectionStart]"), [true, "12", 2], "its text can be selected, not changed");
+        await rest();
+        assert.deepEqual(same, []);
+      });
+
       await check("states: a press looks different from hover and from what is on, and moves nothing; locked controls ignore it", async () => {
         const wrong = [];
         await media({ "prefers-reduced-motion": "reduce" });
