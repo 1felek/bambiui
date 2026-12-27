@@ -277,11 +277,18 @@ async function pictures(which, families) {
     for (const [i, element] of $$(opener).entries()) {
       if (!element.isConnected || element.disabled || element.getAttribute("aria-disabled") === "true") continue;
       const what = `${id}, ${element.closest("section")?.dataset.variantName}`;
+      const outside = $$(opener);
       await on.focus(element);
       if (id === "tooltip") taken[`${what}, focused ${i}`] = picture(on, known[id], met);
       await on.click(element, element.matches(".bui-context-menu-area") ? "contextmenu" : "click");
       if (element.tagName === "INPUT") await on.key("ArrowDown", element);
       taken[`${what}, opened by ${i}`] = picture(on, known[id], met);
+      for (const [k, inner] of $$(opener).filter(one => !outside.includes(one) && !one.disabled && one.getAttribute("aria-disabled") !== "true").entries()) {
+        await on.focus(inner);
+        await on.click(inner);
+        taken[`${what}, opened by ${i}, in it ${k}`] = picture(on, known[id], met);
+        await on.key("Escape");
+      }
       await on.click($(".bui-dialog-backdrop") ?? window.document.body);
       taken[`${what}, pressed outside ${i}`] = picture(on, known[id], met);
       await on.key("Escape");
@@ -311,6 +318,7 @@ test("markup: a family with a component renders each showcase as it was stored, 
   const [before, now] = await Promise.all(["stored", "current"].map(which => pictures(which, converted)));
   assert.deepEqual(Object.keys(now.taken), Object.keys(before.taken));
   for (const id of converted) if (/\.Popup\b/.test(stored[id])) assert.ok(Object.keys(before.taken).some(what => what.startsWith(`${id}, `) && before.taken[what] !== before.taken[`${id}, closed`]), `${id}: no popup opened, so none was compared`);
+  for (const [what, role] of [["dialog, Nested", "dialog"], ["menu, Submenu", "menu"]]) assert.ok(Object.entries(before.taken).some(([name, text]) => name.startsWith(what) && text.split(` role="${role}"`).length === 3), `${what}: the one inside opened too`);
   for (const [what, text] of Object.entries(before.taken)) assert.equal(now.taken[what], text, `${what}: the markup is not that of showcases.json`);
   assert.deepEqual(Object.values(differences).flat().filter(one => !now.met.has(one)), [], "a difference that is not there any more");
   assert.deepEqual([before.errors, now.errors], [[], []]);
@@ -370,7 +378,7 @@ test("rendered to HTML without a browser, and taken over by React there: each sh
 
 for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: ref, className, style, attributes, handlers and render on every wrapped part`, async t => {
   const on = page(), { h, $ } = on;
-  for (const [name, [own, tag, { inside, props, native, render: takesRender = !native, state: field = "disabled" } = {}]] of Object.entries(parts)) await t.test(name, async () => {
+  for (const [name, [own, tag, { inside, props, native, looks = {}, popup, render: takesRender = !native, state: field = "disabled" } = {}]] of Object.entries(parts)) await t.test(name, async () => {
     const Part = on.components[id][name], around = (inside ?? []).map(step => [step].flat());
     const found = () => $(`.${own}`), show = more => on.show(around.reduceRight((child, [outer, given]) => h(on.components[id][outer], given, child), h(Part, { ...props, ...more })));
     const box = on.window.React.createRef(), seen = [], got = [];
@@ -387,6 +395,10 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
     assert.ok(seen.length === 1 && seen[0] === element, "the handler runs once, on the element");
     await show({});
     assert.equal(found().className, own);
+    for (const [prop, value] of Object.entries(looks)) for (const [more, expected] of [[{}, value], [{ [`data-${prop}`]: "own" }, "own"]]) {
+      await show({ [prop]: value, ...more });
+      assert.equal(found().getAttribute(`data-${prop}`), expected, `${prop}, and one written by hand wins`);
+    }
     // React says each of these once in a page, so what counts is what became of the element.
     const refused = async (more, prop) => {
       assert.deepEqual(on.errors, [], "nothing was logged before");
@@ -410,6 +422,13 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
       assert.equal(box.current.className, `${own} mine`);
       await on.click(box.current);
       assert.ok(seen.pop() === box.current);
+    }
+    assert.equal(!!popup, name.endsWith("Popup"), "the row of a popup says what is around it");
+    if (popup) for (const keepMounted of [false, true]) {
+      await on.clear();
+      await on.show(h(on.components[id][around[0][0]], null, h(Part, { portal: { keepMounted }, ...(popup === "positioner" && { positioner: { id: "own" } }) })));
+      assert.equal(!!found(), keepMounted, "closed, `portal` gets all its props");
+      if (keepMounted && popup === "positioner") assert.equal(found().parentElement.id, "own", "and so does `positioner`");
     }
     await on.clear();
     assert.equal(box.current, null);
@@ -578,6 +597,14 @@ test("checkbox: a mark for each state, controlled and not, the label, a form and
     assert.equal(mark(), tick);
     assert.equal(on.window.document.getElementById(box().getAttribute("aria-labelledby")), $("label"), "named by its label");
   });
+  await t.test("`id` is that of the hidden input, for a label elsewhere; the ref is the box", async () => {
+    await on.clear();
+    const ref = on.window.React.createRef();
+    await on.show(h("div", null, h("label", { htmlFor: "terms" }, "Terms"), h(Checkbox, { id: "terms", ref })));
+    assert.deepEqual([$("#terms").localName, $("#terms").type, ref.current === box()], ["input", "checkbox", true]);
+    await on.click($("label"));
+    assert.equal(mark(), tick);
+  });
   await t.test("controlled, cancelled, stopped, read-only and disabled", async () => {
     await on.clear();
     function Controlled() { const [checked, set] = on.window.React.useState(false); return h(Checkbox, { checked, onCheckedChange: set }); }
@@ -631,6 +658,8 @@ test("native-select: props on the right element, the arrow, a Field and a form",
     await on.show(h(NativeSelect, { ref: box, className: "mine", size: "small", wrapper: { className: "outside", title: "Around", "data-own": "1" } }, options));
     assert.ok(box.current === select() && select().parentElement === around() && around().localName === "span");
     assert.deepEqual([select().className, around().className, around().dataset.size, around().title, around().dataset.own, select().title, select().hasAttribute("size")], ["bui-input mine", "bui-native-select outside", "small", "Around", "1", "", false]);
+    await on.show(h(NativeSelect, { size: "small", wrapper: { "data-size": "own", style: { width: "9px" } } }, options));
+    assert.deepEqual([around().dataset.size, around().style.width, select().style.width], ["own", "9px", ""]);
     await on.show(h(NativeSelect, { htmlSize: 2 }, options));
     assert.deepEqual([select().size, around().hasAttribute("data-size")], [2, false]);
   });
@@ -758,6 +787,13 @@ test("dialog: names, focus, closing, its own container, controlled and by a hand
     assert.ok($$("[role=dialog]").length === 2 && $(".second").contains(document.activeElement));
     await on.key("Escape");
     assert.ok($$("[role=dialog]").length === 1 && document.activeElement === $("#second"));
+  });
+  await t.test("a dialog in a dialog has no backdrop of its own, except with `forceRender`", async () => {
+    for (const [backdrop, count] of [[undefined, 1], [{ forceRender: true }, 2]]) {
+      await on.clear();
+      await on.show(h(m.Dialog, { defaultOpen: true }, h(m.DialogPopup, null, h(m.Dialog, { defaultOpen: true }, h(m.DialogPopup, { backdrop })))));
+      assert.deepEqual([$$("[role=dialog]").length, $$(".bui-dialog-backdrop").length], [2, count]);
+    }
   });
   await t.test("a handle opens it from a trigger elsewhere, with its payload", async () => {
     const handle = m.createDialogHandle();

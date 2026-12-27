@@ -66,9 +66,14 @@ async function reasons(files) {
 }
 
 test("server: each file has \"use client\" exactly when it cannot do without, and a server page renders it", async () => {
-  const shown = parts => Object.entries(parts).flatMap(([name, [, tag, { props, render, native } = {}]]) => [[name, props], ...(render ?? !native ? [[name, { ...props, render: { $$typeof: Symbol.for("react.transitional.element"), type: tag, key: null, ref: null, props: {} } }]] : [])]);
+  // Each part plain, and with all its own props, since a handler may be there only with one of them.
+  const shown = parts => Object.entries(parts).flatMap(([name, [, tag, { props, looks, render, native } = {}]]) => [[name, props], [name, { ...props, ...looks }], ...(render ?? !native ? [[name, { ...props, ...looks, render: { $$typeof: Symbol.for("react.transitional.element"), type: tag, key: null, ref: null, props: {} } }]] : [])]);
   const why = await reasons(Object.fromEntries(Object.entries(families).map(([id, { parts }]) => [id, { text: sources[`${id}.tsx`], parts: shown(parts) }])));
   for (const [id, { client = true }] of Object.entries(families)) assert.equal(why[id] !== null, client, `${id}: ${why[id] ?? "nothing in it needs the browser"}`);
+  for (const [id, { parts, client = true }] of Object.entries(families)) if (!client) for (const [name, [, , { looks = {} } = {}]] of Object.entries(parts)) {
+    const own = new RegExp(`function ${name}\\(\\s*\\{([^}]*)\\}`).exec(sources[`${id}.tsx`])[1].split(",").map(one => /^\s*(\w*)/.exec(one)[1]).filter(one => one && !["className", "children", "render"].includes(one));
+    assert.deepEqual(own.sort(), Object.keys(looks).sort(), `${name}: its row has all its own props, so that they were rendered too`);
+  }
   const on = await server(Object.fromEntries(Object.keys(families).map(id => [id, sources[`${id}.tsx`]])));
   for (const [id, { parts, client = true }] of Object.entries(families)) for (const [name, [own]] of Object.entries(parts)) {
     const { text, loads } = await on.send(on.React.createElement(on.load(id)[name], { "data-own": "yes" }, "Text"));

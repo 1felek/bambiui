@@ -355,7 +355,7 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 
 **Package a**, 2026-12-27: Button, Input and Field in the repository pass lines 1 to 4 with React 19.2.8 in CI, and with 18.3.1 once by hand.
 
-**Package c1**, 2026-12-28: Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip pass the same lines, together with the three before, with React 19.2.8 and 18.3.1.
+**Package c1**, 2026-12-28: Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip pass the same lines, together with the three before, with React 19.2.8 in CI. With 18.3.1 they were run by hand on the author's machine; CI does that once [#121](https://github.com/1felek/bambiui/pull/121) is merged.
 
 - **Server and client:** each file was rendered with the React for server components of Next.js 16.5.3. Eight need `"use client"`, Kbd and Spinner do not, and a server page is sent their markup and no code. `useRender` works there.
 - **Next.js 16.5.3, production build**, strict TypeScript: a server page with all ten families, and a client part with a controlled Dialog that has a Menu in it. In Chromium by real keys: focus in and back, a close that the app refuses, `event.preventBaseUIHandler()`, a submenu, a long dialog that scrolls, a menu in a container with its own mode. No console or hydration error. On a page with only Kbd and Spinner no script has a class of theirs.
