@@ -12,7 +12,7 @@ import { create, decode, encode, files, list, patch } from "../app/token-studio/
 import { starters } from "../app/token-studio/starters.ts";
 import { lowContrast } from "./mcp.ts";
 
-const root = fileURLToPath(new URL("../", import.meta.url)), work = mkdtempSync(join(tmpdir(), "bambiui-mcp-")), bin = join(work, "bambiui.mjs");
+const root = fileURLToPath(new URL("../", import.meta.url)), work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-mcp-"))), bin = join(work, "bambiui.mjs");
 const studio = "https://studio.test", children = new Set();
 let count = 0;
 before(() => execFileSync(process.execPath, [join(root, "scripts/build-cli.mjs"), bin]));
@@ -27,10 +27,11 @@ function project(setup = true) {
 function agent(dir) {
   const child = spawn(process.execPath, [bin, "mcp", "--no-open", "--studio", studio], { cwd: dir, stdio: ["pipe", "pipe", "pipe"] });
   children.add(child);
-  const waiting = new Map(), stray = [];
+  const waiting = new Map(), stray = [], printed = [];
   let id = 0, errors = "";
   child.stderr.on("data", chunk => { errors += chunk; });
   createInterface({ input: child.stdout }).on("line", line => {
+    printed.push(line);
     const message = JSON.parse(line), done = waiting.get(message.id);
     if (done) { waiting.delete(message.id); done(message); } else stray.push(message);
   });
@@ -41,7 +42,7 @@ function agent(dir) {
   const latest = new Map();
   const call = async (name, args = {}) => { latest.set(name, id + 1); const { result, error } = await ask("tools/call", { name, arguments: args }); assert.ok(result, JSON.stringify(error)); return { text: result.content[0].text, failed: result.isError }; };
   const exit = new Promise(done => child.on("exit", code => { children.delete(child); done(code); }));
-  return { ask, call, cancel, last: name => latest.get(name), raw, stray, exit, end: () => child.stdin.end(), errors: () => errors };
+  return { ask, call, cancel, last: name => latest.get(name), raw, stray, printed, exit, end: () => child.stdin.end(), errors: () => errors };
 }
 /** A tab that is busy or asleep: the test decides when it takes a command, with `next`, and when it is done with one, with `finish`. Both give the command after it. */
 async function busyTab(a) {
@@ -119,7 +120,7 @@ test("protocol: the current revision without a handshake, and earlier ones with 
 
 test("project: create, read, change and copy components, with the files the CLI writes", async () => {
   const p = project(), a = agent(p.dir);
-  assert.match((await a.call("get_design", { target: "project" })).text, /No bambiui\.json/);
+  assert.equal((await a.call("get_design", { target: "project" })).text, `No bambiui.json here. Run "npx bambiui init --cwd ${p.dir.replaceAll("\\", "/")}" first.`);
   assert.ok((await a.call("update_design", { target: "project", changes: { foundation: { shape: { md: 2 } } } })).failed);
   assert.ok(!p.has("bambiui.json"), "changing never sets a project up");
   assert.match((await a.call("create_design", { target: "project", from: "defaults" })).text, /created {2}src\/bambiui\.css/);
@@ -257,6 +258,23 @@ test("project: a CLI beside a server that keeps changing the design loses nothin
   assert.ok(added.length > 40, `${added.length} of 50 worked`);
   assert.equal(components.button.height, height);
   assert.ok(css.endsWith(files(decode(p.read("bambiui.json"))).css), "the CSS is that of the configuration");
+});
+
+test("answers have the same text as before, without a raw control character on the output, and name old packages", async () => {
+  const p = project(), a = agent(p.dir), name = "a\u009b2K\u202eb\u007f";
+  writeFileSync(join(p.dir, "package.json"), JSON.stringify({ dependencies: { tailwindcss: "next" } }));
+  const made = (await a.call("create_design", { target: "project", from: "defaults" })).text, commands = made.match(/npx bambiui .+/g);
+  assert.ok(commands.length === 2 && commands.every(line => line.includes(" --cwd ") && line.includes(p.dir.split(/[\\/]/).at(-1))), made);
+  writeFileSync(join(p.dir, "package.json"), JSON.stringify({ dependencies: { "@base-ui/react": "1.0.0", "@tanstack/react-table": name } }));
+  const { text, failed } = await a.call("add_components", { ids: ["table"] });
+  assert.ok(!failed && text.includes('asks for "a\\u009b2K\\u202eb\\u007f"'), text);
+  assert.match(text, /@base-ui\/react: found 1\.0\.0, older than tested[^]*Update it, in /);
+  const t = await tab(a);
+  t.state.name = name;
+  await t.start();
+  assert.ok((await a.call("get_design", { target: "studio" })).text.includes(`“${name}”`), "a client reads the name as it is");
+  t.stop();
+  assert.doesNotMatch(a.printed.join(""), /[\p{Cc}\u202a-\u202e]/u);
 });
 
 test("studio: only the studio's origin with the key is answered", async () => {

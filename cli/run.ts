@@ -2,7 +2,8 @@ import { existsSync, readFileSync, readlinkSync, realpathSync, statSync } from "
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { byId, create, decode, files, groups, normalize, type Design } from "../app/token-studio/core.ts";
-import { CliError, hold, lockName, readText, reason, replace, unsafe, visible, writable } from "./files.ts";
+import { around, guidance, inCatalog, installCommand, isTailwind4, judge, packagesIn, spans, versionOf, type Tested } from "./detect.ts";
+import { CliError, hold, lockName, plainText, readText, reason, replace, sameText, unsafe, visible, writable } from "./files.ts";
 
 export const help = `bambiui: design systems for Base UI, in your project
 
@@ -32,7 +33,7 @@ type Config = { design: Design; output: Output; document: Record<string, unknown
 /** An output as the person wrote it, and `real`, the file it ends at once every link is followed. Reads and writes use `real`, so links stay links. */
 type Place = { what: string; path: string; real: string };
 type Write = Place & { text: string; kind: "config" | "generated" | "example" };
-export type Context = { cwd: string; version: string; examples: Record<string, string>; print: (line: string) => void; /** Used by init and update in place of a design in `args`. */ design?: Design; /** The caller has the lock already. */ held?: boolean };
+export type Context = { cwd: string; version: string; examples: Record<string, string>; tested: Tested; print: (line: string) => void; /** Used by init and update in place of a design in `args`. */ design?: Design; /** The caller has the lock already. */ held?: boolean };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const slashes = (path: string) => path.split(sep).join("/");
@@ -127,16 +128,25 @@ function separate(root: string, files: Place[], components: Place) {
   }
 }
 
+/** The packages that package.json lists, with what it says of their version. */
 function dependencies(root: string) {
-  const { dependencies = {}, devDependencies = {} } = json(join(root, "package.json"), "package.json");
-  return { ...(devDependencies as Record<string, string>), ...(dependencies as Record<string, string>) };
+  const { dependencies, devDependencies, peerDependencies } = json(join(root, "package.json"), "package.json");
+  return new Map([peerDependencies, devDependencies, dependencies].flatMap(found => (isRecord(found) ? Object.entries(found).map(([name, range]) => [name, String(range)] as const) : [])));
+}
+
+/** What package.json says of Tailwind CSS, or null when it does not name it. */
+function tailwindIn(root: string) {
+  const listed = dependencies(root).get("tailwindcss");
+  if (listed === undefined) return null;
+  const found = versionOf(around(follow(root)), "tailwindcss", listed);
+  const is4 = isTailwind4(found);
+  return { is4, installed: found.installed, theme: is4 === "yes" || is4 === "assumed", text: short(found.text) };
 }
 
 function defaults(root: string): Output {
   const folder = ["src/app", "app", "src"].find(name => existsSync(join(root, name)));
   const css = folder ? `${folder}/bambiui.css` : "bambiui.css";
-  const tailwind = /^\D*4(\D|$)/.test(dependencies(root).tailwindcss ?? "");
-  return { css, components: `${existsSync(join(root, "src")) ? "src/" : ""}components/bui`, ...(tailwind && { tailwind: css.replace(/\.css$/, ".tailwind.css") }) };
+  return { css, components: `${existsSync(join(root, "src")) ? "src/" : ""}components/bui`, ...(tailwindIn(root)?.theme && { tailwind: css.replace(/\.css$/, ".tailwind.css") }) };
 }
 
 function isPipe(path: string) {
@@ -150,12 +160,12 @@ function readDesign(input: string, root: string): Design {
     if (!existsSync(path)) throw new CliError(`"${visible(input)}" is neither a design code nor a file. A design code starts with bui1_.`);
     try { text = readFileSync(path, "utf8").replace(/^\uFEFF/, ""); } catch (error) { throw new CliError(`${visible(input)} cannot be read: ${reason(error)}.`); }
   }
-  try { return decode(text); } catch (error) { throw new CliError(`Could not read the design: ${(error as Error).message}.`); }
+  try { return decode(text); } catch (error) { throw new CliError(`Could not read the design: ${visible((error as Error).message)}.`); }
 }
 
-export function readConfig(root: string): Config {
+export function readConfig(root: string, elsewhere = false): Config {
   const path = locate(root, configName, configName).real;
-  if (!existsSync(path)) throw new CliError(`No ${configName} here. Run "npx bambiui init" first.`);
+  if (!existsSync(path)) throw new CliError(`No ${configName} here. Run ${named("init", root, elsewhere)} first.`);
   const document = json(path, configName), base = defaults(root);
   const output = document.output ?? {};
   if (!isRecord(output)) throw new CliError(`${configName}: output should be an object.`);
@@ -165,14 +175,50 @@ export function readConfig(root: string): Config {
     return value;
   };
   let design;
-  try { design = normalize(document); } catch (error) { throw new CliError(`${configName}: ${(error as Error).message}.`); }
+  try { design = normalize(document); } catch (error) { throw new CliError(`${configName}: ${visible((error as Error).message)}.`); }
   return { design, document, output: { css: text("css", base.css), components: text("components", base.components), ...(output.tailwind !== undefined && { tailwind: text("tailwind", "") }) } };
 }
 
-function installCommand(root: string, packages: string[]) {
-  const [name, verb] = ([["pnpm-lock.yaml", "pnpm", "add"], ["yarn.lock", "yarn", "add"], ["bun.lock", "bun", "add"], ["bun.lockb", "bun", "add"]] as const)
-    .find(([lock]) => existsSync(join(root, lock)))?.slice(1) ?? ["npm", "install"];
-  return `${name} ${verb} ${packages.join(" ")}`;
+/** Whether a path is one plain word in PowerShell, cmd.exe and the shells of other systems. Their quotes differ, so no quoted path is right in all of them. */
+const plain = (path: string) => /^[\w./][\w./:-]*$/.test(path);
+/** A command for this project, and where to run it when the person is elsewhere and the folder can't be in the command. */
+function onProject(text: string, root: string, elsewhere: boolean) {
+  const folder = slashes(root);
+  return !elsewhere ? { line: `npx bambiui ${text}`, where: "" } : plain(folder) ? { line: `npx bambiui ${text} --cwd ${folder}`, where: "" } : { line: `npx bambiui ${text}`, where: ` in a terminal opened in ${visible(root)}` };
+}
+/** The same inside a sentence. */
+const named = (...args: Parameters<typeof onProject>) => { const { line, where } = onProject(...args); return `"${line}"${where}`; };
+
+/** Text of someone else inside a line of ours. */
+const short = (text: string) => visible(text.length > 60 ? `${text.slice(0, 60)}…` : text);
+
+/** Says which packages of the written files are missing, older than tested, of another major version or of an unknown one, and how to get them. It stops nothing. `where` is empty when the person is in the project's folder. */
+function packageNotes(root: string, sources: string[], where: string, tested: Tested) {
+  const have = dependencies(root), folders = around(follow(root)), names = [...new Set(["@base-ui/react", ...packagesIn(sources)])], missing = names.filter(name => !have.has(name));
+  const lines: string[] = [], outdated: string[] = [];
+  let shared = false;
+  for (const name of names.filter(name => have.has(name))) {
+    const found = versionOf(folders, name, have.get(name)!), state = judge(tested[name], found.spans), text = short(found.text);
+    if (state === "fine") continue;
+    const old = state === "older" || state === "incompatible";
+    if (old && found.catalog) shared = true; else if (old) outdated.push(name);
+    // pnpm keeps to its default catalog, whatever version the command asks for.
+    if (old && installCommand(folders, [], tested).startsWith("pnpm") && judge(tested[name], spans(inCatalog(folders, "", name) ?? tested[name])).match(/older|incompatible/)) shared = true;
+    const seen = state === "incompatible" ? `found ${text}, an older major version that does not work` : state === "older" ? `found ${text}, older than tested, so parts may be missing` : state === "newer" ? `found ${text}, a newer major version that is not tested` : `version unknown, package.json asks for "${text}" and it is not installed`;
+    lines.push(`  ${name}: ${seen}. ${guidance(tested[name])}`);
+  }
+  return [
+    ...(missing.length ? [`\nInstall what the components use${where}:\n  ${installCommand(folders, missing, tested)}`] : []),
+    ...(lines.length ? [`\nCheck the versions of these packages:\n${lines.join("\n")}`] : []),
+    ...(outdated.length ? [`Update ${outdated.length > 1 ? "them" : "it"}${where}:\n  ${installCommand(folders, outdated, tested)}`] : []),
+    ...(shared ? ["Raise a version from a catalog in the catalog itself, then install again."] : []),
+  ];
+}
+
+/** A utility wins over a component only when the component's CSS is in a layer. Not for everyone: without Tailwind, any reset outside a layer would then win over it. */
+function tailwindStep(css: string, theme?: string) {
+  const folder = dirname(css), from = (path: string) => { const found = slashes(relative(folder, path)); return `"${(found.startsWith("../") ? found : `./${found}`).replace(/["\\]/g, "\\$&")}"`; };
+  return `\nAdd these lines to your main CSS file, after @import "tailwindcss":\n${theme ? `  @import ${from(theme)};\n` : ""}  @import ${from(css)} layer(components);\nThe paths are for a CSS file in ${folder === "." ? "the project folder" : folder}. Do not import ${basename(css)} anywhere else, or Tailwind utilities do nothing on the components.`;
 }
 
 /** What bambiui.json holds next. Fields this version does not know stay, those in `output` too: they are the person's, or a later version's. */
@@ -191,9 +237,9 @@ function save(root: string, writes: Write[], { overwrite, dryRun, print, finish 
     // A link may have appeared since the first check. Node.js cannot check and write in one step, so a small gap stays.
     const check = () => { if (locate(root, what, path).real !== real) throw new CliError(`${name} changed during the run. Run the command again.`); };
     const old = existsSync(real) ? readText(real, name) : null;
-    return { ...write, name, check, old, state: old === null ? "new" : old === text ? "same" : "changed" };
+    return { ...write, name, check, old, state: old === null ? "new" : sameText(old, text) ? "same" : "changed" };
   });
-  const blocked = found.filter(({ kind, state, old }) => state === "changed" && !overwrite && (kind === "example" || (kind === "generated" && !old!.startsWith(generated.trimEnd()))));
+  const blocked = found.filter(({ kind, state, old }) => state === "changed" && !overwrite && (kind === "example" || (kind === "generated" && !plainText(old!).startsWith(generated.trimEnd()))));
   if (blocked.length) {
     throw new CliError(`Nothing was written. These files exist and hold something else:\n${blocked.map(({ path }) => `  ${path}`).join("\n")}\nUse --overwrite to replace them, or choose another path.`);
   }
@@ -210,6 +256,9 @@ export function projectFolder(root: string) {
   return follow(root);
 }
 
+/** Node.js repeats the arguments in its message, which has line breaks of its own too. */
+export const parseProblem = (error: unknown, args: string[]) => new CliError(args.some(arg => arg.search(unsafe) >= 0) ? visible((error as Error).message) : (error as Error).message);
+
 export async function run(args: string[], context: Context): Promise<void> {
   const { cwd, version, print } = context;
   let parsed;
@@ -219,12 +268,12 @@ export async function run(args: string[], context: Context): Promise<void> {
       overwrite: { type: "boolean", default: false }, "dry-run": { type: "boolean", default: false }, cwd: { type: "string" },
       help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
     } });
-  } catch (error) { throw new CliError((error as Error).message); }
+  } catch (error) { throw parseProblem(error, args); }
   const { values: options, positionals: [command, ...rest] } = parsed;
   if (options.version) return print(version);
   if (options.help || !command) return print(help);
   if (command === "list") return groups.forEach(([group, ids]) => print(`${group}\n  ${ids.join(", ")}`));
-  if (!["init", "update", "add"].includes(command)) throw new CliError(`Unknown command "${command}". See npx bambiui --help.`);
+  if (!["init", "update", "add"].includes(command)) throw new CliError(`Unknown command "${visible(command)}". See npx bambiui --help.`);
 
   const root = resolve(cwd, options.cwd ?? ".");
   const folder = projectFolder(root);
@@ -236,12 +285,12 @@ export async function run(args: string[], context: Context): Promise<void> {
 }
 
 type Options = { css?: string; components?: string; tailwind?: string; "no-tailwind"?: boolean; cwd?: string; overwrite: boolean; "dry-run": boolean };
-function write(root: string, command: string, rest: string[], options: Options, { examples, print, design: given, held }: Context) {
-  const config = locate(root, configName, configName);
-  if (command === "init" && existsSync(config.real)) throw new CliError(`${configName} already exists. Use "npx bambiui update <design>" for a new design.`);
+function write(root: string, command: string, rest: string[], options: Options, { examples, tested, print, design: given, held }: Context) {
+  const config = locate(root, configName, configName), elsewhere = !!options.cwd || !!held;
+  if (command === "init" && existsSync(config.real)) throw new CliError(`${configName} already exists. Use ${named("update <design>", root, elsewhere)} for a new design.`);
   if (command !== "add" && rest.length > 1) throw new CliError(`Expected one design, got ${rest.length}. If it is a path with spaces, put it in quotes.`);
 
-  const { design: current, output: saved, document } = command === "init" ? { design: create(), output: defaults(root), document: {} } : readConfig(root);
+  const { design: current, output: saved, document } = command === "init" ? { design: create(), output: defaults(root), document: {} } : readConfig(root, elsewhere);
   const output: Output = { ...saved, ...(options.css && { css: options.css }), ...(options.components && { components: options.components }), ...(options.tailwind && { tailwind: options.tailwind }) };
   if (options["no-tailwind"]) delete output.tailwind;
   for (const key of Object.keys(output) as (keyof Output)[]) output[key] = inside(root, output[key]!, key);
@@ -250,9 +299,9 @@ function write(root: string, command: string, rest: string[], options: Options, 
   let design = command === "add" ? current : given ?? (rest[0] ? readDesign(rest[0], root) : current);
   const names = command === "add" ? [...new Set(rest)] : [];
   if (command === "add") {
-    if (!names.length) throw new CliError('Name at least one component, such as "npx bambiui add button". See npx bambiui list.');
+    if (!names.length) throw new CliError(`Name at least one component, such as ${named("add button", root, elsewhere)}. See npx bambiui list.`);
     const unknown = names.filter(name => !byId.has(name));
-    if (unknown.length) throw new CliError(`Unknown component: ${unknown.join(", ")}. See npx bambiui list.`);
+    if (unknown.length) throw new CliError(`Unknown component: ${visible(unknown.join(", "))}. See npx bambiui list.`);
     design = normalize({ ...design, include: [...design.include, ...names] });
   }
 
@@ -265,14 +314,23 @@ function write(root: string, command: string, rest: string[], options: Options, 
   ];
   // The components folder itself is no output: one that leads outside stops only the examples, above.
   separate(root, writes, place(root, "components", output.components));
-  const again = command !== "add" && (command === "init" || !options.overwrite) ? `Run "npx bambiui update${options.overwrite ? " --overwrite" : ""}"${options.cwd || held ? ` in ${visible(root)}` : ""} to finish.` : "Run the same command again to finish.";
+  const again = command !== "add" && (command === "init" || !options.overwrite) ? `Run "npx bambiui update${options.overwrite ? " --overwrite" : ""}"${elsewhere ? ` in ${visible(root)}` : ""} to finish.` : "Run the same command again to finish.";
   save(root, writes, { overwrite: options.overwrite, dryRun: options["dry-run"], print, finish: again });
 
-  const have = dependencies(root);
-  const missing = ["@base-ui/react", ...names.flatMap(name => byId.get(name)!.library ?? [])].filter(name => !(name in have));
-  if (missing.length) print(`\nInstall what the components use:\n  ${installCommand(root, missing)}`);
-  if (command === "init") {
-    print(`\nImport the CSS once, in your root layout or entry file:\n  ${[output.css, output.tailwind].filter(Boolean).join("\n  ")}${output.tailwind ? "\nThe Tailwind theme goes in your main CSS file, after tailwindcss." : ""}`);
-    print('\nThen add a component:\n  npx bambiui add button\n\nFor dark mode, set data-bui-mode="dark" on <html>. On one part of the page,\npopups also need a container inside that part: <Dialog.Portal container={element}>.');
+  const step = (lead: string, text: string) => { const { line, where } = onProject(text, root, elsewhere); print(`\n${lead}${where}:\n  ${line}`); };
+  const where = elsewhere ? `, in ${visible(root)}` : "";
+  packageNotes(root, writes.filter(({ kind }) => kind === "example").map(({ text }) => text), where, tested).forEach(print);
+  if (command !== "init") {
+    if (output.tailwind && !saved.tailwind) print(tailwindStep(output.css, output.tailwind));
+    return;
   }
+  const found = tailwindIn(root);
+  print(output.tailwind || found?.theme ? tailwindStep(output.css, output.tailwind) : `\nImport the CSS once, in your root layout or entry file:\n  ${output.css}`);
+  if (found?.is4 === "assumed") print(`Tailwind CSS is not installed yet and package.json asks for "${found.text}", so this is for version 4.`);
+  if (found?.is4 === "unknown" && !output.tailwind && !options["no-tailwind"]) {
+    const beside = `${output.css.replace(/\.css$/, "")}.tailwind.css`;
+    step(`${found.installed ? `The theme is for Tailwind CSS 4, and version ${found.text} is installed.\nTo use it anyway` : `The version of Tailwind CSS is unknown: package.json asks for "${found.text}" and it is not installed.\nIf it is version 4`}, run this for the theme and its import`, `update --tailwind ${plain(beside) ? beside : "bambiui.tailwind.css"}`);
+  }
+  step("Then add a component", "add button");
+  print(`\nFor dark mode, set data-bui-mode="dark" on <html>. On one part of the page,\npopups also need a container inside that part: <Dialog.Portal container={element}>.\nWithout data-bui-mode components stay light, also where your page turns dark with the system, as new Next.js projects do.`);
 }
