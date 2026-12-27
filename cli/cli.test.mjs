@@ -261,6 +261,57 @@ test("printed commands act on the project they are about, from the folder they a
   }
 });
 
+/* The shells people paste into, with what they read a printed line from. The text of the CLI is all they get; folder names never pass through one here. */
+const win = process.platform === "win32", powershell = file => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file];
+const shells = win ? [
+  ["powershell.exe", powershell, "ps1", line => `\uFEFF${line}\r\nexit $LASTEXITCODE\r\n`, ["-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"]], ["pwsh.exe", powershell, "ps1", line => `\uFEFF${line}\r\nexit $LASTEXITCODE\r\n`, ["-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"]],
+  ["cmd.exe", file => ["/d", "/c", file], "cmd", line => `@chcp 65001 >nul\r\n@${line}\r\n`, ["/d", "/c", "ver"]], ["cmd.exe /v:on", file => ["/d", "/v:on", "/c", file], "cmd", line => `@chcp 65001 >nul\r\n@${line}\r\n`, ["/d", "/c", "ver"]],
+] : [["sh", file => [file], "sh", line => `${line}\n`, ["-c", "uname -sr"]]];
+const awkward = ["a b", "$HOME", "$app", "$(echo other)", "a`b", "%PATH%", "%USERNAME%", "%DECOY%", "!DECOY!", "a&b", "a^b", "(a)", "a;b", "a,b", "it's", "@a", "-a", "\u00e9 \u65e5\u672c"];
+for (const [shell, ...rest] of shells) test(`printed commands: ${shell} runs them on the right project, whatever its folder and its CSS are called`, async t => {
+  const [args, extension, script, version] = rest, program = shell.split(" ")[0], tools = join(work, `tools${count++}`), wrong = [];
+  // In place of npx: hands its arguments on in the way npm's own files do.
+  put(tools, {
+    "npx.mjs": `process.argv.splice(1, 2, ${JSON.stringify(bin)});\nawait import(${JSON.stringify(pathToFileURL(bin).href)});\n`,
+    "npx.cmd": `@"${process.execPath}" "%~dp0npx.mjs" %*\r\n`, "npx.ps1": `& "${process.execPath}" "$PSScriptRoot/npx.mjs" $args\r\nexit $LASTEXITCODE\r\n`, npx: `#!/bin/sh\nexec "${process.execPath}" "${join(tools, "npx.mjs")}" "$@"\n`,
+  });
+  chmodSync(join(tools, "npx"), 0o755);
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "PATH"));
+  Object.assign(env, { PATH: `${tools}${win ? ";" : ":"}${process.env.PATH}`, DECOY: "other", app: "other" });
+  const found = spawnSync(program, version, { encoding: "utf8" });
+  assert.equal(found.status, 0, `${program} is there`);
+  t.diagnostic(`${shell}: ${found.stdout.trim()}`);
+  const enter = (cwd, line) => new Promise(done => {
+    const file = join(tools, `${count++}.${extension}`);
+    writeFileSync(file, script(line));
+    const child = spawn(program, args(file), { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+    let said = "";
+    for (const stream of [child.stdout, child.stderr]) stream.on("data", chunk => { said += chunk; });
+    child.on("error", error => done(String(error)));
+    child.on("close", code => done(code === 0 ? "" : `exit ${code}: ${said}`));
+  });
+  await sideBySide(["app", ...awkward].flatMap(name => (["app", "$(echo other)", "%DECOY%", "a b", "it's"].includes(name) ? ["command", "agent"] : ["command"]).map(from => async () => {
+    const outer = project({ dependencies: { tailwindcss: "next" } }), inner = join(outer.dir, name), json = { dependencies: { tailwindcss: "next" } };
+    put(outer.dir, { "other/package.json": json, [`${name}/package.json`]: json });
+    outer.run("init");
+    outer.run("init", "--cwd", "other");
+    const request = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "create_design", arguments: { target: "project", from: "defaults" } } });
+    const out = from === "command" ? outer.run("init", `--cwd=${name}`, `--css=${name}/a.css`).out
+      : JSON.parse(spawnSync(process.execPath, [bin, "mcp", "--no-open"], { cwd: inner, input: `${request}\n`, encoding: "utf8" }).stdout).result.content[0].text;
+    const others = () => Object.fromEntries(Object.entries(contents(outer.dir)).filter(([path]) => !path.startsWith(`${name}/`)));
+    const before = others(), steps = [...out.matchAll(/^.*?(?: in a terminal opened in (.+))?:\n {2}(npx bambiui .+)$/gm)];
+    if (name === "a b" || name === "app") t.diagnostic(`${name}, ${from}:\n${steps.map(([text]) => text).join("\n")}`);
+    const problems = steps.length === 2 ? [] : [`${steps.length} steps`];
+    for (const [, place, line] of steps) problems.push(await enter(place ?? outer.dir, line));
+    const after = contents(inner), theme = JSON.parse(after["bambiui.json"]).output.tailwind;
+    if (JSON.stringify(others()) !== JSON.stringify(before)) problems.push("another project was changed");
+    if (!after[theme]?.includes("@theme inline")) problems.push(`no theme at ${theme}`);
+    if (!after["components/bui/button.tsx"]) problems.push("no button");
+    if (problems.some(Boolean)) wrong.push(`${name}, ${from}: ${problems.filter(Boolean).join("; ")}\n${steps.map(([, , line]) => line).join("\n")}`);
+  })));
+  assert.deepEqual(wrong, []);
+});
+
 test("a project folder that is a link belongs to the workspace it is in, not to the one the link is in", () => {
   const p = workspace({ "pnpm-workspace.yaml": pnpmCatalogs }, { [base]: "catalog:", tailwindcss: "catalog:" }), link = join(work, `link${count++}`);
   linkFolder(p.dir, link);
