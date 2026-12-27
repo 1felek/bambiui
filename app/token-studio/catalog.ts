@@ -502,7 +502,8 @@ ${forcedPopup("tooltip")}` },
   space("gap", "spacing.md"), size("indent", 28, 0, 64), size("padding", 0, 0, 48), radius("radius", "none"), color("text", "color.foreground"),
 ], pairs: ["text on page"], edge: { width: 0, border: "transparent" }, css: `
 .bui-checkbox-group { display: grid; gap: var(--bui-checkbox-group-gap); @edge; padding: var(--bui-checkbox-group-padding); border-radius: var(--bui-checkbox-group-radius); }
-.bui-checkbox-group .bui-checkbox-label { ${text} color: var(--bui-checkbox-group-text); }
+/* Small text and a small gap still leave 24px from one option to the next. */
+.bui-checkbox-group .bui-checkbox-label { min-height: calc(24px - var(--bui-checkbox-group-gap)); ${text} color: var(--bui-checkbox-group-text); }
 .bui-checkbox-group-item { margin-inline-start: var(--bui-checkbox-group-indent); }` },
 { id: "otp-field", name: "OTP field", needs: ["field"], tokens: [
   size("size", 40, 24, 72), space("gap", "spacing.sm"), radius("radius", "shape.sm"), color("bg", "color.background"), color("text", "color.foreground"), color("border", "color.border"), color("borderFilled", "color.primary"), color("borderFocus", "color.focus"), color("invalid", "color.danger"),
