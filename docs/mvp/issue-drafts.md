@@ -216,6 +216,19 @@ Status: the plan was approved in principle by the owner on 2026-12-26; the revie
 
 ## Sprint 8: CLI & Consumer Acceptance
 
+### S8-00 Ship reusable components, not showcases
+- **Objective:** `add button` gives a `Button` that an app imports and uses.
+- **Scope:** [component-api.md](component-api.md), in the work packages a to g listed there, one pull request each: source layout, CLI and MCP, four groups of families, then the studio, docs and acceptance.
+- **Out of scope:** new families, variants, tokens or packages; a runtime package; changes to defaults, design codes or `bambiui.json`; replacing user files unasked; publishing.
+- **Findings:** none; owner decision of 2026-12-27.
+- **History:** issue #110.
+- **Depends on:** the last merge of Sprint 7, because package a moves every example; the owner's approval of component-api.md.
+- **Accept:** lines 1 to 11 of [its acceptance](component-api.md#acceptance), on one commit.
+- **Tests:** as named in those lines. Existing tests stay, and none is weakened.
+- **Review:** Engine does a and c to f, CLI does b, Studio does g; someone else reviews each. The reviewer uses three components of the package in an empty project, only with what the CLI wrote.
+- **Release:** blocks 0.6.0 and 0.7.0. #110 stays open until g is accepted.
+- **Labels:** `area:cli`, `area:engine`, `priority:p2`, `release-blocker`
+
 ### S8-01 Detect the project and tell users what they need
 - **Objective:** a user ends with working versions and styles, or a clear message.
 - **Scope:** versions, Tailwind, package manager and line endings in `cli/run.ts`; printed steps; escaped terminal output; the matching docs page, landing copy and `cli/README.md`.
@@ -235,8 +248,8 @@ Status: the plan was approved in principle by the owner on 2026-12-26; the revie
 - **Out of scope:** publishing; other frameworks; new packages in the repository.
 - **Findings:** BF-34 (P2), part of: rendering outside the studio.
 - **History:** #15, #18, PR #38.
-- **Depends on:** S6-01, S6-02, S8-01.
-- **Accept:** all 52 components render in the four projects without console errors; background, text color, height, radius and padding of Button, Input, Select popup, Dialog and Tabs equal the studio's in light and dark; Select opens, moves, selects and closes by keyboard; `init`, `add`, `update` and `mcp` of the packed CLI, and `cli/cli.test.mjs`, pass in all six Node.js and system pairs.
+- **Depends on:** S6-01, S6-02, S8-00, S8-01.
+- **Accept:** lines 12 to 15 of [component-api.md](component-api.md#acceptance): pages of their own use the installed components of all 52 families in the four projects without console errors; background, text color, height, radius and padding of Button, Input, Select popup, Dialog and Tabs equal the studio's in light and dark; Select opens, moves, selects and closes by keyboard; `init`, `add`, `update` and `mcp` of the packed CLI, and `cli/cli.test.mjs`, pass in all six Node.js and system pairs.
 - **Tests:** a separate CI job, so the main job stays fast. Scaffolding tools are fetched for the job and not added to the repository.
 - **Review:** Release does the work; CLI reviews. The reviewer changes one exported style in a copy and sees the comparison fail.
 - **Release:** blocks 0.7.0 for its part of BF-34. No P3 part.
@@ -305,7 +318,7 @@ Status: the plan was approved in principle by the owner on 2026-12-26; the revie
 - **Findings:** none.
 - **History:** #18, #20.
 - **Depends on:** S6-03, S6-04, S6-05, S7-02, S7-03, S7-04, S8-02, S9-03, S10-01; people with the devices on the manual list, 3 to 5 pilot users, and a beta that contains these drafts, published by the owner. `latest` does not move, and each new beta gets a new number.
-- **Accept:** each manual item has a result with date, environment and person, or a waiver from the owner; at least 3 pilot users, and at least 4 of 5 when there are 5, take a design from the studio to a running project without help beyond a copy of the docs in which every command says `bambiui@beta`; version, time and every question are recorded; no P0 or P1 is open.
+- **Accept:** each manual item has a result with date, environment and person, or a waiver from the owner; at least 3 pilot users, and at least 4 of 5 when there are 5, take a design from the studio to a running project, with something of their own built from the installed components, without help beyond a copy of the docs in which every command says `bambiui@beta`; version, time and every question are recorded; no P0 or P1 is open.
 - **Tests:** none automated; the records are the evidence.
 - **Review:** Owner does the work; someone who did not run the checks reviews. The reviewer compares every item of the manual list with its record.
 - **Release:** blocks 0.7.0 through the Manual and Pilot gates. No findings; P3 defects found here may move.
