@@ -1,6 +1,6 @@
 # MVP acceptance
 
-Status: the plan is approved in principle (2026-12-26); the reviewer verdict is recorded in [roadmap.md](roadmap.md). The column "Now" describes main `0b73122`, 2026-12-27. At the audited commit `3706f4a` it named 2 P1 and 33 P2 open, 3 FAIL in the matrix and a failing CLI gate.
+Status: the plan is approved in principle (2026-12-26); the reviewer verdict is recorded in [roadmap.md](roadmap.md). The column "Now" describes main after Sprint 7, 2026-12-27. At the audited commit `3706f4a` it named 2 P1 and 33 P2 open, 3 FAIL in the matrix and a failing CLI gate.
 
 0.7.0 is accepted when the 0.5.1 gate and every gate in the table pass. The owner may waive a gate or a P2 finding in writing with a reason, but never P0, P1, the mandatory findings below or their tests. P3 findings need neither a fix nor a waiver. A closed issue is not evidence.
 
@@ -28,9 +28,9 @@ Automated gates pass on the release commit. Manual and pilot results from the be
 | Gate | Passes when | Now |
 | --- | --- | --- |
 | Checks | Every command in [baseline.md](baseline.md) exits 0 in CI on the release commit | Pass |
-| Findings | No P0, P1 or mandatory P2 open; every other open P2 has an owner waiver | No P0 or P1 open. 13 P2 of the audit open, BF-34 in part, and #83 (P2): see [findings.md](findings.md) |
+| Findings | No P0, P1 or mandatory P2 open; every other open P2 has an owner waiver | No P0 or P1 open. 6 P2 of the audit open, BF-34 in part, and #83 and #110 (P2): see [findings.md](findings.md) |
 | Format | Fixtures of every release since 0.3.0 load with equal values; the defaults snapshot is unchanged | Pass in CI for 0.3.0, 0.4.0 and 0.5.0, since #68. 0.5.1 has no fixture yet; the defaults snapshot is unchanged |
-| Components | 52 rows without FAIL; each PARTIAL names a finding or manual item | Pass: 40 PASS, 12 PARTIAL, 0 FAIL, in the automated checks |
+| Components | 52 rows without FAIL; each PARTIAL names a finding or manual item | Pass: 41 PASS, 11 PARTIAL, 0 FAIL, in the automated checks |
 | Contrast | In three starters and both modes: 4.5:1 for text, 3:1 for the highlighted option, pressed, checked and selected states, and focus. Progress and meter are exempt where the value is also text (the bar is 2.13:1 in Fawn light) | Text and pressed styles pass in Node tests, the marks of BF-21 in Chromium, both in CI. Focus and the other checked and selected states: no 3:1 check in CI |
 | CLI | The BF-04 to BF-07 tests pass on Linux and Windows | Pass |
 | Consumers | Vite and Next.js, plain CSS and Tailwind v4: all components render in CI without console errors | Passed by hand, not in CI |
