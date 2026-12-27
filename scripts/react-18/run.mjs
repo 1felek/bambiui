@@ -1,6 +1,6 @@
 /*
- * Runs components.test.mjs with the React 18 installed in BAMBIUI_REACT, and fails when anything else was used: without that variable
- * the test would pass with the repository's React 19. See Reusable components in docs/token-studio.md.
+ * Runs every components*.test.mjs with the React 18 installed in BAMBIUI_REACT, and fails when anything else was used: without that variable
+ * the tests would pass with the repository's React 19. See Reusable components in docs/token-studio.md.
  */
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -30,30 +30,35 @@ for (const [name, version] of locked) {
 }
 
 /* What really loads from there, the server renderer included. */
-const load = createRequire(join(modules, "react-dom/package.json")), React = load("react"), server = load("react-dom/server");
-for (const [name, version] of [["react", React.version], ["react-dom", load("react-dom").version], ["react-dom/server", server.version]]) check(version === pins[name.split("/")[0]], `${name} runs as ${version}.`);
+const load = createRequire(join(modules, "react-dom/package.json"));
 for (const name of ["react", "scheduler"]) check(load.resolve(name).startsWith(join(modules, name) + sep), `react-dom loads ${name} from ${load.resolve(name)}.`);
+const React = load("react"), server = load("react-dom/server");
+for (const [name, version] of [["react", React.version], ["react-dom", load("react-dom").version], ["react-dom/server", server.version]]) check(version === pins[name.split("/")[0]], `${name} runs as ${version}.`);
 check(server.renderToString(React.createElement("p", null, "18")) === "<p>18</p>", "the server renderer does not render.");
 console.log(`Runtime: react ${React.version}, react-dom ${load("react-dom").version}, react-dom/server ${server.version}, scheduler ${pins.scheduler}\nTypes: @types/react ${pins["@types/react"]}, @types/react-dom ${pins["@types/react-dom"]}\nFrom: ${modules}\n`);
 
-/* The test itself checks its bundle and its types. This stops it from importing the other React into Node.js. */
+/* components.test.mjs checks its bundle and its types. This stops all files from importing the other React into Node.js, and from ending early as if they had passed. */
 const guard = `import { registerHooks } from "node:module";
 registerHooks({ resolve(specifier, context, next) {
   const found = next(specifier, context);
   if (/\\/node_modules\\/(react|react-dom|scheduler)\\//.test(found.url) && !found.url.startsWith(${JSON.stringify(pathToFileURL(modules + sep).href)})) throw new Error("React 18: the test loaded " + found.url);
   return found;
-} });`;
-const passed = [];
+} });
+const exit = process.exit;
+process.exit = () => { console.error("React 18: a test called process.exit."); exit(1); };`;
+// Node.js reports a file without a test as one that passed, under its path.
+const names = readdirSync(studio).filter(file => /^components.*\.test\.mjs$/.test(file)), passed = [], ran = new Set();
 let summary;
-const tests = run({ files: [join(studio, "components.test.mjs")], execArgv: ["--import", `data:text/javascript,${encodeURIComponent(guard)}`] });
-tests.on("test:pass", ({ name, nesting }) => { if (!nesting) passed.push(name); }).on("test:summary", data => { if (!data.file) summary = data; });
+const tests = run({ files: names.map(name => join(studio, name)), execArgv: ["--import", `data:text/javascript,${encodeURIComponent(guard)}`] });
+tests.on("test:pass", ({ name, nesting, file }) => { if (!nesting && resolve(name) !== file) { passed.push(name); ran.add(file); } }).on("test:summary", data => { if (!data.file) summary = data; });
 for await (const text of tests.compose(spec)) process.stdout.write(text);
 
 /* After: it ran, with this React, for every family that has a component. */
 check(summary?.success, "a test failed.");
 check(!summary.counts.skipped && !summary.counts.todo, "a test was skipped.");
-check(passed.includes(`the React under test is ${pins.react}, for the code and for the types`), "the test did not say that it used this React.");
+for (const name of names) check(ran.has(join(studio, name)), `no test of ${name} passed.`);
+check(passed.includes(`the React under test is ${pins.react}, for the code and for the types`), "components.test.mjs did not say that it used this React.");
 const families = readdirSync(join(studio, "components")).filter(file => file.endsWith(".tsx")).map(file => file.slice(0, -4));
 const untested = families.filter(id => !passed.some(name => name.startsWith(`${id}: `)));
 check(families.length && !untested.length, `no test of ${untested.join(", ") || "any family"}.`);
-console.log(`\nReact ${pins.react}: ${summary.counts.passed} tests passed, ${families.length} families: ${families.join(", ")}`);
+console.log(`\nReact ${pins.react}: ${summary.counts.passed} tests passed, ${families.length} families: ${families.join(", ")}\nFiles: ${names.join(", ")}`);
