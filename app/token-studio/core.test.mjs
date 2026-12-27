@@ -14,7 +14,7 @@ import { createFoundation } from "./foundation/schema.ts";
 const { exports: baseUi } = JSON.parse(readFileSync(new URL("../../node_modules/@base-ui/react/package.json", import.meta.url), "utf8"));
 const notFamilies = ["csp-provider", "direction-provider", "merge-props", "radio", "types", "unstable-use-media-query", "use-render"];
 const eligible = Object.keys(baseUi).filter(path => /^\.\/[a-z-]+$/.test(path)).map(path => path.slice(2)).filter(id => !notFamilies.includes(id));
-const folder = new URL("./examples/", import.meta.url);
+const folder = new URL("./components/examples/", import.meta.url);
 const example = id => readFileSync(new URL(`${id}.tsx`, folder), "utf8");
 const defined = css => new Set([...css.matchAll(/(--bui-[\w-]+):/g)].map(m => m[1]));
 const used = css => new Set([...css.matchAll(/var\((--bui-[\w-]+)\)/g)].map(m => m[1]));

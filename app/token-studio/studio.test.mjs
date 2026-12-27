@@ -1,6 +1,6 @@
 /* Runs the real landing and studio in jsdom: behavior and output, not appearance. */
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -10,8 +10,8 @@ import { create, decode, encode, files, groups, list } from "./core.ts";
 import { starters } from "./starters.ts";
 import { startersKey, storageKey, systemKey, viewKey } from "./store.ts";
 
-const here = fileURLToPath(new URL("./", import.meta.url)), folder = new URL("./examples/", import.meta.url);
-const sources = Object.fromEntries(readdirSync(folder).sort().map(name => [name.replace(".tsx", ""), readFileSync(new URL(name, folder), "utf8")]));
+const here = fileURLToPath(new URL("./", import.meta.url));
+const sources = JSON.parse(readFileSync(new URL("./showcases.json", import.meta.url), "utf8"));
 const names = id => [...sources[id].matchAll(/^export (?:const|function) (\w+)/gm)].map(match => match[1]);
 const errors = [];
 const starterNames = starters.map(({ name }) => name);

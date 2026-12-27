@@ -6,7 +6,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   // Examples are copied into projects that may not use Next.js.
-  { files: ["app/token-studio/examples/**"], rules: { "@next/next/no-img-element": "off" } },
+  { files: ["app/token-studio/components/examples/**"], rules: { "@next/next/no-img-element": "off" } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

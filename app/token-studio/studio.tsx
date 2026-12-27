@@ -71,7 +71,7 @@ function Palette({ colors, mode, copy }: { colors: Resolved; mode: Mode; copy: (
   </div></div>;
 }
 
-/** `sources` is the TSX text of every example, read at build time, so the code shown is the code that runs. */
+/** `sources` are the stored showcases, which the TSX tab offers until components are published. The previews run the examples in `components/`, with the same markup. */
 export function TokenStudio({ sources, fontClassName }: { sources: Record<string, string>; fontClassName: string }) {
   const { id, design, sel, mode, past, future, copied, news } = useStudio();
   const [view, setView] = useState<"design" | "export">("design");
