@@ -1,5 +1,6 @@
+import { inspect } from "node:util";
 import { mcp } from "./mcp.ts";
-import { CliError, systemError } from "./files.ts";
+import { CliError, printable, systemError } from "./files.ts";
 import { run } from "./run.ts";
 
 // Filled in by scripts/build-cli.mjs.
@@ -10,8 +11,8 @@ const args = process.argv.slice(2), context = { cwd: process.cwd(), version: BAM
 try {
   // As the only thing on its output, the protocol must not be mixed with anything `run` prints.
   if (args[0] === "mcp" && !args.some(arg => arg === "--help" || arg === "-h")) await mcp(args.slice(1), context);
-  else await run(args[0] === "mcp" ? ["--help"] : args, { ...context, print: line => console.log(line) });
+  else await run(args[0] === "mcp" ? ["--help"] : args, { ...context, print: line => console.log(printable(line)) });
 } catch (error) {
-  console.error(error instanceof CliError ? error.message : systemError(error) ?? error);
+  console.error(printable(error instanceof CliError ? error.message : systemError(error) ?? inspect(error)));
   process.exitCode = 1;
 }

@@ -2,7 +2,8 @@ import { existsSync, readFileSync, readlinkSync, realpathSync, statSync } from "
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { byId, create, decode, files, groups, normalize, type Design } from "../app/token-studio/core.ts";
-import { CliError, hold, lockName, readText, reason, replace, unsafe, visible, writable } from "./files.ts";
+import { around, installCommand, isTailwind4, judge, needed, packagesIn, versionOf } from "./detect.ts";
+import { CliError, hold, lockName, plainText, readText, reason, replace, sameText, unsafe, visible, writable } from "./files.ts";
 
 export const help = `bambiui: design systems for Base UI, in your project
 
@@ -127,16 +128,25 @@ function separate(root: string, files: Place[], components: Place) {
   }
 }
 
+/** The packages that package.json lists, with what it says of their version. */
 function dependencies(root: string) {
-  const { dependencies = {}, devDependencies = {} } = json(join(root, "package.json"), "package.json");
-  return { ...(devDependencies as Record<string, string>), ...(dependencies as Record<string, string>) };
+  const { dependencies, devDependencies, peerDependencies } = json(join(root, "package.json"), "package.json");
+  return new Map([peerDependencies, devDependencies, dependencies].flatMap(found => (isRecord(found) ? Object.entries(found).map(([name, range]) => [name, String(range)] as const) : [])));
+}
+
+/** What package.json says of Tailwind CSS, or null when it does not name it. */
+function tailwindIn(root: string) {
+  const listed = dependencies(root).get("tailwindcss");
+  if (listed === undefined) return null;
+  const found = versionOf(around(follow(root)), "tailwindcss", listed);
+  const is4 = isTailwind4(found);
+  return { is4, theme: is4 === "yes" || is4 === "assumed", text: short(found.text) };
 }
 
 function defaults(root: string): Output {
   const folder = ["src/app", "app", "src"].find(name => existsSync(join(root, name)));
   const css = folder ? `${folder}/bambiui.css` : "bambiui.css";
-  const tailwind = /^\D*4(\D|$)/.test(dependencies(root).tailwindcss ?? "");
-  return { css, components: `${existsSync(join(root, "src")) ? "src/" : ""}components/bui`, ...(tailwind && { tailwind: css.replace(/\.css$/, ".tailwind.css") }) };
+  return { css, components: `${existsSync(join(root, "src")) ? "src/" : ""}components/bui`, ...(tailwindIn(root)?.theme && { tailwind: css.replace(/\.css$/, ".tailwind.css") }) };
 }
 
 function isPipe(path: string) {
@@ -150,7 +160,7 @@ function readDesign(input: string, root: string): Design {
     if (!existsSync(path)) throw new CliError(`"${visible(input)}" is neither a design code nor a file. A design code starts with bui1_.`);
     try { text = readFileSync(path, "utf8").replace(/^\uFEFF/, ""); } catch (error) { throw new CliError(`${visible(input)} cannot be read: ${reason(error)}.`); }
   }
-  try { return decode(text); } catch (error) { throw new CliError(`Could not read the design: ${(error as Error).message}.`); }
+  try { return decode(text); } catch (error) { throw new CliError(`Could not read the design: ${visible((error as Error).message)}.`); }
 }
 
 export function readConfig(root: string): Config {
@@ -165,14 +175,37 @@ export function readConfig(root: string): Config {
     return value;
   };
   let design;
-  try { design = normalize(document); } catch (error) { throw new CliError(`${configName}: ${(error as Error).message}.`); }
+  try { design = normalize(document); } catch (error) { throw new CliError(`${configName}: ${visible((error as Error).message)}.`); }
   return { design, document, output: { css: text("css", base.css), components: text("components", base.components), ...(output.tailwind !== undefined && { tailwind: text("tailwind", "") }) } };
 }
 
-function installCommand(root: string, packages: string[]) {
-  const [name, verb] = ([["pnpm-lock.yaml", "pnpm", "add"], ["yarn.lock", "yarn", "add"], ["bun.lock", "bun", "add"], ["bun.lockb", "bun", "add"]] as const)
-    .find(([lock]) => existsSync(join(root, lock)))?.slice(1) ?? ["npm", "install"];
-  return `${name} ${verb} ${packages.join(" ")}`;
+/** Text of someone else inside a line of ours. */
+const short = (text: string) => visible(text.length > 60 ? `${text.slice(0, 60)}…` : text);
+
+/** Says which packages of the written files are missing, too old or of an unknown version, and how to get them. It stops nothing. `where` is empty when the person is in the project's folder. */
+function packageNotes(root: string, sources: string[], where: string) {
+  const have = dependencies(root), folders = around(follow(root)), names = [...new Set(["@base-ui/react", ...packagesIn(sources)])], missing = names.filter(name => !have.has(name));
+  const lines: string[] = [], old: string[] = [];
+  let shared = false;
+  for (const name of names.filter(name => have.has(name))) {
+    const found = versionOf(folders, name, have.get(name)!), state = judge(name, found), text = short(found.text);
+    if (state === "fine") continue;
+    if (state === "old" && found.catalog) shared = true; else if (state === "old") old.push(name);
+    const seen = state === "old" ? `found ${text}, which is too old` : state === "newer" ? `found ${text}, with which bambiui is not tested` : `version unknown, package.json asks for "${text}" and it is not installed`;
+    lines.push(`  ${name}: ${seen}. Needed: ${needed(name)}`);
+  }
+  return [
+    ...(missing.length ? [`\nInstall what the components use${where}:\n  ${installCommand(folders, missing)}`] : []),
+    ...(lines.length ? [`\nCheck the versions of these packages:\n${lines.join("\n")}`] : []),
+    ...(old.length ? [`Update ${old.length > 1 ? "them" : "it"}${where}:\n  ${installCommand(folders, old)}`] : []),
+    ...(shared ? ["Raise a version from a catalog in the catalog itself, then install again."] : []),
+  ];
+}
+
+/** A utility wins over a component only when the component's CSS is in a layer. Not for everyone: without Tailwind, any reset outside a layer would then win over it. */
+function tailwindStep(css: string, theme?: string) {
+  const folder = dirname(css), from = (path: string) => { const found = slashes(relative(folder, path)); return `"${(found.startsWith("../") ? found : `./${found}`).replace(/["\\]/g, "\\$&")}"`; };
+  return `\nAdd these lines to your main CSS file, after @import "tailwindcss":\n${theme ? `  @import ${from(theme)};\n` : ""}  @import ${from(css)} layer(components);\nThe paths are for a CSS file in ${folder === "." ? "the project folder" : folder}. Do not import ${basename(css)} anywhere else, or Tailwind utilities do nothing on the components.`;
 }
 
 /** What bambiui.json holds next. Fields this version does not know stay, those in `output` too: they are the person's, or a later version's. */
@@ -191,9 +224,9 @@ function save(root: string, writes: Write[], { overwrite, dryRun, print, finish 
     // A link may have appeared since the first check. Node.js cannot check and write in one step, so a small gap stays.
     const check = () => { if (locate(root, what, path).real !== real) throw new CliError(`${name} changed during the run. Run the command again.`); };
     const old = existsSync(real) ? readText(real, name) : null;
-    return { ...write, name, check, old, state: old === null ? "new" : old === text ? "same" : "changed" };
+    return { ...write, name, check, old, state: old === null ? "new" : sameText(old, text) ? "same" : "changed" };
   });
-  const blocked = found.filter(({ kind, state, old }) => state === "changed" && !overwrite && (kind === "example" || (kind === "generated" && !old!.startsWith(generated.trimEnd()))));
+  const blocked = found.filter(({ kind, state, old }) => state === "changed" && !overwrite && (kind === "example" || (kind === "generated" && !plainText(old!).startsWith(generated.trimEnd()))));
   if (blocked.length) {
     throw new CliError(`Nothing was written. These files exist and hold something else:\n${blocked.map(({ path }) => `  ${path}`).join("\n")}\nUse --overwrite to replace them, or choose another path.`);
   }
@@ -210,6 +243,9 @@ export function projectFolder(root: string) {
   return follow(root);
 }
 
+/** Node.js repeats the arguments in its message, which has line breaks of its own too. */
+export const parseProblem = (error: unknown, args: string[]) => new CliError(args.some(arg => arg.search(unsafe) >= 0) ? visible((error as Error).message) : (error as Error).message);
+
 export async function run(args: string[], context: Context): Promise<void> {
   const { cwd, version, print } = context;
   let parsed;
@@ -219,12 +255,12 @@ export async function run(args: string[], context: Context): Promise<void> {
       overwrite: { type: "boolean", default: false }, "dry-run": { type: "boolean", default: false }, cwd: { type: "string" },
       help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
     } });
-  } catch (error) { throw new CliError((error as Error).message); }
+  } catch (error) { throw parseProblem(error, args); }
   const { values: options, positionals: [command, ...rest] } = parsed;
   if (options.version) return print(version);
   if (options.help || !command) return print(help);
   if (command === "list") return groups.forEach(([group, ids]) => print(`${group}\n  ${ids.join(", ")}`));
-  if (!["init", "update", "add"].includes(command)) throw new CliError(`Unknown command "${command}". See npx bambiui --help.`);
+  if (!["init", "update", "add"].includes(command)) throw new CliError(`Unknown command "${visible(command)}". See npx bambiui --help.`);
 
   const root = resolve(cwd, options.cwd ?? ".");
   const folder = projectFolder(root);
@@ -252,7 +288,7 @@ function write(root: string, command: string, rest: string[], options: Options, 
   if (command === "add") {
     if (!names.length) throw new CliError('Name at least one component, such as "npx bambiui add button". See npx bambiui list.');
     const unknown = names.filter(name => !byId.has(name));
-    if (unknown.length) throw new CliError(`Unknown component: ${unknown.join(", ")}. See npx bambiui list.`);
+    if (unknown.length) throw new CliError(`Unknown component: ${visible(unknown.join(", "))}. See npx bambiui list.`);
     design = normalize({ ...design, include: [...design.include, ...names] });
   }
 
@@ -268,11 +304,18 @@ function write(root: string, command: string, rest: string[], options: Options, 
   const again = command !== "add" && (command === "init" || !options.overwrite) ? `Run "npx bambiui update${options.overwrite ? " --overwrite" : ""}"${options.cwd || held ? ` in ${visible(root)}` : ""} to finish.` : "Run the same command again to finish.";
   save(root, writes, { overwrite: options.overwrite, dryRun: options["dry-run"], print, finish: again });
 
-  const have = dependencies(root);
-  const missing = ["@base-ui/react", ...names.flatMap(name => byId.get(name)!.library ?? [])].filter(name => !(name in have));
-  if (missing.length) print(`\nInstall what the components use:\n  ${installCommand(root, missing)}`);
-  if (command === "init") {
-    print(`\nImport the CSS once, in your root layout or entry file:\n  ${[output.css, output.tailwind].filter(Boolean).join("\n  ")}${output.tailwind ? "\nThe Tailwind theme goes in your main CSS file, after tailwindcss." : ""}`);
-    print('\nThen add a component:\n  npx bambiui add button\n\nFor dark mode, set data-bui-mode="dark" on <html>. On one part of the page,\npopups also need a container inside that part: <Dialog.Portal container={element}>.');
+  const where = options.cwd || held ? `, in ${visible(root)}` : "";
+  packageNotes(root, writes.filter(({ kind }) => kind === "example").map(({ text }) => text), where).forEach(print);
+  if (command !== "init") {
+    if (output.tailwind && !saved.tailwind) print(tailwindStep(output.css, output.tailwind));
+    return;
   }
+  const found = tailwindIn(root);
+  print(output.tailwind || found?.theme ? tailwindStep(output.css, output.tailwind) : `\nImport the CSS once, in your root layout or entry file:\n  ${output.css}`);
+  if (found?.is4 === "assumed") print(`Tailwind CSS is not installed yet and package.json asks for "${found.text}", so this is for version 4.`);
+  if (found?.is4 === "unknown" && !output.tailwind && !options["no-tailwind"]) {
+    const theme = `${output.css.replace(/\.css$/, "")}.tailwind.css`;
+    print(`\nThe version of Tailwind CSS is unknown: package.json asks for "${found.text}" and it is not installed.\nIf it is version 4, run this for the theme and its import:\n  npx bambiui update --tailwind ${/^[\w./-]+$/.test(theme) ? theme : `"${theme}"`}`);
+  }
+  print('\nThen add a component:\n  npx bambiui add button\n\nFor dark mode, set data-bui-mode="dark" on <html>. On one part of the page,\npopups also need a container inside that part: <Dialog.Portal container={element}>.\nWithout data-bui-mode components stay light, also where your page turns dark with the system, as new Next.js projects do.');
 }

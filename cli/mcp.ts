@@ -11,8 +11,8 @@ import { parseArgs } from "node:util";
 import { byId, contrastGoals, create, decode, derived, encode, groups, list, lowContrasts, patch, ratioText, refs, resolve, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
 import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
 import { Bridge, type Command, type Reply } from "./bridge.ts";
-import { CliError, hold, systemError } from "./files.ts";
-import { projectFolder, readConfig, run } from "./run.ts";
+import { CliError, hold, systemError, visible } from "./files.ts";
+import { parseProblem, projectFolder, readConfig, run } from "./run.ts";
 
 const modern = "2026-07-28", legacy = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const meta = "io.modelcontextprotocol/";
@@ -267,11 +267,12 @@ export async function mcp(args: string[], context: McpContext) {
   try {
     options = parseArgs({ args, options: { cwd: { type: "string", default: "." }, studio: { type: "string", default: "https://bambiui.com" }, "no-open": { type: "boolean", default: false } } }).values;
     new URL(options.studio);
-  } catch (error) { throw new CliError((error as Error).message); }
+  } catch (error) { throw parseProblem(error, args); }
   const bridge = new Bridge(options.studio), handlers = createTools(context, resolvePath(context.cwd, options.cwd), bridge, !options["no-open"]);
   const serverInfo = { name: "bambiui", title: "bambiui", version: context.version }, capabilities = { tools: {} };
   const running = new Map<string | number, AbortController>(), work = new Set<Promise<void>>();
-  const write = (message: object) => { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n"); };
+  // JSON leaves some control characters and direction marks as they are. Escaped, they are the same text to the reader of the JSON.
+  const write = (message: object) => { process.stdout.write(visible(JSON.stringify({ jsonrpc: "2.0", ...message })) + "\n"); };
 
   async function result(method: unknown, params: NonNullable<Request["params"]>, signal: AbortSignal): Promise<object> {
     if (method === "initialize") return { protocolVersion: legacy.find(version => version === params.protocolVersion) ?? legacy[0], capabilities, serverInfo, instructions };

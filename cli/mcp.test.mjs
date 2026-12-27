@@ -27,10 +27,11 @@ function project(setup = true) {
 function agent(dir) {
   const child = spawn(process.execPath, [bin, "mcp", "--no-open", "--studio", studio], { cwd: dir, stdio: ["pipe", "pipe", "pipe"] });
   children.add(child);
-  const waiting = new Map(), stray = [];
+  const waiting = new Map(), stray = [], printed = [];
   let id = 0, errors = "";
   child.stderr.on("data", chunk => { errors += chunk; });
   createInterface({ input: child.stdout }).on("line", line => {
+    printed.push(line);
     const message = JSON.parse(line), done = waiting.get(message.id);
     if (done) { waiting.delete(message.id); done(message); } else stray.push(message);
   });
@@ -41,7 +42,7 @@ function agent(dir) {
   const latest = new Map();
   const call = async (name, args = {}) => { latest.set(name, id + 1); const { result, error } = await ask("tools/call", { name, arguments: args }); assert.ok(result, JSON.stringify(error)); return { text: result.content[0].text, failed: result.isError }; };
   const exit = new Promise(done => child.on("exit", code => { children.delete(child); done(code); }));
-  return { ask, call, cancel, last: name => latest.get(name), raw, stray, exit, end: () => child.stdin.end(), errors: () => errors };
+  return { ask, call, cancel, last: name => latest.get(name), raw, stray, printed, exit, end: () => child.stdin.end(), errors: () => errors };
 }
 /** A tab that is busy or asleep: the test decides when it takes a command, with `next`, and when it is done with one, with `finish`. Both give the command after it. */
 async function busyTab(a) {
@@ -257,6 +258,21 @@ test("project: a CLI beside a server that keeps changing the design loses nothin
   assert.ok(added.length > 40, `${added.length} of 50 worked`);
   assert.equal(components.button.height, height);
   assert.ok(css.endsWith(files(decode(p.read("bambiui.json"))).css), "the CSS is that of the configuration");
+});
+
+test("answers have the same text as before, without a raw control character on the output, and name old packages", async () => {
+  const p = project(), a = agent(p.dir), name = "a\u009b2K\u202eb\u007f";
+  await a.call("create_design", { target: "project", from: "defaults" });
+  writeFileSync(join(p.dir, "package.json"), JSON.stringify({ dependencies: { "@base-ui/react": "1.0.0", "@tanstack/react-table": name } }));
+  const { text, failed } = await a.call("add_components", { ids: ["table"] });
+  assert.ok(!failed && text.includes('asks for "a\\u009b2K\\u202eb\\u007f"'), text);
+  assert.match(text, /@base-ui\/react: found 1\.0\.0, which is too old[^]*Update it, in /);
+  const t = await tab(a);
+  t.state.name = name;
+  await t.start();
+  assert.ok((await a.call("get_design", { target: "studio" })).text.includes(`“${name}”`), "a client reads the name as it is");
+  t.stop();
+  assert.doesNotMatch(a.printed.join(""), /[\p{Cc}\u202a-\u202e]/u);
 });
 
 test("studio: only the studio's origin with the key is answered", async () => {

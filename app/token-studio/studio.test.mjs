@@ -416,6 +416,20 @@ test("docs: the init command carries the saved design", async () => {
   assert.deepEqual(errors.splice(0), []);
 });
 
+test("docs: coverage, limits, storage, license and where to report problems", async () => {
+  const count = groups.slice(0, -1).flatMap(([, ids]) => ids).length, beyond = groups.at(-1)[1].length, covered = `all ${count} families of Base UI 1.8`;
+  await open("docs");
+  const section = id => { let text = ""; for (let e = $(id).nextElementSibling; e && e.tagName !== "H2"; e = e.nextElementSibling) text += e.outerHTML; return text; };
+  for (const part of [covered, `${beyond} basics`, "saved in this browser only"]) assert.ok(section("#limits").includes(part), part);
+  assert.match(section("#license"), /cli\/LICENSE">MIT license/);
+  assert.match(section("#help"), /href="https:\/\/github\.com\/1felek\/bambiui\/issues"[^]*security/);
+  assert.match(section("#dark"), /turns dark with the system/);
+  assert.match(section("#tailwind"), /@import "\.\/bambiui\.css" layer\(components\);/);
+  await open("landing");
+  assert.equal($("main").textContent.split(covered).length, 3, "in the introduction and in the list");
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test("docs: a long design code does not hold the page up", async () => {
   const long = decode(readFileSync(new URL("fixtures/0.5.0.code.txt", import.meta.url), "utf8").trim()), code = encode(long);
   assert.ok(code.length > 30_000 && !code.includes("-"), "one long word without a hyphen");

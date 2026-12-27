@@ -10,6 +10,12 @@ export class CliError extends Error {}
 // Control characters, line separators and direction marks, with which a path could forge or hide a line in the terminal.
 export const unsafe = /[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu;
 export const visible = (path: string) => path.replace(unsafe, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+/** For everything that is printed: only the line breaks stay. A break inside a name or a message of someone else has to go through `visible` first. */
+export const printable = (text: string) => text.split("\n").map(visible).join("\n");
+
+/** Whether two texts differ in more than a byte order mark and Windows line endings, which editors and Git add. */
+export const sameText = (a: string, b: string) => plainText(a) === plainText(b);
+export const plainText = (text: string) => text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
 
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException)?.code ?? "";
 /** "EACCES: permission denied, open '/a/b'" becomes "permission denied (EACCES)". The caller names the path. */
