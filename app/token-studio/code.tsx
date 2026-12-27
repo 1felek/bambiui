@@ -38,7 +38,7 @@ export function Code({ label, children }: { label: string; children: string }) {
     return () => clearTimeout(timer);
   }, [note]);
   return <div className={styles.code}>
-    {failed?.text === children ? <CopyByHand text={children} attempt={failed} /> : <pre tabIndex={0} aria-label={label}>{children.split(/(\S*-\S*)/).map((part, i) => i % 2 ? <span key={i}>{part}</span> : part)}</pre>}
+    {failed?.text === children ? <CopyByHand text={children} attempt={failed} /> : <pre tabIndex={0} aria-label={label}>{children.split(/(\S+)/).map((part, i) => part.includes("-") ? <span key={i}>{part}</span> : part)}</pre>}
     <button type="button" aria-label={`Copy ${label}`} onClick={() => writeClipboard(children).then(() => { setFailed(null); setNote("Copied"); }, () => { setFailed({ text: children }); setNote("Copy failed"); })}>{note || "Copy"}</button>
     <span className={page.hidden} role="status">{note}</span>
   </div>;
