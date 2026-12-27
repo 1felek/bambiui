@@ -12,7 +12,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Product name: `bambiui` (lowercase). The site and the CLI are in English.
 - Read [docs/token-studio.md](docs/token-studio.md) before edits. Everything is in `app/token-studio/` and `cli/`; both run the same catalog, so the CSS the CLI writes is the CSS the studio shows.
-- `@base-ui/react` is pinned to 1.8.0. Read that version's documentation and types for any primitive, and use its own parts, states and selectors. Examples are plain Base UI composition with `bui-*` classes, without a wrapper API.
+- `@base-ui/react` is pinned to 1.8.0. Read that version's documentation and types for any primitive, and use its own parts, states and selectors. Examples are plain Base UI composition with `bui-*` classes.
+- Planned, not built (#110): `add` installs reusable components, thin source over Base UI that the user owns, and the examples show them. Follow [docs/mvp/component-api.md](docs/mvp/component-api.md). No runtime package, no wrapper framework, no second implementation. A family without a component yet keeps the rule above.
 - A component is one entry in `catalog.ts`, one file in `examples/` and one line in `examples.ts`. It also defines its contrast pairs in `catalog.ts`, and its markup in `contrast.test.mjs`. Do not add an editor per component. Components Base UI lacks go in the `Beyond Base UI` group.
 - `bui1_` codes and `bambiui.json` files are already in people's projects. Keep old ones loading: add a migration in `normalize` when a component or token is renamed, and treat both as untrusted input.
 - Keep `/examples/page-editor`: it lets people download what earlier versions saved in their browser. Never clear browser data.
