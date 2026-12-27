@@ -2,7 +2,7 @@
 
 Status: **proposal for [#110](https://github.com/1felek/bambiui/issues/110), not built.** Rules and reasons: [component-api.md](component-api.md). Code of seven families: [component-api-proposals.md](component-api-proposals.md). This is not [component-matrix.md](component-matrix.md), which records how the CSS and examples of today did in the audit.
 
-Written against main with the merges of Sprint 7 and `@base-ui/react` 1.8.0. 303 exports, 51 of them Base UI's own, unchanged. 12 families need no `"use client"`.
+Written against main with the merges of Sprint 7 and `@base-ui/react` 1.8.0. 303 exports, 50 of them Base UI's own, unchanged. 12 families need no `"use client"`.
 
 ## What holds for all
 
@@ -68,7 +68,7 @@ Several parts that the app puts together over Base UI.
 | [drawer](#drawer) | e | 8 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete`; `onSnapPointChange` | – | yes |
 | [popover](#popover) | e | 7 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
 | [preview-card](#preview-card) | e | 6 | – | – | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
-| [tooltip](#tooltip) | e | 5 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete`; `trackCursorAxis`, `disabled` | – | yes |
+| [tooltip](#tooltip) | c | 5 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete`; `trackCursorAxis`, `disabled` | – | yes |
 | [navigation-menu](#navigation-menu) | e | 10 | – | – | – | `value`, `defaultValue` → `onValueChange`, `onOpenChangeComplete` | `element` | yes |
 | [toast](#toast) | e | 10 | – | button | – | `useToastManager()` or `createToastManager()`: `add`, `update`, `promise`, `close` | `div` | yes |
 | [tabs](#tabs) | c | 4 | – | – | – | `value`, `defaultValue` → `onValueChange` | `div` | yes |
@@ -87,15 +87,15 @@ No behavior of Base UI, or only its `Input` around a native control.
 | [button-group](#button-group) | d | 4 | `button` | button, input, menu | `size` small, large; `orientation` vertical; `variant` soft, outline, ghost (Button); `iconOnly` (Button) | – | `div` | no |
 | [input-group](#input-group) | d | 4 | `button`, `input` | input, button, kbd, spinner, menu | `align` block (Addon); `variant` filled (Addon); `variant` soft, outline, ghost (Button); `iconOnly` (Button); `end` (Button) | On `InputGroupInput`, as Input | `div` | yes |
 | [textarea](#textarea) | d | 3 | – | field | `resize` none; `autosize`; `over` (Count) | `value`, `defaultValue` → `onValueChange`, `onChange` | `textarea` | yes |
-| [native-select](#native-select) | d | 1 | – | field | `size` small | `value`, `defaultValue` → `onChange` | `select` | yes |
+| [native-select](#native-select) | c | 1 | – | field | `size` small | `value`, `defaultValue` → `onChange` | `select` | yes |
 | [card](#card) | f | 10 | – | button, field | `size` small; `orientation` horizontal; `variant` elevated, filled; `divided` | – | `element` | no |
 | [item](#item) | f | 11 | – | avatar, menu | `size` small; `variant` outline, filled; `variant` icon (Media); `divided` (Group) | – | `div` | no |
 | [badge](#badge) | f | 5 | – | spinner | `size` small, large; `variant` soft, outline, ghost; `tone` info, success, warning, danger, neutral, secondary | `onClick` on `BadgeRemove` | `span` | no |
-| [kbd](#kbd) | f | 3 | – | button, tooltip | `size` small, large; `variant` raised, plain | – | `element` | no |
+| [kbd](#kbd) | c | 3 | – | button, tooltip | `size` small, large; `variant` raised, plain | – | `element` | no |
 | [alert](#alert) | f | 7 | – | – | `shape` banner; `variant` soft, solid; `tone` info, success, warning, danger | `onClick` on `AlertAction` and `AlertClose` | `div` | no |
 | [empty](#empty) | f | 6 | – | avatar, button | `size` small; `variant` outline, filled; `variant` icon (Media) | – | `div` | no |
 | [skeleton](#skeleton) | f | 4 | – | – | `shape` circle, text; `animation` none, wave | – | `span` | no |
-| [spinner](#spinner) | f | 3 | – | button | `size` small, large; `tone` current; `orientation` vertical (Status) | – | `span` | no |
+| [spinner](#spinner) | c | 3 | – | button | `size` small, large; `tone` current; `orientation` vertical (Status) | – | `span` | no |
 | [breadcrumb](#breadcrumb) | f | 8 | – | menu | – | – | `element` | no |
 | [pagination](#pagination) | f | 7 | – | native-select | `size` small; `variant` outline; `iconOnly` (Link) | The app's `href`s or `onClick`; page number and count are the app's | `element` | no |
 
@@ -113,8 +113,8 @@ Native HTML as well, but its interactive examples need a package.
 
 - **Exports:** `Button` (element; `variant`).
 - **State in the CSS:** `aria-disabled`, `data-disabled`, `data-popup-open`, `data-readonly`.
-- **Content:** Children: text, icon or both. `render` and `nativeButton` are Base UI's.
-- **Accessibility:** ours: nothing extra. `aria-disabled` has the disabled look too. The app's: a name when it holds only an icon. `type="submit"` in a form.
+- **Content:** Children: text, icon or both. `render` and `nativeButton` are Base UI's, for elements other than a link.
+- **Accessibility:** ours: nothing extra. `aria-disabled` has the disabled look too. The app's: **a link is not a `Button`**: put the class `bui-button` and `data-variant` on the link itself. A name when it holds only an icon. `type="submit"` in a form.
 - **Also test:** `focusableWhenDisabled` keeps focus and blocks the click; `render={<div />}` with `nativeButton={false}` works by keyboard; every trigger of the popup families can render it.
 - **Note:** No `iconOnly`: the CSS gives `data-icon` a rule only inside a Button group and an Input group. `ButtonGroupButton` and `InputGroupButton` have it.
 
@@ -341,13 +341,13 @@ Native HTML as well, but its interactive examples need a package.
 
 ### drawer
 
-- **Exports:** `Drawer`°, `DrawerTrigger`° (button), `DrawerClose`° (button), `createDrawerHandle`°, `DrawerPopup` (div; `backdrop`, `portal`, `viewport`), `DrawerTitle` (heading), `DrawerDescription` (p), `DrawerActions` (div).
+- **Exports:** `Drawer`, `DrawerTrigger`° (button), `DrawerClose`° (button), `createDrawerHandle`°, `DrawerPopup` (div; `backdrop`, `portal`, `viewport`), `DrawerTitle` (heading), `DrawerDescription` (p), `DrawerActions` (div).
 - **State in the CSS:** `data-ending-style`, `data-starting-style`, `data-swipe-direction` (down, left, up), `data-swiping`.
 - **Content:** Title, description and actions are the app's. The popup includes backdrop, viewport and content; `viewport` takes that part's props.
 - **Accessibility:** ours: nothing extra. The app's: `DrawerTitle` or `aria-label`; a visible way to close, since a swipe is not one for everyone.
 - **Also test:** four directions; swipe closes; the button and Escape do too; `backdrop={false}` with `modal={false}`.
 - **Not exported:** `Indent`, `IndentBackground`, `Provider`, `SwipeArea`, `VirtualKeyboardProvider`, `Handle`.
-- **Note:** The edge is Base UI's `swipeDirection` on the root, not a `side` of the popup; left out, it is `down`. Today's markup has a `data-side` on the viewport that no CSS reads; it is dropped, see [migration](component-api.md#migration-from-03-04-and-05). Snap points, nesting effects and the swipe area have no CSS of ours: use Base UI's parts and props with your own styles.
+- **Note:** The edge is Base UI's `swipeDirection` on the root, not a `side` of the popup; left out, it is `down`. `Drawer` is wrapped only to pass that direction to the viewport, whose `data-side` stays as today although no CSS of ours reads it. The cast keeps the type of `payload`. Snap points, nesting effects and the swipe area have no CSS of ours: use Base UI's parts and props with your own styles.
 
 ### popover
 
@@ -617,17 +617,17 @@ Native HTML as well, but its interactive examples need a package.
 
 ## Markup that changes
 
-For acceptance 3, these are the differences known so far. Everything else has to be equal.
+For acceptance 3, this is the one difference known so far. Everything else has to be equal.
 
-- **Drawer:** the viewport loses `data-side`. No released CSS reads it; `data-swipe-direction` on the popup says the same.
 - **Table, Loading:** the scrolling box gets a name and is a Tab stop, as the others are.
 
 Showcases that use Base UI's `Field.Root` without a class keep it, so nothing changes there.
 
 ## How this was checked, and what was not
 
-A throwaway folder outside the repository held all 52 files, on 2026-12-27. After that run Menubar got its 13 borrowed parts, `ButtonGroupButton` and `InputGroupInput` were added, and `iconOnly` left `Button`; these were compiled apart from it, with 7 of the 13, and rendered once on the server:
+A throwaway folder outside the repository held all 52 files, on 2026-12-27. After that run Menubar got its 13 borrowed parts, `ButtonGroupButton` and `InputGroupInput` were added, and `iconOnly` left `Button`; these were compiled apart from it, with 7 of the 13, and rendered once on the server. `Drawer` got its `data-side` back, compiled and compared with today's five showcases:
 
+- **What it was:** a spike whose files used small helper functions to make the wrapped parts, which the plan [rejects](component-api.md#rejected) for the real source. So its result carries over for names and types, not for the source, which is written part by part in packages a to f.
 - **Types:** one real use of every family, and wrong values that must fail, compile as intended under strict TypeScript with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`, with the types of React 19 and of React 18. Exports, refs, own props and values in this document are printed from those types, not typed by hand.
 - **Rendering:** each of the 52 uses was mounted in jsdom on React 19.2.8 and 18.3.1 without an error or warning. The 11 families besides Table that need no `"use client"` were also rendered with React's server build.
 - **Names:** a script compared this document with the catalog: the same 52 ids, each once; every `bui-*` class and `data-*` attribute exists in the CSS; imports lie within `needs`.

@@ -50,7 +50,7 @@ flowchart LR
   S801 --> S802
   S7[Sprint 7 merged] --> S800a[S8-00a Source layout]
   S800a --> S800b[S8-00b CLI and MCP] --> S800g[S8-00g CLI docs, acceptance]
-  S800a --> S800c[S8-00c Seven families]
+  S800a --> S800c[S8-00c Eleven families others use]
   S800c --> S800d[S8-00d Forms] --> S800g
   S800c --> S800e[S8-00e Popups] --> S800g
   S800c --> S800f[S8-00f Display] --> S800g
@@ -95,7 +95,7 @@ Then the studio is deployed, published 0.5.0 is tried against it, and the owner 
 | Owner: deploy the studio before the CLI | S5-05 |
 | Owner: approve the table of pressed styles (P3) | S6-02 |
 | Owner: decide BF-49 (P3) | Its part of S6-03 only |
-| Owner: approve the [component API](component-api.md#decisions-for-the-owner) and its eight decisions | S8-00 |
+| Owner: approve the [component API](component-api.md#decisions-for-the-owner) and its nine decisions | S8-00 |
 | Owner: publish 0.6.0 | S8-00h |
 | Owner: hosting (BF-33, BF-65, BF-66) and npm deprecation (BF-64), in Sprint 10 | S10-01 |
 | Owner: publish 0.5.1, 0.6.0, 0.7.0-beta.1 and 0.7.0 | Each release |
@@ -131,5 +131,5 @@ BF-56 (option elements), Web Locks for BF-12, npm trusted publishing with proven
 
 | Question | State |
 | --- | --- |
-| #110: the eight decisions in [component-api.md](component-api.md#decisions-for-the-owner) | With the owner. S8-00 does not start before |
+| #110: the nine decisions in [component-api.md](component-api.md#decisions-for-the-owner) | With the owner. S8-00 does not start before |
 | BF-49: may the default of `avatar.lineHeight` change? | Not covered by decision 3. On hold until the owner approves it with a stated migration strategy. P3, and it blocks nothing |

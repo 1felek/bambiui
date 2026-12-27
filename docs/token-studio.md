@@ -16,9 +16,9 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 
 To add a component: one entry with its `pairs`, its `icons` if it has any, and its group in `catalog.ts`, its markup in `contrast.test.mjs`, one file in `examples/` with a `Default` export, one line in `examples.ts`. One that is not in Base UI also sets `docs` to a page about it, or to `null`; without it the studio links to a Base UI page of the same name.
 
-### Planned: reusable components
+### Proposed: reusable components
 
-Not built yet; [#110](https://github.com/1felek/bambiui/issues/110). `examples/*.tsx` are showcases without props, and `add` copies them as they are. The plan puts a reusable source per family into `components/`, moves the examples to `components/examples/` as its users, and lets the studio, `add`, the TSX tab and the MCP tools read one map of both. Architecture, migration and tests: [component-api.md](mvp/component-api.md). This document changes with each of its work packages, not before.
+Awaiting the owner's approval, and not built; [#110](https://github.com/1felek/bambiui/issues/110). `examples/*.tsx` are showcases without props, and `add` copies them as they are. The plan puts a reusable source per family into `components/`, moves the examples to `components/examples/` as its users, and lets the studio, `add`, the TSX tab and the MCP tools read one map of both. Architecture, migration and tests: [component-api.md](mvp/component-api.md). This document changes with each of its work packages, not before.
 
 ## Saved design systems
 

@@ -24,7 +24,7 @@ export function cx<State>(own: string, className: ClassName<State>) {
 
 ## Refs
 
-`Button` and `Input` give Base UI's own ref type, `HTMLElement`, because `render` can make them another element. With `strictFunctionTypes`, checked with the types of React 18 and 19:
+`Button` and `Input` give Base UI's own ref type, `HTMLElement`, because `render` can make them another element, such as a `div`. With `strictFunctionTypes`, checked with the types of React 18 and 19:
 
 ```tsx
 const input = useRef<HTMLInputElement>(null);
@@ -33,7 +33,7 @@ const input = useRef<HTMLInputElement>(null);
 <Input ref={(element) => element?.select()} />                          // error: element is an HTMLElement
 ```
 
-The last line fails with Base UI's own Input too. The narrower type `HTMLButtonElement` on `Button` would refuse `<Button ref={link} render={<a />} />` and any `Ref<HTMLElement>`, so it is not used.
+The last line fails with Base UI's own Input too. The narrower type `HTMLButtonElement` on `Button` would refuse the ref of a `div` in `<Button ref={box} nativeButton={false} render={<div />}>` and any `Ref<HTMLElement>`, so it is not used.
 
 ## Button
 
@@ -67,7 +67,7 @@ export function Toolbar({ save, saving }: { save: () => void; saving: boolean })
   return (
     <>
       <Button onClick={save} disabled={saving} focusableWhenDisabled>{saving ? "Saving" : "Save changes"}</Button>
-      <Button variant="outline" className="mt-4" nativeButton={false} render={<Link href="/help" />}>Help</Button>
+      <Link href="/help" className="bui-button mt-4 no-underline" data-variant="outline">Help</Link>
     </>
   );
 }
@@ -83,7 +83,8 @@ export function Toolbar({ save, saving }: { save: () => void; saving: boolean })
 
 **Behavior and accessibility**
 
-- Every prop of Base UI's Button is passed on: `focusableWhenDisabled` keeps focus while saving, `render` with `nativeButton={false}` gives another element the role and the keys.
+- Every prop of Base UI's Button is passed on: `focusableWhenDisabled` keeps focus while saving, `render` with `nativeButton={false}` gives another element, such as a `div`, the role and the keys.
+- **Not for links.** Base UI's Button would make a link `role="button"`, and its docs forbid it. A link that looks like a button takes the class and the attribute itself, as `Help` above. `bui-button` does not remove the underline of a link; here Tailwind's `no-underline` does.
 - Enter and Space each gave one click in Chrome. The ref is the `button`.
 - The app writes the text. A button with only an icon needs an `aria-label`.
 
@@ -818,7 +819,7 @@ export const PinnedFirstColumn = () => <Plain sticky="column" style={{ minWidth:
 
 **Files installed:** `table.tsx`, `cx.ts`. With `--examples` also `examples/table.tsx` and the components it shows, and the CLI then names `@tanstack/react-table`.
 
-**Imports:** `react`. Nothing else, not even Base UI..
+**Imports:** `react`. Nothing else, not even Base UI.
 
 **Behavior and accessibility**
 
