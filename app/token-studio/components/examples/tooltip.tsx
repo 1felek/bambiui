@@ -1,36 +1,29 @@
 "use client";
-import { Tooltip } from "@base-ui/react/tooltip";
+import type * as React from "react";
+import { Button } from "../button";
+import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger, type TooltipPopupProps } from "../tooltip";
 
-type ShellProps = Omit<Tooltip.Root.Props, "children"> & { label: string; arrow?: boolean; position?: Tooltip.Positioner.Props };
+type HintProps = Omit<React.ComponentProps<typeof Tooltip>, "children"> & Pick<TooltipPopupProps, "arrow" | "side"> & { label: string };
 
-function Shell({ label, arrow, position, ...root }: ShellProps) {
-  return (
-    <Tooltip.Provider>
-      <Tooltip.Root {...root}>
-        <Tooltip.Trigger className="bui-button" data-variant="ghost">{label}</Tooltip.Trigger>
-        <Tooltip.Portal>
-          <Tooltip.Positioner className="bui-positioner" sideOffset={arrow ? 10 : 8} {...position}>
-            <Tooltip.Popup className="bui-tooltip-popup">
-              {arrow && <Tooltip.Arrow className="bui-tooltip-arrow" />}
-              A short hint
-            </Tooltip.Popup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
-      </Tooltip.Root>
-    </Tooltip.Provider>
-  );
-}
+const Hint = ({ label, arrow, side, ...root }: HintProps) => (
+  <TooltipProvider>
+    <Tooltip {...root}>
+      <TooltipTrigger render={<Button variant="ghost" />}>{label}</TooltipTrigger>
+      <TooltipPopup arrow={arrow} side={side}>A short hint</TooltipPopup>
+    </Tooltip>
+  </TooltipProvider>
+);
 
-export const Default = () => <Shell label="Hover me" />;
+export const Default = () => <Hint label="Hover me" />;
 
-export const WithArrow = () => <Shell label="Arrow" arrow />;
+export const WithArrow = () => <Hint label="Arrow" arrow />;
 
-export const Bottom = () => <Shell label="Bottom" position={{ side: "bottom" }} />;
+export const Bottom = () => <Hint label="Bottom" side="bottom" />;
 
-export const Right = () => <Shell label="Right" position={{ side: "right" }} />;
+export const Right = () => <Hint label="Right" side="right" />;
 
-export const Left = () => <Shell label="Left" position={{ side: "left" }} />;
+export const Left = () => <Hint label="Left" side="left" />;
 
-export const FollowsCursor = () => <Shell label="Follows the cursor" trackCursorAxis="x" />;
+export const FollowsCursor = () => <Hint label="Follows the cursor" trackCursorAxis="x" />;
 
-export const Disabled = () => <Shell label="No tooltip" disabled />;
+export const Disabled = () => <Hint label="No tooltip" disabled />;

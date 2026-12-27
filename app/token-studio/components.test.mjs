@@ -1,40 +1,20 @@
 /*
  * The component sources: what they export and import, their types, their markup beside the stored showcases, and each part in jsdom.
+ * What they are in a server page is in server-components.test.mjs.
  * BAMBIUI_REACT=<folder> runs it with the React and the types installed there from scripts/react-18. See Reusable components in docs/token-studio.md.
  */
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { JSDOM, VirtualConsole } from "jsdom";
 import ts from "typescript";
+import { converted, families, here, ids, root, sources, stored } from "./component-families.mjs";
 import { create, included } from "./core.ts";
 import { closure, exportsOf, importsOf, packages } from "./sources.ts";
-
-const here = fileURLToPath(new URL("./", import.meta.url)), root = fileURLToPath(new URL("../../", import.meta.url));
-const stored = JSON.parse(readFileSync(join(here, "showcases.json"), "utf8"));
-/** The whole folder, as sources.ts takes it. */
-const sources = Object.fromEntries(readdirSync(join(here, "components"), { recursive: true }).filter(path => /\.tsx?$/.test(path)).map(path => [path.replaceAll("\\", "/"), readFileSync(join(here, "components", path), "utf8")]));
-const ids = Object.keys(stored), converted = ids.filter(id => `${id}.tsx` in sources);
-
-/**
- * The exports of docs/mvp/component-api-matrix.md. `parts` are wrapped: the class, the element, and where needed the part it has to be `inside`,
- * the `props` it needs to show, and `native: true` for native markup, whose `className` is text and which has `render` only with `render: true`.
- * `client: false` is for a file that needs no "use client".
- * `same` are other modules' parts, unchanged: a sibling's file, or Base UI's. `alone` uses the family with only the files `add` will install.
- */
-const families = {
-  button: { parts: { Button: ["bui-button", "button"] }, alone: `import { Button } from "./components/bui/button";\nexport const use = <Button variant="soft" onClick={() => {}}>Save</Button>;` },
-  input: { parts: { Input: ["bui-input", "input"] }, alone: `import { Input } from "./components/bui/input";\nexport const use = <label>Name <Input defaultValue="Forest house" /></label>;` },
-  field: {
-    parts: { Field: ["bui-field", "div"], FieldLabel: ["bui-field-label", "label", { inside: "Field" }], FieldDescription: ["bui-field-description", "p", { inside: "Field" }], FieldError: ["bui-field-error", "div", { inside: "Field", props: { match: true } }] },
-    same: { FieldControl: page => page.components.input.Input, FieldItem: page => page.Base.Field.Item },
-    alone: `import { Field, FieldControl, FieldDescription, FieldError, FieldItem, FieldLabel } from "./components/bui/field";\nexport const use = <Field><FieldItem><FieldLabel>Name</FieldLabel></FieldItem><FieldControl required /><FieldDescription>Shown to all.</FieldDescription><FieldError match="valueMissing">Enter it.</FieldError></Field>;`,
-  },
-};
 
 /** The React under test and the versions it has to have: the repository's own, or those pinned in scripts/react-18. */
 const other = process.env.BAMBIUI_REACT, modules = realpathSync(join(other ? resolve(other) : root, "node_modules"));
@@ -48,9 +28,9 @@ before(async () => {
   const from = (which, path) => ids.filter(id => which !== "components" || converted.includes(id)).map((id, i) => [`import * as ${which}${i} from ${JSON.stringify(path(id))};`, `${JSON.stringify(id)}: ${which}${i}`]);
   const sets = { stored: from("stored", id => `stored:${id}`), current: from("current", id => `./components/examples/${id}`), components: from("components", id => `./components/${id}`) };
   const result = await build({
-    stdin: { resolveDir: here, loader: "tsx", contents: `import * as React from "react"; import * as ReactDOM from "react-dom"; import { createRoot } from "react-dom/client"; import * as Base from "@base-ui/react";
+    stdin: { resolveDir: here, loader: "tsx", contents: `import * as React from "react"; import * as ReactDOM from "react-dom"; import { createRoot, hydrateRoot } from "react-dom/client"; import * as Base from "@base-ui/react";
       ${Object.values(sets).flat().map(([line]) => line).join("\n")}
-      Object.assign(window, { React, ReactDOM, createRoot, Base, ${Object.entries(sets).map(([name, lines]) => `${name}: { ${lines.map(([, entry]) => entry).join(", ")} }`).join(", ")} });` },
+      Object.assign(window, { React, ReactDOM, createRoot, hydrateRoot, Base, ${Object.entries(sets).map(([name, lines]) => `${name}: { ${lines.map(([, entry]) => entry).join(", ")} }`).join(", ")} });` },
     bundle: true, write: false, metafile: true, absWorkingDir: root, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' }, logLevel: "error",
     alias: { react: folder("react"), "react-dom": folder("react-dom") },
     plugins: [{ name: "stored", setup(b) {
@@ -97,6 +77,8 @@ function page() {
     $: selector => document.querySelector(selector), $$: selector => [...document.querySelectorAll(selector)],
     /** Renders over what was there, so a second call with the same component is an update. */
     show: async element => { at ??= window.createRoot(document.body.appendChild(document.createElement("div"))); at.render(element); await settled(); },
+    /** Takes over the HTML of a server. */
+    hydrate: async (html, element) => { const div = document.body.appendChild(document.createElement("div")); div.innerHTML = html; at = window.hydrateRoot(div, element); await settled(); },
     clear: async () => { at?.unmount(); at = undefined; await settled(); document.body.replaceChildren(); },
     click: async (element, type = "click") => {
       if (type === "click") { for (const name of ["pointerdown", "mousedown", "pointerup", "mouseup"]) element.dispatchEvent(new window.MouseEvent(name, { bubbles: true, cancelable: true, button: 0 })); element.click(); }
@@ -105,6 +87,7 @@ function page() {
     },
     key: async (key, element = document.activeElement) => { for (const type of ["keydown", "keyup"]) element.dispatchEvent(new window.KeyboardEvent(type, { key, bubbles: true, cancelable: true })); await settled(); },
     type: async (element, value) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value").set.call(element, value); element.dispatchEvent(new window.Event("input", { bubbles: true })); await settled(); },
+    choose: async (select, index) => { select.selectedIndex = index; for (const type of ["input", "change"]) select.dispatchEvent(new window.Event(type, { bubbles: true })); await settled(); },
     focus: async element => { element.focus(); await settled(); },
   };
   pages.push(self);
@@ -247,11 +230,13 @@ const references = ["for", "aria-labelledby", "aria-describedby", "aria-controls
 /**
  * What the page holds, one line per element. An id made by React's useId gets the number of its place, everywhere the same one,
  * and a reference also names the element it leads to, so ids may differ between two pages but not what they connect.
+ * `known` are entries of `differences` to undo; those that were there are added to `met`.
  */
-function picture({ window: { document } }) {
-  const generated = /_r_[0-9a-z]+_|:r[0-9a-z]+:|«r[0-9a-z]+»/g, all = [...document.body.querySelectorAll("*")], numbers = new Map(), places = new Map();
+function picture({ window: { document } }, known = [], met = new Set()) {
+  const undone = (element, what) => known.some(one => one[1] === what && element.matches(one[0]) && met.add(one));
+  const generated = /_r_[0-9a-z]+_|:r[0-9a-z]+:|«r[0-9a-z]+»|_R_[0-9a-zA-Z]+_|:R[0-9a-zA-Z]+:/g, all = [...document.body.querySelectorAll("*")], numbers = new Map(), places = new Map();
   all.forEach((element, place) => {
-    if (!element.id) return;
+    if (!element.id || undone(element, "id")) return;
     if (!places.has(element.id)) places.set(element.id, place);
     for (const [id] of element.id.matchAll(generated)) if (!numbers.has(id)) numbers.set(id, numbers.size);
   });
@@ -259,30 +244,53 @@ function picture({ window: { document } }) {
   const lines = (node, indent) => {
     if (node.nodeType === 3) return node.data ? [indent + JSON.stringify(node.data)] : [];
     if (node.nodeType !== 1) return [];
-    const attributes = [...node.attributes].map(({ name, value }) => `${name}="${references.includes(name) ? value.split(/\s+/).filter(Boolean).map(id => `${stable(id)} → ${places.get(id) ?? "nothing"}`).join(", ") : stable(value)}"`).sort();
+    const attributes = [...node.attributes].filter(({ name }) => !undone(node, name)).map(({ name, value }) => `${name}="${references.includes(name) ? value.split(/\s+/).filter(Boolean).map(id => `${stable(id)} → ${places.get(id) ?? "nothing"}`).join(", ") : stable(value)}"`).sort();
     const now = [typeof node.value === "string" && node.localName !== "li" && `value ${JSON.stringify(node.value)}`, node.checked && "checked", node === document.activeElement && "focused"].filter(Boolean);
-    return [`${indent}<${[node.localName, ...attributes].join(" ")}>${now.map(word => ` [${word}]`).join("")}`, ...[...node.childNodes].flatMap(child => lines(child, `${indent}  `))];
+    // Text that React wrote in two pieces is one text.
+    const children = [...node.childNodes].reduce((all, child) => { const last = all.at(-1); return child.nodeType === 3 && last?.nodeType === 3 ? [...all.slice(0, -1), { nodeType: 3, data: last.data + child.data }] : [...all, child]; }, []);
+    return [`${indent}<${[undone(node, "<div>") ? "div" : node.localName, ...attributes].join(" ")}>${now.map(word => ` [${word}]`).join("")}`, ...children.flatMap(child => lines(child, `${indent}  `))];
   };
   return lines(document.body, "").join("\n");
 }
 
+const trigger = ['button.bui-button[tabindex="0"]:is([data-base-ui-tooltip-trigger], [data-trigger-disabled])', "tabindex"];
+/** All that our markup may have different from the stored one, by family: a selector, and an attribute that is new there or the element it was. Each has to occur. */
+const differences = {
+  // The trigger is a `Button`, which writes the tab index that a button has anyway, as every other popup's trigger does.
+  tooltip: [[...trigger]], kbd: [[...trigger]],
+  // Outside a `Field` it is Base UI's control too, which has an id of its own and says that it is disabled.
+  "native-select": [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"], ['.bui-native-select > select:disabled[data-disabled=""]', "data-disabled"]],
+  // `SpinnerStatus` is always a `span`. One of eight variants was a `div`; the CSS makes both `display: flex`.
+  spinner: [['span.bui-spinner-status[data-orientation="vertical"][role="status"]', "<div>"]],
+};
 /** What opens a popup or a part of a showcase, where it is not this: a button that says so. */
 const opens = { toast: "button", tooltip: "button", kbd: "button", "preview-card": "a", "context-menu": ".bui-context-menu-area, [aria-haspopup]" };
-/** What else can be used: each control gets text, or arrow keys and a click, and then loses focus. */
-const uses = "input:not([type=hidden]), textarea, button, [tabindex='0']";
+/** What else can be used: each control gets text, another option, or arrow keys and a click, and then loses focus. */
+const uses = "input:not([type=hidden]), textarea, select, button, [tabindex='0']";
 /** Pictures of all variants of these families, closed, after each opening and after each use, in one page. So a prop that acts only later shows too. */
 async function pictures(which, families) {
-  const on = page(), { h, window, $$, settled } = on, taken = {};
+  const on = page(), { h, window, $, $$, settled } = on, taken = {}, met = new Set(), known = which === "current" ? differences : {};
   for (const id of families) {
     const opener = opens[id] ?? "[aria-haspopup], [role=combobox], [aria-expanded]";
     await on.show(h("div", null, Object.entries(window[which][id]).map(([name, Example]) => h("section", { key: name, "data-variant-name": name }, h(Example)))));
-    taken[`${id}, closed`] = picture(on);
+    taken[`${id}, closed`] = picture(on, known[id], met);
     for (const [i, element] of $$(opener).entries()) {
       if (!element.isConnected || element.disabled || element.getAttribute("aria-disabled") === "true") continue;
+      const what = `${id}, ${element.closest("section")?.dataset.variantName}`;
+      const outside = $$(opener);
       await on.focus(element);
+      if (id === "tooltip") taken[`${what}, focused ${i}`] = picture(on, known[id], met);
       await on.click(element, element.matches(".bui-context-menu-area") ? "contextmenu" : "click");
       if (element.tagName === "INPUT") await on.key("ArrowDown", element);
-      taken[`${id}, ${element.closest("section")?.dataset.variantName}, opened by ${i}`] = picture(on);
+      taken[`${what}, opened by ${i}`] = picture(on, known[id], met);
+      for (const [k, inner] of $$(opener).filter(one => !outside.includes(one) && !one.disabled && one.getAttribute("aria-disabled") !== "true").entries()) {
+        await on.focus(inner);
+        await on.click(inner);
+        taken[`${what}, opened by ${i}, in it ${k}`] = picture(on, known[id], met);
+        await on.key("Escape");
+      }
+      await on.click($(".bui-dialog-backdrop") ?? window.document.body);
+      taken[`${what}, pressed outside ${i}`] = picture(on, known[id], met);
       await on.key("Escape");
     }
     for (const [i, control] of $$(uses).entries()) {
@@ -290,17 +298,18 @@ async function pictures(which, families) {
       const what = `${id}, ${control.closest("section")?.dataset.variantName}, used ${i}`, writes = control.matches("input:not([type=checkbox], [type=radio], [type=range]), textarea") && !control.readOnly;
       await on.focus(control);
       if (writes) await on.type(control, "1");
+      else if (control.matches("select")) await on.choose(control, control.options.length - 1);
       else for (const key of ["ArrowDown", "ArrowRight"]) await on.key(key);
-      taken[`${what}, on`] = picture(on);
+      taken[`${what}, on`] = picture(on, known[id], met);
       if (writes) await on.type(control, "");
       else await on.click(control);
       window.document.activeElement.blur();
       await settled();
-      taken[`${what}, left`] = picture(on);
+      taken[`${what}, left`] = picture(on, known[id], met);
     }
     await on.clear();
   }
-  return { taken, errors: on.errors };
+  return { taken, met, errors: on.errors };
 }
 
 test("markup: a family with a component renders each showcase as it was stored, and the example file of the others is the stored text", async () => {
@@ -309,7 +318,9 @@ test("markup: a family with a component renders each showcase as it was stored, 
   const [before, now] = await Promise.all(["stored", "current"].map(which => pictures(which, converted)));
   assert.deepEqual(Object.keys(now.taken), Object.keys(before.taken));
   for (const id of converted) if (/\.Popup\b/.test(stored[id])) assert.ok(Object.keys(before.taken).some(what => what.startsWith(`${id}, `) && before.taken[what] !== before.taken[`${id}, closed`]), `${id}: no popup opened, so none was compared`);
+  for (const [what, role] of [["dialog, Nested", "dialog"], ["menu, Submenu", "menu"]]) assert.ok(Object.entries(before.taken).some(([name, text]) => name.startsWith(what) && text.split(` role="${role}"`).length === 3), `${what}: the one inside opened too`);
   for (const [what, text] of Object.entries(before.taken)) assert.equal(now.taken[what], text, `${what}: the markup is not that of showcases.json`);
+  assert.deepEqual(Object.values(differences).flat().filter(one => !now.met.has(one)), [], "a difference that is not there any more");
   assert.deepEqual([before.errors, now.errors], [[], []]);
 });
 
@@ -333,16 +344,49 @@ test("markup: the comparison lets ids differ, but not what they connect", async 
   assert.equal(picture(on), whole, "all ids renamed together");
 });
 
+/* ---------- rendered on a server ---------- */
+
+test("rendered to HTML without a browser, and taken over by React there: each showcase, with the same markup and not a word in the console", async () => {
+  const result = await build({
+    stdin: { resolveDir: here, loader: "tsx", contents: `import * as React from "react"; import { renderToString, version } from "react-dom/server"; export { React, renderToString, version };
+      ${converted.map((id, i) => `import * as e${i} from "./components/examples/${id}";`).join("\n")}
+      export const examples = { ${converted.map((id, i) => `${JSON.stringify(id)}: e${i}`).join(", ")} };` },
+    bundle: true, write: false, metafile: true, absWorkingDir: root, format: "cjs", platform: "node", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' }, logLevel: "error", alias: { react: folder("react"), "react-dom": folder("react-dom") },
+  });
+  const files = Object.keys(result.metafile.inputs).map(path => resolve(root, path)), said = [], say = (...words) => said.push(words.join(" ")), built = { exports: {} };
+  for (const name of ["react", "react-dom"]) assert.deepEqual(used(files, name), [folder(name)], name);
+  new Function("require", "module", "exports", "console", result.outputFiles[0].text)(createRequire(import.meta.url), built, built.exports, { ...console, error: say, warn: say });
+  const { React, renderToString, version: served, examples } = built.exports, all = (react, modules) => react.createElement("div", null, Object.entries(modules).map(([name, Example]) => react.createElement("section", { key: name }, react.createElement(Example))));
+  assert.equal(served, pins["react-dom"]);
+  const on = page(), { window } = on;
+  for (const id of converted) {
+    const html = renderToString(all(React, examples[id]));
+    for (const [, [own, , { inside } = {}]] of Object.entries(families[id].parts)) if (!inside) assert.ok(html.includes(own), `${id}: ${own} is in the HTML`);
+    await on.show(all(window.React, window.current[id]));
+    const rendered = picture(on);
+    await on.clear();
+    await on.hydrate(html, all(window.React, window.current[id]));
+    // A server writes styles without spaces.
+    for (const element of on.$$("[style]")) element.setAttribute("style", element.style.cssText);
+    assert.equal(picture(on), rendered, id);
+    await on.clear();
+    assert.deepEqual([said, on.errors], [[], []], id);
+  }
+});
+
 /* ---------- each part ---------- */
 
 for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: ref, className, style, attributes, handlers and render on every wrapped part`, async t => {
   const on = page(), { h, $ } = on;
-  for (const [name, [own, tag, { inside, props, native, render: takesRender = !native } = {}]] of Object.entries(parts)) await t.test(name, async () => {
-    const Part = on.components[id][name], show = more => on.show(h(inside ? on.components[id][inside] : on.window.React.Fragment, null, h(Part, { ...props, ...more })));
+  for (const [name, [own, tag, { inside, props, native, looks = {}, popup, render: takesRender = !native, state: field = "disabled" } = {}]] of Object.entries(parts)) await t.test(name, async () => {
+    const Part = on.components[id][name], around = (inside ?? []).map(step => [step].flat());
+    const found = () => $(`.${own}`), show = more => on.show(around.reduceRight((child, [outer, given]) => h(on.components[id][outer], given, child), h(Part, { ...props, ...more })));
     const box = on.window.React.createRef(), seen = [], got = [];
+    await on.clear();
     const part = { ref: box, style: { marginTop: "3px" }, "data-own": "yes", title: "Mine", onClick: event => seen.push(event.currentTarget) };
     await show({ ...part, className: "mine" });
-    const element = $(`.${own}`);
+    assert.deepEqual(on.errors, [], "its first render logs nothing");
+    const element = found();
     assert.equal(element?.localName, tag);
     assert.ok(box.current === element, "the ref is the element");
     assert.equal(element.className, `${own} mine`, "ours first, then the app's");
@@ -350,18 +394,28 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
     await on.click(element);
     assert.ok(seen.length === 1 && seen[0] === element, "the handler runs once, on the element");
     await show({});
-    assert.equal($(`.${own}`).className, own);
-    if (native) {
-      await show({ className: () => "mine" });
-      assert.match(on.errors.splice(0).join(), /className/, "a part that takes a function is not a native one");
-    } else {
-      await show({ className: state => { got.push(state); return "mine"; } });
-      assert.equal($(`.${own}`).className, `${own} mine`);
-      assert.equal(typeof got[0].disabled, "boolean", "a function gets the state of the part");
-      await show({ className: () => undefined });
-      assert.equal($(`.${own}`).className, own);
+    assert.equal(found().className, own);
+    for (const [prop, value] of Object.entries(looks)) for (const [more, expected] of [[{}, value], [{ [`data-${prop}`]: "own" }, "own"]]) {
+      await show({ [prop]: value, ...more });
+      assert.equal(found().getAttribute(`data-${prop}`), expected, `${prop}, and one written by hand wins`);
     }
-    if (takesRender) for (const render of [h(tag, { "data-rendered": "" }), props => h(tag, { ...props, "data-rendered": "" })]) {
+    // React says each of these once in a page, so what counts is what became of the element.
+    const refused = async (more, prop) => {
+      assert.deepEqual(on.errors, [], "nothing was logged before");
+      await show({ ref: box, ...more });
+      assert.deepEqual(on.errors.splice(0).filter(error => !error.includes(prop)), [], `only about ${prop}`);
+      return box.current;
+    };
+    if (native) assert.equal((await refused({ className: () => "mine" }, "className")).getAttribute("class"), null, "a part that takes a function is not a native one");
+    else {
+      await show({ className: state => { got.push(state); return "mine"; } });
+      assert.equal(found().className, `${own} mine`);
+      assert.equal(field ? typeof got[0][field] : typeof got[0], field ? "boolean" : "object", "a function gets the state of the part");
+      await show({ className: () => undefined });
+      assert.equal(found().className, own);
+    }
+    if (!takesRender) assert.equal((await refused({ render: () => h("section") }, "render"))?.localName, tag, "it takes `render`, so its row has to say so");
+    else for (const render of [h(tag, { "data-rendered": "" }), props => h(tag, { ...props, "data-rendered": "" })]) {
       await on.clear();
       await show({ ...part, ref: element => { box.current = element; }, className: "mine", render });
       assert.ok(box.current?.matches(`${tag}[data-rendered][data-own=yes]`), "render gives the element, and the ref is that one");
@@ -369,8 +423,16 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
       await on.click(box.current);
       assert.ok(seen.pop() === box.current);
     }
+    assert.equal(!!popup, name.endsWith("Popup"), "the row of a popup says what is around it");
+    if (popup) for (const keepMounted of [false, true]) {
+      await on.clear();
+      await on.show(h(on.components[id][around[0][0]], null, h(Part, { portal: { keepMounted }, ...(popup === "positioner" && { positioner: { id: "own" } }) })));
+      assert.equal(!!found(), keepMounted, "closed, `portal` gets all its props");
+      if (keepMounted && popup === "positioner") assert.equal(found().parentElement.id, "own", "and so does `positioner`");
+    }
     await on.clear();
     assert.equal(box.current, null);
+    assert.deepEqual(on.errors, []);
   });
   for (const [name, original] of Object.entries(same)) assert.ok(on.components[id][name] === original(on), `${name} is unchanged`);
   assert.deepEqual(on.errors, []);
@@ -503,6 +565,421 @@ test("field: label, description and error belong to the control, whatever the co
     await on.clear();
     await on.show(h(Field, null, h(Base.RadioGroup, { "aria-label": "Plan" }, ["Free", "Team"].map(name => h(FieldItem, { key: name }, h(Base.Radio.Root, { value: name }), h(FieldLabel, null, name))))));
     assert.deepEqual($$("[role=radio]").map(named).map(names => [...new Set(names)]), [["Free"], ["Team"]]);
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("checkbox: a mark for each state, controlled and not, the label, a form and a group", async t => {
+  const on = page(), { h, $, $$, Base } = on, { Checkbox, CheckboxLabel } = on.components.checkbox;
+  const mark = () => $(".bui-checkbox-indicator path")?.getAttribute("d") ?? null, box = () => $("[role=checkbox]"), tick = "m3.5 8.5 3 3 6-7", dash = "M4 8h8";
+  await t.test("a tick, a dash and nothing; `indicator` replaces both", async () => {
+    for (const [props, shown, state] of [[{}, null, "false"], [{ checked: true }, tick, "true"], [{ indeterminate: true }, dash, "mixed"], [{ checked: true, indeterminate: true }, dash, "mixed"]]) {
+      await on.clear();
+      await on.show(h(Checkbox, { "aria-label": "All", ...props }));
+      assert.deepEqual([mark(), box().getAttribute("aria-checked")], [shown, state]);
+      assert.ok($$("svg").every(svg => svg.getAttribute("aria-hidden") === "true"));
+    }
+    for (const props of [{ checked: true }, { indeterminate: true }]) for (const [indicator, html] of [[h("b", null, "x"), "<b>x</b>"], [null, ""]]) {
+      await on.clear();
+      await on.show(h(Checkbox, { ...props, indicator }));
+      assert.equal($(".bui-checkbox-indicator").innerHTML, html);
+    }
+  });
+  await t.test("uncontrolled by a click, its label and Space, once each, with the details", async () => {
+    await on.clear();
+    const changes = [];
+    await on.show(h(CheckboxLabel, null, h(Checkbox, { onCheckedChange: (checked, details) => changes.push([checked, typeof details.cancel]) }), "Weekly digest"));
+    await on.click(box());
+    await on.click($(".bui-checkbox-label"));
+    await on.focus(box());
+    await on.key(" ");
+    assert.deepEqual(changes, [[true, "function"], [false, "function"], [true, "function"]]);
+    assert.equal(mark(), tick);
+    assert.equal(on.window.document.getElementById(box().getAttribute("aria-labelledby")), $("label"), "named by its label");
+  });
+  await t.test("`id` is that of the hidden input, for a label elsewhere; the ref is the box", async () => {
+    await on.clear();
+    const ref = on.window.React.createRef();
+    await on.show(h("div", null, h("label", { htmlFor: "terms" }, "Terms"), h(Checkbox, { id: "terms", ref })));
+    assert.deepEqual([$("#terms").localName, $("#terms").type, ref.current === box()], ["input", "checkbox", true]);
+    await on.click($("label"));
+    assert.equal(mark(), tick);
+  });
+  await t.test("controlled, cancelled, stopped, read-only and disabled", async () => {
+    await on.clear();
+    function Controlled() { const [checked, set] = on.window.React.useState(false); return h(Checkbox, { checked, onCheckedChange: set }); }
+    await on.show(h(Controlled));
+    await on.click(box());
+    assert.equal(mark(), tick);
+    for (const props of [{ checked: false }, { onCheckedChange: (_, details) => details.cancel() }, { onClick: event => event.preventBaseUIHandler() }, { readOnly: true }, { disabled: true }]) {
+      await on.clear();
+      await on.show(h(Checkbox, props));
+      await on.click(box());
+      assert.equal(box().getAttribute("aria-checked"), "false", Object.keys(props)[0]);
+    }
+    assert.equal(box().getAttribute("aria-disabled"), "true");
+  });
+  await t.test("in a form: name and value, required, disabled, reset", async () => {
+    await on.clear();
+    await on.show(h("form", null, h(Checkbox, { name: "terms", value: "yes", required: true }), h(Checkbox, { name: "news", defaultChecked: true, uncheckedValue: "no" }), h(Checkbox, { name: "off", defaultChecked: true, disabled: true })));
+    const form = $("form"), sent = () => [...new on.window.FormData(form)], [terms, news] = $$("[role=checkbox]");
+    assert.deepEqual([sent(), form.checkValidity()], [[["news", "on"]], false]);
+    await on.click(terms);
+    await on.click(news);
+    assert.deepEqual([sent(), form.checkValidity()], [[["terms", "yes"], ["news", "no"]], true]);
+    // Base UI's checkbox does not follow a reset: the input in it does, the box goes on showing what was chosen. Ours is the same, until Base UI changes.
+    const reset = [];
+    for (const Part of [Base.Checkbox.Root, Checkbox]) {
+      await on.clear();
+      await on.show(h("form", null, h(Part, { name: "a" }), h(Part, { name: "b", defaultChecked: true })));
+      for (const one of $$("[role=checkbox]")) await on.click(one);
+      $("form").reset();
+      await on.settled();
+      reset.push([[...new on.window.FormData($("form"))], $$("[role=checkbox]").map(one => one.getAttribute("aria-checked"))]);
+    }
+    assert.deepEqual(reset[1], reset[0]);
+    assert.deepEqual(reset[1][0], [["b", "on"]], "the form has its first values");
+  });
+  await t.test("one for a whole group shows the dash by itself", async () => {
+    await on.clear();
+    await on.show(h(Base.CheckboxGroup, { allValues: ["a", "b"], defaultValue: ["a"] }, h(Checkbox, { parent: true }), h(Checkbox, { value: "a" }), h(Checkbox, { value: "b" })));
+    assert.deepEqual([box().getAttribute("aria-checked"), mark()], ["mixed", dash]);
+    await on.click(box());
+    assert.deepEqual($$("path").map(path => path.getAttribute("d")), [tick, tick, tick]);
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("native-select: props on the right element, the arrow, a Field and a form", async t => {
+  const on = page(), { h, $, $$ } = on, { NativeSelect } = on.components["native-select"], { Field, FieldDescription, FieldError, FieldLabel } = on.components.field;
+  const options = ["Free", "Team", "Pro"].map(name => h("option", { key: name }, name)), select = () => $("select"), around = () => $(".bui-native-select");
+  await t.test("className on the select, wrapper on the span, `size` ours and `htmlSize` the browser's", async () => {
+    const box = on.window.React.createRef();
+    await on.show(h(NativeSelect, { ref: box, className: "mine", size: "small", wrapper: { className: "outside", title: "Around", "data-own": "1" } }, options));
+    assert.ok(box.current === select() && select().parentElement === around() && around().localName === "span");
+    assert.deepEqual([select().className, around().className, around().dataset.size, around().title, around().dataset.own, select().title, select().hasAttribute("size")], ["bui-input mine", "bui-native-select outside", "small", "Around", "1", "", false]);
+    await on.show(h(NativeSelect, { size: "small", wrapper: { "data-size": "own", style: { width: "9px" } } }, options));
+    assert.deepEqual([around().dataset.size, around().style.width, select().style.width], ["own", "9px", ""]);
+    await on.show(h(NativeSelect, { htmlSize: 2 }, options));
+    assert.deepEqual([select().size, around().hasAttribute("data-size")], [2, false]);
+  });
+  await t.test("the arrow, another one, none, and none with multiple", async () => {
+    await on.show(h(NativeSelect, null, options));
+    assert.equal($(".bui-native-select > svg").getAttribute("aria-hidden"), "true");
+    await on.show(h(NativeSelect, { icon: h("svg", { id: "own" }) }, options));
+    assert.deepEqual($$("svg").map(svg => svg.id), ["own"]);
+    await on.show(h(NativeSelect, { icon: null }, options));
+    assert.equal($("svg"), null);
+    await on.clear();
+    const chosen = [];
+    await on.show(h("form", null, h(NativeSelect, { name: "plans", multiple: true, defaultValue: ["Free", "Pro"], onChange: event => chosen.push([...event.target.selectedOptions].map(option => option.value)) }, options)));
+    assert.deepEqual([select().multiple, $("svg"), new on.window.FormData($("form")).getAll("plans")], [true, null, ["Free", "Pro"]]);
+    select().options[1].selected = true;
+    select().dispatchEvent(new on.window.Event("change", { bubbles: true }));
+    assert.deepEqual(chosen, [["Free", "Team", "Pro"]]);
+  });
+  await t.test("controlled and not", async () => {
+    await on.clear();
+    function Controlled() { const [value, set] = on.window.React.useState("Free"); return h(NativeSelect, { value, onChange: event => { if (event.target.value !== "Pro") set(event.target.value); } }, options); }
+    await on.show(h(Controlled));
+    await on.choose(select(), 1);
+    assert.equal(select().value, "Team");
+    await on.choose(select(), 2);
+    assert.equal(select().value, "Team", "the app refused it");
+    await on.clear();
+    await on.show(h(NativeSelect, { defaultValue: "Team" }, options));
+    assert.equal(select().value, "Team");
+    await on.choose(select(), 2);
+    assert.equal(select().value, "Pro");
+  });
+  await t.test("in a form: value, required, disabled, reset", async () => {
+    await on.clear();
+    await on.show(h("form", null, h(NativeSelect, { name: "plan", required: true, defaultValue: "" }, h("option", { value: "" }, "Choose"), options), h(NativeSelect, { name: "off", disabled: true }, options)));
+    const form = $("form"), sent = () => [...new on.window.FormData(form)];
+    assert.deepEqual([sent(), form.checkValidity(), $$("select")[1].disabled], [[["plan", ""]], false, true]);
+    await on.choose(select(), 2);
+    assert.deepEqual([sent(), form.checkValidity()], [[["plan", "Team"]], true]);
+    form.reset();
+    assert.deepEqual([sent(), form.checkValidity(), select().value], [[["plan", ""]], false, ""]);
+  });
+  await t.test("in a Field: label, description, error, states, and the browser's own check", async () => {
+    await on.clear();
+    await on.show(h(Field, { validationMode: "onBlur" }, h(FieldLabel, null, "Plan"), h(NativeSelect, { required: true, defaultValue: "Team", className: state => (state.valid === false ? "wrong" : "") }, h("option", { value: "" }, "Choose"), options), h(FieldDescription, null, "Billed monthly."), h(FieldError, { match: "valueMissing" }, "Choose a plan.")));
+    const texts = name => (select().getAttribute(name) ?? "").split(" ").map(id => on.window.document.getElementById(id)?.textContent);
+    assert.deepEqual([select().labels[0]?.textContent, texts("aria-describedby")], ["Plan", ["Billed monthly."]]);
+    await on.focus(select());
+    await on.choose(select(), 0);
+    select().blur();
+    await on.settled();
+    assert.deepEqual([texts("aria-describedby").sort(), select().getAttribute("aria-invalid"), select().className], [["Billed monthly.", "Choose a plan."], "true", "bui-input wrong"]);
+    await on.clear();
+    await on.show(h(Field, { disabled: true }, h(NativeSelect, null, options)));
+    assert.equal(select().disabled, true);
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("kbd and spinner: every look, what screen readers get, and what is written by hand wins", async () => {
+  const on = page(), { h, $ } = on, { Kbd, KbdGroup, KbdHidden } = on.components.kbd, { Spinner, SpinnerHidden, SpinnerStatus } = on.components.spinner;
+  const at = async (element, selector) => { await on.clear(); await on.show(element); return Object.fromEntries([...$(selector).attributes].map(({ name, value }) => [name, value])); };
+  for (const size of ["small", "large"]) for (const variant of ["raised", "plain"]) assert.deepEqual(await at(h(Kbd, { size, variant }, "K"), "kbd"), { class: "bui-kbd", "data-size": size, "data-variant": variant });
+  assert.deepEqual(await at(h(Kbd, null, "K"), "kbd"), { class: "bui-kbd" });
+  assert.deepEqual(await at(h(Kbd, { size: "small", "data-size": "own" }), "kbd"), { class: "bui-kbd", "data-size": "own" });
+  assert.deepEqual(await at(h(KbdGroup, { render: h("span"), title: "Go to inbox" }, h(Kbd, null, "G"), "then", h(Kbd, null, "I")), "span"), { class: "bui-kbd-group", title: "Go to inbox" });
+  assert.equal($("span").textContent, "GthenI");
+  assert.deepEqual(await at(h(Kbd, null, h("span", { "aria-hidden": "true" }, "⌘"), h(KbdHidden, null, "Command")), ".bui-kbd-hidden"), { class: "bui-kbd-hidden" });
+  for (const size of ["small", "large"]) assert.deepEqual(await at(h(Spinner, { size, tone: "current" }), ".bui-spinner"), { class: "bui-spinner", "data-size": size, "data-tone": "current", "aria-hidden": "true" });
+  assert.deepEqual(await at(h(Spinner), ".bui-spinner"), { class: "bui-spinner", "aria-hidden": "true" });
+  assert.deepEqual(await at(h(Spinner, { "aria-hidden": "false", role: "img", "aria-label": "Loading" }), ".bui-spinner"), { class: "bui-spinner", "aria-hidden": "false", role: "img", "aria-label": "Loading" });
+  assert.deepEqual(await at(h(SpinnerStatus, { orientation: "vertical" }, h(Spinner), h(SpinnerHidden, null, "Loading")), ".bui-spinner-status"), { class: "bui-spinner-status", "data-orientation": "vertical", role: "status" });
+  assert.equal($("[role=status]").textContent, "Loading");
+  assert.deepEqual(await at(h(SpinnerStatus, { role: "alert" }), ".bui-spinner-status"), { class: "bui-spinner-status", role: "alert" });
+  assert.deepEqual(on.errors, []);
+});
+
+test("dialog: names, focus, closing, its own container, controlled and by a handle", async t => {
+  const on = page(), { h, $, $$ } = on, { Button } = on.components.button, m = on.components.dialog, document = on.window.document;
+  const popup = () => $("[role=dialog]"), trigger = () => $("#open"), open = h(m.DialogTrigger, { id: "open", render: h(Button, { variant: "outline" }) }, "Open");
+  const inside = (props, ...more) => h(m.DialogPopup, props, h(m.DialogTitle, null, "Delete it?"), h(m.DialogDescription, null, "For everyone."), ...more, h(m.DialogActions, null, h(m.DialogClose, { id: "keep", render: h(Button) }, "Keep it")));
+  const start = async element => { await on.clear(); await on.show(element); await on.focus(trigger()); await on.click(trigger()); };
+  await t.test("the title names it, the description describes it; focus goes in and comes back", async () => {
+    await start(h(m.Dialog, null, open, inside()));
+    assert.deepEqual(["aria-labelledby", "aria-describedby"].map(name => document.getElementById(popup().getAttribute(name))?.textContent), ["Delete it?", "For everyone."]);
+    assert.ok($(".bui-dialog-backdrop") && document.activeElement === $("#keep") && trigger().dataset.variant === "outline");
+    for (const close of [() => on.key("Escape"), () => on.click($("#keep"))]) {
+      await close();
+      assert.ok(!popup() && document.activeElement === trigger(), "closed, and back at the trigger");
+      await on.click(trigger());
+    }
+  });
+  await t.test("no backdrop, or one with props; a container with its own mode; initialFocus and finalFocus", async () => {
+    await start(h(m.Dialog, { modal: false }, open, inside({ backdrop: false })));
+    assert.ok(popup() && !$(".bui-dialog-backdrop"));
+    await on.clear();
+    const dark = document.body.appendChild(document.createElement("div")), first = on.window.React.createRef();
+    dark.dataset.buiMode = "dark";
+    await on.show(h(m.Dialog, null, h("input", { id: "back" }), open, inside({ backdrop: { className: "dim", title: "Behind" }, portal: { container: dark }, initialFocus: first, finalFocus: () => $("#back") }, h("input", { ref: first }))));
+    await on.click(trigger());
+    assert.ok(dark.contains(popup()) && dark.contains($(".bui-dialog-backdrop.dim[title=Behind]")) && document.activeElement === first.current);
+    await on.key("Escape");
+    assert.ok(document.activeElement === $("#back"));
+  });
+  await t.test("controlled: the app can refuse to close, by reason", async () => {
+    const reasons = [];
+    function Controlled() {
+      const [shown, set] = on.window.React.useState(false);
+      return h(m.Dialog, { open: shown, onOpenChange: (next, details) => { reasons.push(details.reason); if (details.reason === "escape-key") details.cancel(); else set(next); } }, open, inside());
+    }
+    await start(h(Controlled));
+    await on.key("Escape");
+    assert.ok(popup(), "still open");
+    await on.click($("#keep"));
+    assert.equal(popup(), null);
+    assert.deepEqual(reasons, ["trigger-press", "escape-key", "close-press"]);
+  });
+  await t.test("event.preventBaseUIHandler() on a part keeps it open, and a dialog in a dialog closes alone", async () => {
+    await start(h(m.Dialog, null, open, h(m.DialogPopup, null, h(m.DialogTitle, null, "Outer"), h(m.DialogClose, { id: "stay", onClick: event => event.preventBaseUIHandler() }, "Stay"),
+      h(m.Dialog, null, h(m.DialogTrigger, { id: "second" }, "More"), h(m.DialogPopup, { className: "second" }, h(m.DialogTitle, null, "Inner"), h(m.DialogClose, null, "Back"))))));
+    await on.click($("#stay"));
+    assert.equal($$("[role=dialog]").length, 1);
+    await on.focus($("#second"));
+    await on.click($("#second"));
+    assert.ok($$("[role=dialog]").length === 2 && $(".second").contains(document.activeElement));
+    await on.key("Escape");
+    assert.ok($$("[role=dialog]").length === 1 && document.activeElement === $("#second"));
+  });
+  await t.test("a dialog in a dialog has no backdrop of its own, except with `forceRender`", async () => {
+    for (const [backdrop, count] of [[undefined, 1], [{ forceRender: true }, 2]]) {
+      await on.clear();
+      await on.show(h(m.Dialog, { defaultOpen: true }, h(m.DialogPopup, null, h(m.Dialog, { defaultOpen: true }, h(m.DialogPopup, { backdrop })))));
+      assert.deepEqual([$$("[role=dialog]").length, $$(".bui-dialog-backdrop").length], [2, count]);
+    }
+  });
+  await t.test("a handle opens it from a trigger elsewhere, with its payload", async () => {
+    const handle = m.createDialogHandle();
+    await start(h("div", null, h(m.DialogTrigger, { id: "open", handle, payload: "INV-0042" }, "Pay"), h(m.Dialog, { handle }, ({ payload }) => h(m.DialogPopup, null, h(m.DialogTitle, null, payload)))));
+    assert.equal($(".bui-dialog-title").textContent, "INV-0042");
+    handle.close();
+    await on.settled();
+    assert.ok(!popup() && document.activeElement === trigger());
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+/** Gives a page a size, and each trigger of a popup a place in the middle of it, which jsdom does not. */
+function placed({ window }) {
+  for (const [name, value] of [["clientWidth", 1000], ["clientHeight", 800]]) Object.defineProperty(window.document.documentElement, name, { value });
+  window.Element.prototype.getBoundingClientRect = function () { return this.matches("[aria-haspopup], [data-base-ui-tooltip-trigger]") ? new window.DOMRect(500, 400, 100, 30) : new window.DOMRect(); };
+}
+/** How far the popup, which has no size here, is from such a trigger, on its side. */
+function distance(positioner) {
+  const [x, y] = /translate\((\S+)px, (\S+)px\)/.exec(positioner.getAttribute("style")).slice(1).map(Number);
+  return { bottom: y - 430, top: 400 - y, left: 500 - x, right: x - 600, "inline-end": x - 600 }[positioner.dataset.side];
+}
+
+test("menu: keys, submenus, marks, links, distance and container", async t => {
+  const on = page(), { h, $, $$ } = on, { Button } = on.components.button, m = on.components.menu, document = on.window.document, at = () => document.activeElement.textContent;
+  placed(on);
+  const trigger = () => $("#open"), start = async (popup, ...items) => {
+    await on.clear();
+    await on.show(h(m.Menu, null, h(m.MenuTrigger, { id: "open", render: h(Button, { variant: "outline" }) }, "Edit"), h(m.MenuPopup, popup, ...items)));
+    await on.focus(trigger());
+    await on.click(trigger());
+  };
+  await t.test("arrows, Home, End and typing move, Enter chooses, focus returns to a Button", async () => {
+    const chosen = [], seen = [];
+    await start(null, ...["Rename", "Duplicate", "Delete"].map(name => h(m.MenuItem, { tone: name === "Delete" ? "danger" : undefined, onClick: () => chosen.push(name) }, name)));
+    assert.ok(trigger().hasAttribute("data-popup-open") && trigger().dataset.variant === "outline" && at() === "Rename");
+    assert.deepEqual($$("[role=menuitem]").map(item => item.dataset.tone), [undefined, undefined, "danger"]);
+    for (const key of ["ArrowDown", "End", "Home", "d", "ArrowUp"]) { await on.key(key); seen.push(at()); }
+    assert.deepEqual(seen, ["Duplicate", "Delete", "Rename", "Duplicate", "Rename"]);
+    assert.ok(document.activeElement.hasAttribute("data-highlighted"));
+    await on.key("Enter");
+    assert.ok(chosen.join() === "Rename" && !$("[role=menu]") && document.activeElement === trigger());
+  });
+  await t.test("a submenu by key and by click, at distance 2; Escape in it closes only it", async () => {
+    await start(null, h(m.MenuItem, null, "Open"), h(m.MenuSubmenu, null, h(m.MenuSubmenuTrigger, null, "Export"), h(m.MenuSubmenuPopup, { className: "sub" }, h(m.MenuItem, null, "PDF"), h(m.MenuItem, null, "PNG"))));
+    const sub = $("[role=menuitem][aria-haspopup]");
+    assert.equal(sub.innerHTML, 'Export <span aria-hidden="true">›</span>');
+    await on.focus(sub);
+    await on.key("ArrowRight");
+    assert.ok($(".bui-menu-popup.sub") && at() === "PDF" && sub.hasAttribute("data-popup-open"));
+    assert.equal(distance($(".sub").parentElement), 2);
+    await on.key("ArrowLeft");
+    assert.ok(!$(".sub") && document.activeElement === sub && $("[role=menu]"));
+    await on.click(sub);
+    assert.ok($(".sub"));
+    await on.key("Escape");
+    assert.ok(!$(".sub") && $("[role=menu]"), "the first menu stays");
+  });
+  await t.test("another icon for a submenu, and an arrow that widens its distance", async () => {
+    await start(null, h(m.MenuSubmenu, null, h(m.MenuSubmenuTrigger, { icon: h("svg") }, "Export"), h(m.MenuSubmenuPopup, { className: "sub", arrow: true }, h(m.MenuItem, null, "PDF"))));
+    assert.equal($("[role=menuitem]").innerHTML, 'Export <span aria-hidden="true"><svg></svg></span>');
+    await on.click($("[role=menuitem]"));
+    assert.ok($(".sub > .bui-menu-arrow"));
+    assert.equal(distance($(".sub").parentElement), 10);
+  });
+  await t.test("checkbox and radio items keep the menu open and draw their mark, or another one", async () => {
+    const changes = [];
+    await start(null,
+      h(m.MenuCheckboxItem, { defaultChecked: true, onCheckedChange: value => changes.push(value) }, "Rulers"), h(m.MenuCheckboxItem, { indicator: "on" }, "Grid"),
+      h(m.MenuRadioGroup, { defaultValue: "date", onValueChange: value => changes.push(value) }, h(m.MenuRadioItem, { value: "date" }, "Date"), h(m.MenuRadioItem, { value: "name", indicator: "on" }, "Name")));
+    const marks = () => $$("[role^=menuitem]").map(item => item.querySelector(".bui-menu-item-indicator")?.innerHTML.replace(/<svg.*aria-hidden="true".*<\/svg>/, "mark") ?? "");
+    assert.deepEqual(marks(), ["mark", "", "mark", ""]);
+    for (const item of $$("[role^=menuitem]:not([aria-checked=true][role=menuitemradio])")) await on.click(item);
+    assert.deepEqual([marks(), changes], [["", "on", "", "on"], [false, "name"]]);
+  });
+  await t.test("a group has the name of its label, a link is a link, and `render` makes it a router's", async () => {
+    await start(null, h(m.MenuGroup, null, h(m.MenuGroupLabel, null, "Project"), h(m.MenuItem, { disabled: true }, "Move")), h(m.MenuSeparator), h(m.MenuLinkItem, { href: "#docs", tone: "danger" }, "Docs"), h(m.MenuLinkItem, { render: h("a", { href: "#own", "data-router": "" }) }, "Own"));
+    assert.equal(document.getElementById($("[role=group]").getAttribute("aria-labelledby"))?.textContent, "Project");
+    assert.deepEqual([$("[role=separator]").className, $("[role=menuitem]").getAttribute("aria-disabled")], ["bui-menu-separator", "true"]);
+    assert.deepEqual($$("a[role=menuitem]").map(link => [link.getAttribute("href"), link.dataset.tone, link.dataset.router]), [["#docs", "danger", undefined], ["#own", undefined, ""]]);
+  });
+  await t.test("distance 6, with an arrow 10, or what the app says; side, align and more of the positioner", async () => {
+    for (const [props, expected] of [[null, [6, "bottom", "center"]], [{ arrow: true }, [10, "bottom", "center"]], [{ sideOffset: 3, side: "top", align: "end" }, [3, "top", "end"]], [{ arrow: true, sideOffset: 0 }, [0, "bottom", "center"]], [{ positioner: { sideOffset: 7, className: "mine", id: "own" } }, [7, "bottom", "center"]]]) {
+      await start(props, h(m.MenuItem, null, "One"));
+      const positioner = $(".bui-positioner");
+      assert.deepEqual([distance(positioner), positioner.dataset.side, positioner.dataset.align], expected, JSON.stringify(props));
+      assert.equal(!!$(".bui-menu-popup > .bui-menu-arrow"), !!props?.arrow);
+      assert.deepEqual([positioner.className, positioner.id], props?.positioner ? ["bui-positioner mine", "own"] : ["bui-positioner", ""]);
+    }
+  });
+  await t.test("alignOffset moves it along the trigger", async () => {
+    const places = [];
+    for (const alignOffset of [undefined, 9]) { await start({ align: "start", alignOffset }, h(m.MenuItem, null, "One")); places.push(/translate\((\d+)px/.exec($(".bui-positioner").getAttribute("style"))[1]); }
+    assert.deepEqual(places, ["500", "509"]);
+  });
+  await t.test("a container with its own mode, controlled, and a handle", async () => {
+    await on.clear();
+    const dark = document.body.appendChild(document.createElement("div")), handle = m.createMenuHandle(), changes = [];
+    dark.dataset.buiMode = "dark";
+    function Controlled() {
+      const [open, set] = on.window.React.useState(false);
+      return h("div", null, h(m.MenuTrigger, { id: "open", handle }, "Edit"), h(m.Menu, { handle, open, onOpenChange: (next, details) => { changes.push(details.reason); if (details.reason === "escape-key") details.cancel(); else set(next); } }, h(m.MenuPopup, { portal: { container: dark } }, h(m.MenuItem, null, "One"))));
+    }
+    await on.show(h(Controlled));
+    await on.focus(trigger());
+    await on.click(trigger());
+    assert.ok(dark.contains($("[role=menu]")));
+    await on.key("Escape");
+    assert.ok($("[role=menu]"), "the app refused");
+    await on.click($("[role=menuitem]"));
+    assert.equal($("[role=menu]"), null);
+    assert.deepEqual(changes, ["trigger-press", "escape-key", "item-press"]);
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("tooltip: focus and pointer open it, Escape closes it, one provider shares the delay, distance and container", async t => {
+  const on = page(), { h, $, $$ } = on, { Button } = on.components.button, m = on.components.tooltip, document = on.window.document;
+  placed(on);
+  const hint = (name, popup, trigger, root) => h(m.Tooltip, { key: name, ...root }, h(m.TooltipTrigger, { id: name, render: h(Button, { variant: "ghost" }), ...trigger }, name), h(m.TooltipPopup, popup, `About ${name}`)), shown = () => $$(".bui-tooltip-popup").map(popup => popup.textContent);
+  const enter = async element => { for (const type of ["pointerenter", "mouseenter", "mousemove"]) element.dispatchEvent(new on.window.MouseEvent(type, { bubbles: type === "mousemove" })); await on.settled(); };
+  const leave = async element => { element.dispatchEvent(new on.window.MouseEvent("mouseleave", { relatedTarget: document.body })); await on.settled(); };
+  await t.test("by focus, until Escape or blur; the trigger keeps its own name", async () => {
+    await on.show(hint("one", null, { "aria-label": "Save" }));
+    await on.focus($("#one"));
+    assert.deepEqual([shown(), $("#one").getAttribute("aria-label"), $("#one").dataset.variant], [["About one"], "Save", "ghost"]);
+    await on.key("Escape");
+    assert.deepEqual(shown(), []);
+    $("#one").blur();
+    await on.focus($("#one"));
+    assert.deepEqual(shown(), ["About one"]);
+    $("#one").blur();
+    await on.settled();
+    assert.deepEqual(shown(), []);
+  });
+  await t.test("the second one in a provider opens without the delay, one outside waits", async () => {
+    for (const [Around, props, expected] of [[m.TooltipProvider, { delay: 60_000 }, ["About two"]], ["div", null, []]]) {
+      await on.clear();
+      await on.show(h(Around, props, hint("one", null, { delay: 0 }), hint("two", null, props ? null : { delay: 60_000 })));
+      await enter($("#one"));
+      assert.deepEqual(shown(), ["About one"]);
+      await leave($("#one"));
+      await enter($("#two"));
+      assert.deepEqual(shown().filter(text => text === "About two"), expected);
+    }
+  });
+  await t.test("the showcase that follows the pointer does so on the same axis as the stored one", async () => {
+    const styles = await Promise.all(["stored", "current"].map(async which => {
+      const own = page(), { window } = own;
+      placed(own);
+      await own.show(own.h(window[which].tooltip.FollowsCursor));
+      const trigger = own.$("button"), move = type => trigger.dispatchEvent(new window.MouseEvent(type, { bubbles: type === "mousemove", clientX: 560, clientY: 410 }));
+      for (const type of ["mouseenter", "mousemove"]) move(type);
+      for (const end = Date.now() + 20_000; !own.$(".bui-positioner"); await new Promise(done => setTimeout(done, 5))) assert.ok(Date.now() < end, "it opens after its delay");
+      await own.settled();
+      move("mousemove");
+      await own.settled();
+      assert.deepEqual(own.errors, []);
+      return own.$(".bui-positioner").getAttribute("style");
+    }));
+    assert.equal(styles[1], styles[0]);
+    assert.match(styles[1], /translate\(560px, 392px\)/, "at the pointer from side to side, above the trigger as before");
+  });
+  await t.test("distance 8, with an arrow 10, or what the app says; container, handle and disabled", async () => {
+    for (const [props, expected] of [[null, [8, "top", "center"]], [{ arrow: true }, [10, "top", "center"]], [{ side: "bottom", align: "start", sideOffset: 3 }, [3, "bottom", "start"]], [{ positioner: { className: "mine", side: "right" } }, [8, "right", "center"]]]) {
+      await on.clear();
+      await on.show(hint("one", props));
+      await on.focus($("#one"));
+      const positioner = $(".bui-positioner");
+      assert.deepEqual([distance(positioner), positioner.dataset.side, positioner.dataset.align], expected, JSON.stringify(props));
+      assert.equal(!!$(".bui-tooltip-popup > .bui-tooltip-arrow"), !!props?.arrow);
+      assert.equal(positioner.className, props?.positioner ? "bui-positioner mine" : "bui-positioner");
+    }
+    await on.clear();
+    await on.show(hint("one", { align: "start", alignOffset: 9 }));
+    await on.focus($("#one"));
+    assert.match($(".bui-positioner").getAttribute("style"), /translate\(509px, /, "9 along the trigger");
+    await on.clear();
+    const dark = document.body.appendChild(document.createElement("div")), handle = m.createTooltipHandle();
+    await on.show(h("div", null, h(m.TooltipTrigger, { id: "one", handle }, "one"), h(m.Tooltip, { handle }, h(m.TooltipPopup, { portal: { container: dark } }, "Far"))));
+    await on.focus($("#one"));
+    assert.ok(dark.contains($(".bui-tooltip-popup")));
+    await on.clear();
+    await on.show(hint("one", null, null, { disabled: true }));
+    await on.focus($("#one"));
+    assert.deepEqual(shown(), []);
   });
   assert.deepEqual(on.errors, []);
 });
