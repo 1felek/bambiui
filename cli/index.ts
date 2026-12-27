@@ -5,9 +5,10 @@ import { run } from "./run.ts";
 
 // Filled in by scripts/build-cli.mjs.
 declare const BAMBIUI_VERSION: string;
+declare const BAMBIUI_TESTED: Record<string, string>;
 declare const BAMBIUI_EXAMPLES: Record<string, string>;
 
-const args = process.argv.slice(2), context = { cwd: process.cwd(), version: BAMBIUI_VERSION, examples: BAMBIUI_EXAMPLES };
+const args = process.argv.slice(2), context = { cwd: process.cwd(), version: BAMBIUI_VERSION, examples: BAMBIUI_EXAMPLES, tested: BAMBIUI_TESTED };
 try {
   // As the only thing on its output, the protocol must not be mixed with anything `run` prints.
   if (args[0] === "mcp" && !args.some(arg => arg === "--help" || arg === "-h")) await mcp(args.slice(1), context);

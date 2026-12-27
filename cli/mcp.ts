@@ -18,7 +18,7 @@ const modern = "2026-07-28", legacy = ["2025-11-25", "2025-06-18", "2025-03-26",
 const meta = "io.modelcontextprotocol/";
 type Arguments = Record<string, unknown>;
 type Target = "studio" | "project";
-export type McpContext = { cwd: string; version: string; examples: Record<string, string> };
+export type McpContext = { cwd: string; version: string; examples: Record<string, string>; tested: Record<string, string> };
 
 const instructions = `bambiui makes design systems for Base UI React components: a foundation (brand color, spacing, corners, type) and tokens per component that point at it.
 Every call names its target. "studio" is the design system open in the user's browser, where they see each change at once and can undo it, while a system you create there stays until they delete it; call connect_studio first. The user can open another system at any time, so read the studio's design before you change it or copy it to the project; both are refused when another system is open than the one you were last told about. "project" is bambiui.json in this project, and its generated CSS.
@@ -135,7 +135,7 @@ function openInBrowser(url: string) {
   child.unref();
 }
 
-function createTools({ version, examples }: McpContext, root: string, bridge: Bridge, browser: boolean) {
+function createTools({ version, examples, tested }: McpContext, root: string, bridge: Bridge, browser: boolean) {
   let last: Promise<unknown> = Promise.resolve();
   /** Calls that read or write the project run one after another, in the order they arrived. Call it before the first `await` of a tool. One that was cancelled before its turn does nothing. */
   const inTurn = <T>(signal: AbortSignal, work: () => T | Promise<T>): Promise<T> => {
@@ -148,10 +148,10 @@ function createTools({ version, examples }: McpContext, root: string, bridge: Br
   /** Runs a command of the CLI. Needs the lock. */
   const lines = async (args: string[], design?: Design) => {
     const out: string[] = [];
-    await run(args, { cwd: root, version, examples, design, held: true, print: line => out.push(line) });
+    await run(args, { cwd: root, version, examples, tested, design, held: true, print: line => out.push(line) });
     return out.join("\n");
   };
-  const project = () => readConfig(root).design;
+  const project = () => readConfig(root, true).design;
   /** Writes the project's design, and sets the project up when it has none. Needs the lock. */
   const write = (design: Design) => {
     let exists = true;

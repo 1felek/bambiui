@@ -2,7 +2,6 @@
 import { closeSync, existsSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import repository from "../package.json" with { type: "json" };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 /** The value under these keys, own ones only. */
@@ -72,7 +71,7 @@ export function spans(range: string): Span[] | null {
   if (range.length > 200) return null;
   const all: Span[] = [];
   for (const part of range.split("||")) {
-    const text = part.trim().replace(/^(\S+)\s+-\s+(\S+)$/, ">=$1 <=$2").replace(/([<>=^~])\s+/g, "$1") || "*";
+    const text = part.trim().replace(/([<>=^~])\s+/g, "$1") || "*";
     let min = first, end = last;
     for (const word of text.split(/\s+/)) {
       const span = comparator(word);
@@ -104,7 +103,7 @@ function yaml(text: string, wanted: string[]) {
 }
 
 /** The range behind `catalog:` or `catalog:name`: pnpm and Yarn keep it in YAML, Bun in package.json. */
-function inCatalog(folders: string[], catalog: string, name: string) {
+export function inCatalog(folders: string[], catalog: string, name: string) {
   const places = !catalog || catalog === "default" ? [["catalog", name], ["catalogs", "default", name]] : [["catalogs", catalog, name]];
   for (const folder of folders) for (const keys of places) {
     const found = yaml(peek(join(folder, "pnpm-workspace.yaml")), keys) ?? yaml(peek(join(folder, ".yarnrc.yml")), keys) ?? at(manifest(folder), ...keys) ?? at(manifest(folder), "workspaces", ...keys);
@@ -127,24 +126,24 @@ export function versionOf(folders: string[], name: string, listed: string): Foun
   return { text, installed: false, catalog, spans: range ? spans(range) : null };
 }
 
-/** The version this CLI is built and tested with, from the repository's own package.json. */
-const tested = (name: string) => at(repository.dependencies, name) as string | undefined;
+/** Versions of packages this CLI is built and tested with, by name. scripts/build-cli.mjs takes them from the repository's package.json. */
+export type Tested = Record<string, string>;
 /** A range for the install command. The quotes are for shells to which ^ means something. */
-const wanted = (name: string) => (tested(name) ? `"${name}@^${tested(name)}"` : name);
-export const needed = (name: string) => `${tested(name)} or a later ${tested(name)!.split(".")[0]}.x`;
+const wanted = (tested: Tested, name: string) => (tested[name] ? `"${name}@^${tested[name]}"` : name);
+export const needed = (version: string) => `${version} or a later ${version.split(".")[0]}.x`;
 
-export function judge(name: string, { spans: found }: Found): "fine" | "old" | "newer" | "unknown" {
-  if (!tested(name)) return "fine";
+export function judge(tested: string | undefined, found: Span[] | null): "fine" | "old" | "newer" | "unknown" {
+  if (!tested) return "fine";
   if (!found) return "unknown";
-  const need = spans(tested(name)!)![0].min, top: Version = [need[0] + 1, 0, 0, 0];
+  const need = spans(tested)![0].min, top: Version = [need[0] + 1, 0, 0, 0];
   if (found.every(({ min, end }) => compare(min, need) >= 0 && compare(end, top) <= 0)) return "fine";
   if (found.every(({ end }) => compare(end, need) <= 0)) return "old";
   return found.every(({ min }) => compare(min, top) >= 0) ? "newer" : "unknown";
 }
 
-/** Whether this is Tailwind CSS 4. A tag such as "latest" and an open range such as ">=4" mean the current version, which is 4. */
+/** Whether this is Tailwind CSS 4. A tag such as "latest" and an open range such as ">=4" mean the current version, which is 4. An insiders build is numbered 0.0.0. */
 export function isTailwind4({ text, spans: found }: Found): "yes" | "no" | "assumed" | "unknown" {
-  if (!found) return text === "latest" ? "assumed" : "unknown";
+  if (!found || text.startsWith("0.0.0-")) return text === "latest" ? "assumed" : "unknown";
   if (found.every(({ min }) => min[0] === 4)) return "yes";
   return found.every(({ end }) => compare(end, [4, 0, 0, 0]) <= 0) ? "no" : "unknown";
 }
@@ -156,9 +155,9 @@ export function packagesIn(texts: string[]) {
 }
 
 /* ---------- package manager ---------- */
-const lockfiles = [["pnpm-lock.yaml", "pnpm"], ["pnpm-workspace.yaml", "pnpm"], ["yarn.lock", "yarn"], ["bun.lock", "bun"], ["bun.lockb", "bun"], ["package-lock.json", "npm"], ["npm-shrinkwrap.json", "npm"]];
+const lockfiles = [["pnpm-lock.yaml", "pnpm"], ["pnpm-workspace.yaml", "pnpm"], ["yarn.lock", "yarn"], ["bun.lock", "bun"], ["bun.lockb", "bun"], ["package-lock.json", "npm"]];
 /** The nearest folder that names a package manager decides, and in it `packageManager` before a lockfile. The command is for the project's folder. */
-export function installCommand(folders: string[], packages: string[]) {
+export function installCommand(folders: string[], packages: string[], tested: Tested) {
   let manager = "npm", version = "";
   for (const folder of folders) {
     const field = /^(npm|pnpm|yarn|bun)@(\d+)/.exec(String(at(manifest(folder), "packageManager") ?? "")), lock = lockfiles.find(([file]) => existsSync(join(folder, file)));
@@ -168,5 +167,5 @@ export function installCommand(folders: string[], packages: string[]) {
   }
   // pnpm and Yarn 1 refuse to add a package to the root of a workspace without a flag that says it is meant.
   const root = isWorkspace(folders[0]) ? manager === "pnpm" && existsSync(join(folders[0], "pnpm-workspace.yaml")) ? " -w" : manager === "yarn" && version === "1" ? " -W" : "" : "";
-  return `${manager} ${manager === "npm" ? "install" : "add"}${root} ${packages.map(wanted).join(" ")}`;
+  return `${manager} ${manager === "npm" ? "install" : "add"}${root} ${packages.map(name => wanted(tested, name)).join(" ")}`;
 }

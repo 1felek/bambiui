@@ -168,12 +168,12 @@ test("versions: 1.8.0 and later 1.x print nothing, 2.x and an unknown version do
 
 test("versions: what a range allows is compared, and what it leaves open is unknown", () => {
   const expected = {
-    fine: ["1.8.0", "=1.8.0", "v1.8.0", "^1.8.0", "~1.8", "1.9.x", "1.9", "^1.9.0-rc.1", ">=1.8.0 <2", ">= 1.8.0 < 2.0.0", "1.8.0 - 1.12.0", "~1.8.1 || ^1.10.0", "npm:@base-ui/react@^1.8.0", "workspace:^1.8.0", "1.8.0+build.5"],
-    old: ["1.0.0", "~1.7.0", "1.7", "<1.8.0", "<=1.7", "0.x", "^0.9.0", "^0.0.3", "1.8.0-beta.1", "1.0.0 - 1.7.9", "~1.2 || 1.4.x"],
+    fine: ["1.8.0", "=1.8.0", "v1.8.0", "^1.8.0", "~1.8", "1.9.x", "1.9", "^1.9.0-rc.1", ">=1.8.0 <2", ">= 1.8.0 < 2.0.0", "~1.8.1 || ^1.10.0", "npm:@base-ui/react@^1.8.0", "workspace:^1.8.0", "1.8.0+build.5"],
+    old: ["1.0.0", "~1.7.0", "1.7", "<1.8.0", "<=1.7", "0.x", "^0.9.0", "^0.0.3", "1.8.0-beta.1", "~1.2 || 1.4.x"],
     newer: ["2.0.0", "^2.0.0", "2.0.0-beta.1", ">1", ">=2", "^2 || ^3"],
-    unknown: ["*", "", "x", "^1.0.0", "1", ">=1.8.0", "^1 || ^2", "latest", "next", "workspace:*", "workspace:^", "workspace:~", "catalog:", "file:../ui", "link:../ui", "github:mui/base-ui#v1.8.0", "git+https://example.com/a.git", "npm:other@1.8.0", "https://example.com/1.8.0.tgz", ">=2 <1", "1.8.0.1", "9".repeat(300)],
+    unknown: ["*", "", "x", "^1.0.0", "1", ">=1.8.0", "^1 || ^2", "latest", "next", "workspace:*", "workspace:^", "workspace:~", "catalog:", "file:../ui", "link:../ui", "github:mui/base-ui#v1.8.0", "git+https://example.com/a.git", "npm:other@1.8.0", "https://example.com/1.8.0.tgz", ">=2 <1", "1.8.0 - 1.12.0", "1.8.0.1", "9".repeat(300)],
   };
-  for (const [state, ranges] of Object.entries(expected)) for (const range of ranges) assert.equal(judge(base, versionOf([work], base, range)), state, `"${range}"`);
+  for (const [state, ranges] of Object.entries(expected)) for (const range of ranges) assert.equal(judge(own[base], versionOf([work], base, range).spans), state, `"${range}"`);
   assert.deepEqual(spans("^0.2.3"), [{ min: [0, 2, 3, 1], end: [0, 3, 0, 0] }]);
 });
 
@@ -217,6 +217,8 @@ for (const [name, listed, tree, theme] of [
   ["a catalog of Bun", "catalog:ui", { "package.json": { workspaces: { packages: ["packages/*"], catalogs: { ui: { tailwindcss: "^4" } } } } }, true],
   ["workspace:* that is installed", "workspace:*", { "pnpm-workspace.yaml": "", ...installed("tailwindcss", "4.1.0") }, true], ["latest that is version 3", "latest", { "package.json": { workspaces: ["packages/*"] }, ...installed("tailwindcss", "3.4.19") }, false],
   ["workspace:* that is not installed", "workspace:*", { "pnpm-workspace.yaml": "" }, null], ["a catalog that is missing", "catalog:gone", { "pnpm-workspace.yaml": pnpmCatalogs }, null],
+  ["the default catalog under its own name", "catalog:", { "pnpm-workspace.yaml": "catalogs:\n  default:\n    tailwindcss: ^4.1.0\n" }, true], ["the default catalog by name", "catalog:default", { "pnpm-workspace.yaml": pnpmCatalogs }, true],
+  ["a catalog of Bun at the top", "catalog:", { "package.json": { workspaces: ["packages/*"], catalog: { tailwindcss: "^4" } } }, true],
   ["a repository", "github:tailwindlabs/tailwindcss", {}, null], ["version 3 or 4", "^3 || ^4", {}, null], ["no text", 4, {}, true], ["null", null, {}, null],
 ]) test(`Tailwind: ${name} ${theme ? "is version 4" : theme === null ? "is unknown, and init says so" : "is not version 4"}`, () => {
   const p = workspace(tree, { [base]: "1.8.0", tailwindcss: listed }), out = p.run("init");
@@ -226,13 +228,70 @@ for (const [name, listed, tree, theme] of [
   if (theme === null) {
     assert.match(p.run(...out.match(/npx bambiui (update --tailwind .+)/)[1].split(" ")), /created {2}src\/bambiui\.tailwind\.css[\s\S]*@import "\.\/bambiui\.css" layer\(components\);/);
     assert.doesNotMatch(p.run("update"), /layer/);
+    assert.doesNotMatch(workspace(tree, { [base]: "1.8.0", tailwindcss: listed }).run("init", "--no-tailwind"), /Tailwind/);
   }
+  assert.equal(out.includes(`Tailwind CSS is not installed yet and package.json asks for "latest", so this is for version 4.`), name === "latest", out);
+});
+
+test("Tailwind: an installed version that is not 4 is named, and an insiders build is not taken for an old one", () => {
+  for (const version of ["5.0.0", "0.0.0-insiders.4b450a"]) {
+    const p = project({ dependencies: { [base]: "1.8.0", tailwindcss: "latest" } });
+    put(p.dir, installed("tailwindcss", version));
+    const { out } = p.run("init");
+    assert.ok(out.includes(`\nThe theme is for Tailwind CSS 4, and version ${version} is installed.\nTo use it anyway, run this for the theme and its import:\n  npx bambiui update --tailwind src/bambiui.tailwind.css\n`) && !out.includes("not installed"), out);
+  }
+});
+
+test("printed commands act on the project they are about, from the folder they are printed in", () => {
+  for (const name of ["app", "it's an $app"]) {
+    const outer = project({ dependencies: { tailwindcss: "next" } });
+    put(outer.dir, { [`${name}/package.json`]: { dependencies: { tailwindcss: "next" } } });
+    const run = line => { const r = spawnSync(line.trim().replace("npx bambiui", `"${process.execPath}" "${bin}"`), { cwd: outer.dir, shell: true, encoding: "utf8" }); assert.equal(r.status, 0, `${line}\n${r.stderr}`); };
+    outer.run("init");
+    const before = contents(outer.dir), printed = outer.run("init", "--cwd", name).out.match(/^ {2}npx bambiui .+/gm);
+    assert.equal(printed.length, 2);
+    printed.forEach(run);
+    const after = contents(outer.dir);
+    for (const path of Object.keys(before)) assert.equal(after[path], before[path], path);
+    assert.ok(after[`${name}/bambiui.tailwind.css`] && after[`${name}/components/bui/button.tsx`] && !after["src/bambiui.tailwind.css"]);
+    for (const args of [["init"], ["add"]]) assert.match(outer.run(...args, "--cwd", name).err, /"npx bambiui (update <design>|add button) --cwd [^\n]+app/);
+    rmSync(join(outer.dir, name, "bambiui.json"));
+    run(/"(npx bambiui init .*)" first/.exec(outer.run("update", "--cwd", name).err)[1]);
+    assert.ok(outer.has(`${name}/bambiui.json`));
+  }
+});
+
+test("a project folder that is a link belongs to the workspace it is in, not to the one the link is in", () => {
+  const p = workspace({ "pnpm-workspace.yaml": pnpmCatalogs }, { [base]: "catalog:", tailwindcss: "catalog:" }), link = join(work, `link${count++}`);
+  linkFolder(p.dir, link);
+  const { stdout } = spawnSync(process.execPath, [bin, "init", "--cwd", link], { cwd: work, encoding: "utf8" });
+  assert.match(stdout, /created {2}src\/bambiui\.tailwind\.css[^]*react: found 1\.2\.0/);
+});
+
+test("package.json: peer dependencies count as listed, and long text is cut", () => {
+  const long = `github:${"x".repeat(80)}`, { out } = project({ peerDependencies: { [base]: "1.8.0", tailwindcss: long } }).run("init");
+  assert.doesNotMatch(out, /Install what|Check the versions/);
+  assert.ok(out.includes(`asks for "${long.slice(0, 60)}…" and`), out);
+});
+
+test("the CLI holds the tested versions and nothing else of the repository's package.json", () => {
+  const copy = join(work, "repository"), text = readFileSync(join(root, "package.json"), "utf8"), out = name => join(work, `${name}.mjs`);
+  for (const path of ["cli", "app/token-studio", "scripts/build-cli.mjs"]) cpSync(join(root, path), join(copy, path), { recursive: true, filter: from => !from.endsWith("dist") });
+  linkFolder(join(root, "node_modules"), join(copy, "node_modules"));
+  const make = (name, change) => { writeFileSync(join(copy, "package.json"), JSON.stringify(change(JSON.parse(text)))); execFileSync(process.execPath, [join(copy, "scripts/build-cli.mjs"), out(name)], { cwd: copy }); return readFileSync(out(name), "utf8"); };
+  const same = make("same", all => all), other = make("other", all => ({ ...all, name: "x", scripts: { odd: "odd" }, devDependencies: {}, dependencies: { ...all.dependencies, next: "0.0.1", react: "0.0.1" } }));
+  assert.ok(same === other, "a change elsewhere in package.json changed the bundle");
+  assert.ok(make("raised", all => ({ ...all, dependencies: { ...all.dependencies, [base]: "1.77.0" } })).includes("1.77.0"));
 });
 
 test("Tailwind: a version from a catalog is raised in the catalog, not by the install command", () => {
   const p = workspace({ "pnpm-workspace.yaml": pnpmCatalogs }, { [base]: "catalog:" }), out = p.run("init");
   assert.match(out, /@base-ui\/react: found 1\.2\.0, which is too old[^\n]+\nRaise a version from a catalog in the catalog itself, then install again\.\n/);
   assert.doesNotMatch(out, /pnpm add/);
+  // pnpm writes "catalog:" for a package of the default catalog, so the command alone would bring the old version back.
+  const own = tree => workspace(tree, { [base]: "1.2.0" }).run("init"), raise = /pnpm add "@base-ui\/react@\^1\.8\.0"\nRaise a version from a catalog/;
+  assert.match(own({ "pnpm-workspace.yaml": pnpmCatalogs }), raise);
+  for (const tree of [{ "pnpm-workspace.yaml": pnpmCatalogs.replace("1.2.0", "^1.8.0") }, { "pnpm-workspace.yaml": "" }, { "package.json": { workspaces: ["packages/*"], catalog: { [base]: "1.2.0" } }, "bun.lock": "" }]) assert.doesNotMatch(own(tree), /Raise/);
 });
 
 test("Tailwind: the printed lines are for the folder of the CSS, and plain projects get the plain step", () => {
@@ -244,6 +303,8 @@ Add these lines to your main CSS file, after @import "tailwindcss":
 The paths are for a CSS file in src. Do not import bambiui.css anywhere else, or Tailwind utilities do nothing on the components.
 `));
   assert.match(project(four).run("init", "--css", "styles/a.css", "--tailwind", "theme/b.css").out, /@import "\.\.\/theme\/b\.css";\n {2}@import "\.\/a\.css" layer\(components\);\nThe paths are for a CSS file in styles\./);
+  const odd = process.platform === "win32" ? ["a'b.css", "a'b.css"] : ['a"b\\c.css', 'a\\"b\\\\c.css'];
+  assert.ok(project(four).run("init", "--dry-run", "--css", odd[0], "--tailwind", "t.css").out.includes(`@import "./${odd[1]}" layer`), "a name as CSS text");
   const without = project(four), { out } = without.run("init", "--no-tailwind");
   assert.ok(out.includes('"tailwindcss":\n  @import "./bambiui.css" layer(components);') && !without.has("src/bambiui.tailwind.css"), out);
   const plain = project({ dependencies: { [base]: "1.8.0" } }).run("init").out;
@@ -266,7 +327,7 @@ for (const [name, tree, command] of [
 });
 
 test("package manager: the root of a workspace needs a flag in pnpm and Yarn 1", () => {
-  for (const [tree, command] of [[{ "pnpm-workspace.yaml": "" }, "pnpm add -w"], [{ "yarn.lock": yarn1 }, "yarn add -W"], [{ "yarn.lock": "__metadata:\n  version: 8\n" }, "yarn add"], [{ "package-lock.json": "{}" }, "npm install"]]) {
+  for (const [tree, command] of [[{ "pnpm-workspace.yaml": "" }, "pnpm add -w"], [{ "yarn.lock": yarn1 }, "yarn add -W"], [{ "yarn.lock": "__metadata:\n  version: 8\n" }, "yarn add"], [{ "package-lock.json": "{}" }, "npm install"], [{ "pnpm-lock.yaml": "" }, "pnpm add"]]) {
     const p = project({ workspaces: ["packages/*"] });
     put(p.dir, tree);
     assert.ok(p.run("init").out.includes(`\n  ${command} "@base-ui`), command);
@@ -323,6 +384,10 @@ test("line endings: a byte order mark or CRLF alone is unchanged, and the file k
   const before = tree(p.dir), { code, err } = p.run("add", "button");
   assert.deepEqual([code, tree(p.dir)], [1, before]);
   assert.match(err, /hold something else:\n {2}src\/components\/bui\/button\.tsx/);
+  p.write("src/components/bui/button.tsx", "x");
+  p.run("add", "button", "--overwrite");
+  p.write("src/components/bui/button.tsx", p.read("src/components/bui/button.tsx").replace("\n", "\r"));
+  assert.equal(p.run("add", "button").code, 1, "a lone carriage return is a difference");
 });
 
 /* ---------- links and collisions. None of these may be skipped: a system that cannot make a link fails the test. ---------- */

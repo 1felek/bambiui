@@ -37,7 +37,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <p>This writes <code>bambiui.json</code>, your design, and <code>bambiui.css</code>, its tokens and styles. The CLI prints where they are. Without a code, you get the default design.</p>
 
       <h2 id="css">3. Import the CSS</h2>
-      <p>Import it once, in your root layout or entry file. In a Next.js project that is <code>app/layout.tsx</code>:</p>
+      <p>Import it once, in your root layout or entry file. In a Next.js project that is <code>app/layout.tsx</code>. With Tailwind v4, skip this step and follow <a href="#tailwind">Tailwind v4</a> instead.</p>
       <Code label="CSS import">{`import "./bambiui.css";`}</Code>
 
       <h2 id="component">4. Use a component</h2>
@@ -107,9 +107,9 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <p>It also works on one part of the page. Popups render at the end of <code>&lt;body&gt;</code>, so give their <code>Portal</code> a <code>container</code> inside that part.</p>
 
       <h2 id="tailwind">Tailwind v4</h2>
-      <p>Tailwind is optional. If your project has v4, <code>init</code> also writes <code>bambiui.tailwind.css</code>. Import both files in your main CSS file, after Tailwind, and remove the import from step 3. The paths are for a file in the same folder.</p>
+      <p>Tailwind is optional. If your project has v4, <code>init</code> also writes <code>bambiui.tailwind.css</code>. Import both files in your main CSS file, after Tailwind, in place of the import from step 3. The paths are for a file in the same folder.</p>
       <Code label="Tailwind import">{theme}</Code>
-      <p>The layer lets utilities change a component, as in <code>className=&quot;bui-button px-10&quot;</code>. If <code>bambiui.css</code> is also imported without it, they do nothing there. Utilities also know your tokens, and <code>dark:</code> follows <code>data-bui-mode</code>.</p>
+      <p>The layer lets utilities change a component, as in <code>className=&quot;bui-button px-10&quot;</code>. If <code>bambiui.css</code> is also imported without it, they do nothing there. Rules of your own outside a layer, such as an <code>{"h2 { … }"}</code> of a project template, win over the components too, so put them in <code>@layer base</code>. Utilities also know your tokens, and <code>dark:</code> follows <code>data-bui-mode</code>.</p>
       <Code label="Tailwind example">{themed}</Code>
 
       <h2 id="manual">Without the CLI</h2>

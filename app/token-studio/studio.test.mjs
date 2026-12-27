@@ -424,6 +424,8 @@ test("docs: coverage, limits, storage, license and where to report problems", as
   assert.match(section("#license"), /cli\/LICENSE">MIT license/);
   assert.match(section("#help"), /href="https:\/\/github\.com\/1felek\/bambiui\/issues"[^]*security/);
   assert.match(section("#dark"), /turns dark with the system/);
+  assert.match(section("#css"), /href="#tailwind"/);
+  assert.match(section("#tailwind"), /outside a layer[^]*@layer base/);
   assert.match(section("#tailwind"), /@import "\.\/bambiui\.css" layer\(components\);/);
   await open("landing");
   assert.equal($("main").textContent.split(covered).length, 3, "in the introduction and in the list");

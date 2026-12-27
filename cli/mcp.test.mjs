@@ -262,7 +262,9 @@ test("project: a CLI beside a server that keeps changing the design loses nothin
 
 test("answers have the same text as before, without a raw control character on the output, and name old packages", async () => {
   const p = project(), a = agent(p.dir), name = "a\u009b2K\u202eb\u007f";
-  await a.call("create_design", { target: "project", from: "defaults" });
+  writeFileSync(join(p.dir, "package.json"), JSON.stringify({ dependencies: { tailwindcss: "next" } }));
+  const made = (await a.call("create_design", { target: "project", from: "defaults" })).text, commands = made.match(/npx bambiui .+/g);
+  assert.ok(commands.length === 2 && commands.every(line => line.includes(" --cwd ") && line.includes(p.dir.split(/[\\/]/).at(-1))), made);
   writeFileSync(join(p.dir, "package.json"), JSON.stringify({ dependencies: { "@base-ui/react": "1.0.0", "@tanstack/react-table": name } }));
   const { text, failed } = await a.call("add_components", { ids: ["table"] });
   assert.ok(!failed && text.includes('asks for "a\\u009b2K\\u202eb\\u007f"'), text);

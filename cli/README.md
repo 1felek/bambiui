@@ -39,7 +39,7 @@ The files `add` copies today are examples: each shows the variants of one compon
   @import "./bambiui.css" layer(components);
   ```
 
-  The layer lets utilities change a component, as in `className="bui-button px-10"`. Remove any other import of `bambiui.css`: without the layer it wins over every utility. Projects set up with 0.5 or earlier have that import. Without Tailwind, import the file plainly.
+  The layer lets utilities change a component, as in `className="bui-button px-10"`. CSS of your own outside a layer, such as an `h2 { … }` rule of a project template, wins over the components as well, so put it in `@layer base`. Remove any other import of `bambiui.css`: without the layer it wins over every utility. Projects set up with 0.5 or earlier have that import. Without Tailwind, import the file plainly.
 - Components are light until `data-bui-mode="dark"` is set on `<html>`, also where the rest of the page turns dark with the system.
 
 The CLI reads the installed version of a package, else the range in `package.json`, or in a catalog of pnpm, Yarn or Bun. It looks in the project and in the folders above it, up to the root of the workspace or Git repository.
