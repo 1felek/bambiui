@@ -29,7 +29,10 @@ Automated gates pass on the release commit. Manual and pilot results from the be
 2. S8-01 (#59) is accepted, then S8-02 (#60) with lines 12 to 15.
 3. The first line of the release notes says that `add` changes in a breaking way: it installs components, not showcases.
 4. Package h is written and reviewed, and **not merged**.
-5. Someone who did not write the changes accepts the release commit against this list and the publishing checks above, applied to this version.
+5. The commit is on main through a pull request with green CI, and the version is new.
+6. The studio of that commit is live, still with the showcases, and published 0.5.1 works with it.
+7. `npm publish --dry-run` from `cli/` refuses a dirty tree, a failing test and a family without a component, and passes on that commit. The tarball holds only LICENSE, README, `package.json` and `dist/bambiui.mjs`.
+8. Someone who did not write the changes accepts the release commit against 1 to 7 and records commit, evidence and verdict.
 
 The owner then publishes. Someone else verifies the published package: its tarball equals a rebuild of the tag, `npx bambiui@0.6.0 init` and `add button` in a new project give an importable `Button`, and its MCP server works with the deployed studio. Only then is h merged, and #110 closed when line 16 passes.
 

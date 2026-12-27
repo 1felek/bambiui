@@ -66,7 +66,7 @@ app/token-studio/components/            components/bui/ in a project
 
 - **One folder, the same shape everywhere.** Examples move to `components/examples/` and import `../button`. The relative path is right in the repository, in a project and in a download, so nothing is rewritten on the way and every text stays identical.
 - **One map.** `sources` holds each text by its path (`"button.tsx"`, `"cx.ts"`, `"examples/button.tsx"`). The studio page and `build-cli.mjs` fill it from the folder. The TSX tab, `add` and the MCP tools read it.
-- **One small module, `app/token-studio/sources.ts`**, without DOM or Node, for all three: `closure(paths)` follows relative imports, dependencies first; `packages(paths)` lists the packages they import; `importsOf(path)` lists what a file imports from its siblings; `exportsOf(text)` lists exported names, or says that it cannot, with `export *`. All read the import and export lines of our own files, whose form a test fixes. No second list to maintain.
+- **One small module, `app/token-studio/sources.ts`**, without DOM or Node, for all three: `closure(sources, paths)` follows relative imports, dependencies first; `packages(sources, paths)` lists the packages they import; `importsOf(sources, path)` lists what a file imports from its siblings; `exportsOf(text)` lists exported names, or says that it cannot, with `export *`. All read the import and export lines of our own files, whose form a test fixes. No second list to maintain.
 - **The studio renders what it ships.** `examples.ts` registers the examples, which import the components. There is no other implementation. Where a showcase of today uses Base UI's `Field.Root` without a class, it keeps doing so: our `Field` would add a look, and our `FieldLabel` works inside both.
 - The CSS, tokens, `bui-*` classes and data attributes stay as they are. They are now a promise to installed files too: a class or attribute that a shipped component uses is not renamed within design format version 1.
 
@@ -169,8 +169,8 @@ Base UI: roles, keys, focus, links between parts. Ours: names of icon-only butto
 `cx.ts`, or a sibling such as `menu.tsx`, is kept when it differs, so it is updated on purpose:
 
 - A family is named: `npx bambiui add menu --overwrite`. No other component file is touched.
-- `cx.ts` is no family. Rename or delete your copy, then run `npx bambiui add <family>` for one you have not edited: `cx.ts` is missing, so it is written, and the family is "unchanged". An edited family would be refused, and then nothing is written.
-- That way fails when every installed component is edited. **Proposed for package b, the smallest rule:** `add` also takes the name of a shared file, so `npx bambiui add cx --overwrite` writes `cx.ts` alone. It is not a family: it is not in `list`, `include` or the MCP tools.
+- `cx.ts` is no family. Rename or delete your copy, then run `npx bambiui add <family>` for one whose file is still the text this CLI version writes: `cx.ts` is missing, so it is written, and the family is "unchanged". A family that you edited, or that an older version installed, differs, so it would be refused, and then nothing is written.
+- That way fails when every installed component differs, which can also be the case after an update of the CLI alone. **Proposed for package b, the smallest rule:** `add` also takes the name of a shared file, so `npx bambiui add cx --overwrite` writes `cx.ts` alone. It is not a family: it is not in `list`, `include` or the MCP tools.
 
 ### How the CLI knows its own files
 
@@ -227,7 +227,7 @@ No codemod: exports of a showcase have no counterpart in a component, so there i
 | 4 | jsdom, React 18 and 19 | For every wrapped part: the ref reaches the named element, `className` as text and as function, `style`, an extra attribute, an event handler, and `render` where offered. For parts with Base UI events: the handler gets its details, `cancel()` and `preventBaseUIHandler()` work. For compound families: the parts find each other, also with a Base UI part between them |
 | 5 | Existing suites | The accessible names, ids, focus, keyboard, selector, contrast and forced color checks pass on the new examples, none removed or weakened |
 | 6 | One source | The bytes are equal in the folder, the packed CLI, a project and MCP, and the studio's previews render the modules of that folder. Until h, the TSX tab equals `showcases.json`, and a test says so |
-| 7 | `add` | One test per cell of the table in [`add`](#add), each also with `--dry-run`, and through MCP without overwriting; the line "Goes well with"; the exports that `--overwrite` takes away, named with and without `--dry-run`. Each family added **alone** to an empty project, also with its own `--components` folder, writes exactly its closure, `cx.ts` included, and no file of a family that only goes well with it. What the output says of a kept file is what was compared; [changing a shared file](#changing-a-shared-file) works as written |
+| 7 | `add` | One test per cell of the table in [`add`](#add), each also with `--dry-run`, and through MCP without overwriting; the line "Goes well with"; the exports that `--overwrite` takes away, named with and without `--dry-run`. Each family added **alone** to an empty project, also with its own `--components` folder, writes exactly its closure, `cx.ts` included, and no file of a family that only goes well with it. What the output says of a kept file is what was compared; [changing a shared file](#changing-a-shared-file) works, for `cx.ts` as settled in package b |
 | 8 | Migration | One test per row of the table above that has a command, starting from the real texts of 0.3.0 and 0.5.1 kept as fixtures |
 | 9 | Safety | Link, junction, collision, lock and interrupted-write tests also cover dependency and example files, on Linux and Windows |
 | 10 | Compatibility | Fixtures of codes and configs, and the defaults, are unchanged; the published CLI has no dependencies; `prepublish-cli.mjs` refuses while a family has no component |
@@ -247,7 +247,7 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | | Work | Size | After | Shared files |
 | --- | --- | --- | --- | --- |
 | **a** | Source layout: `components/`, examples moved with `git mv`, `cx.ts`, `sources.ts`, `showcases.json` for both builds, license texts, tests 1 to 4 as a harness; `button`, `input`, `field` | M | Sprint 7 | `examples/*`, `examples.ts`, `app/studio/page.tsx`, `landing.tsx`, `build-cli.mjs`, `eslint.config.mjs`, test paths |
-| **b** | CLI and MCP: closure, the table of `add`, `--examples`, hashes, tests 6 to 9 | L | a | `cli/run.ts`, `cli/mcp.ts`, `cli/index.ts`, `cli/*.test.mjs` |
+| **b** | CLI and MCP: closure, the table of `add`, `--examples`, hashes, tests 6 to 9; the check in `prepublish-cli.mjs`; the license line for `sources.ts` | L | a | `cli/run.ts`, `cli/mcp.ts`, `cli/index.ts`, `cli/*.test.mjs`, `build-cli.mjs`, `prepublish-cli.mjs` with its test, `docs/licensing.md` |
 | **c1** | What d, e and f build on or show: `dialog`, `menu`, `checkbox`, `kbd`, `spinner`, `native-select`, `tooltip` | M | a | `examples/`, one file per family |
 | **c2** | `select`, `combobox`, `tabs`, `table` | L | c1 | As c1 |
 | **d** | 14 forms and actions: `button-group`, `toggle`, `toggle-group`, `toolbar`, `fieldset`, `form`, `number-field`, `otp-field`, `checkbox-group`, `radio-group`, `switch`, `slider`, `textarea`, `input-group` | L | c1 | As c1 |
@@ -257,7 +257,7 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | **h** | The site: TSX tab, `/docs`, landing copy, root README; acceptance 16 | M | 0.6.0 is published and verified | `export-view.tsx`, `app/studio/page.tsx`, `store.ts`, `docs.tsx`, `landing.tsx`, `product-copy.ts` |
 
 - **c2, d, e and f can run at the same time**: they touch different files, and a script over all 52 examples found none that shows a family of another of the four. c2 waits for c1 only because Table shows a Checkbox and a Menu. b runs beside c1.
-- Between a and g, main has families with and without a component. `add` names the ones that are not ready and refuses them, and `prepublish-cli.mjs` gets a check that refuses to publish while there is one. It is not a test, since main's tests have to pass meanwhile. The rest of that script does not change: it runs the tests and the build, and neither needs the site to be switched.
+- Between a and b, `add` copies the showcases as today, also of families that have a component. Between b and g, main has families with and without a component: `add` names the ones that are not ready and refuses them, and `prepublish-cli.mjs` has a check, added in b, that refuses to publish while there is one. It is not a test, since main's tests have to pass meanwhile. The rest of that script does not change: it runs the tests and the build, and neither needs the site to be switched.
 - **The site offers components only after the CLI that installs them is published**, as [Version skew](contract.md#commitments) asks, and main can be deployed at every step.
   - a stores the showcases of the commit before it as one file, `app/token-studio/showcases.json`; not in `fixtures/`, whose files never reach the CLI or the site. Test 3 needs them anyway, to compare with. Until b, `build-cli.mjs` puts that file into the CLI, so `add` and the MCP tools answer as today. Until h, the TSX tab, its copy, its download and the list of variants read it; the previews render the new source, whose markup is the same but for the differences test 3 lists.
   - So the tab offers what it offers now: showcases that need only Base UI. They are not the exact 0.5.1 texts. 17 of them have the corrections made since, such as missing names, and going back would hand out known defects.
@@ -310,14 +310,14 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | 4 | The default look has no name: leave `variant` out | A name would give two ways to say the same |
 | 5 | Examples are shipped, on request with `--examples` | Apps that import a showcase can keep it, and the look can be tested outside the studio |
 | 6 | An existing showcase file is never replaced silently, an unedited one included | An app may import it |
-| 7 | MIT covers the new folder `app/token-studio/components/` with its shared helpers, `cx.ts` included | The same grant as for what the CLI gives users today. **In force only when the license texts change**, in package a, which creates the folder: [licensing.md](../licensing.md) and point 4 of [LICENSE](../../LICENSE). `cli/LICENSE` and the historical grants stay as they are |
+| 7 | MIT covers the new folder `app/token-studio/components/` with its shared helpers, `cx.ts` included | The same grant as for what the CLI gives users today. **In force only when the license texts change**, in package a, which creates the folder: [licensing.md](../licensing.md) and point 4 of [LICENSE](../../LICENSE). `sources.ts` gets its line there in package b, which bundles it into the CLI. `cli/LICENSE` and the historical grants stay as they are |
 | 8 | The first line of the 0.6.0 release notes says that `add` changes in a breaking way | The same command installs something else |
 | 9 | The site switches to components only after 0.6.0 has been published **and independently verified**, with package h | For a while the published CLI offers more than the site shows, and `add` does not do what `/docs` says. h is ready before, so this can be short |
 
 **Open, found while planning the work; not among the nine:**
 
 - **React 18 in the tests.** Lines 2 and 4 of the acceptance need React 18 and its types, and the repository has only 19. The owner has to choose: development aliases in the root `package.json`, or a copy that the CI job fetches and does not add, as S8-02 does for its tools. Package a can start without it; g cannot pass without it.
-- **`add cx`**, under [changing a shared file](#changing-a-shared-file). A rule to confirm in package b.
+- **`add cx`**, under [changing a shared file](#changing-a-shared-file). The owner settles it before package b is merged.
 
 ## Evidence
 

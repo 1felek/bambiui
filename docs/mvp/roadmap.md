@@ -143,5 +143,5 @@ The [component API](component-api.md) of #110 with its [nine decisions](componen
 
 | Question | State |
 | --- | --- |
-| #110: React 18 in the tests, and `add cx` | [component-api.md](component-api.md#decisions). The first blocks S8-00g, the second is settled in S8-00b |
+| #110: React 18 in the tests, and `add cx` | [component-api.md](component-api.md#decisions). Both with the owner: the first before S8-00g, the second before S8-00b is merged |
 | BF-49: may the default of `avatar.lineHeight` change? | Not covered by decision 3. On hold until the owner approves it with a stated migration strategy. P3, and it blocks nothing |
