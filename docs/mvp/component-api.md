@@ -174,10 +174,10 @@ An old example that was not edited is still **not** replaced without being asked
 
 ### Studio and MCP
 
-- **TSX tab:** "Component" shows the reusable source, "Usage" the examples. Under the first, the other files it needs, each with copy and download. The saved choice `tsx` keeps working and means the component.
+- **TSX tab**, changed last, in [package h](#work-packages): "Component" shows the reusable source, "Usage" the examples. Under the first, the other files it needs, each with copy and download. The saved choice `tsx` keeps working and means the component.
 - **`get_component`:** always lists the exports. `source: true` adds the component's text and the names of its dependencies, `example: true` the usage, as before. Both are optional, so old calls work.
 - **`add_components`:** the same function as `add`, with `examples: true` as an option. It still never overwrites. The studio's own protocol does not change.
-- A test compares all of them with the folder: the same bytes in the studio's props, the TSX tab, the packed CLI, an installed project and the MCP answer.
+- A test compares all of them with the folder: the same bytes in the packed CLI, an installed project, the MCP answer and, from package h on, the TSX tab.
 
 ## Migration from 0.3, 0.4 and 0.5
 
@@ -204,7 +204,7 @@ No codemod: exports of a showcase have no counterpart in a component, so there i
 
 ## Acceptance
 
-#110 is accepted when 1 to 11 pass on one commit; 12 to 15 are the consumer gate ([#60](https://github.com/1felek/bambiui/issues/60)), which needs #110 first. Numbers are for all 52 families unless said otherwise.
+1 to 11 pass on one commit, that of package g. 12 to 15 are the consumer gate ([#60](https://github.com/1felek/bambiui/issues/60)), which needs 1 to 11 first. Both come before 0.6.0. 16 follows its publication, and #110 is closed after it. Numbers are for all 52 families unless said otherwise.
 
 | # | Measured by | Passes when |
 | --- | --- | --- |
@@ -213,16 +213,17 @@ No codemod: exports of a showcase have no counterpart in a component, so there i
 | 3 | Markup comparison | Each showcase of today, 367 after Sprint 7, gives the same markup before and after, closed and open, except for differences listed with a reason |
 | 4 | jsdom, React 18 and 19 | For every wrapped part: the ref reaches the named element, `className` as text and as function, `style`, an extra attribute, an event handler, and `render` where offered |
 | 5 | Existing suites | The names, ids, focus, keyboard, selector, contrast and forced color checks pass on the new examples, none removed or weakened |
-| 6 | One source | The bytes are equal in the folder, the studio, the packed CLI, a project and MCP |
+| 6 | One source | The bytes are equal in the folder, the packed CLI, a project and MCP, and the studio's previews render the modules of that folder. Until h, the TSX tab equals `showcases.json`, and a test says so |
 | 7 | `add` | One test per cell of the table in [`add`](#add), each also with `--dry-run`, and through MCP without overwriting; the line "Goes well with" |
 | 8 | Migration | One test per row of the table above that has a command, starting from the real texts of 0.3.0 and 0.5.1 kept as fixtures |
 | 9 | Safety | Link, junction, collision, lock and interrupted-write tests also cover dependency and example files, on Linux and Windows |
 | 10 | Compatibility | Fixtures of codes and configs, and the defaults, are unchanged; the published CLI has no dependencies |
-| 11 | Docs | `/docs`, both READMEs, [token-studio.md](../token-studio.md) and [licensing.md](../licensing.md) say what the release does; an independent reviewer follows them in an empty project |
+| 11 | Docs of the CLI | [cli/README.md](../../cli/README.md), [token-studio.md](../token-studio.md) and [licensing.md](../licensing.md) say what the release does; an independent reviewer follows them in an empty project |
 | 12 | Consumers | The **packed** CLI installs all 52 into Vite and Next.js, each with plain CSS and Tailwind v4. A page per family, written against the installed API, passes its own children, handler and `className`. `next build` and `vite build` with strict TypeScript, no console error, no hydration error |
 | 13 | Behavior there, in Chromium | Controlled and uncontrolled values of every family with a value; the keys of every interactive family, from the same table as the browser smoke; a ref on every root; disabled, read-only and invalid where the matrix has them; a popup in a `container` with its own mode; light and dark |
 | 14 | Same look there | With `--examples` from the packed CLI: background, text color, height, radius and padding of Button, Input, Select popup, Dialog and Tabs equal the studio's |
 | 15 | Platforms | The packed CLI on Node.js 20, 22 and 24, Linux and Windows. React 18 on Vite, plain CSS |
+| 16 | Site, after 0.6.0 is published | Text, copy and download of the TSX tab equal what `npx bambiui@0.6.0 add <family> --examples` writes, for all 52; no page speaks of copied examples as the way in; an independent reviewer follows `/docs` in an empty project with the published CLI |
 
 An example from the repository, or one that only renders, proves nothing for 12 and 13. The pilot ([#65](https://github.com/1felek/bambiui/issues/65)) asks people to build something of their own with the installed components.
 
@@ -238,16 +239,19 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | **d** | 15 forms and actions: `button-group`, `toggle`, `toggle-group`, `toolbar`, `fieldset`, `form`, `number-field`, `otp-field`, `checkbox-group`, `radio-group`, `switch`, `slider`, `textarea`, `native-select`, `input-group` | L | c | As c |
 | **e** | 10 popups: `autocomplete`, `context-menu`, `menubar`, `alert-dialog`, `drawer`, `popover`, `preview-card`, `tooltip`, `navigation-menu`, `toast` | L | c | As c |
 | **f** | 17 for display and navigation: `accordion`, `collapsible`, `avatar`, `progress`, `meter`, `scroll-area`, `separator`, `card`, `item`, `badge`, `kbd`, `alert`, `empty`, `skeleton`, `spinner`, `breadcrumb`, `pagination` | M | c | As c |
-| **g** | Studio's TSX tab, `/docs`, landing copy, READMEs, licensing, acceptance 1 to 11 on one commit | M | b, d, e, f | `export-view.tsx`, `store.ts`, `docs.tsx`, `landing.tsx`, `product-copy.ts` |
+| **g** | What ships with the CLI: `cli/README.md`, token-studio.md, licensing; acceptance 1 to 11 on one commit | S | b, d, e, f | `cli/README.md`, `docs/` |
+| **h** | The site: TSX tab, `/docs`, landing copy, root README; acceptance 16 | M | 0.6.0 is published | `export-view.tsx`, `app/studio/page.tsx`, `store.ts`, `docs.tsx`, `landing.tsx`, `product-copy.ts` |
 
 - **d, e and f can run at the same time**: they touch different files. b runs beside c.
-- Between a and g, main has families with and without a component. `add` names the ones that are not ready and refuses them, and `prepublish-cli.mjs` refuses to publish while there is one.
-- **The site stays on 0.5 until 0.6.0 is published.** From a on, main's studio would show files that CLI 0.5.1 does not install, against [Version skew](contract.md#commitments). So before a is merged:
-  1. A branch `live` is made from the last commit before a, `ci.yml` also runs for it, and the owner gives it the ruleset of main and lets the host build production from it. The repository does not say how the host is set up; if nothing is deployed by itself, not deploying main is enough.
-  2. A fix for 0.5, in the site or the CLI, goes to `live` by pull request, and to main as well.
-  3. At the release the owner publishes 0.6.0, checks `npx bambiui@0.6.0 add button` in an empty folder, and then lets production build from main again.
+- Between a and g, main has families with and without a component. `add` names the ones that are not ready and refuses them, and `prepublish-cli.mjs` gets a check that refuses to publish while there is one. It is not a test, since main's tests have to pass meanwhile. The rest of that script does not change: it runs the tests and the build, and neither needs the site to be switched.
+- **The site offers components only after the CLI that installs them is published**, as [Version skew](contract.md#commitments) asks, and main can be deployed at every step.
+  - a stores the showcases of the commit before it as one file, `fixtures/showcases.json`. Test 3 needs them anyway, to compare with. Until h, the TSX tab, its copy and its download read that file; the previews render the new source, whose markup is the same but for the differences test 3 lists.
+  - So the tab offers what it offers now: showcases that need only Base UI. They are not the exact 0.5.1 texts. 17 of them have the corrections made since, such as missing names, and going back would hand out known defects.
+  - b changes the CLI and the MCP server, but not `/docs`, though [the studio docs](../token-studio.md) ask for that in the same pull request: the page describes the published CLI. All that names what `add` gives moves in h: the tab's hint, the export page's steps, `/docs` (steps 4 and 5, the agent part, the manual part), the landing page's list, `product-copy.ts` with the social previews, and the root README. The agent's own instructions come from the installed CLI and are always right.
+  - h is written and reviewed before the release, and merged after the owner has published 0.6.0 and `npx bambiui@0.6.0 add button` works in an empty folder. It deletes `showcases.json`.
+- A fix for the site goes to main as usual. A fix for CLI 0.5 starts from the tag `v0.5.1`; CI runs only for main, so the release's checks are run by hand for it.
 - `cli/run.ts` is shared with [#59](https://github.com/1felek/bambiui/issues/59) (versions, line endings, printed steps). They merge one after the other. #59 first is simpler, because b needs its comparison without line endings. `cli/mcp.ts` is shared with Sprint 9.
-- Order for the MVP: #110 (a to g) → #60 → the 0.6.0 gate → #65 → 0.7.0. The graph is in [roadmap.md](roadmap.md#dependencies).
+- Order for the MVP: #110 (a to g) → #60 → the 0.6.0 gate → the owner publishes 0.6.0 → h → #65 → 0.7.0. The graph is in [roadmap.md](roadmap.md#dependencies).
 
 ## Risks
 
@@ -259,10 +263,11 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | Users edit a component and want the next version too | Version control. A three-way merge is out of scope |
 | The check for exports misreads a user's file | It only decides between keeping and refusing, never replaces. TypeScript has the last word |
 | `render={<Button />}` on many triggers is long | It is Base UI's own pattern, and the examples show it |
-| The studio page and the bundle grow, because both hold two texts per family | The seven components are 19 KB of text together. g records the size of the page and the bundle |
+| The studio page and the bundle grow, because both hold two texts per family | The seven components are 19 KB of text together. h records the size of the page and the bundle |
 
 ## Rejected
 
+- **A second branch until 0.6.0**, instead of the stored showcases. If the site is built from it, it needs new hosting, ruleset and CI settings, and every fix twice. If #110 is built on it, it ends in one huge merge.
 - **A runtime package.** Not user-owned; excluded by the contract.
 - **A factory** such as `part(Base.Title, "bui-dialog-title")`. Shorter for us, but the user gets a small framework to learn before the first edit.
 - **`cx` inside every file.** Saves one file and repeats it about fifty times. With one file, a project can change how classes merge in one place.
@@ -290,7 +295,6 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | 6 | Refuse, rather than replace, old showcases that were not edited? | Yes. An app may import them |
 | 7 | Extend the MIT scope to `app/token-studio/components/`? | Yes. It is the same grant for what the CLI gives users, but the text is yours to change |
 | 8 | Should 0.6.0 say it is a breaking change of `add`? | Yes, first line of the release notes: the same command installs something else |
-| 9 | Build the site from a branch `live` between package a and the release of 0.6.0? | Yes. It costs one hosting setting, a ruleset, and fixes in two places. The other ways: a feature branch for all of #110, which makes one huge merge at the end, or a studio that hides components, which is code to be thrown away |
 
 ## Evidence
 

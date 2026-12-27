@@ -1,12 +1,12 @@
 # MVP contract
 
-Status: **approved by the owner on 2026-12-26** as the MVP product contract. It replaces the one that PR #42 removed. "Holds" was checked at `3706f4a`; IDs are in [findings.md](findings.md), and the work that closes the gaps is in [roadmap.md](roadmap.md). The table keeps the baseline; the notes name what Sprints 5 to 7 changed since.
+Status: **approved by the owner on 2026-12-26** as the MVP product contract. **Not part of that approval:** the changes for #110, in the first row of the table and in commitment 8. They are proposed and wait for the owner. It replaces the one that PR #42 removed. "Holds" was checked at `3706f4a`; IDs are in [findings.md](findings.md), and the work that closes the gaps is in [roadmap.md](roadmap.md). The table keeps the baseline; the notes name what Sprints 5 to 7 changed since.
 
 **An agent-native design system studio for Base UI.**
 
 | Term | At the baseline | Note |
 | --- | --- | --- |
-| React first; native Base UI composition. Reusable components are a thin source layer that the user owns, without a runtime package | Amended for #110 | At the baseline this row said "no wrapper API", and `add` copied showcases. The layer is planned, not built: [component-api.md](component-api.md) |
+| React first; native Base UI composition. Reusable components are a thin source layer that the user owns, without a runtime package | Proposed change for #110 | The approved row says "React first; native Base UI composition, no wrapper API" and holds until the owner approves this one. `add` copies showcases today; the layer is not built: [component-api.md](component-api.md) |
 | Base UI is the primary foundation | Holds, version unstated | Say "Base UI 1.8" wherever coverage is claimed (BF-09) |
 | 52 families: all 37 of Base UI 1.8, plus 15 basics | Registered; not all accepted | At the baseline 22 pass, 27 partial, 3 fail. After Sprint 7: 41 pass, 11 partial, 0 fail in the automated checks: [component-matrix.md](component-matrix.md) |
 | Studio first, local first | Holds | Say on the site that designs live only in this browser (BF-63) |
@@ -34,12 +34,12 @@ These bind every change from now on. Where the baseline does not meet one yet, t
 6. **Dependencies.** The published CLI has no runtime dependencies. The official MCP SDK may be added for tests only, once its compatibility and license are verified, and never reaches the published CLI. Any other new package needs the owner's permission first.
 7. **Development gates.** `main` takes changes through a pull request with successful CI. GitHub requires no approval count, because there is one maintainer. Independent review is still a gate: someone who did not write the change reviews the exact commit, and the result is recorded in the pull request before it is merged. Not met at the baseline (BF-32); met since S5-01, with a ruleset on `main` that nobody can bypass.
 
-8. **Reusable components** (added with #110; not met until its work packages are accepted). `add` installs components that an app imports and gives its own children, values and handlers, not showcases.
+8. **Reusable components** (proposed for #110, not approved; not met until its work packages are accepted). `add` installs components that an app imports and gives its own children, values and handlers, not showcases.
    - They pass Base UI's props, refs, events and `render` through, and add only variants the CSS has.
    - The studio renders the files the CLI installs. There is one implementation.
    - The files belong to the user. `update` never changes them. `add` replaces a file only when it is named together with `--overwrite`, and an old showcase only in the same way.
    - A class or attribute that an installed component uses is not renamed within design format version 1.
-   - Under rule 3, the site shows components only after the CLI that installs them is published. Until then it is not built from `main`: [component-api.md](component-api.md#work-packages).
+   - Under rule 3, the site shows components only after the CLI that installs them is published. Until then its TSX tab and docs stay with the showcases: [component-api.md](component-api.md#work-packages).
 
 ## Out of scope for the MVP
 
