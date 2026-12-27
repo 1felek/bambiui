@@ -1198,6 +1198,30 @@ try {
       assert.deepEqual(weak, []);
     });
 
+    await collect("components: the options of a Checkbox group have 24 px of size or spacing in six modes, also without a gap", async () => {
+      const close = [];
+      await show("Checkbox group");
+      await press("Both");
+      for (const starter of ["Fawn", "Moss", "Flint"]) {
+        await system(starter);
+        // WCAG 2.5.8: a target is 24 px high, or a circle of 24 px around its center meets no other one.
+        const { groups, small } = await evaluate(`(() => {
+          const small = [], groups = [...document.querySelectorAll(".bui-checkbox-group")];
+          for (const gap of ["", "0px"]) for (const e of groups) {
+            e.style.setProperty("--bui-checkbox-group-gap", gap);
+            const boxes = [...e.querySelectorAll(".bui-checkbox-label")].map(label => label.getBoundingClientRect());
+            boxes.forEach((box, i) => { const step = i ? (box.top + box.bottom - boxes[i - 1].top - boxes[i - 1].bottom) / 2 : 24; if (Math.min(box.height, boxes[i - 1]?.height ?? 24) < 24 && step < 23.99) small.push([e.closest("[data-bui-mode]").dataset.buiMode, e.closest("[data-variant-name]").dataset.variantName, gap && "no gap", step.toFixed(2)].join(" ")); });
+            e.style.removeProperty("--bui-checkbox-group-gap");
+          }
+          return { groups: groups.length, small };
+        })()`);
+        assert.ok(groups > 1, "light and dark are in view");
+        close.push(...small.map(found => `${starter} ${found}`));
+        await shot(`checkbox-group-${starter.toLowerCase()}`);
+      }
+      assert.deepEqual(close, []);
+    });
+
     await collect("components: every popup has an edge in forced colors, also where a starter gives it no border", async () => {
       const open = [], look = async (starter, { id, name }) => {
         await show(name);
