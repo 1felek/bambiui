@@ -1551,6 +1551,7 @@ try {
         }
       }
       await media({});
+      await show("Button"); // where the next check starts
       assert.deepEqual(wrong, []);
     });
   };
