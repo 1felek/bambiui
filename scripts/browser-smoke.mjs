@@ -1197,6 +1197,30 @@ try {
       assert.deepEqual(weak, []);
     });
 
+    await collect("components: the options of a Checkbox group have 24 px of size or spacing in six modes, also without a gap", async () => {
+      const close = [];
+      await show("Checkbox group");
+      await press("Both");
+      for (const starter of ["Fawn", "Moss", "Flint"]) {
+        await system(starter);
+        // WCAG 2.5.8: a target is 24 px high, or a circle of 24 px around its center meets no other one.
+        const { groups, small } = await evaluate(`(() => {
+          const small = [], groups = [...document.querySelectorAll(".bui-checkbox-group")];
+          for (const gap of ["", "0px"]) for (const e of groups) {
+            e.style.setProperty("--bui-checkbox-group-gap", gap);
+            const boxes = [...e.querySelectorAll(".bui-checkbox-label")].map(label => label.getBoundingClientRect());
+            boxes.forEach((box, i) => { const step = i ? (box.top + box.bottom - boxes[i - 1].top - boxes[i - 1].bottom) / 2 : 24; if (Math.min(box.height, boxes[i - 1]?.height ?? 24) < 24 && step < 23.99) small.push([e.closest("[data-bui-mode]").dataset.buiMode, e.closest("[data-variant-name]").dataset.variantName, gap && "no gap", step.toFixed(2)].join(" ")); });
+            e.style.removeProperty("--bui-checkbox-group-gap");
+          }
+          return { groups: groups.length, small };
+        })()`);
+        assert.ok(groups > 1, "light and dark are in view");
+        close.push(...small.map(found => `${starter} ${found}`));
+        await shot(`checkbox-group-${starter.toLowerCase()}`);
+      }
+      assert.deepEqual(close, []);
+    });
+
     await collect("components: every popup has an edge in forced colors, also where a starter gives it no border", async () => {
       const open = [], look = async (starter, { id, name }) => {
         await show(name);
@@ -1228,6 +1252,50 @@ try {
         for (const component of popups) if (starter === "Moss" || component.id === "tooltip") await look(starter, component);
       }
       assert.deepEqual(open, []);
+    });
+
+    await collect("components: the Spinner, sort and select icons have 3:1 in light and dark forced colors", async () => {
+      const weak = [], palette = scheme => media({ "forced-colors": "active", "prefers-color-scheme": scheme, "prefers-reduced-motion": "reduce" });
+      const atLeast = (label, a, b) => { const ratio = contrastRatio(a, b); if (ratio < 3) weak.push(`${label}: ${ratio.toFixed(2)}`); };
+      await media({ "prefers-reduced-motion": "reduce" });
+      await press("Both");
+      /** In this mode and variant: the head and ring of a Spinner, the arrow of a select and what it lies on, or the two sort arrows and the page. As they show, with their opacity over the page. */
+      await evaluate(`window.icons = (mode, variant) => {
+        const at = document.querySelector('div[data-bui-mode="' + mode + '"] [data-variant-name="' + variant + '"]'), page = at.appendChild(document.createElement("i"));
+        page.style.backgroundColor = "Canvas";
+        at.scrollIntoView({ block: "center" });
+        const numbers = color => color.match(/[\\d.]+/g).map(Number), under = numbers(getComputedStyle(page).backgroundColor);
+        page.remove();
+        const solid = (color, opacity = 1) => { const over = numbers(color), alpha = (over[3] ?? 1) * opacity; return "#" + [0, 1, 2].map(i => Math.round(over[i] * alpha + under[i] * (1 - alpha)).toString(16).padStart(2, "0")).join(""); };
+        const style = selector => getComputedStyle(at.querySelector(selector)), spinner = at.querySelector(".bui-spinner"), sort = at.querySelector(".bui-table-sort");
+        if (spinner) return [solid(style(".bui-spinner").borderTopColor), solid(style(".bui-spinner").borderRightColor)];
+        if (sort) return [...["up", "down"].map(part => { const { stroke, opacity } = style('.bui-table-sort [data-part="' + part + '"]'); return solid(stroke, +opacity); }), solid("rgba(0, 0, 0, 0)"), sort.dataset.sorted ?? ""];
+        return [solid(style(".bui-native-select > svg").stroke), solid(style("select").backgroundColor)];
+      }, 0`);
+      for (const starter of ["Moss", "Fawn", "Flint"]) {
+        await system(starter);
+        for (const [name, variant] of [["Spinner", "Default"], ["Spinner", "CurrentColor"], ["Native select", "Default"], ["Table", "Sortable"]]) {
+          await show(name);
+          for (const sorted of name === "Table" ? ["", "asc", "desc"] : [""]) {
+            if (sorted) { await evaluate(`for (const at of document.querySelectorAll('[data-variant-name="${variant}"]')) at.querySelector(".bui-table-sort").click()`); await soon(); }
+            for (const scheme of ["light", "dark"]) {
+              await palette(scheme);
+              for (const mode of ["light", "dark"]) {
+                const label = `${starter} ${mode}, ${scheme} palette: ${name} ${variant}`, [a, b, page, now] = await evaluate(`icons("${mode}", "${variant}")`);
+                if (starter === "Fawn" && mode === "dark" && sorted !== "desc") await shot(`forced-icons-${`${name} ${sorted || variant}`.toLowerCase().replaceAll(" ", "-")}-${scheme}`);
+                if (name !== "Table") { atLeast(label, a, b); continue; }
+                assert.equal(now, sorted, `${label}: the click sorts`);
+                if (sorted) atLeast(`${label}, the arrows of ${sorted}`, a, b);
+                if (sorted !== "desc") atLeast(`${label}, up ${sorted || "at rest"}`, a, page);
+                if (sorted !== "asc") atLeast(`${label}, down ${sorted || "at rest"}`, b, page);
+              }
+            }
+          }
+        }
+        await media({ "prefers-reduced-motion": "reduce" });
+      }
+      await media({});
+      assert.deepEqual(weak, []);
     });
 
     if (failed.length) throw new AggregateError(failed, failed.map(error => error.message).join("\n\n"));
