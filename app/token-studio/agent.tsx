@@ -121,11 +121,29 @@ function close() {
   set(none);
 }
 
+function linkIn(url: string) {
+  const { hash } = new URL(url);
+  return hash.startsWith("#agent=") ? parseLink(hash.slice(7)) : null;
+}
+
+/**
+ * The last link in the studio's address that nothing read yet. Next.js notes the address when it starts, and writes that one back once the
+ * page is ready: a link that came in between is gone from the address by then. This file runs before that write. Once the button is there,
+ * `readAddress` takes each link right after this. The event has the address with the link in it, even if the page wrote another one since.
+ */
+let early: Address | null = null;
+const noteEarly = (url: string) => { if (new URL(url).pathname.startsWith("/studio")) early = linkIn(url) ?? early; };
+if (typeof window !== "undefined") {
+  noteEarly(location.href);
+  addEventListener("hashchange", e => noteEarly(e.newURL));
+}
+
 /** Takes a link out of the address: the key does not belong in one that is copied. */
-function readAddress() {
-  const link = location.hash.startsWith("#agent=") ? parseLink(location.hash.slice(7)) : null;
+function readAddress(e?: HashChangeEvent) {
+  const here = linkIn(location.href), link = here ?? (e ? linkIn(e.newURL) : null) ?? early;
+  early = null;
   if (!link) return false;
-  history.replaceState(null, "", location.pathname + location.search);
+  if (here) history.replaceState(null, "", location.pathname + location.search);
   stop?.abort();
   set({ link, status: "ask", last: null });
   return true;

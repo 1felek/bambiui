@@ -1328,6 +1328,68 @@ try {
     if (failed.length) throw new AggregateError(failed, failed.map(error => error.message).join("\n\n"));
   };
 
+  /** In the browser of the frozen tab, which has the least to do. Storage is filled for real; Beta is open and the agent has read it. */
+  const saving = async (session, { call, set, systems, choose }) => {
+    const { send, evaluate, wait } = session, { shot, size, show, tap, noSideScroll } = tools(session);
+    const height = "#t-height", warning = `[...document.querySelectorAll("body [role=status]")].find(e => e.textContent.includes("not saved: this browser"))`, note = `[...document.querySelectorAll("body [role=status]")].at(-1).textContent`;
+    const up = async () => { await evaluate(`${q(height)}.focus()`); await tap("ArrowUp"); };
+    await check("saving: a full storage is said below the header and to the agent, until each system is saved", async () => {
+      const known = Object.keys(await systems()).length;
+      await show("Button");
+      await evaluate(`(() => { let text = ""; for (let size = 2 ** 22; size >= 1; size /= 2) try { localStorage.setItem("fill", text + "x".repeat(size)); text += "x".repeat(size); } catch {} })()`);
+      await up();
+      await wait(`${warning}?.checkVisibility()`);
+      assert.equal(await evaluate(`${q("header button[aria-expanded]")}.ariaExpanded`), "false");
+      assert.match(await evaluate(`${warning}.textContent`), /^“Beta” is not saved/);
+      assert.equal((await systems()).Beta, null, "the browser refused it");
+      const { text, failed } = await set("button", 60);
+      assert.ok(!failed && /Changed in “Beta”[\s\S]*Not saved: .*“Beta”/.test(text), text);
+      const made = await call("create_design", { target: "studio", from: "defaults", name: "A long name ".repeat(5).trim() });
+      assert.ok(/Not saved/.test(made.text), made.text);
+      for (const width of [1440, 768, 390]) {
+        await size(width);
+        await noSideScroll(`not saved ${width}`);
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll("header a, header button")].filter(e => { const r = e.getBoundingClientRect(); return e.checkVisibility() && (r.left < 0 || r.right > innerWidth || r.bottom > ${warning}.getBoundingClientRect().top); }).map(e => e.textContent)`), [], `${width}: the header fits`);
+        await shot(`not-saved-${width}`);
+      }
+      await size(1440);
+      await choose("Alpha");
+      assert.match(await evaluate(`${warning}.textContent`), /^“Beta” and “A long name/, "it stays with another system open");
+      await evaluate(`localStorage.removeItem("fill")`);
+      await up();
+      await wait(`!${warning}`);
+      const saved = await systems();
+      assert.deepEqual([saved.Beta, typeof saved.Alpha, Object.keys(saved).length], [60, "number", known + 1]);
+    });
+
+    await check("saving: a change and a deletion in another tab are said in this one", async () => {
+      await evaluate(`window.opened = window.open("/studio"), 0`);
+      await wait(`opened.document.readyState === "complete" && opened.document.querySelector("header button[aria-expanded]")?.textContent === "Alpha"`); // not only the page as it was built, which shows a starter
+      const there = script => evaluate(`(() => { const { document } = opened, trigger = document.querySelector("header button[aria-expanded]"); ${script} })()`);
+      await there(`if (trigger.textContent !== "Alpha") throw Error("open there: " + trigger.textContent); const input = document.querySelector("${height}");
+        Object.getOwnPropertyDescriptor(opened.HTMLInputElement.prototype, "value").set.call(input, "47"); input.dispatchEvent(new opened.Event("input", { bubbles: true }));`);
+      await wait(`${q('[aria-label="Undo"]')}.disabled`);
+      if (await evaluate("document.hidden")) { // the other tab is in front: the news waits for the reader
+        assert.doesNotMatch(await evaluate(note), /another tab/);
+        await send("Page.bringToFront");
+      }
+      await wait(`${note}.startsWith("“Alpha” was changed in another tab.")`);
+      await size(390);
+      await shot("changed-elsewhere-390");
+      await there(`opened.confirm = () => true; trigger.click();`);
+      await wait(`opened.document.querySelector('header [aria-label="Delete"]')`);
+      await there(`document.querySelector('header [aria-label="Delete"]').click();`);
+      await wait(`${note}.startsWith("“Alpha” was deleted in another tab. Another system is open here now.")`);
+      assert.notEqual(await evaluate(`${q("header button[aria-expanded]")}.textContent`), "Alpha");
+      await size(1440);
+      await shot("deleted-elsewhere");
+      await evaluate("opened.close()");
+    });
+  };
+
+  /** Requests that match wait until the returned function is called. */
+  let held = null;
+  const hold = matches => { let release; held = { matches, until: new Promise(done => { release = () => { held = null; done(); }; }) }; return release; };
   /** An invalid control that is held down, in forced colors. It runs in the browser of the frozen tab, which has the most time left. */
   const heldInvalid = async session => {
     const { send, evaluate, wait } = session, { open, press, tap, soon, media, show, system } = tools(session);
@@ -1395,70 +1457,51 @@ try {
     });
   };
 
-  /** In the browser of the frozen tab, which has the least to do. Storage is filled for real; Beta is open and the agent has read it. */
-  const saving = async (session, { call, set, systems, choose }) => {
-    const { send, evaluate, wait } = session, { shot, size, show, tap, noSideScroll } = tools(session);
-    const height = "#t-height", warning = `[...document.querySelectorAll("body [role=status]")].find(e => e.textContent.includes("not saved: this browser"))`, note = `[...document.querySelectorAll("body [role=status]")].at(-1).textContent`;
-    const up = async () => { await evaluate(`${q(height)}.focus()`); await tap("ArrowUp"); };
-    await check("saving: a full storage is said below the header and to the agent, until each system is saved", async () => {
-      const known = Object.keys(await systems()).length;
-      await show("Button");
-      await evaluate(`(() => { let text = ""; for (let size = 2 ** 22; size >= 1; size /= 2) try { localStorage.setItem("fill", text + "x".repeat(size)); text += "x".repeat(size); } catch {} })()`);
-      await up();
-      await wait(`${warning}?.checkVisibility()`);
-      assert.equal(await evaluate(`${q("header button[aria-expanded]")}.ariaExpanded`), "false");
-      assert.match(await evaluate(`${warning}.textContent`), /^“Beta” is not saved/);
-      assert.equal((await systems()).Beta, null, "the browser refused it");
-      const { text, failed } = await set("button", 60);
-      assert.ok(!failed && /Changed in “Beta”[\s\S]*Not saved: .*“Beta”/.test(text), text);
-      const made = await call("create_design", { target: "studio", from: "defaults", name: "A long name ".repeat(5).trim() });
-      assert.ok(/Not saved/.test(made.text), made.text);
-      for (const width of [1440, 768, 390]) {
-        await size(width);
-        await noSideScroll(`not saved ${width}`);
-        assert.deepEqual(await evaluate(`[...document.querySelectorAll("header a, header button")].filter(e => { const r = e.getBoundingClientRect(); return e.checkVisibility() && (r.left < 0 || r.right > innerWidth || r.bottom > ${warning}.getBoundingClientRect().top); }).map(e => e.textContent)`), [], `${width}: the header fits`);
-        await shot(`not-saved-${width}`);
-      }
-      await size(1440);
-      await choose("Alpha");
-      assert.match(await evaluate(`${warning}.textContent`), /^“Beta” and “A long name/, "it stays with another system open");
-      await evaluate(`localStorage.removeItem("fill")`);
-      await up();
-      await wait(`!${warning}`);
-      const saved = await systems();
-      assert.deepEqual([saved.Beta, typeof saved.Alpha, Object.keys(saved).length], [60, "number", known + 1]);
-    });
-
-    await check("saving: a change and a deletion in another tab are said in this one", async () => {
-      await evaluate(`window.opened = window.open("/studio"), 0`);
-      await wait(`opened.document.readyState === "complete" && opened.document.querySelector("header button[aria-expanded]")?.textContent === "Alpha"`); // not only the page as it was built, which shows a starter
-      const there = script => evaluate(`(() => { const { document } = opened, trigger = document.querySelector("header button[aria-expanded]"); ${script} })()`);
-      await there(`if (trigger.textContent !== "Alpha") throw Error("open there: " + trigger.textContent); const input = document.querySelector("${height}");
-        Object.getOwnPropertyDescriptor(opened.HTMLInputElement.prototype, "value").set.call(input, "47"); input.dispatchEvent(new opened.Event("input", { bubbles: true }));`);
-      await wait(`${q('[aria-label="Undo"]')}.disabled`);
-      if (await evaluate("document.hidden")) { // the other tab is in front: the news waits for the reader
-        assert.doesNotMatch(await evaluate(note), /another tab/);
-        await send("Page.bringToFront");
-      }
-      await wait(`${note}.startsWith("“Alpha” was changed in another tab.")`);
-      await size(390);
-      await shot("changed-elsewhere-390");
-      await there(`opened.confirm = () => true; trigger.click();`);
-      await wait(`opened.document.querySelector('header [aria-label="Delete"]')`);
-      await there(`document.querySelector('header [aria-label="Delete"]').click();`);
-      await wait(`${note}.startsWith("“Alpha” was deleted in another tab. Another system is open here now.")`);
-      assert.notEqual(await evaluate(`${q("header button[aria-expanded]")}.textContent`), "Alpha");
-      await size(1440);
-      await shot("deleted-elsewhere");
-      await evaluate("opened.close()");
-    });
-  };
-
   /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
   const frozen = async session => {
-    const { send, evaluate, open, wait, click, press, tap, show, shot, frame } = { ...session, ...tools(session) }, agent = agentWith(session, join(downloads, "frozen")), { call, read, set, systems, ask, connect, connected, stop } = agent;
+    const { send, evaluate, open, wait, origin, click, press, tap, show, shot, frame } = { ...session, ...tools(session) }, agent = agentWith(session, join(downloads, "frozen")), { call, read, set, systems, ask, connect, connected, stop } = agent;
     try {
       await heldInvalid(session);
+      await check("agent: a link that arrives at any stage of loading asks, once, and leaves the address", async () => {
+        const link = "#agent=5123.0123456789abcdefKEY", bar = q('[aria-label="AI agent"]');
+        const arrive = `new Promise(done => { addEventListener("hashchange", () => done(true), { once: true }); window.kept = true; location.hash = "${link}"; })`;
+        const asks = async stage => {
+          await wait(`document.readyState === "complete" && ${bar}`);
+          const [text, ...rest] = await evaluate(`[${bar}.textContent, location.hash, window.kept, performance.getEntriesByType("resource").filter(({ name }) => name.includes(":5123")).length]`);
+          assert.match(text, /Connect only if you asked it to/);
+          assert.deepEqual(rest, ["", true, 0], `${stage}: the key is gone from the address, the page was loaded once, and nothing was contacted`);
+        };
+        const chunks = join(root, "out/_next/static/chunks"), scripts = (await readdir(chunks)).filter(name => name.endsWith(".js"));
+        const own = (await Promise.all(scripts.map(async name => (await readFile(join(chunks, name), "utf8")).includes("#agent=") && name))).filter(Boolean);
+        assert.ok(own.length, "the scripts with the studio's side of the agent");
+        // The router notes the address when it starts, and writes it back when the studio's own script is there too.
+        for (const [stage, late, reached] of [["before any script", scripts, "document.body"], ["after the router started", own, "window.next?.router"]]) {
+          const release = hold(path => late.some(name => path.endsWith(name)));
+          try {
+            await send("Page.navigate", { url: `${origin}/studio` });
+            await wait(`location.pathname === "/studio" && ${reached}`);
+            await evaluate(arrive);
+          } finally { release(); }
+          await asks(stage);
+          await press("Not now");
+          await evaluate(`new Promise(done => { addEventListener("hashchange", () => done(true), { once: true }); location.hash = "#other"; })`);
+          await frame();
+          assert.equal(await evaluate(`Boolean(${bar})`), false, `${stage}: an answered link does not come back`);
+          await send("Page.navigate", { url: "about:blank" });
+        }
+        const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: `{ const write = history.replaceState; history.replaceState = function (...args) { history.replaceState = write; window.kept = true; location.hash = "${link}"; return write.apply(this, args); }; }` });
+        await send("Page.navigate", { url: `${origin}/studio` });
+        await asks("just before the router writes the address");
+        await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+
+        await send("Page.navigate", { url: `${origin}/${link}` });
+        await wait(`location.pathname === "/" && document.readyState === "complete" && ${q("h1")}`);
+        await evaluate("window.same = true");
+        await press("Open the studio");
+        await wait(`location.pathname === "/studio" && ${q("header [popovertarget]")}`);
+        await frame();
+        assert.deepEqual(await evaluate(`[window.same, Boolean(${bar})]`), [true, false], "a link on another page is not for the studio");
+      });
       await open("/studio", q("nav"));
       // Where the keyboard is: the name or the text of the control.
       const at = "((e = document.activeElement) => e.labels?.[0]?.textContent ?? e.getAttribute('aria-label') ?? (e === document.body ? 'body' : e.textContent))()";
@@ -1578,7 +1621,7 @@ try {
   const sessions = { pages, components, frozen }, wanted = process.argv.slice(2).filter(word => !word.startsWith("--")), failures = [];
   assert.ok(wanted.every(name => sessions[name]), `the parts are ${Object.keys(sessions).join(", ")}`);
   await Promise.all(Object.entries(sessions).filter(([name]) => !wanted.length || wanted.includes(name)).map(async ([name, task]) => {
-    try { await withSourceBrowser({ outDir: join(root, "out"), downloads: join(downloads, name) }, task); }
+    try { await withSourceBrowser({ outDir: join(root, "out"), downloads: join(downloads, name), beforeRequest: name === "frozen" ? async path => { if (held?.matches(path)) await held.until; } : undefined }, task); }
     catch (error) { failures.push([name, error]); }
   }));
   for (const [name, error] of failures) console.error(`\nIn the browser of "${name}": ${error.stack}`);
