@@ -1,6 +1,6 @@
 # Component API: architecture
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Not built.** Until it is, `add` copies showcases, as [the CLI's README](../../cli/README.md) says.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: package a**, the source layout with Button, Input and Field. The other 49 families are not built, and `add` copies showcases until package b, as [the CLI's README](../../cli/README.md) says. The audit below describes the repository before package a.
 
 Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven families in code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md), whose 303 exports are the approved specification.
 
@@ -40,7 +40,7 @@ So the ways out agree. What they deliver is the problem.
 6. **`needs` is about CSS, not files.** `included` (`core.ts:202-207`) brings the CSS of related families along. `add` writes only the files it was asked for. That works today because no example imports another.
 7. **`library` belongs to a showcase.** The catalog gives Table `@tanstack/react-table` (`catalog.ts:699`), but only the interactive examples need it. The import is at the top of the file, so users who want a plain table get it too.
 8. **A drawn copy.** `popups.tsx` draws twelve popups open, as plain markup with the classes. It stays: it is a picture for tuning tokens and is never delivered. The contrast test's markup is the same kind of thing.
-9. **License text.** [licensing.md](../licensing.md) names `examples/` as MIT. A new folder has to be added there.
+9. **License text.** [licensing.md](../licensing.md) names `examples/` as MIT. A new folder has to be added there. Done in package a.
 
 ### What is in people's projects
 
@@ -169,8 +169,18 @@ Base UI: roles, keys, focus, links between parts. Ours: names of icon-only butto
 `cx.ts`, or a sibling such as `menu.tsx`, is kept when it differs, so it is updated on purpose:
 
 - A family is named: `npx bambiui add menu --overwrite`. No other component file is touched.
-- `cx.ts` is no family. Rename or delete your copy, then run `npx bambiui add <family>` for one whose file is still the text this CLI version writes: `cx.ts` is missing, so it is written, and the family is "unchanged". A family that you edited, or that an older version installed, differs, so it would be refused, and then nothing is written.
-- That way fails when every installed component differs, which can also be the case after an update of the CLI alone. **Proposed for package b, the smallest rule:** `add` also takes the name of a shared file, so `npx bambiui add cx --overwrite` writes `cx.ts` alone. It is not a family: it is not in `list`, `include` or the MCP tools.
+- `cx.ts` is no family but a shared helper that `add` manages under its own name. **Approved by the owner on 2026-12-27; package b builds it:**
+
+| Command | `cx.ts` is not there | Same text | Different |
+| --- | --- | --- | --- |
+| `add cx` | Written | Unchanged | Refused, and nothing is written |
+| `add cx --overwrite` | Written | Unchanged | Replaced, that file alone: no component, no example |
+
+- With `--dry-run` each of them says what it would do and writes nothing.
+- `cx` does not go into `include` of `bambiui.json`, is no 53rd family in the catalog, and is not in `list` or the MCP tools.
+- `--components` folders, path containment, the lock and atomic replacement hold for it as for any other file.
+- When it replaces a file, it warns that components in the project import this helper, so a change can affect them, edited ones included.
+- What `cx.ts` exports stays compatible with components that are installed already. A change that breaks them needs its own approval and brings a migration.
 
 ### How the CLI knows its own files
 
@@ -222,12 +232,12 @@ No codemod: exports of a showcase have no counterpart in a component, so there i
 | # | Measured by | Passes when |
 | --- | --- | --- |
 | 1 | Node test over `components/` | 52 files; each has the exports of its matrix row; none has `Default` or text from a showcase; imports are only `react`, `@base-ui/react/*`, `./cx` and siblings; no cycle, relative imports included; import closure within the CSS closure |
-| 2 | Type test | Every public prop of the matrix compiles in use, and a wrong `variant` does not; generic values are inferred through our parts; strict, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`; types of React 18 and 19. One use of each family imports only files that `add <family>` installs, and native HTML |
+| 2 | Type test | Every public prop of the matrix compiles in use, and a wrong `variant` does not; generic values are inferred through our parts; strict, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`; types of React 18 and 19, and the test asserts which version it read. One use of each family imports only files that `add <family>` installs, and native HTML |
 | 3 | Markup comparison | Each showcase of today, 367 after Sprint 7, gives the same markup before and after, closed and open, except for differences listed with a reason |
-| 4 | jsdom, React 18 and 19 | For every wrapped part: the ref reaches the named element, `className` as text and as function, `style`, an extra attribute, an event handler, and `render` where offered. For parts with Base UI events: the handler gets its details, `cancel()` and `preventBaseUIHandler()` work. For compound families: the parts find each other, also with a Base UI part between them |
+| 4 | jsdom, React 18 and 19, each [asserted by the test](#react-18-in-the-tests) | For every wrapped part: the ref reaches the named element, `className` as text and as function, `style`, an extra attribute, an event handler, and `render` where offered. For parts with Base UI events: the handler gets its details, `cancel()` and `preventBaseUIHandler()` work. For compound families: the parts find each other, also with a Base UI part between them |
 | 5 | Existing suites | The accessible names, ids, focus, keyboard, selector, contrast and forced color checks pass on the new examples, none removed or weakened |
 | 6 | One source | The bytes are equal in the folder, the packed CLI, a project and MCP, and the studio's previews render the modules of that folder. Until h, the TSX tab equals `showcases.json`, and a test says so |
-| 7 | `add` | One test per cell of the table in [`add`](#add), each also with `--dry-run`, and through MCP without overwriting; the line "Goes well with"; the exports that `--overwrite` takes away, named with and without `--dry-run`. Each family added **alone** to an empty project, also with its own `--components` folder, writes exactly its closure, `cx.ts` included, and no file of a family that only goes well with it. What the output says of a kept file is what was compared; [changing a shared file](#changing-a-shared-file) works, for `cx.ts` as settled in package b |
+| 7 | `add` | One test per cell of the table in [`add`](#add), each also with `--dry-run`, and through MCP without overwriting; the line "Goes well with"; the exports that `--overwrite` takes away, named with and without `--dry-run`. Each family added **alone** to an empty project, also with its own `--components` folder, writes exactly its closure, `cx.ts` included, and no file of a family that only goes well with it. What the output says of a kept file is what was compared; [changing a shared file](#changing-a-shared-file) works: for `add cx` one test per cell of its table, each also with `--dry-run`, with a `--components` folder, a link that leads outside and a held lock; components, examples and `include` are the same afterwards; the warning is printed |
 | 8 | Migration | One test per row of the table above that has a command, starting from the real texts of 0.3.0 and 0.5.1 kept as fixtures |
 | 9 | Safety | Link, junction, collision, lock and interrupted-write tests also cover dependency and example files, on Linux and Windows |
 | 10 | Compatibility | Fixtures of codes and configs, and the defaults, are unchanged; the published CLI has no dependencies; `prepublish-cli.mjs` refuses while a family has no component |
@@ -314,10 +324,20 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | 8 | The first line of the 0.6.0 release notes says that `add` changes in a breaking way | The same command installs something else |
 | 9 | The site switches to components only after 0.6.0 has been published **and independently verified**, with package h | For a while the published CLI offers more than the site shows, and `add` does not do what `/docs` says. h is ready before, so this can be short |
 
-**Open, found while planning the work; not among the nine:**
+**Also approved by the owner on 2026-12-27**, found while planning the work and not among the nine:
 
-- **React 18 in the tests.** Lines 2 and 4 of the acceptance need React 18 and its types, and the repository has only 19. The owner has to choose: development aliases in the root `package.json`, or a copy that the CI job fetches and does not add, as S8-02 does for its tools. Package a can start without it; g cannot pass without it.
-- **`add cx`**, under [changing a shared file](#changing-a-shared-file). The owner settles it before package b is merged.
+- **A. React 18 in the tests** runs in an environment of its own: [below](#react-18-in-the-tests).
+- **B. `add cx`** updates the shared helper on purpose: [changing a shared file](#changing-a-shared-file). Package b builds it.
+
+### React 18 in the tests
+
+Lines 2 and 4 of the acceptance need React 18 and its types, and the repository has only 19, which stays the primary version.
+
+- React 18 is never in the root `package.json` or `pnpm-lock.yaml`. `scripts/react-18/` pins React, React DOM and their types, with a lock file for everything they bring. It is copied to a temporary folder and installed there with `npm ci`: [the commands](../token-studio.md#reusable-components).
+- `components.test.mjs` takes that folder in `BAMBIUI_REACT` and is otherwise the same test. Everything in the bundle and in the type check, Base UI included, then uses the React of that folder.
+- The first test fails unless the React and React DOM that run are the pinned versions, the bundle holds one copy of each, from that folder, and its types have the pinned versions. The type test fails when types of another React were read. So React 19 from the repository's `node_modules` cannot be used unnoticed.
+- In CI it is a job or step of its own, apart from the browser step with its limit of 60 seconds. Not added yet: package a proved the run by hand only.
+- It is mandatory for every family with a component before package g is accepted. Until then a package may be accepted with React 19.
 
 ## Evidence
 
@@ -333,4 +353,6 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **One rule for `add`:** Menubar, Button group's and Input group's borrowed parts compile and render from their own files alone.
 - **Confirm in an alert dialog**, jsdom, React 18.3.1 and 19.2.8: it closes at once, and stays open when `onClick` calls `event.preventBaseUIHandler()`.
 
-Not checked: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.
+**Package a**, 2026-12-27: Button, Input and Field in the repository pass lines 1 to 4 with React 19.2.8 in CI, and with 18.3.1 once by hand.
+
+Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.

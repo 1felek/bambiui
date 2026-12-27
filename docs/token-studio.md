@@ -5,7 +5,9 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 ## Parts
 
 - `catalog.ts`: every component with its tokens and the CSS that reads them. `core.ts`: the design document, validation and output. Neither uses the DOM or React, so the CLI can run the same files.
-- `examples/*.tsx`: the variants of each component. The studio renders these files and shows the same text as the TSX output, read at build time. `examples.ts` registers them.
+- `components/`: the reusable sources, so far `button.tsx`, `input.tsx` and `field.tsx` with their helper `cx.ts`; see [reusable components](#reusable-components). `sources.ts` reads their import and export lines.
+- `components/examples/*.tsx`: the variants of each component, which the studio's previews render. `examples.ts` registers them.
+- `showcases.json`: the same variants as text, one per component, from before there were components. The TSX output, the list of variants, `add` and the MCP tools take them from here.
 - `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the records of earlier versions.
 - `studio.tsx`: the studio's frame and the list of foundations and components, by the groups of `catalog.ts`. The search above the list matches names and groups; Enter opens the first match and Escape clears it. Narrow screens have one select for everything instead. The studio is one screen whose panes scroll; where a small screen or high zoom leaves no room for the least height of each pane, the page scrolls too.
 - `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems, with the read-only starters in a group of their own. It opens with the open system in view, and scrolls when the screen is low.
@@ -14,11 +16,25 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 
 `app/product-copy.ts` holds the product title and description used by the landing page, the social previews and the manifest.
 
-To add a component: one entry with its `pairs`, its `icons` if it has any, and its group in `catalog.ts`, its markup in `contrast.test.mjs`, one file in `examples/` with a `Default` export, one line in `examples.ts`. One that is not in Base UI also sets `docs` to a page about it, or to `null`; without it the studio links to a Base UI page of the same name.
+To add a component: one entry with its `pairs`, its `icons` if it has any, and its group in `catalog.ts`, its markup in `contrast.test.mjs`, one file in `components/examples/` with a `Default` export, the same text in `showcases.json` (in the order of the file names), one line in `examples.ts`. One that is not in Base UI also sets `docs` to a page about it, or to `null`; without it the studio links to a Base UI page of the same name.
 
-### Approved, not built: reusable components
+### Reusable components
 
-Approved by the owner on 2026-12-27, and not built yet; [#110](https://github.com/1felek/bambiui/issues/110). `examples/*.tsx` are showcases without props, and `add` copies them as they are. The plan puts a reusable source per family into `components/`, moves the examples to `components/examples/` as its users, and lets the studio, `add`, the TSX tab and the MCP tools read one map of both. Architecture, migration and tests: [component-api.md](mvp/component-api.md). This document changes with each of its work packages, not before.
+Approved by the owner on 2026-12-27; [#110](https://github.com/1felek/bambiui/issues/110). The plan, with the exports of all 52 families, is in [component-api.md](mvp/component-api.md), and each of its work packages changes this document with the code. Today three families have a component: Button, Input and Field.
+
+- **Users do not get them yet.** `add`, the TSX tab and the MCP tools still give the showcases, from `showcases.json`. Do not say on the site or in the CLI that components can be installed.
+- A component file has the class of each part, Base UI's own props and types, and nothing else to learn. It imports only React, Base UI, `./cx` and its siblings. A showcase of such a family uses it, for example `<Button variant="soft">`.
+- **A change to a showcase is made twice**, in `components/examples/` and in `showcases.json`. For a family without a component both are the same text. For one with a component the markup has to be the same. `components.test.mjs` fails when only one side changed.
+- A new component also gets its row in `components.test.mjs`, with its exports from the matrix, and its uses in `component-types.tsx`, right ones and wrong ones.
+
+`components.test.mjs` checks the files, the types, the markup beside the showcases, closed and opened, and each part in jsdom, with the repository's React 19. The same test runs with React 18, which is pinned in `scripts/react-18/` and installed outside the repository:
+
+```sh
+dir=$(mktemp -d) && cp scripts/react-18/*.json "$dir" && (cd "$dir" && npm ci --ignore-scripts)
+BAMBIUI_REACT="$dir" node --test app/token-studio/components.test.mjs
+```
+
+It fails when the React or the types it used are not the pinned ones. CI does not run it yet.
 
 ## Saved design systems
 

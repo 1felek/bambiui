@@ -1,12 +1,12 @@
 # MVP contract
 
-Status: **approved by the owner on 2026-12-26** as the MVP product contract. **Amended for #110, approved by the owner on 2026-12-27:** the first row of the table and commitment 8. That approves the product decision; nothing of it is built. It replaces the one that PR #42 removed. "Holds" was checked at `3706f4a`; IDs are in [findings.md](findings.md), and the work that closes the gaps is in [roadmap.md](roadmap.md). The table keeps the baseline; the notes name what Sprints 5 to 7 changed since.
+Status: **approved by the owner on 2026-12-26** as the MVP product contract. **Amended for #110, approved by the owner on 2026-12-27:** the first row of the table and commitment 8. That approves the product decision; the source of three families is built, and `add` does not install it yet. It replaces the one that PR #42 removed. "Holds" was checked at `3706f4a`; IDs are in [findings.md](findings.md), and the work that closes the gaps is in [roadmap.md](roadmap.md). The table keeps the baseline; the notes name what Sprints 5 to 7 changed since.
 
 **An agent-native design system studio for Base UI.**
 
 | Term | At the baseline | Note |
 | --- | --- | --- |
-| React first; native Base UI composition. Reusable components are a thin source layer that the user owns, without a runtime package | Amended for #110, not met | Until 2026-12-27 the row said "React first; native Base UI composition, no wrapper API". `add` copies showcases today; the layer is not built: [component-api.md](component-api.md) |
+| React first; native Base UI composition. Reusable components are a thin source layer that the user owns, without a runtime package | Amended for #110, not met | Until 2026-12-27 the row said "React first; native Base UI composition, no wrapper API". `add` copies showcases today; the layer has three of 52 families: [component-api.md](component-api.md) |
 | Base UI is the primary foundation | Holds, version unstated | Say "Base UI 1.8" wherever coverage is claimed (BF-09) |
 | 52 families: all 37 of Base UI 1.8, plus 15 basics | Registered; not all accepted | At the baseline 22 pass, 27 partial, 3 fail. After Sprint 7: 41 pass, 11 partial, 0 fail in the automated checks: [component-matrix.md](component-matrix.md) |
 | Studio first, local first | Holds | Say on the site that designs live only in this browser (BF-63) |
