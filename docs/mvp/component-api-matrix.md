@@ -36,7 +36,7 @@ One element with one job; a label or a fixed inside at most.
 | [button](#button) | a | 1 | – | – | `variant` soft, outline, ghost | `onClick` | `element` | yes |
 | [toggle](#toggle) | d | 1 | – | – | – | `pressed`, `defaultPressed` → `onPressedChange`; `value` in a group | `button` | yes |
 | [input](#input) | a | 1 | – | – | – | `value`, `defaultValue` → `onValueChange`, `onChange` | `element` | yes |
-| [checkbox](#checkbox) | c | 2 | – | – | – | `checked`, `defaultChecked`, `indeterminate` → `onCheckedChange` | `element` | yes |
+| [checkbox](#checkbox) | c1 | 2 | – | – | – | `checked`, `defaultChecked`, `indeterminate` → `onCheckedChange` | `element` | yes |
 | [switch](#switch) | d | 2 | – | – | – | `checked`, `defaultChecked` → `onCheckedChange` | `element` | yes |
 | [scroll-area](#scroll-area) | f | 1 | – | – | `fade` | – | `div` | yes |
 | [separator](#separator) | f | 1 | – | – | – | – | `div` | yes |
@@ -57,21 +57,21 @@ Several parts that the app puts together over Base UI.
 | [checkbox-group](#checkbox-group) | d | 2 | `checkbox` | checkbox | – | `value`, `defaultValue`, `allValues` → `onValueChange` | `div` | yes |
 | [radio-group](#radio-group) | d | 3 | – | – | `orientation` horizontal | `value`, `defaultValue` → `onValueChange` | `div` | yes |
 | [slider](#slider) | d | 6 | – | – | – | `value`, `defaultValue` (number or array) → `onValueChange`, `onValueCommitted` | `div` | yes |
-| [select](#select) | c | 8 | – | – | – | `value`, `defaultValue`, `multiple` → `onValueChange`; `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
-| [combobox](#combobox) | c | 20 | – | – | – | `value`, `defaultValue`, `multiple` → `onValueChange`; `inputValue` → `onInputValueChange`; `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
+| [select](#select) | c2 | 8 | – | – | – | `value`, `defaultValue`, `multiple` → `onValueChange`; `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
+| [combobox](#combobox) | c2 | 20 | – | – | – | `value`, `defaultValue`, `multiple` → `onValueChange`; `inputValue` → `onInputValueChange`; `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
 | [autocomplete](#autocomplete) | e | 11 | – | – | – | `value`, `defaultValue` (text) → `onValueChange`; `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
-| [menu](#menu) | c | 15 | – | button | `tone` danger (Item, LinkItem) | `onClick` per item; `checked` → `onCheckedChange`; group `value` → `onValueChange`; `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
+| [menu](#menu) | c1 | 15 | – | button | `tone` danger (Item, LinkItem) | `onClick` per item; `checked` → `onCheckedChange`; group `value` → `onValueChange`; `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
 | [context-menu](#context-menu) | e | 15 | `menu` | menu | `tone` danger (Item, LinkItem) | As Menu | – | yes |
 | [menubar](#menubar) | e | 15 | `menu` | menu | `tone` danger (Item, LinkItem) | As Menu, per menu | `div` | yes |
-| [dialog](#dialog) | c | 8 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
+| [dialog](#dialog) | c1 | 8 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
 | [alert-dialog](#alert-dialog) | e | 9 | `button` | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
 | [drawer](#drawer) | e | 8 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete`; `onSnapPointChange` | – | yes |
 | [popover](#popover) | e | 7 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
 | [preview-card](#preview-card) | e | 6 | – | – | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
-| [tooltip](#tooltip) | c | 5 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete`; `trackCursorAxis`, `disabled` | – | yes |
+| [tooltip](#tooltip) | c1 | 5 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete`; `trackCursorAxis`, `disabled` | – | yes |
 | [navigation-menu](#navigation-menu) | e | 10 | – | – | – | `value`, `defaultValue` → `onValueChange`, `onOpenChangeComplete` | `element` | yes |
 | [toast](#toast) | e | 10 | – | button | – | `useToastManager()` or `createToastManager()`: `add`, `update`, `promise`, `close` | `div` | yes |
-| [tabs](#tabs) | c | 4 | – | – | – | `value`, `defaultValue` → `onValueChange` | `div` | yes |
+| [tabs](#tabs) | c2 | 4 | – | – | – | `value`, `defaultValue` → `onValueChange` | `div` | yes |
 | [accordion](#accordion) | f | 4 | – | – | – | `value`, `defaultValue` (arrays), `multiple` → `onValueChange`; per item `onOpenChange` | `div` | yes |
 | [collapsible](#collapsible) | f | 3 | – | – | – | `open`, `defaultOpen` → `onOpenChange` | `div` | yes |
 | [avatar](#avatar) | f | 3 | – | – | – | `onLoadingStatusChange` on the image | `span` | yes |
@@ -87,15 +87,15 @@ No behavior of Base UI, or only its `Input` around a native control.
 | [button-group](#button-group) | d | 4 | `button` | button, input, menu | `size` small, large; `orientation` vertical; `variant` soft, outline, ghost (Button); `iconOnly` (Button) | – | `div` | no |
 | [input-group](#input-group) | d | 4 | `button`, `input` | input, button, kbd, spinner, menu | `align` block (Addon); `variant` filled (Addon); `variant` soft, outline, ghost (Button); `iconOnly` (Button); `end` (Button) | On `InputGroupInput`, as Input | `div` | yes |
 | [textarea](#textarea) | d | 3 | – | field | `resize` none; `autosize`; `over` (Count) | `value`, `defaultValue` → `onValueChange`, `onChange` | `textarea` | yes |
-| [native-select](#native-select) | c | 1 | – | field | `size` small | `value`, `defaultValue` → `onChange` | `select` | yes |
+| [native-select](#native-select) | c1 | 1 | – | field | `size` small | `value`, `defaultValue` → `onChange` | `select` | yes |
 | [card](#card) | f | 10 | – | button, field | `size` small; `orientation` horizontal; `variant` elevated, filled; `divided` | – | `element` | no |
 | [item](#item) | f | 11 | – | avatar, menu | `size` small; `variant` outline, filled; `variant` icon (Media); `divided` (Group) | – | `div` | no |
 | [badge](#badge) | f | 5 | – | spinner | `size` small, large; `variant` soft, outline, ghost; `tone` info, success, warning, danger, neutral, secondary | `onClick` on `BadgeRemove` | `span` | no |
-| [kbd](#kbd) | c | 3 | – | button, tooltip | `size` small, large; `variant` raised, plain | – | `element` | no |
+| [kbd](#kbd) | c1 | 3 | – | button, tooltip | `size` small, large; `variant` raised, plain | – | `element` | no |
 | [alert](#alert) | f | 7 | – | – | `shape` banner; `variant` soft, solid; `tone` info, success, warning, danger | `onClick` on `AlertAction` and `AlertClose` | `div` | no |
 | [empty](#empty) | f | 6 | – | avatar, button | `size` small; `variant` outline, filled; `variant` icon (Media) | – | `div` | no |
 | [skeleton](#skeleton) | f | 4 | – | – | `shape` circle, text; `animation` none, wave | – | `span` | no |
-| [spinner](#spinner) | c | 3 | – | button | `size` small, large; `tone` current; `orientation` vertical (Status) | – | `span` | no |
+| [spinner](#spinner) | c1 | 3 | – | button | `size` small, large; `tone` current; `orientation` vertical (Status) | – | `span` | no |
 | [breadcrumb](#breadcrumb) | f | 8 | – | menu | – | – | `element` | no |
 | [pagination](#pagination) | f | 7 | – | native-select | `size` small; `variant` outline; `iconOnly` (Link) | The app's `href`s or `onClick`; page number and count are the app's | `element` | no |
 
@@ -105,7 +105,7 @@ Native HTML as well, but its interactive examples need a package.
 
 | Family | WP | Exports | Imports | CSS `needs` | Look | Value and events | Root ref | Client |
 |---|---|---|---|---|---|---|---|---|
-| [table](#table) | c | 10 | – | checkbox, input, menu, button | `density` compact; `lines` both; `sticky` header, column; `striped` | `onClick` on `TableSort`; everything else is the app's | `table` | no |
+| [table](#table) | c2 | 10 | – | checkbox, input, menu, button | `density` compact; `lines` both; `sticky` header, column; `striped` | `onClick` on `TableSort`; everything else is the app's | `table` | no |
 
 ## Simple
 
@@ -345,9 +345,19 @@ Native HTML as well, but its interactive examples need a package.
 - **State in the CSS:** `data-ending-style`, `data-starting-style`, `data-swipe-direction` (down, left, up), `data-swiping`.
 - **Content:** Title, description and actions are the app's. The popup includes backdrop, viewport and content; `viewport` takes that part's props.
 - **Accessibility:** ours: nothing extra. The app's: `DrawerTitle` or `aria-label`; a visible way to close, since a swipe is not one for everyone.
-- **Also test:** four directions; swipe closes; the button and Escape do too; `backdrop={false}` with `modal={false}`.
+- **Also test:** four directions; swipe closes; the button and Escape do too; `backdrop={false}` with `modal={false}`; `data-side` in all four directions, `down` when left out, and no `data-side` with `DrawerPopup` under Base UI's own `Drawer.Root`.
 - **Not exported:** `Indent`, `IndentBackground`, `Provider`, `SwipeArea`, `VirtualKeyboardProvider`, `Handle`.
-- **Note:** The edge is Base UI's `swipeDirection` on the root, not a `side` of the popup; left out, it is `down`. `Drawer` is wrapped only to pass that direction to the viewport, whose `data-side` stays as today although no CSS of ours reads it. The cast keeps the type of `payload`. Snap points, nesting effects and the swipe area have no CSS of ours: use Base UI's parts and props with your own styles.
+- **Note:** The edge is Base UI's `swipeDirection` on the root, not a `side` of the popup; left out, it is `down`. `Drawer` is wrapped only to pass that direction to the viewport, whose `data-side` stays as today although no CSS of ours reads it. The cast keeps the type of `payload`. Snap points, nesting effects and the swipe area have no CSS of ours: use Base UI's parts and props with your own styles. The wrapper:
+
+  ```tsx
+  const Side = React.createContext<Base.Root.Props["swipeDirection"]>(undefined);
+
+  export const Drawer = function Drawer({ swipeDirection = "down", ...props }: Base.Root.Props) {
+    return <Side.Provider value={swipeDirection}><Base.Root swipeDirection={swipeDirection} {...props} /></Side.Provider>;
+  } as typeof Base.Root;
+  ```
+
+  `DrawerPopup` reads it: `<Base.Viewport data-side={React.useContext(Side)} …>`.
 
 ### popover
 

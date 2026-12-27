@@ -218,14 +218,14 @@ Status: the plan was approved in principle by the owner on 2026-12-26; the revie
 
 ### S8-00 Ship reusable components, not showcases
 - **Objective:** `add button` gives a `Button` that an app imports and uses.
-- **Scope:** [component-api.md](component-api.md), in the work packages a to h listed there, one pull request each: source layout, CLI and MCP, four groups of families, docs of the CLI and acceptance, and, after 0.6.0 is published, the site.
+- **Scope:** [component-api.md](component-api.md), in the work packages a to h listed there, one pull request each: source layout, CLI and MCP, five groups of families (c1, c2, d, e, f), docs of the CLI and acceptance, and, after 0.6.0 is published, the site.
 - **Out of scope:** new families, variants, tokens or packages; a runtime package; changes to defaults, design codes or `bambiui.json`; replacing user files unasked; publishing.
 - **Findings:** none; owner decision of 2026-12-27.
 - **History:** issue #110.
 - **Depends on:** the last merge of Sprint 7, because package a moves every example; the owner's approval of component-api.md. Package h also on S8-02 and on 0.6.0, published by the owner.
 - **Accept:** lines 1 to 11 of [its acceptance](component-api.md#acceptance) on one commit, before S8-02; line 16 after 0.6.0.
 - **Tests:** as named in those lines. Existing tests stay, and none is weakened.
-- **Review:** Engine does a and c to f, CLI does b and g, Studio does h; someone else reviews each. The reviewer uses three components of the package in an empty project, only with what the CLI wrote.
+- **Review:** Engine does a, c1, c2, d, e and f, CLI does b and g, Studio does h; someone else reviews each. The reviewer uses three components of the package in an empty project, only with what the CLI wrote.
 - **Release:** a to g block 0.6.0, h blocks 0.7.0. #110 stays open until h is accepted.
 - **Labels:** `area:cli`, `area:engine`, `priority:p2`, `release-blocker`
 

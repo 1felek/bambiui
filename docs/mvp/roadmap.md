@@ -50,10 +50,10 @@ flowchart LR
   S801 --> S802
   S7[Sprint 7 merged] --> S800a[S8-00a Source layout]
   S800a --> S800b[S8-00b CLI and MCP] --> S800g[S8-00g CLI docs, acceptance]
-  S800a --> S800c[S8-00c Eleven families others use]
-  S800c --> S800d[S8-00d Forms] --> S800g
-  S800c --> S800e[S8-00e Popups] --> S800g
-  S800c --> S800f[S8-00f Display] --> S800g
+  S800a --> S800c1[S8-00c1 Families the others use] --> S800c2[S8-00c2 Select, combobox, tabs, table] --> S800g
+  S800c1 --> S800d[S8-00d Forms] --> S800g
+  S800c1 --> S800e[S8-00e Popups] --> S800g
+  S800c1 --> S800f[S8-00f Display] --> S800g
   S800g --> S802
   S901 --> S903[S9-03 Real clients]
   S501[S5-01 Gate main and publishing] --> S1001[S10-01 Release and site]
@@ -68,7 +68,7 @@ flowchart LR
   S1001 --> S1002 --> S1003[S10-03 Release candidate]
 ```
 
-**Critical path, by number of steps, from the end of Sprint 7:** S8-00a → S8-00c → S8-00d, e or f → S8-00g → S8-02 → S8-00h → S10-02 → S10-03, eight steps, with the publication of 0.6.0 before S8-00h. Before #110 it was S5-03 → S5-04 → S8-01 → S8-02 → S10-02 → S10-03; its first two steps are done. The pilot depends on people and is the least predictable step.
+**Critical path, by number of steps, from the end of Sprint 7:** S8-00a → S8-00c1 → S8-00c2, d, e or f → S8-00g → S8-02 → S8-00h → S10-02 → S10-03, eight steps, with the publication of 0.6.0 before S8-00h. Before #110 it was S5-03 → S5-04 → S8-01 → S8-02 → S10-02 → S10-03; its first two steps are done. The pilot depends on people and is the least predictable step.
 
 S9-02 holds only P3 work, so nothing waits for it. The audit found no SDK client affected by BF-43.
 

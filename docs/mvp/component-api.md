@@ -239,14 +239,15 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | --- | --- | --- | --- | --- |
 | **a** | Source layout: `components/`, examples moved with `git mv`, `cx.ts`, `sources.ts`, both builds, tests 1, 3, 4 as a harness; `button`, `input`, `field` | M | Sprint 7 | `examples/*`, `examples.ts`, `app/studio/page.tsx`, `studio.tsx`, `landing.tsx`, `build-cli.mjs`, test paths |
 | **b** | CLI and MCP: closure, the table of `add`, `--examples`, hashes, tests 6 to 9 | L | a | `cli/run.ts`, `cli/mcp.ts`, `cli/index.ts`, `cli/*.test.mjs` |
-| **c** | `dialog`, `select`, `combobox`, `tabs`, `table`, `menu`, `checkbox`, and four that examples of d, e and f use: `kbd`, `spinner`, `native-select`, `tooltip` | L | a | `examples/`, one file per family |
-| **d** | 14 forms and actions: `button-group`, `toggle`, `toggle-group`, `toolbar`, `fieldset`, `form`, `number-field`, `otp-field`, `checkbox-group`, `radio-group`, `switch`, `slider`, `textarea`, `input-group` | L | c | As c |
-| **e** | 9 popups: `autocomplete`, `context-menu`, `menubar`, `alert-dialog`, `drawer`, `popover`, `preview-card`, `navigation-menu`, `toast` | L | c | As c |
-| **f** | 15 for display and navigation: `accordion`, `collapsible`, `avatar`, `progress`, `meter`, `scroll-area`, `separator`, `card`, `item`, `badge`, `alert`, `empty`, `skeleton`, `breadcrumb`, `pagination` | M | c | As c |
-| **g** | What ships with the CLI: `cli/README.md`, token-studio.md, licensing; acceptance 1 to 11 on one commit | S | b, d, e, f | `cli/README.md`, `docs/` |
+| **c1** | What d, e and f build on or show: `dialog`, `menu`, `checkbox`, `kbd`, `spinner`, `native-select`, `tooltip` | M | a | `examples/`, one file per family |
+| **c2** | `select`, `combobox`, `tabs`, `table` | L | c1 | As c1 |
+| **d** | 14 forms and actions: `button-group`, `toggle`, `toggle-group`, `toolbar`, `fieldset`, `form`, `number-field`, `otp-field`, `checkbox-group`, `radio-group`, `switch`, `slider`, `textarea`, `input-group` | L | c1 | As c1 |
+| **e** | 9 popups: `autocomplete`, `context-menu`, `menubar`, `alert-dialog`, `drawer`, `popover`, `preview-card`, `navigation-menu`, `toast` | L | c1 | As c1 |
+| **f** | 15 for display and navigation: `accordion`, `collapsible`, `avatar`, `progress`, `meter`, `scroll-area`, `separator`, `card`, `item`, `badge`, `alert`, `empty`, `skeleton`, `breadcrumb`, `pagination` | L | c1 | As c1 |
+| **g** | What ships with the CLI: `cli/README.md`, token-studio.md, licensing; acceptance 1 to 11 on one commit | S | b, c2, d, e, f | `cli/README.md`, `docs/` |
 | **h** | The site: TSX tab, `/docs`, landing copy, root README; acceptance 16 | M | 0.6.0 is published | `export-view.tsx`, `app/studio/page.tsx`, `store.ts`, `docs.tsx`, `landing.tsx`, `product-copy.ts` |
 
-- **d, e and f can run at the same time**: they touch different files, and a script over all 52 examples found none that shows a family of another of the three. b runs beside c.
+- **c2, d, e and f can run at the same time**: they touch different files, and a script over all 52 examples found none that shows a family of another of the four. c2 waits for c1 only because Table shows a Checkbox and a Menu. b runs beside c1.
 - Between a and g, main has families with and without a component. `add` names the ones that are not ready and refuses them, and `prepublish-cli.mjs` gets a check that refuses to publish while there is one. It is not a test, since main's tests have to pass meanwhile. The rest of that script does not change: it runs the tests and the build, and neither needs the site to be switched.
 - **The site offers components only after the CLI that installs them is published**, as [Version skew](contract.md#commitments) asks, and main can be deployed at every step.
   - a stores the showcases of the commit before it as one file, `fixtures/showcases.json`. Test 3 needs them anyway, to compare with. Until h, the TSX tab, its copy and its download read that file; the previews render the new source, whose markup is the same but for the differences test 3 lists.
@@ -300,14 +301,14 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | 6 | Refuse, rather than replace, old showcases that were not edited? | Yes. An app may import them |
 | 7 | Extend the MIT scope to `app/token-studio/components/`? | Yes. It is the same grant for what the CLI gives users, but the text is yours to change |
 | 8 | Should 0.6.0 say it is a breaking change of `add`? | Yes, first line of the release notes: the same command installs something else |
-| 9 | Show components on the site only after 0.6.0 is published, with package h as a last pull request? | Yes. Until then the TSX tab and `/docs` describe the showcases, as now |
+| 9 | Show components on the site only after 0.6.0 is published, with package h as a last pull request? | Yes. The cost: between the publication and the merge of h, the published CLI offers more than the site shows, and `add` does not do what `/docs` says. h is ready before, so this can be short |
 
 ## Evidence
 
 Tried on 2026-12-27 in a folder outside the repository, with the code of [the proposals](component-api-proposals.md), macOS, Chrome headless:
 
 - **Types:** the seven families, their examples and the usage snippets compile with the types of React 19 and of React 18. Wrong values were rejected as intended.
-- **Markup:** all 58 showcases of the seven families, rendered old and new in jsdom, 23 of them again with a popup opened by a click: 80 of 81 snapshots are the same. Drawer, added later for its `data-side`, is the same in all 10. The other one is `Table`, `Loading`: its box now has a name and is a focus stop. The same result on React 18.3.1 and 19.2.8.
+- **Markup:** all 58 showcases of the seven families, rendered old and new in jsdom, 23 of them again with a popup opened by a click: 80 of 81 snapshots are the same. The other one is `Table`, `Loading`: its box now has a name and is a focus stop. Drawer, added later for its `data-side`, is the same in all 10 of its snapshots. The same results on React 18.3.1 and 19.2.8.
 - **Next.js 16.5.3:** a server page with Dialog, Select, Tabs, Table, Badge and Textarea was built and prerendered; the namespace form failed.
 - **Keys in Chrome:** button, dialog, select, tabs, combobox and a submenu, by real key events, with controlled values, refs, a class function, a portal container and the distance of an arrow.
 - **Closure and exports:** a prototype gave the file lists above, and found that an old `button.tsx` has no `Button` and an edited new one has.
