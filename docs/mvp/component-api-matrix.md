@@ -2,13 +2,13 @@
 
 Status: **proposal for [#110](https://github.com/1felek/bambiui/issues/110), not built.** Rules and reasons: [component-api.md](component-api.md). Code of seven families: [component-api-proposals.md](component-api-proposals.md). This is not [component-matrix.md](component-matrix.md), which records how the CSS and examples of today did in the audit.
 
-Written against main `0b73122` and `@base-ui/react` 1.8.0. 288 exports, 51 of them Base UI's own, unchanged. 12 families need no `"use client"`.
+Written against main with the merges of Sprint 7 and `@base-ui/react` 1.8.0. 303 exports, 51 of them Base UI's own, unchanged. 12 families need no `"use client"`.
 
 ## What holds for all
 
 Said once here; a family's section has only what differs.
 
-- **Files.** `components/<id>.tsx`, `components/examples/<id>.tsx`, and `cx.ts`. "Imports" in the overview are other families' files, which `add` brings along. CSS `needs` are today's and stay: they cover the examples too. No cycles.
+- **Files.** `components/<id>.tsx`, `components/examples/<id>.tsx`, and `cx.ts`. "Imports" in the overview are other families' files, which `add` brings along, so that what it installs is [enough to use the family](component-api.md#between-families). CSS `needs` are today's and stay: they cover the examples too. No cycles.
 - **External packages.** `react` and `@base-ui/react`. Only the examples of Table use another one.
 - **Props.** Every prop of the Base UI part or native element passes through with its own type, events and `style` included. Each wrapped part `X` exports `XProps`. Parts re-exported unchanged keep Base UI's types: `Dialog.Trigger.Props`.
 - **Values.** The app may control them or not: `value` or `defaultValue`. Base UI's change events also pass details with the reason and `cancel()`.
@@ -33,7 +33,7 @@ One element with one job; a label or a fixed inside at most.
 
 | Family | WP | Exports | Imports | CSS `needs` | Look | Value and events | Root ref | Client |
 |---|---|---|---|---|---|---|---|---|
-| [button](#button) | a | 1 | – | – | `variant` soft, outline, ghost; `iconOnly` | `onClick` | `element` | yes |
+| [button](#button) | a | 1 | – | – | `variant` soft, outline, ghost | `onClick` | `element` | yes |
 | [toggle](#toggle) | d | 1 | – | – | – | `pressed`, `defaultPressed` → `onPressedChange`; `value` in a group | `button` | yes |
 | [input](#input) | a | 1 | – | – | – | `value`, `defaultValue` → `onValueChange`, `onChange` | `element` | yes |
 | [checkbox](#checkbox) | c | 2 | – | – | – | `checked`, `defaultChecked`, `indeterminate` → `onCheckedChange` | `element` | yes |
@@ -62,7 +62,7 @@ Several parts that the app puts together over Base UI.
 | [autocomplete](#autocomplete) | e | 11 | – | – | – | `value`, `defaultValue` (text) → `onValueChange`; `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
 | [menu](#menu) | c | 15 | – | button | `tone` danger (Item, LinkItem) | `onClick` per item; `checked` → `onCheckedChange`; group `value` → `onValueChange`; `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
 | [context-menu](#context-menu) | e | 15 | `menu` | menu | `tone` danger (Item, LinkItem) | As Menu | – | yes |
-| [menubar](#menubar) | e | 2 | – | menu | – | As Menu, per menu | `div` | yes |
+| [menubar](#menubar) | e | 15 | `menu` | menu | `tone` danger (Item, LinkItem) | As Menu, per menu | `div` | yes |
 | [dialog](#dialog) | c | 8 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
 | [alert-dialog](#alert-dialog) | e | 9 | `button` | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete` | – | yes |
 | [drawer](#drawer) | e | 8 | – | button | – | `open`, `defaultOpen` → `onOpenChange`, `onOpenChangeComplete`; `onSnapPointChange` | – | yes |
@@ -84,8 +84,8 @@ No behavior of Base UI, or only its `Input` around a native control.
 
 | Family | WP | Exports | Imports | CSS `needs` | Look | Value and events | Root ref | Client |
 |---|---|---|---|---|---|---|---|---|
-| [button-group](#button-group) | d | 3 | – | button, input, menu | `size` small, large; `orientation` vertical | – | `div` | no |
-| [input-group](#input-group) | d | 3 | `button` | input, button, kbd, spinner, menu | `align` block (Addon); `variant` filled (Addon); `variant` soft, outline, ghost (Button); `iconOnly` (Button); `end` (Button) | On the app's `Input` or `Textarea` | `div` | yes |
+| [button-group](#button-group) | d | 4 | `button` | button, input, menu | `size` small, large; `orientation` vertical; `variant` soft, outline, ghost (Button); `iconOnly` (Button) | – | `div` | no |
+| [input-group](#input-group) | d | 4 | `button`, `input` | input, button, kbd, spinner, menu | `align` block (Addon); `variant` filled (Addon); `variant` soft, outline, ghost (Button); `iconOnly` (Button); `end` (Button) | On `InputGroupInput`, as Input | `div` | yes |
 | [textarea](#textarea) | d | 3 | – | field | `resize` none; `autosize`; `over` (Count) | `value`, `defaultValue` → `onValueChange`, `onChange` | `textarea` | yes |
 | [native-select](#native-select) | d | 1 | – | field | `size` small | `value`, `defaultValue` → `onChange` | `select` | yes |
 | [card](#card) | f | 10 | – | button, field | `size` small; `orientation` horizontal; `variant` elevated, filled; `divided` | – | `element` | no |
@@ -111,12 +111,12 @@ Native HTML as well, but its interactive examples need a package.
 
 ### button
 
-- **Exports:** `Button` (element; `variant`, `iconOnly`).
+- **Exports:** `Button` (element; `variant`).
 - **State in the CSS:** `aria-disabled`, `data-disabled`, `data-popup-open`, `data-readonly`.
 - **Content:** Children: text, icon or both. `render` and `nativeButton` are Base UI's.
-- **Accessibility:** ours: nothing extra. `aria-disabled` has the disabled look too. The app's: a name when `iconOnly`. `type="submit"` in a form.
+- **Accessibility:** ours: nothing extra. `aria-disabled` has the disabled look too. The app's: a name when it holds only an icon. `type="submit"` in a form.
 - **Also test:** `focusableWhenDisabled` keeps focus and blocks the click; `render={<div />}` with `nativeButton={false}` works by keyboard; every trigger of the popup families can render it.
-- **Note:** The CSS gives `data-icon` no rule in `button` itself, only in Button group and Input group. Alone, `iconOnly` sets the attribute and changes nothing to see.
+- **Note:** No `iconOnly`: the CSS gives `data-icon` a rule only inside a Button group and an Input group. `ButtonGroupButton` and `InputGroupButton` have it.
 
 ### toggle
 
@@ -133,7 +133,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** None. `type` covers password, number and date.
 - **Accessibility:** ours: nothing extra. The app's: a name: `FieldLabel`, a `label` or `aria-label`. A placeholder is not one.
 - **Also test:** inside and outside `Field`; the ref is the `input`; native validation reaches `FieldError`.
-- **Note:** Base UI types the ref as `HTMLElement`, so `ref.current.select()` needs a narrowed type. A callback ref for `HTMLInputElement` compiles.
+- **Note:** Base UI types the ref as `HTMLElement`. `useRef<HTMLInputElement>` and a callback with an `HTMLInputElement` parameter compile; a callback without a type gets an `HTMLElement`. See [Refs](component-api-proposals.md#refs).
 
 ### checkbox
 
@@ -196,7 +196,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** The app's items in groups.
 - **Accessibility:** ours: nothing extra. The app's: a name for the toolbar and for icon-only items.
 - **Also test:** arrow keys pass over every kind of item, toggles and the input included; one Tab stop.
-- **Note:** A pressed button needs two Base UI parts at once: `Toolbar.Button` rendering `Toggle`. `ToolbarToggle` does that. A menu in a toolbar is `<MenuTrigger render={<ToolbarButton />}>`. [#92](https://github.com/1felek/bambiui/issues/92) and [#106](https://github.com/1felek/bambiui/issues/106) are about the input's look, not its API.
+- **Note:** A pressed button needs two Base UI parts at once: `Toolbar.Button` rendering `Toggle`. `ToolbarToggle` does that. A menu in a toolbar is `<MenuTrigger render={<ToolbarButton />}>`. [#106](https://github.com/1felek/bambiui/issues/106) is about the input's look, not its API.
 
 ### field
 
@@ -241,7 +241,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** The app's `Checkbox`es, each in a label. `parent` on one of them makes it the "all" box.
 - **Accessibility:** ours: nothing extra. The app's: a name for the group.
 - **Also test:** the parent goes through all three states; a disabled child keeps its value.
-- **Note:** `CheckboxGroupItem` is `CheckboxLabel` with the class that indents it. [#91](https://github.com/1felek/bambiui/issues/91): distance between options in one starter.
+- **Note:** `CheckboxGroupItem` is `CheckboxLabel` with the class that indents it.
 
 ### radio-group
 
@@ -295,7 +295,7 @@ Native HTML as well, but its interactive examples need a package.
 
 - **Exports:** `Menu`°, `MenuTrigger`° (button), `MenuGroup`° (div), `MenuRadioGroup`° (div), `MenuSubmenu`°, `createMenuHandle`°, `MenuPopup` (div; `portal`, `positioner`, `arrow`), `MenuSubmenuPopup` (div; `portal`, `positioner`, `arrow`), `MenuItem` (element; `tone`), `MenuLinkItem` (element; `tone`), `MenuCheckboxItem` (element; `indicator`), `MenuRadioItem` (element; `indicator`), `MenuSubmenuTrigger` (element; `icon`), `MenuGroupLabel` (div), `MenuSeparator` (div).
 - **State in the CSS:** `aria-disabled`, `data-disabled`, `data-ending-style`, `data-highlighted`, `data-popup-open`, `data-readonly`, `data-side` (bottom, left, none, right, top), `data-starting-style`.
-- **Content:** Trigger look, content and the element the popup belongs to are the app's. Check marks and the submenu arrow are included; `indicator` and `icon` replace them.
+- **Content:** Trigger look, content and the element the popup belongs to are the app's. Check marks are included, and `MenuSubmenuTrigger` draws "›"; `indicator` and `icon` replace them.
 - **Accessibility:** ours: icons are hidden. The app's: a name for an icon-only trigger. `closeOnClick` for items that should close or stay.
 - **Also test:** arrow keys, typing, submenu by key and by pointer; focus returns to a `Button` used as trigger; distances 6, 10 with arrow, 2 for a submenu.
 - **Not exported:** `Backdrop`, `Viewport`, `Handle`.
@@ -313,12 +313,12 @@ Native HTML as well, but its interactive examples need a package.
 
 ### menubar
 
-- **Exports:** `Menubar` (div), `MenubarTrigger` (button).
+- **Exports:** `Menubar` (div), `MenubarTrigger` (button), `MenubarMenu`², `MenubarGroup`² (div), `MenubarRadioGroup`² (div), `MenubarSubmenu`², `MenubarPopup`² (div; `portal`, `positioner`, `arrow`), `MenubarSubmenuPopup`² (div; `portal`, `positioner`, `arrow`), `MenubarItem`² (element; `tone`), `MenubarLinkItem`² (element; `tone`), `MenubarCheckboxItem`² (element; `indicator`), `MenubarRadioItem`² (element; `indicator`), `MenubarSubmenuTrigger`² (element; `icon`), `MenubarGroupLabel`² (div), `MenubarSeparator`² (div).
 - **State in the CSS:** `aria-disabled`, `data-disabled`, `data-orientation` (vertical), `data-popup-open`, `data-readonly`.
-- **Content:** The app's `Menu`s, each with a `MenubarTrigger` and the popup parts of `./menu`.
+- **Content:** One `MenubarMenu` per menu, with a `MenubarTrigger` and a `MenubarPopup`.
 - **Accessibility:** ours: nothing extra. The app's: a name for the bar.
-- **Also test:** arrow keys move between open menus; vertical opens to the side; `modal={false}`.
-- **Note:** The only family that is unusable without a second import: it has a root and a trigger, the rest is Menu. It does not import `menu.tsx`, but its `needs` name it. **`add menubar` has to say that `add menu` is needed**, or bring it along. The vertical showcase sets `side` on each popup itself.
+- **Also test:** arrow keys move between open menus; vertical opens to the side; `modal={false}`; `MenubarItem` is the same function as `MenuItem`; a use that imports only `./menubar`.
+- **Note:** All but the bar and its trigger come from `./menu`, so `add menubar` also installs `menu.tsx`. `Menu`'s own names work in it as well. The vertical showcase sets `side` on each popup itself.
 
 ### dialog
 
@@ -335,9 +335,9 @@ Native HTML as well, but its interactive examples need a package.
 - **State in the CSS:** `aria-disabled`, `data-disabled`, `data-ending-style`, `data-readonly`, `data-starting-style`.
 - **Content:** Title, description and actions are the app's. `AlertDialogConfirm` is `AlertDialogClose` with the red button.
 - **Accessibility:** ours: nothing extra; Base UI does not close it by a click outside. The app's: title and description, the verb on the confirm button, and what happens on `onClick`.
-- **Also test:** a click outside does not close; focus starts on an action; Confirm runs `onClick`, then closes.
+- **Also test:** a click outside does not close; focus starts on an action; Confirm runs `onClick`, then closes; it stays open after `preventBaseUIHandler()`.
 - **Not exported:** `Viewport`, `Handle`.
-- **Note:** `AlertDialogConfirm` closes at once. For a request that can fail, use a controlled `open` and a `Button` with the class `bui-alert-dialog-confirm`. It imports `./button`.
+- **Note:** `AlertDialogConfirm` closes at once. **For a request that can fail**, control `open` on the root, call `event.preventBaseUIHandler()` in `onClick`, and set `open` to `false` when the request has succeeded; show the error in the dialog otherwise. The part itself has no waiting state. It imports `./button`.
 
 ### drawer
 
@@ -347,7 +347,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: `DrawerTitle` or `aria-label`; a visible way to close, since a swipe is not one for everyone.
 - **Also test:** four directions; swipe closes; the button and Escape do too; `backdrop={false}` with `modal={false}`.
 - **Not exported:** `Indent`, `IndentBackground`, `Provider`, `SwipeArea`, `VirtualKeyboardProvider`, `Handle`.
-- **Note:** The edge is Base UI's `swipeDirection` on the root, not a `side` of the popup; left out, it is `down`. Today's markup has a `data-side` on the viewport that no CSS reads; it is dropped. Snap points, nesting effects and the swipe area have no CSS of ours: use Base UI's parts and props with your own styles.
+- **Note:** The edge is Base UI's `swipeDirection` on the root, not a `side` of the popup; left out, it is `down`. Today's markup has a `data-side` on the viewport that no CSS reads; it is dropped, see [migration](component-api.md#migration-from-03-04-and-05). Snap points, nesting effects and the swipe area have no CSS of ours: use Base UI's parts and props with your own styles.
 
 ### popover
 
@@ -455,19 +455,19 @@ Native HTML as well, but its interactive examples need a package.
 
 ### button-group
 
-- **Exports:** `ButtonGroup` (div; `size`, `orientation`), `ButtonGroupDivider` (span), `ButtonGroupText` (span).
-- **`render`:** no part.
+- **Exports:** `ButtonGroup` (div; `size`, `orientation`), `ButtonGroupButton` (element; `variant`, `iconOnly`), `ButtonGroupDivider` (span), `ButtonGroupText` (span).
+- **`render`:** `ButtonGroupButton`.
 - **State in the CSS:** `data-icon`, `data-orientation` (vertical), `data-popup-open`.
-- **Content:** The app's `Button`s, `Input`s or menus, `ButtonGroupDivider`, `ButtonGroupText`, another `ButtonGroup`.
+- **Content:** `ButtonGroupButton`s or plain `Button`s, the app's `Input`s or menus, `ButtonGroupDivider`, `ButtonGroupText`, another `ButtonGroup`.
 - **Accessibility:** ours: `role="group"`. The divider is hidden. The app's: a name for the group and for icon-only buttons.
 - **Also test:** corners of first and last child with a menu trigger and an input; nested groups; vertical.
-- **Note:** Size is set on the group and reaches its buttons through CSS; `Button` alone has none. The CSS places children directly inside: a wrapper `div` around a button breaks the joined corners.
+- **Note:** Size is set on the group and reaches its buttons through CSS; `Button` alone has none. `ButtonGroupButton` is `Button` from `./button` with `iconOnly`; the group's own file needs no `"use client"`, but its buttons run in the browser. The CSS places children directly inside: a wrapper `div` around a button breaks the joined corners.
 
 ### input-group
 
-- **Exports:** `InputGroup` (div), `InputGroupAddon` (span; `align`, `variant`), `InputGroupButton` (element; `end`, `variant`, `iconOnly`).
+- **Exports:** `InputGroup` (div), `InputGroupInput`² (element), `InputGroupAddon` (span; `align`, `variant`), `InputGroupButton` (element; `end`, `variant`, `iconOnly`).
 - **State in the CSS:** `data-align` (block), `data-disabled`, `data-icon`, `data-invalid`, `readonly`.
-- **Content:** One `Input` or `Textarea` with `InputGroupAddon`s and `InputGroupButton`s around it. Default addon is a `span`; `align="block"` makes a row of its own and a `div`.
+- **Content:** One `InputGroupInput`, or the app's `Textarea`, with `InputGroupAddon`s and `InputGroupButton`s around it. Default addon is a `span`; `align="block"` makes a row of its own and a `div`.
 - **Accessibility:** ours: nothing extra. The app's: the name of the input; `aria-hidden` on decorative addons; names of icon-only buttons; focus after Clear (BF-51).
 - **Also test:** states of the inner control reach the frame: disabled, invalid, read-only; a click on text in the addon; Textarea.
 - **Note:** `InputGroupButton` is `Button` from `./button` with one or two more classes. The second, `bui-input-group-end`, is a **modifier written as a class**, not as an attribute; the flag `end` sets it. The frame reads its state from the control through CSS, so the group itself has no `disabled` or `invalid`.
@@ -488,7 +488,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** The app's `option`s and `optgroup`s. `icon` replaces the arrow; none with `multiple`.
 - **Accessibility:** ours: the arrow is hidden. The app's: a name.
 - **Also test:** `Field` links; `multiple`; the ref is the `select`; keys are the browser's.
-- **Note:** **`className` goes to the `select`, `wrapper` to the `span` around it**, which carries `bui-native-select` and the size. `size` is ours, the native number is `htmlSize`. There is no `onValueChange`: with `multiple`, Base UI would pass only the first value. [#81](https://github.com/1felek/bambiui/issues/81): the arrow in forced colors.
+- **Note:** **`className` goes to the `select`, `wrapper` to the `span` around it**, which carries `bui-native-select` and the size. `size` is ours, the native number is `htmlSize`. There is no `onValueChange`: with `multiple`, Base UI would pass only the first value.
 
 ### card
 
@@ -566,7 +566,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** `SpinnerStatus` holds the spinner and a text, visible or in `SpinnerHidden`.
 - **Accessibility:** ours: `aria-hidden` on the spinner, `role="status"` on `SpinnerStatus`. The app's: the text. In a button, keep its name and use `focusableWhenDisabled`.
 - **Also test:** in `Button` with `tone="current"`; label below.
-- **Note:** A bare `<Spinner />` says nothing to a screen reader, on purpose: most stand beside a text. [#81](https://github.com/1felek/bambiui/issues/81): forced colors.
+- **Note:** A bare `<Spinner />` says nothing to a screen reader, on purpose: most stand beside a text.
 
 ### breadcrumb
 
@@ -598,7 +598,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** See the [proposal](component-api-proposals.md#table). Rows and cells are native `thead`, `tr`, `th` and `td`. `data-align="end"`, `data-fit` and `data-selected` go on them by hand.
 - **Accessibility:** ours: the caption is required and names the table and its scrolling box, which is a Tab stop. The sort icon is hidden. `aria-label` is required on `TableIconButton`. The app's: `scope` on heads, `aria-sort` on the sorted one, `role="status"` on a changing count, `aria-busy` while loading, names of row checkboxes and menus.
 - **Also test:** the component compiles in a project without `@tanstack/react-table`; each example with it; sticky header and column; box named and scrollable by key.
-- **Note:** **Extra library in the examples only.** The component imports nothing but React; `add table` must not ask for TanStack Table, `add table --examples` must. The three attributes on native cells are the one place without type checking; three tiny cell components would add nothing else. `bui-table-search` is a class on the app's `Input`, in the example. [#81](https://github.com/1felek/bambiui/issues/81): the sort icon in forced colors.
+- **Note:** **Extra library in the examples only.** The component imports nothing but React; `add table` must not ask for TanStack Table, `add table --examples` must. The three attributes on native cells are the one place without type checking; three tiny cell components would add nothing else. `bui-table-search` is a class on the app's `Input`, in the example. The sort icon keeps its class and its `data-part`s, which the CSS for forced colors reads.
 
 ## Where the rules fit badly
 
@@ -607,8 +607,8 @@ Native HTML as well, but its interactive examples need a package.
 | toast | The root is a loop inside the viewport, `children` is a function, and focus is returned by our code | The app would otherwise copy those lines |
 | combobox | Two names for one Base UI part, twice | One name with a mode prop would allow wrong pairs |
 | navigation-menu | One class on two parts, and an attribute we set for the CSS | Trigger and link look the same in the bar |
-| menubar | Two exports; useless without Menu | A copy of Menu's parts under new names would add nothing |
-| context-menu | Mostly re-exports, but a popup of its own | Base UI places it by the pointer |
+| menubar | Two parts of its own, the rest are Menu's under new names | `add menubar` alone has to be enough; a re-export is one line and no copy |
+| context-menu | The same, but with a popup of its own | Base UI places it by the pointer |
 | textarea, native-select | Native element with Base UI around it; classes of two families | `Field` works only this way |
 | radio-group | `orientation` is ours and only visual | The CSS has it, Base UI does not |
 | input-group | A modifier that is a class, not an attribute | Changing the CSS is out of scope |
@@ -619,15 +619,17 @@ Native HTML as well, but its interactive examples need a package.
 
 For acceptance 3, these are the differences known so far. Everything else has to be equal.
 
-- **Drawer:** the viewport loses `data-side`, which no CSS reads.
+- **Drawer:** the viewport loses `data-side`. No released CSS reads it; `data-swipe-direction` on the popup says the same.
 - **Table, Loading:** the scrolling box gets a name and is a Tab stop, as the others are.
+
+Showcases that use Base UI's `Field.Root` without a class keep it, so nothing changes there.
 
 ## How this was checked, and what was not
 
-A throwaway folder outside the repository held all 52 files with these exports, on 2026-12-27:
+A throwaway folder outside the repository held all 52 files, on 2026-12-27. After that run Menubar got its 13 borrowed parts, `ButtonGroupButton` and `InputGroupInput` were added, and `iconOnly` left `Button`; these were compiled apart from it, with 7 of the 13, and rendered once on the server:
 
 - **Types:** one real use of every family, and wrong values that must fail, compile as intended under strict TypeScript with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`, with the types of React 19 and of React 18. Exports, refs, own props and values in this document are printed from those types, not typed by hand.
 - **Rendering:** each of the 52 uses was mounted in jsdom on React 19.2.8 and 18.3.1 without an error or warning. The 11 families besides Table that need no `"use client"` were also rendered with React's server build.
 - **Names:** a script compared this document with the catalog: the same 52 ids, each once; every `bui-*` class and `data-*` attribute exists in the CSS; imports lie within `needs`.
 
-**Not checked:** the markup of the showcases of the 45 families outside the proposals, their look, keys, focus and screen readers in a browser, and builds in Next.js or Vite. "Also test" is a list of work to do, not of results. States of linked issues are not repeated here; Sprint 7 may close them.
+**Not checked:** the markup of the showcases of the 45 families outside the proposals, their look, keys, focus and screen readers in a browser, and builds in Next.js or Vite. "Also test" is a list of work to do, not of results.

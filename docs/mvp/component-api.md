@@ -2,7 +2,7 @@
 
 Status: **proposal for [#110](https://github.com/1felek/bambiui/issues/110), awaiting the owner's approval. Nothing here is built.** Until it is, `add` copies showcases, as [the CLI's README](../../cli/README.md) says.
 
-Written against main `0b73122`, CLI 0.5.1. Companions: [seven proposals with code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md).
+Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven proposals with code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md).
 
 **In short.** `add button` installs a `Button` you import and use. It is a thin layer of source over Base UI, owned by the user. The studio renders the same files. What `add` copies today becomes a usage example of those components, on request with `--examples`. No package, no change to tokens, CSS, design codes or `bambiui.json`.
 
@@ -25,8 +25,8 @@ There is one text per family, `app/token-studio/examples/<id>.tsx`, and every wa
 | TSX tab, copy and download | `app/studio/page.tsx:13-15` reads the folder at build time, `export-view.tsx:12,59,92` shows it | "Every variant of one component", as `button.tsx` |
 | Packed CLI | `scripts/build-cli.mjs:7-15` puts the folder into the bundle | – |
 | `add` | `cli/run.ts:261` writes `<components>/<id>.tsx` | `button.tsx` with `Default`, `Soft`, `Outline` … |
-| MCP `get_component` with `example` | `cli/mcp.ts:51,116,203` | The same text, "Example, button.tsx" |
-| MCP `add_components` | `cli/mcp.ts:87-88,250-252` calls `add` | "Add component examples" |
+| MCP `get_component` with `example` | `cli/mcp.ts:51,116,206` | The same text, "Example, button.tsx" |
+| MCP `add_components` | `cli/mcp.ts:87-88,253-255` calls `add` | "Add component examples" |
 
 So the ways out agree. What they deliver is the problem.
 
@@ -38,7 +38,7 @@ So the ways out agree. What they deliver is the problem.
 4. **The API is only a convention.** `data-variant="sotf"` compiles, because React does not check `data-*` attributes. The valid values are in the CSS alone.
 5. **The docs teach the long way.** `docs.tsx:11-15` tells users to put `bui-button` on Base UI's Button by hand.
 6. **`needs` is about CSS, not files.** `included` (`core.ts:202-207`) brings the CSS of related families along. `add` writes only the files it was asked for. That works today because no example imports another.
-7. **`library` belongs to a showcase.** The catalog gives Table `@tanstack/react-table` (`catalog.ts:696`), but only the interactive examples need it. The import is at the top of the file, so users who want a plain table get it too.
+7. **`library` belongs to a showcase.** The catalog gives Table `@tanstack/react-table` (`catalog.ts:699`), but only the interactive examples need it. The import is at the top of the file, so users who want a plain table get it too.
 8. **A drawn copy.** `popups.tsx` draws twelve popups open, as plain markup with the classes. It stays: it is a picture for tuning tokens and is never delivered. The contrast test's markup is the same kind of thing.
 9. **License text.** [licensing.md](../licensing.md) names `examples/` as MIT. A new folder has to be added there.
 
@@ -51,7 +51,7 @@ The published packages 0.3.0, 0.4.0, 0.5.0 and 0.5.1 were downloaded from npm an
 | 0.3.0 | 38 | – |
 | 0.4.0 | 52 | 0 changed, 14 new |
 | 0.5.0, 0.5.1 | 52 | 0 changed |
-| main `0b73122`, unpublished | 52 | 16 changed, and Sprint 7 may change more |
+| main after Sprint 7, unpublished | 52 | 17 changed |
 
 **There are exactly 52 published texts, one per family.** A table of 52 short hashes, about 1 KB, tells an unedited one from an edited one. Every one of them has an export named `Default`, which no component will have.
 
@@ -67,7 +67,7 @@ app/token-studio/components/            components/bui/ in a project
 - **One folder, the same shape everywhere.** Examples move to `components/examples/` and import `../button`. The relative path is right in the repository, in a project and in a download, so nothing is rewritten on the way and every text stays identical.
 - **One map.** `sources` holds each text by its path (`"button.tsx"`, `"cx.ts"`, `"examples/button.tsx"`). The studio page and `build-cli.mjs` fill it from the folder. The TSX tab, `add` and the MCP tools read it.
 - **One small module, `app/token-studio/sources.ts`**, without DOM or Node, for all three: `closure(paths)` follows relative imports, dependencies first; `packages(paths)` lists the packages they import; `exportsOf(text)` lists exported names. All read the import and export lines of our own files, whose form a test fixes. No second list to maintain.
-- **The studio renders what it ships.** `examples.ts` registers the examples, which import the components. There is no other implementation.
+- **The studio renders what it ships.** `examples.ts` registers the examples, which import the components. There is no other implementation. Where a showcase of today uses Base UI's `Field.Root` without a class, it keeps doing so: our `Field` would add a look, and our `FieldLabel` works inside both.
 - The CSS, tokens, `bui-*` classes and data attributes stay as they are. They are now a promise to installed files too: a class or attribute that a shipped component uses is not renamed within design format version 1.
 
 A component is then one entry in `catalog.ts`, one file in `components/`, one in `components/examples/` and one line in `examples.ts`.
@@ -100,12 +100,13 @@ export const DialogTitle = React.forwardRef<HTMLHeadingElement, DialogTitleProps
 
 - **Every prop of Base UI passes through**, `render` included, with Base UI's own types. That is the way out of anything we did not think of. Base UI's parts can also stand between ours, with or without a `bui-*` class.
 - **`forwardRef`**, because [the contract](contract.md) supports React 18 and 19. On React 18 a plain function drops the ref: with `<Menu.Trigger render={<Button />}>` it was `null`, with a warning, and Base UI needs that element to place the popup. On 19 both ways work.
+- **Refs** have Base UI's own types: `HTMLElement` for Button and Input, whatever is rendered. A `useRef<HTMLInputElement>` or a callback with that parameter fits.
 - **`className`** is added after ours. Base UI's form with a function of the state works as well, through `cx`. Tailwind utilities win over `bui-*` only when `bambiui.css` is in a layer (BF-24, in [#59](https://github.com/1felek/bambiui/issues/59)).
 - A generic part that is wrapped is cast to Base UI's type: `as typeof Base.Root`.
 
 ### Variant, size and tone
 
-Props with only the values the CSS has: `variant?: "soft" | "outline" | "ghost"`. They set `data-variant`, `data-size` and `data-tone`; a flag such as `striped` sets `data-striped=""`. The default look has no name, since there is no rule for one, so `variant="solid"` on a Button is a type error. A `data-*` attribute written by hand still wins. Invalid stays Base UI's `invalid` on a `Field`.
+Props with only the values the CSS has: `variant?: "soft" | "outline" | "ghost"`. They set `data-variant`, `data-size` and `data-tone`; a flag such as `striped` sets `data-striped=""`. A prop exists only on a part whose CSS reads it: `iconOnly` is on `ButtonGroupButton`, `InputGroupButton` and `PaginationLink`, not on `Button`, where it would change nothing. The default look has no name, since there is no rule for one, so `variant="solid"` on a Button is a type error. A `data-*` attribute written by hand still wins. Invalid stays Base UI's `invalid` on a `Field`.
 
 ### What a wrapper bundles
 
@@ -113,16 +114,22 @@ Only nesting that is the same in every use and leaves the app nothing to decide:
 
 - A positioned popup is Portal, Positioner and Popup. `side`, `align`, `sideOffset` and `alignOffset` are props; `positioner` and `portal` take the rest, typed by Base UI. `arrow` draws the arrow and widens the distance to today's value.
 - A dialog's popup is Portal, Backdrop and Popup.
-- An item contains its text and check mark, a Select trigger its arrow, a Checkbox its mark. A prop or children replace the icon.
+- An item contains its text and check mark, a Select trigger its arrow, a submenu trigger its "›", a Checkbox its mark. A prop (`icon`, `indicator`) or children replace the icon.
 - A trigger has no look of its own: `render={<Button variant="soft" />}`.
 
 ### Server and client
 
-`"use client"` is on every file that imports an interactive part of Base UI or uses state or effects. Files of native markup have none, so a Card or a Table renders on the server without JavaScript. A native part gets `render` through Base UI's public `useRender` where the app has to choose the element, such as a router link or a heading level. That works without the directive.
+`"use client"` is on every file that imports an interactive part of Base UI or uses state or effects. Files of native markup have none, so a Card or a Table renders on the server without JavaScript. A native part gets `render` through Base UI's public `useRender` where the app has to choose the element: a router link, a heading level, a `Card` that is a `form`, a `CardMedia` that is a framework's image, a `CardAction` that is the button itself, an `AlertDescription` that holds a list. That works without the directive. `BreadcrumbMenuButton` is a native `button` for the same reason: `<MenuTrigger render={<BreadcrumbMenuButton />}>` makes it a menu, and only apps that do so load one.
 
 ### Between families
 
-A file imports a sibling only to reuse the very same part: `ContextMenuItem` is `MenuItem` from `./menu`. Otherwise the app composes: a `ButtonGroup` takes the app's `Button`s and imports nothing. No cycles. Whatever a file imports has to be in the CSS closure of its `needs`; a test checks it.
+**What `add <family>` installs is enough to use that family.** One rule gives this, without a list to maintain: a file exports, under its own names, each part the family cannot do without, and takes it from the sibling that has it. The import then brings that file along.
+
+- `MenubarPopup` and `MenubarItem` are `MenuPopup` and `MenuItem` from `./menu`, as in Context menu. Before this rule, `add menubar` gave a bar and triggers without a menu to open.
+- `InputGroupInput` is `Input`. `ButtonGroupButton` is `Button` with `iconOnly`; a plain `Button` works in the group too.
+- What an app *may* put inside is not imported: a Dialog's trigger can be any button, a Card can hold any field, Pagination works without a Native select. Here the app composes.
+
+For the second kind, `add` prints the catalog's `needs` whose files are not there: "Goes well with: button. To install it: npx bambiui add button". No cycles. Whatever a file imports has to be in the CSS closure of its `needs`; a test checks it.
 
 ### Who owes what in accessibility
 
@@ -191,6 +198,8 @@ Nothing happens to a project until someone runs `add` for a name. Design codes, 
 | A run was stopped | Every file is old or new | The same command again |
 | CLI 0.5.1 run on a new project by mistake | It refuses, since the files differ. With `--overwrite` it writes showcases | Use `bambiui@latest` |
 
+Drawer loses `data-side` on its viewport: no released CSS reads it, and the popup has Base UI's `data-swipe-direction`. An installed old `drawer.tsx` keeps the attribute until its owner replaces the file. Own CSS that used it should select `.bui-drawer-popup[data-swipe-direction="right"]`. Keeping it would need a prop on the popup that repeats the root's `swipeDirection`.
+
 No codemod: exports of a showcase have no counterpart in a component, so there is nothing to rename mechanically.
 
 ## Acceptance
@@ -200,12 +209,12 @@ No codemod: exports of a showcase have no counterpart in a component, so there i
 | # | Measured by | Passes when |
 | --- | --- | --- |
 | 1 | Node test over `components/` | 52 files; each has the exports of its matrix row; none has `Default` or text from a showcase; imports are only `react`, `@base-ui/react/*`, `./cx` and siblings; no cycle; import closure within the CSS closure |
-| 2 | Type test | Every public prop of the matrix compiles in use, and a wrong `variant` does not; strict, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`; types of React 18 and 19 |
-| 3 | Markup comparison | Each showcase of today, 366 at `0b73122`, gives the same markup before and after, closed and open, except for differences listed with a reason |
+| 2 | Type test | Every public prop of the matrix compiles in use, and a wrong `variant` does not; strict, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`; types of React 18 and 19. One use of each family imports only files that `add <family>` installs, and native HTML |
+| 3 | Markup comparison | Each showcase of today, 367 after Sprint 7, gives the same markup before and after, closed and open, except for differences listed with a reason |
 | 4 | jsdom, React 18 and 19 | For every wrapped part: the ref reaches the named element, `className` as text and as function, `style`, an extra attribute, an event handler, and `render` where offered |
 | 5 | Existing suites | The names, ids, focus, keyboard, selector, contrast and forced color checks pass on the new examples, none removed or weakened |
 | 6 | One source | The bytes are equal in the folder, the studio, the packed CLI, a project and MCP |
-| 7 | `add` | One test per cell of the table in [`add`](#add), each also with `--dry-run`, and through MCP without overwriting |
+| 7 | `add` | One test per cell of the table in [`add`](#add), each also with `--dry-run`, and through MCP without overwriting; the line "Goes well with" |
 | 8 | Migration | One test per row of the table above that has a command, starting from the real texts of 0.3.0 and 0.5.1 kept as fixtures |
 | 9 | Safety | Link, junction, collision, lock and interrupted-write tests also cover dependency and example files, on Linux and Windows |
 | 10 | Compatibility | Fixtures of codes and configs, and the defaults, are unchanged; the published CLI has no dependencies |
@@ -232,7 +241,11 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | **g** | Studio's TSX tab, `/docs`, landing copy, READMEs, licensing, acceptance 1 to 11 on one commit | M | b, d, e, f | `export-view.tsx`, `store.ts`, `docs.tsx`, `landing.tsx`, `product-copy.ts` |
 
 - **d, e and f can run at the same time**: they touch different files. b runs beside c.
-- Between a and g, main has families with and without a component. `add` names the ones that are not ready and refuses them, and `prepublish-cli.mjs` refuses to publish while there is one. A fix for 0.5 meanwhile starts from the tag `v0.5.1`.
+- Between a and g, main has families with and without a component. `add` names the ones that are not ready and refuses them, and `prepublish-cli.mjs` refuses to publish while there is one.
+- **The site stays on 0.5 until 0.6.0 is published.** From a on, main's studio would show files that CLI 0.5.1 does not install, against [Version skew](contract.md#commitments). So before a is merged:
+  1. A branch `live` is made from the last commit before a, `ci.yml` also runs for it, and the owner gives it the ruleset of main and lets the host build production from it. The repository does not say how the host is set up; if nothing is deployed by itself, not deploying main is enough.
+  2. A fix for 0.5, in the site or the CLI, goes to `live` by pull request, and to main as well.
+  3. At the release the owner publishes 0.6.0, checks `npx bambiui@0.6.0 add button` in an empty folder, and then lets production build from main again.
 - `cli/run.ts` is shared with [#59](https://github.com/1felek/bambiui/issues/59) (versions, line endings, printed steps). They merge one after the other. #59 first is simpler, because b needs its comparison without line endings. `cli/mcp.ts` is shared with Sprint 9.
 - Order for the MVP: #110 (a to g) → #60 → the 0.6.0 gate → #65 → 0.7.0. The graph is in [roadmap.md](roadmap.md#dependencies).
 
@@ -257,6 +270,9 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 - **All popup parts by hand**, as in Base UI. Six more lines at every use, always the same.
 - **Every positioner prop on the popup.** A dozen names to keep in step with Base UI, for rare use.
 - **`TableRow`, `TableCell`.** They would add nothing to `tr` and `td`.
+- **`iconOnly` on `Button`.** The CSS has no rule for it outside a group, and a new look is out of scope.
+- **`add` installing everything in `needs`.** `add card` would write Button, Field and Input unasked. **A list of required families in the catalog** would have to be kept right by hand.
+- **A ref type of `HTMLButtonElement` on `Button`.** It refuses the ref of a link given with `render`. See [Refs](component-api-proposals.md#refs).
 - **Installing examples by default, or asking.** The user wants a component.
 - **A lock file or hashes in `bambiui.json`.** Comparing texts is enough.
 - **`bambiui migrate`.** See above: there is nothing mechanical to do.
@@ -274,6 +290,7 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | 6 | Refuse, rather than replace, old showcases that were not edited? | Yes. An app may import them |
 | 7 | Extend the MIT scope to `app/token-studio/components/`? | Yes. It is the same grant for what the CLI gives users, but the text is yours to change |
 | 8 | Should 0.6.0 say it is a breaking change of `add`? | Yes, first line of the release notes: the same command installs something else |
+| 9 | Build the site from a branch `live` between package a and the release of 0.6.0? | Yes. It costs one hosting setting, a ruleset, and fixes in two places. The other ways: a feature branch for all of #110, which makes one huge merge at the end, or a studio that hides components, which is code to be thrown away |
 
 ## Evidence
 
@@ -285,5 +302,8 @@ Tried on 2026-12-27 in a folder outside the repository, with the code of [the pr
 - **Keys in Chrome:** button, dialog, select, tabs, combobox and a submenu, by real key events, with controlled values, refs, a class function, a portal container and the distance of an arrow.
 - **Closure and exports:** a prototype gave the file lists above, and found that an old `button.tsx` has no `Button` and an edited new one has.
 - **npm:** four packages, downloaded and read, not run.
+
+- **One rule for `add`:** Menubar, Button group's and Input group's borrowed parts compile and render from their own files alone.
+- **Confirm in an alert dialog**, jsdom, React 18.3.1 and 19.2.8: it closes at once, and stays open when `onClick` calls `event.preventBaseUIHandler()`.
 
 Not checked: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.

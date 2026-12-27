@@ -22,6 +22,19 @@ export function cx<State>(own: string, className: ClassName<State>) {
 }
 ```
 
+## Refs
+
+`Button` and `Input` give Base UI's own ref type, `HTMLElement`, because `render` can make them another element. With `strictFunctionTypes`, checked with the types of React 18 and 19:
+
+```tsx
+const input = useRef<HTMLInputElement>(null);
+<Input ref={input} />                                                   // works
+<Input ref={(element: HTMLInputElement | null) => element?.select()} /> // works
+<Input ref={(element) => element?.select()} />                          // error: element is an HTMLElement
+```
+
+The last line fails with Base UI's own Input too. The narrower type `HTMLButtonElement` on `Button` would refuse `<Button ref={link} render={<a />} />` and any `Ref<HTMLElement>`, so it is not used.
+
 ## Button
 
 Simple: one element.
@@ -37,12 +50,10 @@ import { cx } from "./cx";
 export type ButtonProps = Base.Props & {
   /** Leave it out for the filled button. */
   variant?: "soft" | "outline" | "ghost" | undefined;
-  /** Only an icon inside: square in a button group or an input group. Give the button an `aria-label`. */
-  iconOnly?: boolean | undefined;
 };
 
-export const Button = React.forwardRef<HTMLElement, ButtonProps>(function Button({ className, variant, iconOnly, ...props }, ref) {
-  return <Base ref={ref} className={cx("bui-button", className)} data-variant={variant} data-icon={iconOnly ? "" : undefined} {...props} />;
+export const Button = React.forwardRef<HTMLElement, ButtonProps>(function Button({ className, variant, ...props }, ref) {
+  return <Base ref={ref} className={cx("bui-button", className)} data-variant={variant} {...props} />;
 });
 ```
 
@@ -74,7 +85,7 @@ export function Toolbar({ save, saving }: { save: () => void; saving: boolean })
 
 - Every prop of Base UI's Button is passed on: `focusableWhenDisabled` keeps focus while saving, `render` with `nativeButton={false}` gives another element the role and the keys.
 - Enter and Space each gave one click in Chrome. The ref is the `button`.
-- The app writes the text. With `iconOnly` it also owes an `aria-label`.
+- The app writes the text. A button with only an icon needs an `aria-label`.
 
 ## Input
 
@@ -477,6 +488,11 @@ export const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
 export type ComboboxGroupLabelProps = Base.GroupLabel.Props;
 export const ComboboxGroupLabel = React.forwardRef<HTMLDivElement, ComboboxGroupLabelProps>(function ComboboxGroupLabel({ className, ...props }, ref) {
   return <Base.GroupLabel ref={ref} className={cx("bui-combobox-group-label", className)} {...props} />;
+});
+
+export type ComboboxSeparatorProps = Base.Separator.Props;
+export const ComboboxSeparator = React.forwardRef<HTMLDivElement, ComboboxSeparatorProps>(function ComboboxSeparator({ className, ...props }, ref) {
+  return <Base.Separator ref={ref} className={cx("bui-combobox-separator", className)} {...props} />;
 });
 
 export type ComboboxChipsProps = Base.Chips.Props;
