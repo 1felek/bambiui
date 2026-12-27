@@ -1317,7 +1317,8 @@ try {
       await press("Copy init command");
       await evaluate(`location.hash = "#agent=5123.0123456789abcdefKEY", 0`);
       await wait(`document.body.textContent.includes("are not saved") && ${q("textarea[readonly]")} && ${q('[aria-label="AI agent"]')}`);
-      await at("export", "document");
+      const bars = `[${q("main")}, ...document.querySelectorAll("main ~ [role=region]")].flatMap((e, i, all) => Math.abs(e.getBoundingClientRect().bottom - (all[i + 1]?.getBoundingClientRect().top ?? document.documentElement.scrollHeight - scrollY)) > 1 ? [(e.ariaLabel ?? "the screen") + " does not end where the next bar or the page does"] : [])`;
+      await at("export", "document", bars);
       await size(1440);
       await press("Design", "header");
       const preview = `(e => e.clientHeight < 120 ? ["the preview is " + e.clientHeight + "px high"] : [])(${q("main [data-bui-mode]:has([data-variant-name], section)")}.parentElement)`;
@@ -1326,11 +1327,11 @@ try {
       for (const key of "999") await tap(key);
       await tap("Tab");
       await wait(q("#t-height + [role=alert]"));
-      await at("design", "document", preview);
+      await at("design", "document", `[...${preview}, ...${bars}]`);
       await byTab("design", "document");
       await size(1440);
       await press("Color", "nav");
-      await at("color", "document", `[...${preview}, ...[...document.querySelectorAll("main [title*=': #']")].filter(e => { const r = e.getBoundingClientRect(); return r.width < 24 || r.height < 24; }).slice(0, 1).map(e => { const r = e.getBoundingClientRect(); return "a palette step is " + r.width + " x " + r.height; })]`);
+      await at("color", "document", `[...${preview}, ...${bars}, ...[...document.querySelectorAll("main [title*=': #']")].filter(e => { const r = e.getBoundingClientRect(); return r.width < 24 || r.height < 24; }).slice(0, 1).map(e => { const r = e.getBoundingClientRect(); return "a palette step is " + r.width + " x " + r.height; })]`);
       await press("Connect agent", "header");
       await at("guide", q("#agent-help"));
       await evaluate(`${q("#agent-help")}.hidePopover()`);
