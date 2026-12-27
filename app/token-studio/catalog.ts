@@ -491,6 +491,7 @@ ${forcedPopup("tooltip")}` },
 .bui-toolbar-button${down}, .bui-toolbar-link${down} { ${sunk} ${ringInText} }
 .bui-toolbar-button[data-pressed]${down} { ${deep} outline-offset: -4px; }
 .bui-toolbar-input { box-sizing: border-box; width: 3.5rem; min-height: calc(var(--bui-toolbar-height) - 4px); margin: 0 2px; padding: 0 var(--bui-spacing-md); border: 1px solid var(--bui-color-border); border-radius: var(--bui-shape-sm); background: var(--bui-toolbar-bg); color: inherit; ${text} }
+.bui-toolbar-input[readonly] { ${dashed} }
 .bui-toolbar-input:focus-visible { outline: 2px solid var(--bui-color-focus); outline-offset: -1px; }
 .bui-toolbar-button[data-disabled] { opacity: 0.5; cursor: not-allowed; }
 .bui-toolbar-separator { align-self: stretch; width: 1px; margin: 4px; background: var(--bui-toolbar-separator); }

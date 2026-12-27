@@ -49,7 +49,7 @@ Components are styled by `bui-*` classes and `--bui-*` variables. `data-bui-mode
 States never rest on a faint background alone:
 
 - The active option of Select, Combobox and Autocomplete has an inset outline in the focus color. A pressed Toolbar button, the current Navigation menu link and the active tab have a line along one edge, in the color of their text. Keyboard focus stays a ring, and makes that line thicker. All of them reach 3:1 in the starters.
-- Read-only controls have a dashed edge: by `data-readonly` where Base UI sets it, and by the `readonly` attribute of HTML for Input and Textarea, also in an Input group. Their text keeps its color and can be selected. The Toolbar input has no such rule.
+- Read-only controls have a dashed edge: by `data-readonly` where Base UI sets it, and by the `readonly` attribute of HTML for Input, Textarea and the Toolbar input, also in an Input group. Their text keeps its color and can be selected.
 - The options of a Checkbox group are at least 24px apart from center to center, whatever its text size and gap.
 - Invalid controls have a danger-colored edge. In forced colors, where that color goes away, the edge is a double line, inside the focus ring.
 - A Progress bar without a value moves along the track. With reduced motion it rests in the middle, since a value starts at the edge.
