@@ -177,8 +177,11 @@ test("versions: what a range allows is compared, and what it leaves open is unkn
   assert.deepEqual(spans("^0.2.3"), [{ min: [0, 2, 3, 1], end: [0, 3, 0, 0] }]);
 });
 
-test("versions: every package an example imports has a tested version in this repository", () => {
-  const texts = readdirSync(join(root, "app/token-studio/examples")).map(name => readFileSync(join(root, "app/token-studio/examples", name), "utf8"));
+test("versions: every package that a file of add imports has a tested version in this repository", () => {
+  const p = project();
+  p.run("init");
+  assert.equal(p.run("add", ...list.map(({ id }) => id)).code, 0);
+  const texts = list.map(({ id }) => p.read(`src/components/bui/${id}.tsx`));
   const names = packagesIn(texts);
   assert.deepEqual(names.sort(), [base, tanstack]);
   for (const name of names) assert.match(own[name], /^\d+\.\d+\.\d+$/);
