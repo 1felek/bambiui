@@ -61,10 +61,10 @@ function carryOut(command: Command, copies: Map<string, string>, say: (text: str
     const name = typeof command.name === "string" ? command.name.trim().slice(0, 60) : "";
     say(`created “${addSystem(name || undefined, decode(String(command.code)))}”`);
   } else if (command.type !== "read") throw new Error("This studio does not know that command. Reload it, or use npx bambiui@latest.");
-  const { id, name, design } = openedSystem(command.type === "read" ? meant : undefined);
+  const { id, name, design, unsaved } = openedSystem(command.type === "read" ? meant : undefined);
   if (system !== undefined && system !== id) copies.set(system, id);
   copies.delete(id); // the agent hears that the starter itself is open, so from now on it means that
-  return { system: id, name, code: encode(design), changed };
+  return { system: id, name, code: encode(design), changed, unsaved };
 }
 
 async function serve({ port, key }: Address, signal: AbortSignal, on: (status: Status) => void, say: (text: string) => void) {
@@ -165,7 +165,7 @@ function Guide() {
           : <><p>Save this in your project as <code>{agent === "cursor" ? ".cursor/mcp.json" : ".mcp.json"}</code>:</p><Code label="MCP configuration">{agentConfig}</Code></>}
       </li>
       <li><b>Start a new session and ask.</b> For example: “Open the bambiui studio and make my buttons fully round.”</li>
-      <li><b>Choose Connect.</b> The agent opens the studio, which asks you first. You can undo each change.</li>
+      <li><b>Choose Connect.</b> The agent opens the studio, which asks you first. You can undo each change, and delete a system it creates.</li>
     </ol>
   </>;
 }
@@ -189,7 +189,7 @@ export function AgentButton({ say }: { say: (text: string) => void }) {
     <div id="agent-help" popover="auto" className={styles.help} role="dialog" aria-labelledby="agent-help-title">
       {on ? <>
         <h2 id="agent-help-title">Agent connected</h2>
-        <p>It works on the design system you have open. You can undo each change.</p>
+        <p>It works on the design system you have open. You can undo each change, and delete a system it creates.</p>
         {last && <p>Last: {last.text}.</p>}
         <p><button type="button" className={styles.btn} onClick={e => { e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover(); close(); }}>Disconnect</button></p>
       </> : <Guide />}

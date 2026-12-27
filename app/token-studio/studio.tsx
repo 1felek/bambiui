@@ -12,7 +12,7 @@ import { Stages } from "./preview";
 import { firstField, PropertyPanel } from "./property-panel";
 import { copiedNote, foundations, isStarter, redo, resetDesign, show, undo, useStudio } from "./store";
 import styles from "./studio.module.css";
-import { SystemSwitcher } from "./system-switcher";
+import { SystemSwitcher, Unsaved } from "./system-switcher";
 
 /** Everything that is typed in has an undo of its own: text, dates and numbers, but not a slider or a checkbox. */
 const typedIn = (e: HTMLElement) => e.isContentEditable || e.tagName === "TEXTAREA" || e.tagName === "INPUT" && !/^(range|color|checkbox|radio|file|button|submit|reset|image)$/.test((e as HTMLInputElement).type);
@@ -72,7 +72,7 @@ function Palette({ colors, mode, copy }: { colors: Resolved; mode: Mode; copy: (
 
 /** `sources` is the TSX text of every example, read at build time, so the code shown is the code that runs. */
 export function TokenStudio({ sources, fontClassName }: { sources: Record<string, string>; fontClassName: string }) {
-  const { id, design, sel, mode, past, future, copied } = useStudio();
+  const { id, design, sel, mode, past, future, copied, news } = useStudio();
   const [view, setView] = useState<"design" | "export">("design");
   const [note, setNote] = useState("");
   const colors = useMemo(() => resolve(design), [design]);
@@ -108,6 +108,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
       <Segmented label="Screens" options={views} value={view} onChange={setView} />
       <AgentButton say={setNote} />
     </header>
+    <Unsaved />
     <main>
       {view === "export" ? <ExportView sources={sources} copy={copy} /> : <section className={styles.design}>
         <Navigation sel={sel} />
@@ -134,6 +135,6 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
       </section>}
     </main>
     <AgentBar />
-    <div className={styles.note} role="status">{note || copiedNote(copied)}</div>
+    <div className={styles.note} role="status">{note || news || copiedNote(copied)}</div>
   </div>;
 }
