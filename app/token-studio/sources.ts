@@ -3,11 +3,15 @@
 /** Texts by path below components/, always with "/": "button.tsx", "cx.ts", "examples/button.tsx". */
 export type Sources = Readonly<Record<string, string>>;
 
+const word = "[\\p{ID_Start}$_][\\p{ID_Continue}$]*";
+
 /** Without comments and template strings, whose lines could look like imports or exports. */
-const code = (text: string) => text.replace(/^\uFEFF/, "").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\[\s\S])*`/g, (part) => (part[0] === "/" ? " " : part[0] === "`" ? "``" : part));
+const code = (text: string) => text.replace(/^\uFEFF/, "").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\[\s\S])*`/g, (part) => (part[0] === "/" ? " " : part[0] !== "`" ? part : nested(part) ? "`" : "``"));
+/** A template string that ends inside its own `${`, because another one begins there. */
+const nested = (template: string) => template.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, "").includes("${");
 
 /** `import a, { b as c } from "x"`, `import * as a from "x"`, `import "x"` and the same with `export`: default name, `*`, names in braces, "x". */
-const from = /^(?:import|export)\b\s*(?:type\b\s*)?(?:(?:([\w$]+)\s*(?:,\s*)?)?(?:(\*)(?:\s*as\s+[\w$]+)?\s*|\{([^}]*)\}\s*)?from\s*)?["']([^"'\n]+)["']/gm;
+const from = new RegExp(`^(?:import|export)\\b\\s*(?:type\\b\\s*)?(?:(?:(${word})\\s*(?:,\\s*)?)?(?:(\\*)(?:\\s*as\\s+${word})?\\s*|\\{([^}]*)\\}\\s*)?from\\s*)?["']([^"'\\n]+)["']`, "gmu");
 
 /** The names in braces: what the other file calls them, or what they are called here. */
 const listed = (braces: string, side: "there" | "here") => braces.split(",").map((item) => item.trim().replace(/^type\s+(?!as\s)/, "").split(/\s+as\s+/)).map((names) => names[side === "there" ? 0 : names.length - 1]).filter(Boolean);
@@ -61,17 +65,58 @@ export function packages(sources: Sources, paths: readonly string[]): string[] {
   return [...new Set(names.map(({ specifier }) => specifier.split("/").slice(0, specifier.startsWith("@") ? 2 : 1).join("/")))].sort();
 }
 
+/** The code outside all brackets, with empty strings and a number in place of what each pair holds, or null when they do not match. */
+function outline(text: string) {
+  const plain = code(text), closing: string[] = [], inside: string[] = [];
+  let flat = "";
+  if (/`|\*\//.test(plain.replaceAll("``", ""))) return null;
+  // Strings as a whole, so that a bracket in one does not count.
+  for (const [part] of plain.matchAll(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^"'()[\]{}]+|[^]/g)) {
+    const end = { "(": ")", "[": "]", "{": "}" }[part];
+    if (/^[)\]}]$/.test(part)) {
+      if (closing.pop() !== part) return null;
+      if (!closing.length) flat += inside.length - 1 + part;
+      else inside[inside.length - 1] += part;
+    } else if (closing.length) inside[inside.length - 1] += part;
+    else {
+      flat += /^["'].+/.test(part) ? '""' : part;
+      if (end) inside.push("");
+    }
+    if (end) closing.push(end);
+  }
+  return closing.length ? null : { flat, inside };
+}
+
+const item = new RegExp(`^(?:type\\s+)?${word}(?:\\s+as\\s+${word})?$`, "u");
+const declared = new RegExp(`^(?:(?:declare|abstract|async)\\s+)*(?:const\\s+enum|function\\s*\\*|const|let|var|function|class|enum|interface|namespace|type)\\s*(?<=[\\s*])(${word})(?=[\\s(<:=;!{]|$)`, "u");
+/** `, b = 1` after `export const a = 1`, but not the types in `<A, B>`. */
+const second = new RegExp(`^(?:declare\\s+)?(?:const|let|var)\\s[^]*,\\s*${word}(?:\\s*[=:;!]|\\s*$|[ \\t]*\\n\\s*(?![\\s>,|&.[]))`, "u");
+
+/** JSX that ends here but began before, so the text above it was not code. */
+function endsJsx(text: string) {
+  let open = 0;
+  for (const [tag] of text.matchAll(/<\/|\/>|<[\p{ID_Start}$_>]/gu)) if (tag === "</" || tag === "/>") { if (!open--) return true; } else open++;
+  return false;
+}
+
 /**
  * Exported names, types included, or null when they cannot be known (`export *`). Also for a user's file.
- * It reads lines that begin with `export`. An export written in another way is not in the list, so it counts as missing.
+ * It is no parser: it reads statements that begin a line, outside all brackets, and gives null for any other use of the word `export`,
+ * for a pattern or a second name in one `const`, for a template string inside another, and when brackets or quotes do not match.
+ * What remains: text in JSX with several single quotes, backticks or brackets that happen to match can still hide or show a line.
  */
 export function exportsOf(text: string): string[] | null {
-  const names = new Set<string>();
-  for (const [, rest] of code(text).matchAll(/^export\b\s*([^\n]*(?:\n(?!export\b)[^\n]*)*)/gm)) {
-    const braces = /^(?:type\s*)?\{([^}]*)\}/.exec(rest);
-    const name = /^default\b/.test(rest) ? "default" : (/^\*\s*as\s+([\w$]+)/.exec(rest) ?? /^(?:(?:declare|abstract|async)\s+)*(?:const\s+enum|function\s*\*|const|let|var|function|class|enum|interface|namespace|type)\s*(?<=[\s*])([\w$]+)/.exec(rest))?.[1];
-    if (!braces && !name) return null;
-    for (const one of braces ? listed(braces[1], "here") : [name!]) names.add(one);
+  const names = new Set<string>(), top = outline(text);
+  if (!top) return null;
+  const statements = [...top.flat.matchAll(/^export\b(?![\p{ID_Continue}$])\s*([^\n]*(?:\n(?!export\b)[^\n]*)*)/gmu)];
+  if (statements.length !== [...top.flat.matchAll(/(?<![\p{ID_Continue}$])export(?![\p{ID_Continue}$])/gu)].length) return null;
+  for (const [, rest] of statements) {
+    if (endsJsx(rest) || second.test(rest.split(/\n(?=(?:const|let|var|function|async|class|type|interface|enum|import|declare|abstract)\b)/, 1)[0])) return null;
+    const braces = /^(?:type\s*)?\{(\d+)\}/.exec(rest), items = braces && top.inside[+braces[1]].split(",").map((one) => one.trim()).filter(Boolean);
+    if (items && !items.every((one) => item.test(one))) return null;
+    const name = /^default\b/.test(rest) ? "default" : (new RegExp(`^\\*\\s*as\\s+(${word})`, "u").exec(rest) ?? declared.exec(rest))?.[1];
+    if (!items && !name) return null;
+    for (const one of items ? listed(items.join(), "here") : [name!]) names.add(one);
   }
   return [...names];
 }

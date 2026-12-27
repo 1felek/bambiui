@@ -27,7 +27,7 @@ Approved by the owner on 2026-12-27; [#110](https://github.com/1felek/bambiui/is
 - **A change to a showcase is made twice**, in `components/examples/` and in `showcases.json`. For a family without a component both are the same text. For one with a component the markup has to be the same. `components.test.mjs` fails when only one side changed.
 - A new component also gets its row in `components.test.mjs`, with its exports from the matrix, and its uses in `component-types.tsx`, right ones and wrong ones.
 
-`components.test.mjs` checks the files, the types, the markup beside the showcases, closed and opened, and each part in jsdom, with the repository's React 19. The same test runs with React 18, which is pinned in `scripts/react-18/` and installed outside the repository:
+`components.test.mjs` checks the files, the types, the markup beside the showcases, at rest, opened and after each control was used, and each part in jsdom, with the repository's React 19. The same test runs with React 18, which is pinned in `scripts/react-18/` and installed outside the repository:
 
 ```sh
 dir=$(mktemp -d) && cp scripts/react-18/*.json "$dir" && (cd "$dir" && npm ci --ignore-scripts)

@@ -1,4 +1,4 @@
-// Bundles the CLI with the catalog, the engine and every example into one file without dependencies.
+// Bundles the CLI with the catalog, the engine and the stored showcases into one file without dependencies.
 import { chmod, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";

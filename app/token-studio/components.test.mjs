@@ -21,14 +21,16 @@ const sources = Object.fromEntries(readdirSync(join(here, "components"), { recur
 const ids = Object.keys(stored), converted = ids.filter(id => `${id}.tsx` in sources);
 
 /**
- * The exports of docs/mvp/component-api-matrix.md. `parts` are wrapped: the class, the element, and what the part needs to show.
+ * The exports of docs/mvp/component-api-matrix.md. `parts` are wrapped: the class, the element, and where needed the part it has to be `inside`,
+ * the `props` it needs to show, and `native: true` for native markup, whose `className` is text and which has `render` only with `render: true`.
+ * `client: false` is for a file that needs no "use client".
  * `same` are other modules' parts, unchanged: a sibling's file, or Base UI's. `alone` uses the family with only the files `add` will install.
  */
 const families = {
   button: { parts: { Button: ["bui-button", "button"] }, alone: `import { Button } from "./components/bui/button";\nexport const use = <Button variant="soft" onClick={() => {}}>Save</Button>;` },
   input: { parts: { Input: ["bui-input", "input"] }, alone: `import { Input } from "./components/bui/input";\nexport const use = <label>Name <Input defaultValue="Forest house" /></label>;` },
   field: {
-    parts: { Field: ["bui-field", "div"], FieldLabel: ["bui-field-label", "label", "Field"], FieldDescription: ["bui-field-description", "p", "Field"], FieldError: ["bui-field-error", "div", "Field", { match: true }] },
+    parts: { Field: ["bui-field", "div"], FieldLabel: ["bui-field-label", "label", { inside: "Field" }], FieldDescription: ["bui-field-description", "p", { inside: "Field" }], FieldError: ["bui-field-error", "div", { inside: "Field", props: { match: true } }] },
     same: { FieldControl: page => page.components.input.Input, FieldItem: page => page.Base.Field.Item },
     alone: `import { Field, FieldControl, FieldDescription, FieldError, FieldItem, FieldLabel } from "./components/bui/field";\nexport const use = <Field><FieldItem><FieldLabel>Name</FieldLabel></FieldItem><FieldControl required /><FieldDescription>Shown to all.</FieldDescription><FieldError match="valueMissing">Enter it.</FieldError></Field>;`,
   },
@@ -102,7 +104,7 @@ function page() {
       await settled();
     },
     key: async (key, element = document.activeElement) => { for (const type of ["keydown", "keyup"]) element.dispatchEvent(new window.KeyboardEvent(type, { key, bubbles: true, cancelable: true })); await settled(); },
-    type: async (element, value) => { Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(element, value); element.dispatchEvent(new window.Event("input", { bubbles: true })); await settled(); },
+    type: async (element, value) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value").set.call(element, value); element.dispatchEvent(new window.Event("input", { bubbles: true })); await settled(); },
     focus: async element => { element.focus(); await settled(); },
   };
   pages.push(self);
@@ -129,11 +131,11 @@ test("files: each component has its row, the exports of the matrix, and imports 
   assert.deepEqual(Object.keys(families).sort(), [...converted].sort());
   assert.deepEqual(exportsOf(sources["cx.ts"]), ["cx"]);
   const { window } = page();
-  for (const [id, { parts, same = {} }] of Object.entries(families)) {
+  for (const [id, { parts, same = {}, client = true }] of Object.entries(families)) {
     const path = `${id}.tsx`, text = sources[path], values = [...Object.keys(parts), ...Object.keys(same)];
     assert.deepEqual(exportsOf(text).sort(), [...values, ...Object.keys(parts).map(name => `${name}Props`)].sort(), id);
     assert.deepEqual(Object.keys(window.components[id]).sort(), values.sort(), `${id}: what the module really has`);
-    assert.match(text, /^"use client";\n/, id);
+    assert.equal(/^"use client";\n/.test(text), client, `${id}: "use client"`);
     assert.deepEqual([...stored[id].matchAll(/>\s*([A-Z][^<>{}]+?)\s*</g)].map(([, words]) => words).filter(words => text.includes(words)), [], `${id}: text of a showcase`);
     for (const [, specifier] of text.matchAll(/\bfrom\s*"([^"]+)"/g)) assert.match(specifier, /^(react|@base-ui\/react\/[a-z-]+|\.\/[a-z-]+)$/, id);
     const own = included({ ...create(), include: [id] }).map(family => `${family.id}.tsx`);
@@ -149,6 +151,7 @@ test("files: sources.ts sees every import of every file, and nothing imports in 
     assert.notEqual(exportsOf(text), null, path);
     const example = path.startsWith("examples/");
     if (example) assert.ok(exportsOf(text).includes("Default"), `${path} has a Default variant`);
+    if (example) assert.match(text, /^"use client";\n/, `${path}: every showcase has the directive, for a server page that renders it`);
     if (example) for (const one of importsOf(sources, path)) assert.doesNotMatch(one.path, /^examples\//, `${path}: an example of another family`);
   }
   assert.equal(closure(sources, Object.keys(sources)).length, Object.keys(sources).length);
@@ -203,7 +206,15 @@ test("sources.ts: exported names of a component, a showcase and a user's file, o
     ["export * as all from \"./x\";", ["all"]],
     ["// export const A = 1;\n/*\nexport const B = 1;\n*/\nconst t = `\nexport const C = 1;\n`;\nexport const D = \"/*\";\nexport const E = 1;", ["D", "E"]],
     ["\uFEFFexport const A = 1;\r\nexport const B = 1;\r\n", ["A", "B"]],
-    ["export * from \"./x\";", null], ["export const A = 1;\nexport * from \"./x\";", null], ["export type * from \"./x\";", null], ["export const { a, b } = c;", null], ["export const [a] = c;", null], ["export = a;", null], ["export import a = b;", null],
+    ["export * from \"./x\";", null], ["export const A = 1;\nexport * from \"./x\";", null], ["export type * from \"./x\";", null], ["export const { a, b } = c;", null], ["export const Düğme = 1;\nexport { a as Çay, 名 };", ["Düğme", "Çay", "名"]],
+    ["export const A = 1, B = 2;", null], ["export const A = f(1, 2),\n  B = 2;", null], ["export let a, b;", null], ["export let a, b\nf()", null],
+    ["export const A = React.forwardRef<HTMLElement, Props>(function A() {});\nexport const B: Record<string, C> = {}\nconst c = 1, d = 2;\nexport const E = f<\n  X,\n  Y\n>(1)", ["A", "B", "E"]],
+    // Lines that look like an export and are none: X may never be claimed.
+    ["const t = `a ${`\nexport const X = 1;\n`} b`;", null], ["const T = () => <p>`</p>;\nconst t = `\nexport const X = 1;\n`;", null], ["const T = () => <p>don't</p> /* it's\nexport const X = 1;\n*/;", null],
+    ["const T = () => <p>\nexport const X = 1\n</p>;", null], ["const T = () => (\n<p>\nexport const X = 1\n</p>\n);", []], ["export const T = () => {\n  return <p>\nexport const X = 1\n</p>;\n};", ["T"]],
+    ["declare module \"x\" {\nexport const X: 1;\n}\nexport const A = 1;", ["A"]], ["namespace N {\n  export const X = 1;\n}", []],
+    // Real ones that it does not read, so it does not say that they are missing either.
+    ["  export const A = 1;", null], ["const a = 1; export { a };", null], ["export { a as \"b c\" };", null], ["export const A = (1;", null], ["export const [a] = c;", null], ["export = a;", null], ["export import a = b;", null],
   ]) assert.deepEqual(exportsOf(text), names, text);
 });
 
@@ -257,19 +268,35 @@ function picture({ window: { document } }) {
 
 /** What opens a popup or a part of a showcase, where it is not this: a button that says so. */
 const opens = { toast: "button", tooltip: "button", kbd: "button", "preview-card": "a", "context-menu": ".bui-context-menu-area, [aria-haspopup]" };
-/** Pictures of all variants of these families, closed and after each opening, in one page. */
+/** What else can be used: each control gets text, or arrow keys and a click, and then loses focus. */
+const uses = "input:not([type=hidden]), textarea, button, [tabindex='0']";
+/** Pictures of all variants of these families, closed, after each opening and after each use, in one page. So a prop that acts only later shows too. */
 async function pictures(which, families) {
-  const on = page(), { h, window, $$ } = on, taken = {};
+  const on = page(), { h, window, $$, settled } = on, taken = {};
   for (const id of families) {
+    const opener = opens[id] ?? "[aria-haspopup], [role=combobox], [aria-expanded]";
     await on.show(h("div", null, Object.entries(window[which][id]).map(([name, Example]) => h("section", { key: name, "data-variant-name": name }, h(Example)))));
     taken[`${id}, closed`] = picture(on);
-    for (const [i, opener] of $$(opens[id] ?? "[aria-haspopup], [role=combobox], [aria-expanded]").entries()) {
-      if (!opener.isConnected || opener.disabled || opener.getAttribute("aria-disabled") === "true") continue;
-      await on.focus(opener);
-      await on.click(opener, opener.matches(".bui-context-menu-area") ? "contextmenu" : "click");
-      if (opener.tagName === "INPUT") await on.key("ArrowDown", opener);
-      taken[`${id}, ${opener.closest("section")?.dataset.variantName}, opened by ${i}`] = picture(on);
+    for (const [i, element] of $$(opener).entries()) {
+      if (!element.isConnected || element.disabled || element.getAttribute("aria-disabled") === "true") continue;
+      await on.focus(element);
+      await on.click(element, element.matches(".bui-context-menu-area") ? "contextmenu" : "click");
+      if (element.tagName === "INPUT") await on.key("ArrowDown", element);
+      taken[`${id}, ${element.closest("section")?.dataset.variantName}, opened by ${i}`] = picture(on);
       await on.key("Escape");
+    }
+    for (const [i, control] of $$(uses).entries()) {
+      if (!control.isConnected || control.disabled || control.closest(opener)) continue;
+      const what = `${id}, ${control.closest("section")?.dataset.variantName}, used ${i}`, writes = control.matches("input:not([type=checkbox], [type=radio], [type=range]), textarea") && !control.readOnly;
+      await on.focus(control);
+      if (writes) await on.type(control, "1");
+      else for (const key of ["ArrowDown", "ArrowRight"]) await on.key(key);
+      taken[`${what}, on`] = picture(on);
+      if (writes) await on.type(control, "");
+      else await on.click(control);
+      window.document.activeElement.blur();
+      await settled();
+      taken[`${what}, left`] = picture(on);
     }
     await on.clear();
   }
@@ -310,8 +337,8 @@ test("markup: the comparison lets ids differ, but not what they connect", async 
 
 for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: ref, className, style, attributes, handlers and render on every wrapped part`, async t => {
   const on = page(), { h, $ } = on;
-  for (const [name, [own, tag, around, props]] of Object.entries(parts)) await t.test(name, async () => {
-    const Part = on.components[id][name], show = more => on.show(h(around ? on.components[id][around] : on.window.React.Fragment, null, h(Part, { ...props, ...more })));
+  for (const [name, [own, tag, { inside, props, native, render: takesRender = !native } = {}]] of Object.entries(parts)) await t.test(name, async () => {
+    const Part = on.components[id][name], show = more => on.show(h(inside ? on.components[id][inside] : on.window.React.Fragment, null, h(Part, { ...props, ...more })));
     const box = on.window.React.createRef(), seen = [], got = [];
     const part = { ref: box, style: { marginTop: "3px" }, "data-own": "yes", title: "Mine", onClick: event => seen.push(event.currentTarget) };
     await show({ ...part, className: "mine" });
@@ -324,12 +351,17 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
     assert.ok(seen.length === 1 && seen[0] === element, "the handler runs once, on the element");
     await show({});
     assert.equal($(`.${own}`).className, own);
-    await show({ className: state => { got.push(state); return "mine"; } });
-    assert.equal($(`.${own}`).className, `${own} mine`);
-    assert.equal(typeof got[0].disabled, "boolean", "a function gets the state of the part");
-    await show({ className: () => undefined });
-    assert.equal($(`.${own}`).className, own);
-    for (const render of [h(tag, { "data-rendered": "" }), props => h(tag, { ...props, "data-rendered": "" })]) {
+    if (native) {
+      await show({ className: () => "mine" });
+      assert.match(on.errors.splice(0).join(), /className/, "a part that takes a function is not a native one");
+    } else {
+      await show({ className: state => { got.push(state); return "mine"; } });
+      assert.equal($(`.${own}`).className, `${own} mine`);
+      assert.equal(typeof got[0].disabled, "boolean", "a function gets the state of the part");
+      await show({ className: () => undefined });
+      assert.equal($(`.${own}`).className, own);
+    }
+    if (takesRender) for (const render of [h(tag, { "data-rendered": "" }), props => h(tag, { ...props, "data-rendered": "" })]) {
       await on.clear();
       await show({ ...part, ref: element => { box.current = element; }, className: "mine", render });
       assert.ok(box.current?.matches(`${tag}[data-rendered][data-own=yes]`), "render gives the element, and the ref is that one");
@@ -401,8 +433,8 @@ test("button: variant, disabled with focus, another element by key, and a trigge
   assert.deepEqual(on.errors, []);
 });
 
-test("input: controlled and not, with the details of a change, which can be cancelled", async () => {
-  const on = page(), { h, $ } = on, { Input } = on.components.input, changes = [];
+test("input: controlled and not, with the details of a change; cancel() keeps a Field from checking it", async () => {
+  const on = page(), { h, $ } = on, { Input } = on.components.input, { Field, FieldError } = on.components.field, changes = [];
   await on.show(h(Input, { defaultValue: "a", onValueChange: (value, details) => changes.push([value, details.reason, details.event.type, typeof details.cancel]) }));
   await on.type($("input"), "ab");
   assert.equal($("input").value, "ab");
@@ -416,6 +448,14 @@ test("input: controlled and not, with the details of a change, which can be canc
   await on.type($("input"), "12x");
   assert.equal($("input").value, "12");
   await on.clear();
+  // As in Base UI, the text stays: only a controlled value can refuse it.
+  for (const cancel of [false, true]) {
+    let after;
+    await on.show(h(Field, { validationMode: "onChange", validate: () => "Wrong." }, h(Input, { onValueChange: (value, details) => { if (cancel) details.cancel(); after = details.isCanceled; } }), h(FieldError)));
+    await on.type($("input"), "z");
+    assert.deepEqual([after, $("input").value, $(".bui-field-error")?.textContent], [cancel, "z", cancel ? undefined : "Wrong."]);
+    await on.clear();
+  }
   const natives = [];
   await on.show(h(Input, { defaultValue: "", onChange: event => { natives.push(event.target.value); event.preventBaseUIHandler(); }, onValueChange: value => changes.push(value) }));
   await on.type($("input"), "z");

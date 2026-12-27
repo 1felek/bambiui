@@ -66,7 +66,7 @@ export function Inputs() {
 
 export function Fields() {
   const field = React.useRef<HTMLDivElement>(null), label = React.useRef<HTMLLabelElement>(null), description = React.useRef<HTMLParagraphElement>(null), error = React.useRef<HTMLDivElement>(null);
-  const actions = React.useRef<BaseField.Root.Actions>(null);
+  const element = React.useRef<HTMLElement>(null), actions = React.useRef<BaseField.Root.Actions>(null);
   return (
     <Field ref={field} name="email" invalid dirty touched disabled validationMode="onChange" validationDebounceTime={200} validate={(value) => (value ? null : ["Enter it.", "It is short."])} actionsRef={actions} className={(state) => (state.valid ? "fine" : undefined)}>
       <FieldLabel ref={label} nativeLabel={false} render={<div />}>Email</FieldLabel>
@@ -74,6 +74,8 @@ export function Fields() {
       <FieldDescription ref={description} className="mine">We never share it.</FieldDescription>
       <FieldError ref={error} match="valueMissing">Enter your email.</FieldError>
       <FieldError match />
+      <FieldLabel ref={element} />
+      <FieldLabel ref={(label: HTMLElement | null) => label?.click()} />
       <FieldItem disabled><FieldLabel>One</FieldLabel></FieldItem>
       {/* @ts-expect-error not a field of ValidityState */}
       <FieldError match="missing" />
