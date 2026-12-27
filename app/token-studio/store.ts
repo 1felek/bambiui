@@ -261,7 +261,7 @@ export function openedSystem(meant?: string[]) {
   return { id, name, design };
 }
 
-/** An agent's changes to the open system: one undo step, and like any edit a starter gets a copy. Shows a component it changed, unless a field that would go away is in use. Throws when a change is not valid, or another system is open than those `meant`. CLI 0.5.0 does not say which it means. */
+/** An agent's changes to the open system: one undo step, and like any edit a starter gets a copy. Shows a component it changed, unless a field or popup that would go away is in use. Throws when a change is not valid, or another system is open than those `meant`. CLI 0.5.0 does not say which it means. */
 export function patchSystem(changes: unknown, meant?: string[]) {
   const same = ready();
   if (meant) onlyIn(meant);
@@ -271,7 +271,7 @@ export function patchSystem(changes: unknown, meant?: string[]) {
   gesture = { key: "", at: 0 };
   replaceDesign(design);
   const touched = Object.keys((changes as { components?: object }).components ?? {});
-  const typing = document.activeElement?.matches(":is([data-panel], [data-variant-name]) :is(input, select, textarea)");
+  const typing = document.activeElement?.matches(":is([data-panel], [data-variant-name]) :is(input, select, textarea), [data-base-ui-portal] *");
   if (touched.length && !touched.includes(state.sel) && !typing) show({ sel: touched[0] });
   return changed;
 }

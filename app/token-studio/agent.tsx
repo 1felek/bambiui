@@ -172,9 +172,9 @@ function Guide() {
 
 const useAgent = () => useSyncExternalStore(subscribe, () => state, () => none);
 
-const plug = () => document.querySelector<HTMLElement>(`.${styles.plug}`), bar = () => document.querySelector<HTMLElement>(`.${styles.agent}`);
+const plug = () => document.querySelector<HTMLElement>(`.${styles.plug}`), barIs = '[aria-label="AI agent"]', bar = () => document.querySelector<HTMLElement>(barIs);
 const afterHelp = (control: Element) => control.closest(`.${styles.help}`) && plug;
-const afterBar = (control: Element) => control.closest(`.${styles.agent}`) && (() => bar() ?? plug());
+const afterBar = (control: Element) => control.closest(barIs) && (() => bar() ?? plug());
 
 /**
  * In the header: says if an agent is connected, and opens the guide, or the connection once there is one.

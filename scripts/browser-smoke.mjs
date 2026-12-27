@@ -346,6 +346,14 @@ try {
       await shot("nav-search");
       await search("");
       await wait(`document.querySelectorAll('${nav} button').length === ${list.length + 4}`);
+      // Down to the last component and back up: the open one comes into view, clear of the search and the heading.
+      for (const name of [list.at(-1).name, "Button"]) {
+        await search(name);
+        await tap("Enter");
+        await search("");
+        await wait(`document.querySelectorAll('${nav} button').length === ${list.length + 4}`);
+        assert.ok(await evaluate(`(() => { const list = ${q(nav)}.getBoundingClientRect(), item = ${q(`${nav} [aria-current]`)}, { top, bottom } = item.getBoundingClientRect(); return item.textContent === ${JSON.stringify(name)} && top >= list.top + 95 && bottom <= list.bottom; })()`), `${name} is in view`);
+      }
     });
 
     await check("studio: every component paints in light and dark", async () => {
@@ -1193,7 +1201,7 @@ try {
 
   /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
   const frozen = async session => {
-    const { send, evaluate, open, wait, click, press, tap, show, shot } = { ...session, ...tools(session) }, { call, read, set, systems, ask, connect, connected, stop } = agentWith(session, join(downloads, "frozen"));
+    const { send, evaluate, open, wait, click, press, tap, show, shot, frame } = { ...session, ...tools(session) }, { call, read, set, systems, ask, connect, connected, stop } = agentWith(session, join(downloads, "frozen"));
     try {
       await open("/studio", q("nav"));
       // Where the keyboard is: the name or the text of the control.
@@ -1268,6 +1276,20 @@ try {
         assert.ok(!(await set("badge", 30)).failed);
         await wait(`document.body.textContent.includes("Agent changed badge.height.")`);
         assert.deepEqual(await evaluate(`[${title}, document.activeElement.id, document.activeElement.value]`), ["Color", "brand-hex", "12"]);
+        let height = 25;
+        for (const [name, variant] of [["Combobox", "SearchInsidePopup"], ["Select", "Default"]]) {
+          await show(name);
+          await evaluate(`${q(`[data-variant-name="${variant}"] [role=combobox]`)}.focus()`);
+          await tap("Enter");
+          await wait("document.activeElement.closest('body > [data-base-ui-portal]')");
+          await evaluate("window.held = document.activeElement, 0");
+          assert.ok(!(await set("badge", ++height)).failed);
+          await wait(`document.querySelector("#agent-help").textContent.includes("Last: changed badge.height")`);
+          await frame();
+          assert.deepEqual(await evaluate(`[${title}, held.isConnected, held === document.activeElement]`), [name, true, true], "an open popup is in use too");
+          await tap("Escape");
+          await wait("!document.activeElement.closest('body > [data-base-ui-portal]')");
+        }
         await click("main h2:not(nav h2)");
         await set("badge", 31);
         await wait(`${title} === "Badge"`);
