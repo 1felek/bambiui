@@ -25,6 +25,8 @@ Two outputs cannot be the same file, and none can be `bambiui.json` or `package.
 
 Each file is replaced whole, so a run that fails leaves it old or new, never cut. If a run stops part way, the message says how to finish it. One run at a time writes to a project: others wait a few seconds for `bambiui.json.lock`. If a killed run left that file behind, the next one says so; delete it when no bambiui is running. Fields you add to `bambiui.json` yourself are kept.
 
+The files `add` copies today are examples: each shows the variants of one component, with sample text. Take the markup you need from them. Components to import and use as they are, such as `<Button variant="soft">`, are planned and are not in this version.
+
 ## Your AI agent
 
 `npx bambiui mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so your own agent can create design systems and change any token of any component. In Claude Code:

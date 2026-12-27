@@ -216,17 +216,30 @@ Status: the plan was approved in principle by the owner on 2026-12-26; the revie
 
 ## Sprint 8: CLI & Consumer Acceptance
 
+### S8-00 Ship reusable components, not showcases
+- **Objective:** `add button` gives a `Button` that an app imports and uses.
+- **Scope:** [component-api.md](component-api.md), in the work packages a to h listed there, one pull request each: source layout, CLI and MCP, five groups of families (c1, c2, d, e, f), docs of the CLI and acceptance, and, after 0.6.0 is published, the site.
+- **Out of scope:** new families, variants, tokens or packages; a runtime package; changes to defaults, design codes or `bambiui.json`; replacing user files unasked; publishing.
+- **Findings:** none; owner decision of 2026-12-27.
+- **History:** issue #110.
+- **Depends on:** the last merge of Sprint 7, because package a moves every example. The owner approved component-api.md on 2026-12-27. Package h also on 0.6.0, published by the owner and verified by someone else.
+- **Accept:** lines 1 to 11 of [its acceptance](component-api.md#acceptance) on one commit, before S8-01 is accepted; line 16 after 0.6.0.
+- **Tests:** as named in those lines. Existing tests stay, and none is weakened.
+- **Review:** Engine does a, c1, c2, d, e and f, CLI does b and g, Studio does h; someone else reviews each. The reviewer uses three components of the package in an empty project, only with what the CLI wrote.
+- **Release:** a to g block 0.6.0, h blocks 0.7.0. #110 is the umbrella: it stays open until h is accepted, and the 0.6.0 gate needs a to g accepted, not the issue closed.
+- **Labels:** `area:cli`, `area:engine`, `priority:p2`, `release-blocker`
+
 ### S8-01 Detect the project and tell users what they need
 - **Objective:** a user ends with working versions and styles, or a clear message.
 - **Scope:** versions, Tailwind, package manager and line endings in `cli/run.ts`; printed steps; escaped terminal output; the matching docs page, landing copy and `cli/README.md`.
 - **Out of scope:** installing packages; layering the CSS for everyone.
 - **Findings:** BF-09 (P2); BF-24 (P2); BF-36 (P3), part of: all other terminal output; BF-39 (P3); BF-40 (P3); BF-63 (P3); BF-67 (P3).
 - **History:** #18, #19.
-- **Depends on:** S5-04; same file.
-- **Accept:** with Base UI 1.0.0 and TanStack Table 8, `add` names both packages with found and needed versions and exits 0, while Base UI 1.8.0 and newer 1.x print nothing; coverage is stated as "all 37 families of Base UI 1.8"; following the printed step in a new Tailwind v4 project, a utility changes a `bui-button`; `catalog:`, `workspace:*` and `latest` are detected, and a workspace member gets the right package manager; a BOM or CRLF alone counts as unchanged; no control character from a design or path is printed; `/docs` states coverage, limits, browser-only storage, license and where to report problems.
+- **Depends on:** S5-04; same file. For its acceptance, S8-00 (packages a to g). It may be built before; the merge order with package b is in [component-api.md](component-api.md#work-packages). What the docs and landing page say of output that is not published yet waits for package h.
+- **Accept:** with Base UI 1.0.0 and TanStack Table 8, `add table --examples` names both packages with found and needed versions, `add table` only Base UI, and both exit 0, while Base UI 1.8.0 and newer 1.x print nothing; coverage is stated as "all 37 families of Base UI 1.8"; following the printed step in a new Tailwind v4 project, a utility changes a `bui-button`; `catalog:`, `workspace:*` and `latest` are detected, and a workspace member gets the right package manager; a BOM or CRLF alone counts as unchanged; no control character from a design or path is printed; `/docs` states coverage, limits, browser-only storage, license and where to report problems.
 - **Tests:** `cli/cli.test.mjs`: versions, ranges, lockfiles in a parent folder, line endings, control characters, printed steps.
 - **Review:** CLI does the work; Release reviews. The reviewer follows the printed steps in a new Tailwind v4 project.
-- **Release:** blocks 0.7.0 for BF-09 and BF-24. The other findings are P3 and may move.
+- **Release:** blocks 0.6.0 and 0.7.0 for BF-09 and BF-24. The other findings are P3 and may move.
 - **Labels:** `area:cli`, `priority:p2`, `release-blocker`
 
 ### S8-02 Prove consumer projects in CI
@@ -235,11 +248,11 @@ Status: the plan was approved in principle by the owner on 2026-12-26; the revie
 - **Out of scope:** publishing; other frameworks; new packages in the repository.
 - **Findings:** BF-34 (P2), part of: rendering outside the studio.
 - **History:** #15, #18, PR #38.
-- **Depends on:** S6-01, S6-02, S8-01.
-- **Accept:** all 52 components render in the four projects without console errors; background, text color, height, radius and padding of Button, Input, Select popup, Dialog and Tabs equal the studio's in light and dark; Select opens, moves, selects and closes by keyboard; `init`, `add`, `update` and `mcp` of the packed CLI, and `cli/cli.test.mjs`, pass in all six Node.js and system pairs.
+- **Depends on:** S6-01, S6-02, S8-00 (packages a to g), S8-01.
+- **Accept:** lines 12 to 15 of [component-api.md](component-api.md#acceptance): pages of their own use the installed components of all 52 families in the four projects without console errors; background, text color, height, radius and padding of Button, Input, Select popup, Dialog and Tabs equal the studio's in light and dark; Select opens, moves, selects and closes by keyboard; `init`, `add`, `update` and `mcp` of the packed CLI, and `cli/cli.test.mjs`, pass in all six Node.js and system pairs.
 - **Tests:** a separate CI job, so the main job stays fast. Scaffolding tools are fetched for the job and not added to the repository.
 - **Review:** Release does the work; CLI reviews. The reviewer changes one exported style in a copy and sees the comparison fail.
-- **Release:** blocks 0.7.0 for its part of BF-34. No P3 part.
+- **Release:** blocks 0.6.0 and 0.7.0 for its part of BF-34. No P3 part.
 - **Labels:** `area:release`, `priority:p2`, `release-blocker`
 
 ## Sprint 9: MCP Acceptance
@@ -276,7 +289,7 @@ Status: the plan was approved in principle by the owner on 2026-12-26; the revie
 - **Out of scope:** clients beyond those the docs name; the SDK in the CLI at run time; `@modelcontextprotocol/sdk` or any other package.
 - **Findings:** none.
 - **History:** none.
-- **Depends on:** S9-01; a person with those four agents, and `0.7.0-beta.1` published by the owner under a `beta` tag. Testers use a copy of the docs that says `bambiui@beta`.
+- **Depends on:** S9-01; #83, before the beta is published; a person with those four agents, and `0.7.0-beta.1` published by the owner under a `beta` tag. Testers use a copy of the docs that says `bambiui@beta`.
 - **Accept:** the pull request records the checks of the dependency tree; if one fails, the SDK is not added, and the scenario runs by hand outside the repository and is recorded; the SDK client connects, lists, calls, cancels and closes both with revision 2026-07-28 and with `initialize`; a check fails if the packed CLI contains SDK code or if its `package.json` has any dependency; each of the four agents connects, reads, changes, undoes, cancels and disconnects, with versions recorded; the docs name only clients that passed.
 - **Tests:** `cli/mcp.test.mjs`: the SDK scenario. `cli/cli.test.mjs`: the packed files, no dependency fields, and no bundle input from `node_modules`. A dated record for each manual run.
 - **Review:** MCP does the work and Owner does the manual runs; CLI reviews. The reviewer repeats the check of the dependency tree and unpacks the CLI package.
@@ -304,8 +317,8 @@ Status: the plan was approved in principle by the owner on 2026-12-26; the revie
 - **Out of scope:** new features from feedback.
 - **Findings:** none.
 - **History:** #18, #20.
-- **Depends on:** S6-03, S6-04, S6-05, S7-02, S7-03, S7-04, S8-02, S9-03, S10-01; people with the devices on the manual list, 3 to 5 pilot users, and a beta that contains these drafts, published by the owner. `latest` does not move, and each new beta gets a new number.
-- **Accept:** each manual item has a result with date, environment and person, or a waiver from the owner; at least 3 pilot users, and at least 4 of 5 when there are 5, take a design from the studio to a running project without help beyond a copy of the docs in which every command says `bambiui@beta`; version, time and every question are recorded; no P0 or P1 is open.
+- **Depends on:** S6-03, S6-04, S6-05, S7-02, S7-03, S7-04, S8-00 with its package h, S9-03, S10-01; people with the devices on the manual list, 3 to 5 pilot users, and a beta that contains these drafts, published by the owner. `latest` does not move, and each new beta gets a new number.
+- **Accept:** each manual item has a result with date, environment and person, or a waiver from the owner; at least 3 pilot users, and at least 4 of 5 when there are 5, take a design from the studio to a running project, with something of their own built from the installed components, without help beyond a copy of the docs in which every command says `bambiui@beta`; version, time and every question are recorded; no P0 or P1 is open.
 - **Tests:** none automated; the records are the evidence.
 - **Review:** Owner does the work; someone who did not run the checks reviews. The reviewer compares every item of the manual list with its record.
 - **Release:** blocks 0.7.0 through the Manual and Pilot gates. No findings; P3 defects found here may move.

@@ -23,6 +23,19 @@ Automated gates pass on the release commit. Manual and pilot results from the be
 
 **Independent review:** someone, or an agent, who did not write the changes checks the release commit against this section, reruns the six regression tests, and records commit, evidence and verdict in the pull request. This is a development gate. GitHub requires a pull request and CI, not a number of approvals.
 
+## Release gate for 0.6.0
+
+1. Packages a to g of [#110](https://github.com/1felek/bambiui/issues/110) are accepted: lines 1 to 11 of [component-api.md](component-api.md#acceptance). The issue itself stays open.
+2. S8-01 (#59) is accepted, then S8-02 (#60) with lines 12 to 15.
+3. The first line of the release notes says that `add` changes in a breaking way: it installs components, not showcases.
+4. Package h is written and reviewed, and **not merged**.
+5. The commit is on main through a pull request with green CI, and the version is new.
+6. The studio of that commit is live, still with the showcases, and published 0.5.1 works with it.
+7. `npm publish --dry-run` from `cli/` refuses a dirty tree, a failing test and a family without a component, and passes on that commit. The tarball holds only LICENSE, README, `package.json` and `dist/bambiui.mjs`.
+8. Someone who did not write the changes accepts the release commit against 1 to 7 and records commit, evidence and verdict.
+
+The owner then publishes. Someone else verifies the published package: its tarball equals a rebuild of the tag, `npx bambiui@0.6.0 init` and `add button` in a new project give an importable `Button`, and its MCP server works with the deployed studio. Only then is h merged, and #110 closed when line 16 passes.
+
 ## Gates for 0.7.0
 
 | Gate | Passes when | Now |
@@ -33,7 +46,8 @@ Automated gates pass on the release commit. Manual and pilot results from the be
 | Components | 52 rows without FAIL; each PARTIAL names a finding or manual item | Pass: 41 PASS, 11 PARTIAL, 0 FAIL, in the automated checks |
 | Contrast | In three starters and both modes: 4.5:1 for text, 3:1 for the highlighted option, pressed, checked and selected states, and focus. Progress and meter are exempt where the value is also text (the bar is 2.13:1 in Fawn light) | Text and pressed styles pass in Node tests, the marks of BF-21 in Chromium, both in CI. Focus and the other checked and selected states: no 3:1 check in CI |
 | CLI | The BF-04 to BF-07 tests pass on Linux and Windows | Pass |
-| Consumers | Vite and Next.js, plain CSS and Tailwind v4: all components render in CI without console errors | Passed by hand, not in CI |
+| Component API | Lines 1 to 11 of [component-api.md](component-api.md#acceptance) pass on one commit: all 52 families have reusable exports, one source, safe `add` and migration. Also blocks 0.6.0. Then line 16, the site, after 0.6.0 is published and verified | Approved (#110, 2026-12-27), not built |
+| Consumers | Vite and Next.js, plain CSS and Tailwind v4: lines 12 to 15 of [component-api.md](component-api.md#acceptance). Own pages use the components that the packed CLI installed, without console errors. Rendering the examples is not enough. Also blocks 0.6.0. | Passed by hand, not in CI |
 | Node.js | The packed CLI passes on 20, 22 and 24, on Linux and Windows | macOS by hand; Windows unverified |
 | MCP | Targeting, takeover, expiry and cancel tests pass; an SDK client passes in both modes; the previous published CLI works with the new studio | Targeting, takeover, expiry and cancel tests pass. 0.5.0 worked with the studio of 0.5.1. The SDK client is not in CI (#63) |
 | Site | Hosted check exits 0 for `https://bambiui.com`; assets equal the release build | BF-33, deferred to Sprint 10 |
@@ -57,6 +71,7 @@ Each result records date, version, system, browser or device, and person.
 - [ ] Claude Code, Codex, Cursor and VS Code, set up only from our docs, with `bambiui@beta`
 - [ ] CLI in a Windows terminal: `init`, `add`, `update` and the agent connection (junctions are tested in CI)
 - [ ] Visual quality of all 52 components in light and dark
+- [ ] A person who has not seen the project builds a form with a dialog from the installed components, with only `/docs` (#110, not built)
 
 ## Official MCP SDK
 

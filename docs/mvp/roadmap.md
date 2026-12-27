@@ -15,8 +15,8 @@ It approves the plan, not any fix. It read the code behind the six mandatory fin
 | 5 Architecture Reconciliation & Security | S5-01 to S5-06 | The 0.5.1 gate passes | 0.5.1 |
 | 6 Component & Design Engine Acceptance | S6-01 to S6-05 | No FAIL in the matrix; CI catches such defects | |
 | 7 Studio Experience & Accessibility | S7-01 to S7-04 | Studio P2 findings are closed | |
-| 8 CLI & Consumer Acceptance | S8-01, S8-02 | Real consumers render in CI | 0.6.0 |
-| 9 MCP Acceptance | S9-01 to S9-03 | SDK and named agents pass | 0.7.0-beta.1, published before S9-03 |
+| 8 CLI & Consumer Acceptance | S8-00, S8-01, S8-02 | `add` installs reusable components, and real consumers use them in CI | 0.6.0 |
+| 9 MCP Acceptance | S9-01 to S9-03 | SDK and named agents pass | 0.7.0-beta.1, published after #83 is fixed and before S9-03 |
 | 10 Pilot & MVP Release | S10-01 to S10-03 | All gates pass | 0.7.0 |
 
 1.0.0 is a separate decision after the MVP.
@@ -24,6 +24,8 @@ It approves the plan, not any fix. It read the code behind the six mandatory fin
 **The 0.5.1 gate:** BF-01, BF-02 and BF-04 to BF-07 are fixed, without waivers, each with a regression test that fails on `3706f4a`; the publishing checks and an independent review pass. All six drafts block it for their P1 and P2 scope, and S5-01 for its publishing checks. Details: [acceptance.md](acceptance.md#release-gate-for-051).
 
 **Changes from the starting hypothesis.** The broken first edit (BF-01) moves from Sprint 7 to 5, and command targeting (BF-02, with BF-03) from Sprint 9 to 5: BF-01 and BF-02 are the only P1s, and all three are live today. Publishing checks move from Sprint 10 to S5-01, so they cover every release. The format freeze comes before the component work that could otherwise change designs people already have.
+
+**Amendment for #110, approved by the owner on 2026-12-27.** S8-00 makes `add` install reusable components instead of showcases: [component-api.md](component-api.md). It starts after the last merge of Sprint 7 and its packages a to g are finished before S8-02 starts. S8-01 may be built beside it once authorized, and is accepted after g and before S8-02; who merges first on `cli/run.ts` is settled in [the work packages](component-api.md#work-packages). 0.6.0 is not published before a to g, S8-01 and S8-02 are accepted and its [release gate](acceptance.md#release-gate-for-060) passes. The last package, h, switches the site to the components after 0.6.0 is published and independently verified, and before the pilot. Then #110 is accepted and closed; until then it stays open. The review above did not cover this amendment.
 
 ## Dependencies
 
@@ -33,7 +35,7 @@ An arrow means "has to be finished first". Only direct predecessors are drawn, a
 flowchart LR
   S502[S5-02 Format freeze] --> S602[S6-02 States]
   S502 --> S603[S6-03 Exports]
-  S503[S5-03 Safe paths] --> S504[S5-04 Reliable writes] --> S801[S8-01 Detection and guidance]
+  S503[S5-03 Safe paths] --> S504[S5-04 Reliable writes] --> S801[S8-01 Detection, merged] --> S801A[S8-01 accepted]
   S505[S5-05 Agent targeting] --> S701[S7-01 Saving]
   S505 --> S703[S7-03 Focus and errors]
   S505 --> S901[S9-01 Honest answers]
@@ -45,7 +47,14 @@ flowchart LR
   S602 --> S605
   S601 --> S802[S8-02 Consumers in CI]
   S602 --> S802
-  S801 --> S802
+  S801A --> S802
+  S7[Sprint 7 merged] --> S800a[S8-00a Source layout]
+  S800a --> S800b[S8-00b CLI and MCP] --> S800g[S8-00g CLI docs, acceptance]
+  S800a --> S800c1[S8-00c1 Families the others use] --> S800c2[S8-00c2 Select, combobox, tabs, table] --> S800g
+  S800c1 --> S800d[S8-00d Forms] --> S800g
+  S800c1 --> S800e[S8-00e Popups] --> S800g
+  S800c1 --> S800f[S8-00f Display] --> S800g
+  S800g --> S801A
   S901 --> S903[S9-03 Real clients]
   S501[S5-01 Gate main and publishing] --> S1001[S10-01 Release and site]
   S603 --> S1002[S10-02 Pilot]
@@ -54,16 +63,24 @@ flowchart LR
   S702 --> S1002
   S703 --> S1002
   S704[S7-04 Export details] --> S1002
-  S802 --> S1002
+  S802 --> G060[0.6.0 release accepted] --> P060[Owner publishes 0.6.0] --> V060[Published package verified] --> S800h[S8-00h Site] --> S800[Issue 110 accepted and closed] --> S1002
   S903 --> S1002
   S1001 --> S1002 --> S1003[S10-03 Release candidate]
 ```
 
-**Critical path, by number of steps:** S5-03 → S5-04 → S8-01 → S8-02 → S10-02 → S10-03, six steps. Every other path has at most five. The pilot depends on people and is the least predictable step.
+**Critical path, by number of steps, from the end of Sprint 7:** S8-00a → S8-00c1 → S8-00c2, d, e or f → S8-00g → S8-01 accepted → S8-02 → 0.6.0 release accepted → owner publishes 0.6.0 → published package verified → S8-00h → #110 accepted and closed → S10-02 → S10-03, thirteen steps. Before #110 it was S5-03 → S5-04 → S8-01 → S8-02 → S10-02 → S10-03; its first two steps are done. The pilot depends on people and is the least predictable step.
 
 S9-02 holds only P3 work, so nothing waits for it. The audit found no SDK client affected by BF-43.
 
 Sprint numbers order acceptance, not the start of work. Later engine, CLI, MCP and studio drafts can run in parallel along the arrows.
+
+## What Sprint 8 starts with
+
+- **Matrix:** 41 PASS, 11 PARTIAL, 0 FAIL: [component-matrix.md](component-matrix.md). Open besides the audit: #93, #103, #105, #106, #107, #111, #113 and #114, listed in [findings.md](findings.md); none is part of #110.
+- **#83** (prerelease versions) is fixed before 0.7.0-beta.1.
+- **BF-49** stays on hold, and token defaults stay frozen.
+- **Browser suite:** it stays, within 60 s in CI. On main `7acefd2` the step once took 69 s. Later runs passed, which does not show that the risk is gone.
+- **Published 0.5.1 is not main:** the agent's answer when the browser could not save, for example, is only on main. Do not describe main's behavior as available.
 
 ## Suggested order for Sprint 5
 
@@ -86,6 +103,8 @@ Then the studio is deployed, published 0.5.0 is tried against it, and the owner 
 | Owner: deploy the studio before the CLI | S5-05 |
 | Owner: approve the table of pressed styles (P3) | S6-02 |
 | Owner: decide BF-49 (P3) | Its part of S6-03 only |
+| Owner: choose how the tests get React 18: [open points](component-api.md#decisions) | S8-00g |
+| Someone other than the publisher: verify the published 0.6.0 | S8-00h |
 | Owner: hosting (BF-33, BF-65, BF-66) and npm deprecation (BF-64), in Sprint 10 | S10-01 |
 | Owner: publish 0.5.1, 0.6.0, 0.7.0-beta.1 and 0.7.0 | Each release |
 | A person with Claude Code, Codex, Cursor and VS Code | S9-03 |
@@ -109,6 +128,10 @@ BF-56 (option elements), Web Locks for BF-12, npm trusted publishing with proven
 | 5 | The active list option is marked with an outline |
 | 6 | The official MCP SDK may be a development dependency for tests, after its license and compatibility are checked, and never part of the published CLI. No other package is approved |
 
+**Approved by the owner on 2026-12-27**
+
+The [component API](component-api.md) of #110 with its [nine decisions](component-api.md#decisions). They change the contract and the order of Sprint 8. Approved is the plan; nothing of it is built.
+
 **Deferred to Sprint 10 (S10-01)**
 
 | # | Decision |
@@ -120,4 +143,5 @@ BF-56 (option elements), Web Locks for BF-12, npm trusted publishing with proven
 
 | Question | State |
 | --- | --- |
+| #110: React 18 in the tests, and `add cx` | [component-api.md](component-api.md#decisions). Both with the owner: the first before S8-00g, the second before S8-00b is merged |
 | BF-49: may the default of `avatar.lineHeight` change? | Not covered by decision 3. On hold until the owner approves it with a stated migration strategy. P3, and it blocks nothing |
