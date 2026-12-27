@@ -1225,7 +1225,7 @@ try {
 
     await check("saving: a change and a deletion in another tab are said in this one", async () => {
       await evaluate(`window.opened = window.open("/studio"), 0`);
-      await wait(`opened.document.readyState === "complete" && opened.document.querySelector("${height}")`);
+      await wait(`opened.document.readyState === "complete" && opened.document.querySelector("header button[aria-expanded]")?.textContent === "Alpha"`); // not only the page as it was built, which shows a starter
       const there = script => evaluate(`(() => { const { document } = opened, trigger = document.querySelector("header button[aria-expanded]"); ${script} })()`);
       await there(`if (trigger.textContent !== "Alpha") throw Error("open there: " + trigger.textContent); const input = document.querySelector("${height}");
         Object.getOwnPropertyDescriptor(opened.HTMLInputElement.prototype, "value").set.call(input, "47"); input.dispatchEvent(new opened.Event("input", { bubbles: true }));`);
