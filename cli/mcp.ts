@@ -10,20 +10,22 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { byId, contrastGoals, create, decode, derived, encode, groups, list, lowContrasts, patch, ratioText, refs, resolve, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
 import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
+import { exportsOf, importsOf, packages, type Sources } from "../app/token-studio/sources.ts";
 import { Bridge, type Command, type Reply } from "./bridge.ts";
 import { CliError, hold, systemError, visible } from "./files.ts";
-import { parseProblem, projectFolder, readConfig, run } from "./run.ts";
+import { parseProblem, projectFolder, readConfig, run, type Context } from "./run.ts";
 
 const modern = "2026-07-28", legacy = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const meta = "io.modelcontextprotocol/";
 type Arguments = Record<string, unknown>;
 type Target = "studio" | "project";
-export type McpContext = { cwd: string; version: string; examples: Record<string, string>; tested: Record<string, string> };
+export type McpContext = Pick<Context, "cwd" | "version" | "sources" | "showcases" | "tested">;
 
 const instructions = `bambiui makes design systems for Base UI React components: a foundation (brand color, spacing, corners, type) and tokens per component that point at it.
 Every call names its target. "studio" is the design system open in the user's browser, where they see each change at once and can undo it, while a system you create there stays until they delete it; call connect_studio first. The user can open another system at any time, so read the studio's design before you change it or copy it to the project; both are refused when another system is open than the one you were last told about. "project" is bambiui.json in this project, and its generated CSS.
 Prefer the studio when the user wants to look and adjust, and copy the result with create_design (target "project", from "studio") when they want it in their code.
-Look tokens up with get_component before changing them. Prefer foundation changes for a change of the whole look, and references such as color.primary or shape.md over fixed values, so light mode, dark mode and later changes keep working. Read the contrast warnings a change returns.`;
+Look tokens up with get_component before changing them. Prefer foundation changes for a change of the whole look, and references such as color.primary or shape.md over fixed values, so light mode, dark mode and later changes keep working. Read the contrast warnings a change returns.
+In the user's code, import the components that add_components installs, such as <Button variant="soft">, and give them your own content. get_component has their exports, source and an example.`;
 
 /* ---------- tool definitions ---------- */
 const range = ({ min, max }: { min: number; max: number }, description?: string) => ({ type: ["number", "null"], minimum: min, maximum: max, ...(description && { description }) });
@@ -46,9 +48,9 @@ const tools = [
     inputSchema: object({}), annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
-    name: "get_component", title: "Read component tokens",
-    description: "The tokens of one or more components: current value, type, allowed range or references, and the resolved color in light and dark. In the studio it also names the open system. Call it before changing a component, since token names differ between components.",
-    inputSchema: object({ target, ids, example: { type: "boolean", description: "Also return the React example, with the bui-* classes and data attributes of every variant." } }, ["target", "ids"]),
+    name: "get_component", title: "Read a component",
+    description: "The tokens of one or more components: current value, type, allowed range or references, and the resolved color in light and dark. In the studio it also names the open system. It also lists what the component's file exports. Call it before changing a component, since token names differ between components.",
+    inputSchema: object({ target, ids, example: { type: "boolean", description: "Also return the React example, which shows every variant in use. The classes and data attributes are in the source." }, source: { type: "boolean", description: "Also return the source of the component as add_components installs it, and the names of the files and packages it imports." } }, ["target", "ids"]),
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
@@ -84,9 +86,9 @@ const tools = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
   {
-    name: "add_components", title: "Add component examples",
-    description: "Copies the React examples of components into the project, for the user to own and edit, and adds them to the CSS. Needs a bambiui.json; create_design makes one. Never replaces a file the user changed.",
-    inputSchema: object({ ids }, ["ids"]), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    name: "add_components", title: "Add components",
+    description: "Copies React components into the project, with the files they import, for the user to own and edit, and adds them to the CSS. Needs a bambiui.json; create_design makes one. Never replaces a file that is different: the answer names it, and only the user can replace it, with the CLI.",
+    inputSchema: object({ ids, examples: { type: "boolean", description: "Also copy an example of each component, into a folder \"examples\" beside them." } }, ["ids"]), annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ];
 
@@ -103,7 +105,15 @@ const allowed: Record<Token["type"], string> = {
 };
 const paint = (colors: Record<string, string>, v: TokenValue) => (v === "transparent" ? null : colors[String(v)] ?? String(v));
 
-function describe(design: Design, wanted: string[], examples: Record<string, string> | null) {
+/** What a component's file exports, and on request its text with what it imports, and its example. The texts are those that `add` writes. */
+function code(sources: Sources, id: string, { source, example }: Arguments) {
+  const file = `${id}.tsx`, ready = Object.hasOwn(sources, file), imported = ready ? importsOf(sources, file).map(({ path }) => path) : [];
+  return `${ready ? `\nExports of ${file}: ${exportsOf(sources[file])?.join(", ") ?? "unknown"}` : "\nThis version of bambiui has no component to install for it yet."}${
+    source === true && ready ? `\n\nSource, ${file}:\n${sources[file]}\nFiles it imports, which add_components installs too: ${imported.join(", ") || "none"}\nPackages it imports: ${packages(sources, [file]).join(", ") || "none"}` : ""}${
+    example === true ? `\n\nExample, examples/${file}:\n${sources[`examples/${file}`]}` : ""}`;
+}
+
+function describe(design: Design, wanted: string[], sources: Sources, args: Arguments) {
   const colors = resolve(design), types = new Set<Token["type"]>();
   const parts = wanted.map(id => {
     const { name, tokens, needs } = byId.get(id)!;
@@ -113,7 +123,7 @@ function describe(design: Design, wanted: string[], examples: Record<string, str
       const seen = token.type === "color" && v !== "transparent" ? `, light ${paint(colors.light, v)}, dark ${paint(colors.dark, v)}` : "";
       return `  ${token.key}: ${show(v)} (${token.type}${numeric}${seen}${design.components[id]?.[token.key] === undefined ? "" : `, default ${show(token.def)}`})`;
     });
-    return `${name} [${id}]${needs ? `, built on ${needs.join(", ")}` : ""}${design.include.includes(id) ? "" : ", left out of the CSS"}\n${lines.join("\n")}${examples ? `\n\nExample, ${id}.tsx:\n${examples[id]}` : ""}`;
+    return `${name} [${id}]${needs ? `, built on ${needs.join(", ")}` : ""}${design.include.includes(id) ? "" : ", left out of the CSS"}\n${lines.join("\n")}${code(sources, id, args)}`;
   });
   return `${parts.join("\n\n")}\n\nAllowed values by type\n${[...types].map(type => `  ${type}: ${allowed[type]}`).join("\n")}`;
 }
@@ -135,7 +145,7 @@ function openInBrowser(url: string) {
   child.unref();
 }
 
-function createTools({ version, examples, tested }: McpContext, root: string, bridge: Bridge, browser: boolean) {
+function createTools({ version, sources, showcases, tested }: McpContext, root: string, bridge: Bridge, browser: boolean) {
   let last: Promise<unknown> = Promise.resolve();
   /** Calls that read or write the project run one after another, in the order they arrived. Call it before the first `await` of a tool. One that was cancelled before its turn does nothing. */
   const inTurn = <T>(signal: AbortSignal, work: () => T | Promise<T>): Promise<T> => {
@@ -148,7 +158,7 @@ function createTools({ version, examples, tested }: McpContext, root: string, br
   /** Runs a command of the CLI. Needs the lock. */
   const lines = async (args: string[], design?: Design) => {
     const out: string[] = [];
-    await run(args, { cwd: root, version, examples, tested, design, held: true, print: line => out.push(line) });
+    await run(args, { cwd: root, version, sources, showcases, tested, design, held: true, print: line => out.push(line) });
     return out.join("\n");
   };
   const project = () => readConfig(root, true).design;
@@ -203,7 +213,7 @@ function createTools({ version, examples, tested }: McpContext, root: string, br
     list_components: () => groups.map(([group, members]) => `${group}\n${members.map(id => `  ${id}: ${byId.get(id)!.name}`).join("\n")}`).join("\n"),
     async get_component(args, signal) {
       const wanted = idsOf(args), { name, design } = await read(targetOf(args), signal);
-      return `${name}\n\n${describe(design, wanted, args.example === true ? examples : null)}`;
+      return `${name}\n\n${describe(design, wanted, sources, args)}`;
     },
     async get_design(args, signal) {
       const { name, design } = await read(targetOf(args), signal), { color, spacing, shape, typography } = design.foundation;
@@ -252,7 +262,7 @@ function createTools({ version, examples, tested }: McpContext, root: string, br
     },
     add_components(args, signal) {
       const ids = idsOf(args);
-      return inTurn(signal, () => locked(signal, () => lines(["add", ...ids])));
+      return inTurn(signal, () => locked(signal, () => lines(["add", ...ids, ...(args.examples === true ? ["--examples"] : [])])));
     },
   };
   return handlers;

@@ -126,7 +126,8 @@ function give(path: string, mine: string) {
 
 /* ---------- replace ---------- */
 /** `real` is where the file is once links are followed, `name` what the person calls it, and `check` throws when that place has changed. */
-export type Change = { name: string; real: string; text: string; check: () => void };
+/** `effect` is what a person has to know once the file is replaced. */
+export type Change = { name: string; real: string; text: string; check: () => void; effect?: string };
 
 /** What would stop a change, found before anything is written. A rename would replace a read-only file too. */
 export function writable({ name, real }: Change) {
@@ -148,7 +149,7 @@ export function writable({ name, real }: Change) {
  * `finish` says how to go on when a rename fails after another one: no call renames several files at once.
  */
 export function replace(changes: Change[], finish: string) {
-  const temporary: string[] = [], folders: string[] = [], done: string[] = [];
+  const temporary: string[] = [], folders: string[] = [], done: Change[] = [];
   let name = "";
   try {
     const ready = changes.map(change => {
@@ -174,13 +175,13 @@ export function replace(changes: Change[], finish: string) {
       ({ name } = change);
       change.check();
       patiently(() => renameSync(change.path, change.real));
-      done.push(name);
+      done.push(change);
     }
   } catch (error) {
     for (const path of temporary) try { rmSync(path, { force: true }); } catch { /* the next run is not stopped by it */ }
     // The innermost first: only an empty folder can be removed.
     for (const path of folders.sort((a, b) => b.length - a.length)) try { rmdirSync(path); } catch { /* in use, by a file that was changed or by someone else */ }
     const problem = error instanceof CliError ? error.message : `${name} cannot be written: ${reason(error)}.`;
-    throw new CliError(`${problem} ${done.length ? `Already changed: ${done.join(", ")}. ${finish}` : "Nothing was written."}`);
+    throw new CliError(`${problem} ${done.length ? `Already changed: ${done.map(one => one.name).join(", ")}. ${done.flatMap(({ effect }) => (effect ? [`${effect} `] : [])).join("")}${finish}` : "Nothing was written."}`);
   }
 }

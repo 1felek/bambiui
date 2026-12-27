@@ -1,7 +1,9 @@
-import { existsSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { byId, create, decode, files, groups, normalize, type Design } from "../app/token-studio/core.ts";
+import { closure, exportsOf, importsOf, type Sources } from "../app/token-studio/sources.ts";
 import { around, guidance, inCatalog, installCommand, isTailwind4, judge, packagesIn, spans, versionOf, type Tested } from "./detect.ts";
 import { CliError, hold, lockName, plainText, readText, reason, replace, sameText, unsafe, visible, writable } from "./files.ts";
 
@@ -9,7 +11,7 @@ export const help = `bambiui: design systems for Base UI, in your project
 
   bambiui init [design]          Write bambiui.json and the CSS. Without a design, the defaults.
   bambiui update [design]        Write the CSS again, after a new design or an edit to bambiui.json.
-  bambiui add <component...>     Copy React examples, such as: bambiui add button dialog
+  bambiui add <component...>     Copy React components, such as: bambiui add button dialog
   bambiui list                   Show every component.
   bambiui mcp                    Let your AI agent edit designs. The agent starts it; see the README.
 
@@ -17,9 +19,10 @@ A design is the code from "Copy design code" in the studio, or the path of a bam
 
 Options
   --css <path>          Where the CSS goes
-  --components <path>   Where examples go
+  --components <path>   Where components go, and their examples in a folder "examples" there
   --tailwind <path>     Where the Tailwind v4 theme goes. --no-tailwind leaves it out.
-  --overwrite           Replace files that bambiui did not write, or examples you have
+  --examples            With add: also copy an example of each component you name
+  --overwrite           Replace files that bambiui did not write, or the components you name
   --dry-run             Say what would change and write nothing
   --cwd <path>          Project folder, if not this one. Other paths start there.
   -h, --help   -v, --version
@@ -32,8 +35,11 @@ type Output = { css: string; components: string; tailwind?: string };
 type Config = { design: Design; output: Output; document: Record<string, unknown> };
 /** An output as the person wrote it, and `real`, the file it ends at once every link is followed. Reads and writes use `real`, so links stay links. */
 type Place = { what: string; path: string; real: string };
-type Write = Place & { text: string; kind: "config" | "generated" | "example" };
-export type Context = { cwd: string; version: string; examples: Record<string, string>; tested: Tested; print: (line: string) => void; /** Used by init and update in place of a design in `args`. */ design?: Design; /** The caller has the lock already. */ held?: boolean };
+type Write = Place & { text: string; kind: "config" | "generated" | "source" };
+/** A write beside what is there. For a source, `id` is the word that names it, `named` whether the person did, `wanted` what other files of the run import from it, and `asked` its name here when the file on the disk differs from it in case. */
+type Found = Write & { name: string; check: () => void; old: string | null; state: "new" | "same" | "changed"; id?: string; asked?: string; named?: boolean; wanted?: Set<string> };
+/** `showcases` has a hash for each example that `add` copied in 0.3 to 0.5, by component. */
+export type Context = { cwd: string; version: string; sources: Sources; showcases: Record<string, string>; tested: Tested; print: (line: string) => void; /** Used by init and update in place of a design in `args`. */ design?: Design; /** The caller has the lock already. */ held?: boolean };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const slashes = (path: string) => path.split(sep).join("/");
@@ -181,10 +187,11 @@ export function readConfig(root: string, elsewhere = false): Config {
 
 /** Whether a path is one plain word in PowerShell, cmd.exe and the shells of other systems. Their quotes differ, so no quoted path is right in all of them. */
 const plain = (path: string) => /^[\w./][\w./:-]*$/.test(path);
+const openedIn = (root: string) => ` in a terminal opened in ${visible(root)}`;
 /** A command for this project, and where to run it when the person is elsewhere and the folder can't be in the command. */
 function onProject(text: string, root: string, elsewhere: boolean) {
   const folder = slashes(root);
-  return !elsewhere ? { line: `npx bambiui ${text}`, where: "" } : plain(folder) ? { line: `npx bambiui ${text} --cwd ${folder}`, where: "" } : { line: `npx bambiui ${text}`, where: ` in a terminal opened in ${visible(root)}` };
+  return !elsewhere ? { line: `npx bambiui ${text}`, where: "" } : plain(folder) ? { line: `npx bambiui ${text} --cwd ${folder}`, where: "" } : { line: `npx bambiui ${text}`, where: openedIn(root) };
 }
 /** The same inside a sentence. */
 const named = (...args: Parameters<typeof onProject>) => { const { line, where } = onProject(...args); return `"${line}"${where}`; };
@@ -196,14 +203,15 @@ const short = (text: string) => visible(text.length > 60 ? `${text.slice(0, 60)}
 function packageNotes(root: string, sources: string[], where: string, tested: Tested) {
   const have = dependencies(root), folders = around(follow(root)), names = [...new Set(["@base-ui/react", ...packagesIn(sources)])], missing = names.filter(name => !have.has(name));
   const lines: string[] = [], outdated: string[] = [];
-  let shared = false;
+  // pnpm keeps to its default catalog, whatever version the command asks for.
+  const stuck = (name: string) => installCommand(folders, [], tested).startsWith("pnpm") && /older|incompatible/.test(judge(tested[name], spans(inCatalog(folders, "", name) ?? tested[name])));
+  let shared = missing.some(stuck);
   for (const name of names.filter(name => have.has(name))) {
     const found = versionOf(folders, name, have.get(name)!), state = judge(tested[name], found.spans), text = short(found.text);
     if (state === "fine") continue;
     const old = state === "older" || state === "incompatible";
     if (old && found.catalog) shared = true; else if (old) outdated.push(name);
-    // pnpm keeps to its default catalog, whatever version the command asks for.
-    if (old && installCommand(folders, [], tested).startsWith("pnpm") && judge(tested[name], spans(inCatalog(folders, "", name) ?? tested[name])).match(/older|incompatible/)) shared = true;
+    if (old && stuck(name)) shared = true;
     const seen = state === "incompatible" ? `found ${text}, an older major version that does not work` : state === "older" ? `found ${text}, older than tested, so parts may be missing` : state === "newer" ? `found ${text}, a newer major version that is not tested` : `version unknown, package.json asks for "${text}" and it is not installed`;
     lines.push(`  ${name}: ${seen}. ${guidance(tested[name])}`);
   }
@@ -230,24 +238,92 @@ function configText(json: string, output: Output, before: Record<string, unknown
   return JSON.stringify({ ...kept, ...design, output: { ...output, ...Object.fromEntries(unknown) } }, null, 2) + "\n";
 }
 
-/** Everything is checked before the first file is written, so a refusal leaves the project as it was. */
-function save(root: string, writes: Write[], { overwrite, dryRun, print, finish }: { overwrite: boolean; dryRun: boolean; print: Context["print"]; finish: string }) {
-  const found = writes.map(write => {
-    const { what, path, real, text } = write, name = label(write);
-    // A link may have appeared since the first check. Node.js cannot check and write in one step, so a small gap stays.
-    const check = () => { if (locate(root, what, path).real !== real) throw new CliError(`${name} changed during the run. Run the command again.`); };
-    const old = existsSync(real) ? readText(real, name) : null;
-    return { ...write, name, check, old, state: old === null ? "new" : sameText(old, text) ? "same" : "changed" };
-  });
-  const blocked = found.filter(({ kind, state, old }) => state === "changed" && !overwrite && (kind === "example" || (kind === "generated" && !plainText(old!).startsWith(generated.trimEnd()))));
-  if (blocked.length) {
-    throw new CliError(`Nothing was written. These files exist and hold something else:\n${blocked.map(({ path }) => `  ${path}`).join("\n")}\nUse --overwrite to replace them, or choose another path.`);
+/** Compares a write with the file that is there. */
+function look(root: string, write: Write): Found {
+  const { what, path, real, text } = write, name = label(write);
+  // A link may have appeared since the first check. Node.js cannot check and write in one step, so a small gap stays.
+  const check = () => { if (locate(root, what, path).real !== real) throw new CliError(`${name} changed during the run. Run the command again.`); };
+  const old = existsSync(real) ? readText(real, name) : null;
+  // Where upper and lower case do not count, the file that is there can have another name than the one asked for.
+  const listed = old === null || write.kind !== "source" ? [] : readdirSync(dirname(join(root, path))), own = basename(path), found = listed.includes(own) ? undefined : listed.find(one => one.toLowerCase() === own.toLowerCase());
+  if (found) return { ...write, name: label({ what, path: `${dirname(path)}/${found}` }), path: `${dirname(path)}/${found}`, asked: own, check, old, state: sameText(old!, text) ? "same" : "changed" };
+  return { ...write, name, check, old, state: old === null ? "new" : sameText(old, text) ? "same" : "changed" };
+}
+
+/* ---------- component sources ---------- */
+const isFamily = (sources: Sources, id: string) => byId.has(id) && Object.hasOwn(sources, `${id}.tsx`);
+/** The word for `add` and the path of each file that components share and that is no component: "cx" for cx.ts. */
+const helpers = (sources: Sources) => new Map(Object.keys(sources).filter(path => !path.includes("/") && !byId.has(path.replace(/\.tsx?$/, ""))).map(path => [path.replace(/\.tsx?$/, ""), path]));
+
+/** A file of the person's own that only another component needs: it stays, whatever the options say. */
+const isKept = ({ kind, state, named }: Found) => kind === "source" && state === "changed" && !named;
+
+/** The files with these paths and all they need, dependencies first. What only a kept file would need is left out: its imports are the person's. */
+function gather(root: string, folder: string, sources: Sources, named: string[]): Found[] {
+  const wanted = new Map(named.map(path => [path, new Set<string>()])), found = new Map<string, Found>(), order = closure(sources, named);
+  // Backwards, each file comes after all that import it.
+  for (const path of order.toReversed()) {
+    const names = wanted.get(path);
+    if (!names) continue;
+    const id = path.replace(/^examples\/|\.tsx?$/g, ""), what = `${id} ${path.includes("/") ? "example" : byId.has(id) ? "component" : "helper"}`;
+    const one: Found = { ...look(root, { ...locate(root, what, `${folder}/${path}`), text: sources[path], kind: "source" }), id, named: named.includes(path), wanted: names };
+    found.set(path, one);
+    if (!isKept(one)) for (const next of importsOf(sources, path)) wanted.set(next.path, new Set([...wanted.get(next.path) ?? [], ...next.names]));
   }
-  // The configuration goes first: from it, `update` makes the rest again.
-  const changes = found.filter(({ state }) => state !== "same").sort((a, b) => Number(b.kind === "config") - Number(a.kind === "config"));
+  return order.flatMap(path => found.get(path) ?? []);
+}
+
+/** The names that a kept file should export and does not, or null when that cannot be told. */
+function lacks({ old, wanted }: Found) {
+  const has = exportsOf(old!), names = [...wanted!];
+  return has && !names.includes("*") ? names.filter(name => !has.includes(name)) : null;
+}
+
+/** What a file that would be replaced seems to be. */
+function origin({ kind, id, what, old }: Found, showcases: Record<string, string>) {
+  if (kind !== "source") return "not written by bambiui";
+  const text = plainText(old!);
+  if (what.endsWith("component")) {
+    if (Object.hasOwn(showcases, id!) && createHash("sha256").update(text).digest("hex") === showcases[id!]) return "an example of bambiui 0.3 to 0.5, not edited";
+    // Every example has a Default, and no component does.
+    if (/\bbui-/.test(text) && /^export (?:const|function) Default\b/m.test(text)) return "looks like a bambiui example, edited or copied from the studio";
+  }
+  return "not written by this version of bambiui";
+}
+
+/** What an app could no longer import from a replaced file. */
+function lostExports(one: Found, dryRun = false) {
+  const { path, old, text } = one;
+  if (one.kind !== "source" || one.state !== "changed" || isKept(one)) return [];
+  const had = exportsOf(old!), has = exportsOf(text);
+  if (!had || !has) return [`The exports of your ${path} cannot be told from its text, so look at what your app imports from it.`];
+  const lost = had.filter(name => !has.includes(name));
+  return lost.length ? [`${path} ${dryRun ? "would no longer export" : "no longer exports"}: ${lost.join(", ")}`] : [];
+}
+
+/** A helper is replaced under components that import it. */
+const reach = ({ what, path, named, state }: Found) => (what.endsWith("helper") && named && state === "changed" ? [`The components in your project import ${path}, so this change can affect them, the ones you edited too.`] : []);
+
+/** Everything is checked before the first file is written, so a refusal leaves the project as it was. */
+function save(found: Found[], { overwrite, dryRun, print, finish, showcases }: { overwrite: boolean; dryRun: boolean; print: Context["print"]; finish: string; showcases: Record<string, string> }) {
+  const kept = found.filter(isKept), list = (files: Found[], note: (file: Found) => string) => files.map(file => `\n  ${file.path}  ${note(file)}`).join("");
+  const blocked = found.filter(one => one.state === "changed" && !overwrite && !kept.includes(one) && (one.kind === "source" || (one.kind === "generated" && !plainText(one.old!).startsWith(generated.trimEnd()))));
+  const lacking = kept.filter(one => lacks(one)?.length);
+  if (blocked.length || lacking.length) {
+    throw new CliError(`Nothing was written. ${[
+      ...(blocked.length ? [`These files exist and hold something else:${list(blocked, one => origin(one, showcases))}\nUse --overwrite to replace them, or choose another path.`] : []),
+      ...(lacking.length ? [`These files are yours and lack what the new files import from them:${list(lacking, one => `lacks ${lacks(one)!.join(", ")}; ${origin(one, showcases)}`)}\n--overwrite replaces only what the command names. To replace them too, add to it: ${lacking.map(({ id }) => id).join(" ")} --overwrite`] : []),
+    ].join("\n")}`);
+  }
+  // The configuration goes first: from it, `update` makes the CSS again. Then the CSS, and a component after what it imports, so a run that stops leaves no import without its file.
+  const order = ["config", "generated", "source"], changes = found.filter(one => one.state !== "same" && !kept.includes(one)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   changes.forEach(writable);
-  if (!dryRun) replace(changes, finish);
-  for (const { path, state } of found) print(`${state === "same" ? "unchanged" : dryRun ? "would write" : state === "new" ? "created" : "updated"}  ${path}`);
+  if (!dryRun) replace(changes.map(one => ({ ...one, effect: [...lostExports(one), ...reach(one)].map(line => line.replace(/\.?$/, ".")).join(" ") })), finish);
+  for (const one of found) {
+    const { path, state, wanted } = one, checked = kept.includes(one) && lacks(one);
+    print(kept.includes(one) ? `kept  ${path}  (yours differs; ${checked && wanted!.size ? `only its exports were checked: ${[...wanted!].join(", ")}` : `${checked ? "" : "its exports cannot be told from its text, so "}nothing was checked`})`
+      : `${state === "same" ? "unchanged" : dryRun ? "would write" : state === "new" ? "created" : "updated"}  ${path}`);
+  }
 }
 
 /** The real folder of the project, where its lock is. */
@@ -265,7 +341,7 @@ export async function run(args: string[], context: Context): Promise<void> {
   try {
     parsed = parseArgs({ args, allowPositionals: true, options: {
       css: { type: "string" }, components: { type: "string" }, tailwind: { type: "string" }, "no-tailwind": { type: "boolean" },
-      overwrite: { type: "boolean", default: false }, "dry-run": { type: "boolean", default: false }, cwd: { type: "string" },
+      examples: { type: "boolean", default: false }, overwrite: { type: "boolean", default: false }, "dry-run": { type: "boolean", default: false }, cwd: { type: "string" },
       help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" },
     } });
   } catch (error) { throw parseProblem(error, args); }
@@ -284,10 +360,10 @@ export async function run(args: string[], context: Context): Promise<void> {
   if (options["dry-run"] || context.held) work(); else await hold(folder, work);
 }
 
-type Options = { css?: string; components?: string; tailwind?: string; "no-tailwind"?: boolean; cwd?: string; overwrite: boolean; "dry-run": boolean };
-function write(root: string, command: string, rest: string[], options: Options, { examples, tested, print, design: given, held }: Context) {
+type Options = { css?: string; components?: string; tailwind?: string; "no-tailwind"?: boolean; cwd?: string; examples: boolean; overwrite: boolean; "dry-run": boolean };
+function write(root: string, command: string, rest: string[], options: Options, { sources, showcases, tested, print, design: given, held }: Context) {
   const config = locate(root, configName, configName), elsewhere = !!options.cwd || !!held;
-  if (command === "init" && existsSync(config.real)) throw new CliError(`${configName} already exists. Use ${named("update <design>", root, elsewhere)} for a new design.`);
+  if (command === "init" && existsSync(config.real)) throw new CliError(`${configName} already exists. For a new design, use ${named("update", root, elsewhere)} with its design code after "update".`);
   if (command !== "add" && rest.length > 1) throw new CliError(`Expected one design, got ${rest.length}. If it is a path with spaces, put it in quotes.`);
 
   const { design: current, output: saved, document } = command === "init" ? { design: create(), output: defaults(root), document: {} } : readConfig(root, elsewhere);
@@ -297,29 +373,39 @@ function write(root: string, command: string, rest: string[], options: Options, 
   const css = locate(root, "css", output.css), tailwind = output.tailwind && locate(root, "tailwind", output.tailwind);
 
   let design = command === "add" ? current : given ?? (rest[0] ? readDesign(rest[0], root) : current);
-  const names = command === "add" ? [...new Set(rest)] : [];
+  const names = command === "add" ? [...new Set(rest)] : [], shared = helpers(sources), families = names.filter(name => byId.has(name));
   if (command === "add") {
     if (!names.length) throw new CliError(`Name at least one component, such as ${named("add button", root, elsewhere)}. See npx bambiui list.`);
-    const unknown = names.filter(name => !byId.has(name));
+    const unknown = names.filter(name => !byId.has(name) && !shared.has(name)), missing = families.filter(id => !isFamily(sources, id));
     if (unknown.length) throw new CliError(`Unknown component: ${visible(unknown.join(", "))}. See npx bambiui list.`);
-    design = normalize({ ...design, include: [...design.include, ...names] });
+    if (missing.length) throw new CliError(`Nothing was written. This version of bambiui has no component yet for: ${missing.join(", ")}.`);
+    design = normalize({ ...design, include: [...design.include, ...families] });
   }
+  /** Only a shared file was named: nothing but that file changes, bambiui.json and the CSS included. */
+  const alone = command === "add" && !families.length, idle = (["css", "tailwind", "no-tailwind", "examples"] as const).filter(name => options[name]);
+  if (alone && idle.length) throw new CliError(`Nothing was written. ${named(`add ${names.join(" ")}`, root, elsewhere)} writes only that file, so ${idle.map(name => `--${name}`).join(" and ")} would do nothing. Leave ${idle.length > 1 ? "them" : "it"} out.`);
 
-  const out = files(design);
-  const writes: Write[] = [
-    ...names.map((name): Write => ({ ...locate(root, `${name} example`, `${output.components}/${name}.tsx`), text: examples[name], kind: "example" })),
+  const out = files(design), added = gather(root, output.components, sources, names.flatMap(name => shared.get(name) ?? [`${name}.tsx`, ...(options.examples ? [`examples/${name}.tsx`] : [])]));
+  const others: Write[] = [
     { ...css, text: generated + out.css, kind: "generated" },
     ...(tailwind ? [{ ...tailwind, text: generated + out.tailwind, kind: "generated" } as const] : []),
     { ...config, text: configText(out.json, output, document), kind: "config" },
   ];
-  // The components folder itself is no output: one that leads outside stops only the examples, above.
-  separate(root, writes, place(root, "components", output.components));
-  const again = command !== "add" && (command === "init" || !options.overwrite) ? `Run "npx bambiui update${options.overwrite ? " --overwrite" : ""}"${elsewhere ? ` in ${visible(root)}` : ""} to finish.` : "Run the same command again to finish.";
-  save(root, writes, { overwrite: options.overwrite, dryRun: options["dry-run"], print, finish: again });
+  // The components folder itself is no output: one that leads outside stops only the components, above.
+  separate(root, [...added, ...others], place(root, "components", output.components));
+  const again = command !== "add" && (command === "init" || !options.overwrite) ? `Run ${named(`update${options.overwrite ? " --overwrite" : ""}`, root, elsewhere)} to finish.` : "Run the same command again to finish.";
+  save(alone ? added : [...added, ...others.map(write => look(root, write))], { overwrite: options.overwrite, dryRun: options["dry-run"], print, finish: again, showcases });
+  const lost = added.flatMap(one => lostExports(one, options["dry-run"]));
+  if (lost.length) print(`\n${lost.join("\n")}`);
+  for (const line of added.flatMap(reach)) print(`\n${line}`);
+  for (const { path, asked } of added) if (asked) print(`\n${path} differs from ${asked} in upper and lower case. On Linux, an import of "./${asked.replace(/\.tsx?$/, "")}" does not find it, so rename it.`);
+  if (alone) return;
 
   const step = (lead: string, text: string) => { const { line, where } = onProject(text, root, elsewhere); print(`\n${lead}${where}:\n  ${line}`); };
-  const where = elsewhere ? `, in ${visible(root)}` : "";
-  packageNotes(root, writes.filter(({ kind }) => kind === "example").map(({ text }) => text), where, tested).forEach(print);
+  packageNotes(root, added.filter(one => !isKept(one)).map(({ text }) => text), elsewhere ? `,${openedIn(root)}` : "", tested).forEach(print);
+  // The catalog knows what a component is often used with. Only what it imports was written.
+  const beside = [...new Set(families.flatMap(id => byId.get(id)!.needs ?? []))].filter(id => isFamily(sources, id) && !added.some(one => one.id === id) && !existsSync(join(root, output.components, `${id}.tsx`)));
+  if (beside.length) step(`Goes well with: ${beside.join(", ")}. To install ${beside.length > 1 ? "them" : "it"}`, `add ${beside.join(" ")}`);
   if (command !== "init") {
     if (output.tailwind && !saved.tailwind) print(tailwindStep(output.css, output.tailwind));
     return;

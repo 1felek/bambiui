@@ -1,21 +1,28 @@
-/* Builds the CLI and talks to `bambiui mcp` over its streams, as an agent, and to its local server, as a studio tab. */
+/* Builds the CLI and talks to `bambiui mcp` over its streams, as an agent, and to its local server, as a studio tab. Families whose component is not built yet have a stand-in here: see repository.mjs. */
 import assert from "node:assert/strict";
-import { execFile, execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { create, decode, encode, files, list, patch } from "../app/token-studio/core.ts";
 import { starters } from "../app/token-studio/starters.ts";
+import { closure, exportsOf, packages } from "../app/token-studio/sources.ts";
 import { lowContrast } from "./mcp.ts";
+import { repository } from "./repository.mjs";
 
-const root = fileURLToPath(new URL("../", import.meta.url)), work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-mcp-"))), bin = join(work, "bambiui.mjs");
+const work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-mcp-"))), bin = join(work, "bambiui.mjs"), copy = repository(join(work, "repository"));
 const studio = "https://studio.test", children = new Set();
 let count = 0;
-before(() => execFileSync(process.execPath, [join(root, "scripts/build-cli.mjs"), bin]));
+/** What the CLI in these tests delivers, by path. */
+let sources;
+before(() => {
+  copy.complete();
+  copy.build(bin);
+  sources = copy.sources();
+});
 after(() => { for (const child of children) child.kill(); rmSync(work, { recursive: true, force: true, maxRetries: 10 }); });
 
 function project(setup = true) {
@@ -24,8 +31,8 @@ function project(setup = true) {
   if (setup) writeFileSync(join(dir, "package.json"), "{}");
   return { dir, read: path => readFileSync(join(dir, path), "utf8"), has: path => existsSync(join(dir, path)) };
 }
-function agent(dir) {
-  const child = spawn(process.execPath, [bin, "mcp", "--no-open", "--studio", studio], { cwd: dir, stdio: ["pipe", "pipe", "pipe"] });
+function agent(dir, cli = bin) {
+  const child = spawn(process.execPath, [cli, "mcp", "--no-open", "--studio", studio], { cwd: dir, stdio: ["pipe", "pipe", "pipe"] });
   children.add(child);
   const waiting = new Map(), stray = [], printed = [];
   let id = 0, errors = "";
@@ -139,7 +146,7 @@ test("project: create, read, change and copy components, with the files the CLI 
   assert.match(button.text, /height: 44 \(size, 24 to 64px, default 40\)/);
   assert.match(button.text, /bg: color\.primary \(color, light #[0-9a-f]{6}, dark #[0-9a-f]{6}\)/);
   assert.match(button.text, /Allowed values by type[\s\S]*shape\.sm/);
-  assert.match(button.text, /export function|export const/);
+  assert.ok(button.text.includes(sources["examples/button.tsx"]));
   assert.match((await a.call("get_design", { target: "project" })).text, /"source":"#0f8a6d"[\s\S]*button: \{"radius":"full","height":44\}/);
   assert.match((await a.call("add_components", { ids: ["button"] })).text, /created {2}src\/components\/bui\/button\.tsx/);
   assert.match((await a.call("update_design", { target: "project", changes: { components: { button: { text: "#808080", bg: "#808080" } } } })).text, /button\.text on button\.bg in light mode: #808080 on #808080 is 1\.00:1/);
@@ -156,16 +163,79 @@ test("project: every tool that writes refuses a link to the outside, and writes 
     ["create_design", { target: "project", from: "defaults" }, "src", false],
     ["update_design", { target: "project", changes: { components: { button: { height: 44 } } } }, "src", true],
     ["add_components", { ids: ["button"] }, "src/components", true],
+    ["add_components", { ids: ["button"], examples: true }, "src/components/bui/examples", true],
   ]) {
-    const p = project(), outside = join(work, `outside-${name}`), a = agent(p.dir);
+    const p = project(), outside = join(work, `outside-${count}`), a = agent(p.dir);
     mkdirSync(outside);
     if (setup) assert.ok(!(await a.call("create_design", { target: "project", from: "defaults" })).failed);
     rmSync(join(p.dir, folder), { recursive: true, force: true });
+    mkdirSync(join(p.dir, folder, ".."), { recursive: true });
     symlinkSync(outside, join(p.dir, folder), "junction");
     const before = everything(p.dir), { failed, text } = await a.call(name, args);
     assert.deepEqual([readdirSync(outside), everything(p.dir)], [[], before], `${name} wrote something: ${text}`);
     assert.ok(failed && text.includes(realpathSync.native(outside)) && text.includes("--cwd") && !text.includes("\n"), `${name}: ${text}`);
   }
+});
+
+/** A project that is set up, with these files in its components folder. */
+async function readyWith(files = {}, cli) {
+  const p = project(), a = agent(p.dir, cli), ui = "src/components/bui", all = () => Object.fromEntries(readdirSync(p.dir, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => { const path = join(entry.parentPath, entry.name); return [path.slice(p.dir.length + 1).replaceAll("\\", "/"), readFileSync(path, "utf8")]; }));
+  assert.ok(!(await a.call("create_design", { target: "project", from: "defaults" })).failed);
+  mkdirSync(join(p.dir, ui, "examples"), { recursive: true });
+  for (const [path, text] of Object.entries(files)) writeFileSync(join(p.dir, ui, path), text);
+  return { p, a, ui, all, installed: () => Object.fromEntries(Object.entries(all()).filter(([path]) => path.startsWith(`${ui}/`)).map(([path, text]) => [path.slice(ui.length + 1), text])) };
+}
+
+test("project: get_component gives exports, source, imports and example apart, and add_components installs those same bytes", async () => {
+  const { p, a, installed } = await readyWith(), ask = async (ids, extra) => (await a.call("get_component", { target: "project", ids, ...extra })).text;
+  const plain = await ask(["field"]), source = await ask(["field"], { source: true }), example = await ask(["field"], { example: true }), both = await ask(["field", "table"], { source: true, example: true });
+  const head = `\nExports of field.tsx: ${exportsOf(sources["field.tsx"]).join(", ")}\n`;
+  const text = `\n\nSource, field.tsx:\n${sources["field.tsx"]}\nFiles it imports, which add_components installs too: cx.ts, input.tsx\nPackages it imports: ${packages(sources, ["field.tsx"]).join(", ")}`, shown = `\n\nExample, examples/field.tsx:\n${sources["examples/field.tsx"]}`;
+  assert.deepEqual([plain, source, example].map(answer => [answer.includes(head), answer.includes(text), answer.includes(shown), answer.includes("\nSource, "), answer.includes("\nExample, ")]), [[true, false, false, false, false], [true, true, false, true, false], [true, false, true, false, true]], source);
+  assert.ok(both.includes(`${text}${shown}`) && both.includes(`\n\nExample, examples/table.tsx:\n${sources["examples/table.tsx"]}`));
+  for (const examples of [undefined, false, "true"]) assert.ok(!(await a.call("add_components", { ids: ["field"], examples })).failed);
+  assert.deepEqual(installed(), Object.fromEntries(["cx.ts", "field.tsx", "input.tsx"].map(path => [path, sources[path]])));
+  const { text: added } = await a.call("add_components", { ids: ["field", "table"], examples: true }), wanted = closure(sources, ["field.tsx", "examples/field.tsx", "table.tsx", "examples/table.tsx"]);
+  assert.deepEqual(installed(), Object.fromEntries(wanted.map(path => [path, sources[path]])));
+  assert.match(added, /@tanstack\/react-table@\^9/);
+  assert.deepEqual(JSON.parse(p.read("bambiui.json")).include.toSorted(), list.map(({ id }) => id).toSorted(), "a new design has every family, and nothing left the list");
+});
+
+test("project: add_components never replaces a file that is different, and its refusals write nothing", async () => {
+  const same = path => sources[path].replaceAll("\n", "\r\n"), every = 'import { cx } from "./cx";\nexport const Input = cx;\n', none = "export const Mine = 1;\n";
+  const named = path => `Nothing was written. These files exist and hold something else:\n  src/components/bui/${path}  not written by this version of bambiui\n`;
+  for (const [name, ids, path, text, expected, examples] of [
+    ["named, same text", ["input"], "input.tsx", same("input.tsx"), "unchanged  src/components/bui/input.tsx\n"],
+    ["only needed, same text", ["field"], "input.tsx", same("input.tsx"), "unchanged  src/components/bui/input.tsx\n"],
+    ["named, different with every export", ["input"], "input.tsx", every, named("input.tsx")],
+    ["only needed, different with every export", ["field"], "input.tsx", every, "kept  src/components/bui/input.tsx  (yours differs; only its exports were checked: Input)\n"],
+    ["named, different without an export", ["input"], "input.tsx", none, named("input.tsx")],
+    ["only needed, different without an export", ["field"], "input.tsx", none, "Nothing was written. These files are yours and lack what the new files import from them:\n  src/components/bui/input.tsx  lacks Input; not written by this version of bambiui\n"],
+    ["only needed, exports that cannot be told", ["field"], "input.tsx", 'export * from "./mine";\n', "kept  src/components/bui/input.tsx  (yours differs; its exports cannot be told from its text, so nothing was checked)\n"],
+    ["a different example", ["input"], "examples/input.tsx", none, named("examples/input.tsx"), true],
+  ]) {
+    const { a, all, ui } = await readyWith({ [path]: text }), before = all(), answer = await a.call("add_components", { ids, examples });
+    assert.ok(answer.text.includes(expected), `${name}: ${answer.text}`);
+    assert.equal(all()[`${ui}/${path}`], text, name);
+    assert.equal(answer.failed, expected.startsWith("Nothing"), name);
+    if (answer.failed) assert.deepEqual(all(), before, name);
+  }
+});
+
+test("project: a family without a component is told by get_component and refused by add_components, and cx is no family", async () => {
+  const out = join(work, "partial.mjs"), partial = repository(join(work, "partial"));
+  partial.plain();
+  partial.without(["avatar", "tabs"]);
+  writeFileSync(partial.path("button.tsx"), `export * from "./cx";\n/* ${"-".repeat(200)} */\n`);
+  partial.build(out);
+  const { a, all } = await readyWith({}, out), before = all(), told = (await a.call("get_component", { target: "project", ids: ["avatar"], source: true, example: true })).text;
+  assert.ok(told.includes("\nThis version of bambiui has no component to install for it yet.") && !told.includes("\nSource, ") && !told.includes("Exports of"), told);
+  const refused = await a.call("add_components", { ids: ["button", "avatar", "tabs"] });
+  assert.deepEqual([refused.failed, refused.text.trim(), all()], [true, "Nothing was written. This version of bambiui has no component yet for: avatar, tabs.", before]);
+  assert.match((await a.call("get_component", { target: "project", ids: ["button"] })).text, /\nExports of button\.tsx: unknown\n/);
+  for (const ids of [["cx"], ["button", "cx"]]) for (const name of ["add_components", "get_component"]) assert.ok((await a.call(name, { target: "project", ids })).failed, name);
+  assert.ok(!/\bcx\b/.test((await a.call("list_components")).text));
+  assert.deepEqual(all(), before);
 });
 
 test("studio: reads, changes, creates and copies through the tab, and never falls back to the project", async () => {
@@ -266,7 +336,7 @@ test("answers have the same text as before, without a raw control character on t
   const made = (await a.call("create_design", { target: "project", from: "defaults" })).text, commands = made.match(/npx bambiui .+/g);
   assert.ok(commands.length === 2 && commands.every(line => line.includes(" --cwd ") && line.includes(p.dir.split(/[\\/]/).at(-1))), made);
   writeFileSync(join(p.dir, "package.json"), JSON.stringify({ dependencies: { "@base-ui/react": "1.0.0", "@tanstack/react-table": name } }));
-  const { text, failed } = await a.call("add_components", { ids: ["table"] });
+  const { text, failed } = await a.call("add_components", { ids: ["table"], examples: true });
   assert.ok(!failed && text.includes('asks for "a\\u009b2K\\u202eb\\u007f"'), text);
   assert.match(text, /@base-ui\/react: found 1\.0\.0, older than tested[^]*Update it, in /);
   const t = await tab(a);
