@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { agentCommand, agentConfig, Code, codexCommand } from "./code";
-import { Segmented } from "./controls";
+import { KeepFocus, Segmented } from "./controls";
 import { decode, encode } from "./core.ts";
 import { PlugIcon } from "./icons";
 import { addSystem, openedSystem, patchSystem } from "./store";
@@ -61,10 +61,10 @@ function carryOut(command: Command, copies: Map<string, string>, say: (text: str
     const name = typeof command.name === "string" ? command.name.trim().slice(0, 60) : "";
     say(`created “${addSystem(name || undefined, decode(String(command.code)))}”`);
   } else if (command.type !== "read") throw new Error("This studio does not know that command. Reload it, or use npx bambiui@latest.");
-  const { id, name, design } = openedSystem(command.type === "read" ? meant : undefined);
+  const { id, name, design, unsaved } = openedSystem(command.type === "read" ? meant : undefined);
   if (system !== undefined && system !== id) copies.set(system, id);
   copies.delete(id); // the agent hears that the starter itself is open, so from now on it means that
-  return { system: id, name, code: encode(design), changed };
+  return { system: id, name, code: encode(design), changed, unsaved };
 }
 
 async function serve({ port, key }: Address, signal: AbortSignal, on: (status: Status) => void, say: (text: string) => void) {
@@ -183,12 +183,16 @@ function Guide() {
           : <><p>Save this in your project as <code>{agent === "cursor" ? ".cursor/mcp.json" : ".mcp.json"}</code>:</p><Code label="MCP configuration">{agentConfig}</Code></>}
       </li>
       <li><b>Start a new session and ask.</b> For example: “Open the bambiui studio and make my buttons fully round.”</li>
-      <li><b>Choose Connect.</b> The agent opens the studio, which asks you first. You can undo each change.</li>
+      <li><b>Choose Connect.</b> The agent opens the studio, which asks you first. You can undo each change, and delete a system it creates.</li>
     </ol>
   </>;
 }
 
 const useAgent = () => useSyncExternalStore(subscribe, () => state, () => none);
+
+const plug = () => document.querySelector<HTMLElement>(`.${styles.plug}`), barIs = '[aria-label="AI agent"]', bar = () => document.querySelector<HTMLElement>(barIs);
+const afterHelp = (control: Element) => control.closest(`.${styles.help}`) && plug;
+const afterBar = (control: Element) => control.closest(barIs) && (() => bar() ?? plug());
 
 /**
  * In the header: says if an agent is connected, and opens the guide, or the connection once there is one.
@@ -198,33 +202,33 @@ export function AgentButton({ say }: { say: (text: string) => void }) {
   const { status, last } = useAgent(), on = status === "on";
   const label = on ? "Agent connected" : status === "connecting" ? "Connecting" : "Connect agent";
   useEffect(() => { if (last) say(`Agent ${last.text}.`); }, [last, say]);
-  return <>
+  return <KeepFocus next={afterHelp}>
     <button type="button" className={styles.plug} data-on={on || undefined} popoverTarget="agent-help" aria-label={label} title={label}><PlugIcon /><span>{label}</span></button>
     <div id="agent-help" popover="auto" className={styles.help} role="dialog" aria-labelledby="agent-help-title">
       {on ? <>
         <h2 id="agent-help-title">Agent connected</h2>
-        <p>It works on the design system you have open. You can undo each change.</p>
+        <p>It works on the design system you have open. You can undo each change, and delete a system it creates.</p>
         {last && <p>Last: {last.text}.</p>}
         <p><button type="button" className={styles.btn} onClick={e => { e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover(); close(); }}>Disconnect</button></p>
       </> : <Guide />}
       <p className={styles.links}><Link href="/docs#agent">Full guide and troubleshooting</Link><Link href="/docs">All docs</Link></p>
     </div>
-  </>;
+  </KeepFocus>;
 }
 
 /** What needs the reader's answer or attention: the question before connecting, and a connection that failed. */
 export function AgentBar() {
   const { link, status } = useAgent();
-  if (!link || status === "on") return null;
+  if (!link || status === "on") return <KeepFocus next={afterBar}>{null}</KeepFocus>;
   const text = {
     ask: "An AI agent on this computer wants to see and change your design systems. Connect only if you asked it to.",
     connecting: "Connecting to your agent. Your browser may ask to allow access to this device.",
     lost: "No connection to the agent. It may have stopped, or this browser blocks local connections, as Safari can.",
     replaced: "The agent is now connected to another studio tab.",
   }[status];
-  return <div className={styles.agent} role="region" aria-label="AI agent">
+  return <KeepFocus next={afterBar}><div className={styles.agent} role="region" aria-label="AI agent" tabIndex={-1}>
     <p role="status">{text}</p>
     {(status === "ask" || status === "lost") && <button type="button" className={`${styles.btn} ${styles.main}`} onClick={() => connect(link)}>{status === "ask" ? "Connect" : "Try again"}</button>}
     <button type="button" className={styles.btn} onClick={close}>{status === "ask" ? "Not now" : status === "connecting" ? "Cancel" : "Close"}</button>
-  </div>;
+  </div></KeepFocus>;
 }

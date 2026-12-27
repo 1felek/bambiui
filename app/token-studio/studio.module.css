@@ -1,10 +1,13 @@
 /* The studio's own look. Preview colors come from the generated --bui-* variables. */
 .page{color-scheme:light dark;--paper:light-dark(#fff,#141312);--ink:light-dark(#0b0b0b,#f6f3f1);--ink2:light-dark(#5c5855,#b5aeaa);--rule:light-dark(#e4e0dd,#35312f);--rule2:light-dark(#8d8783,#847d79);--sunk:light-dark(#f6f3f1,#1e1c1b);--bad:light-dark(#b3231b,#ff9d94);--ok:light-dark(#1c6b2c,#8bd79a);background:var(--paper);color:var(--ink);font:15px/1.45 var(--font-geist),system-ui,sans-serif}
-.screen{display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;overflow:hidden}
+.screen{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);height:100dvh;overflow:hidden}
 :is(.header,.side,.top,.props,.palette,.export) :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .screen main{min-height:0}
 :is(.design,.export){height:100%}
 .hidden{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:fixed;z-index:100;top:10px;left:16px;min-height:40px;padding:0 14px;border:0;border-radius:4px;background:var(--ink);color:var(--paper);font-weight:600;cursor:pointer}
+.skip:not(:focus){clip-path:inset(50%);pointer-events:none}
+.skip:focus-visible{outline:2px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px var(--paper)}
 .props input[type=color]{appearance:none;width:40px;height:40px;padding:0;border:2px solid #fff;border-radius:4px;background:none;cursor:pointer;flex:none}
 .props input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 .props input[type=color]::-webkit-color-swatch{border:0;border-radius:2px}
@@ -82,16 +85,19 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .props details[open]>summary::after{transform:rotate(45deg)}
 .props summary i{font-style:normal;font-weight:400;font-size:14px;color:var(--ink2)}
 .props details>div{padding-bottom:12px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:4px 0}
-.row>label{font:13px/1.3 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
-.row .ctl{display:flex;gap:5px;align-items:center}
+/* Wraps: the sentence about a refused entry and then the slider take a line each below the field. */
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;padding:4px 0}
+.row>label{flex:1 1 0;min-width:0;margin-right:3px;font:13px/1.3 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.row .ctl{display:contents}
+.row>.range{order:2;flex:1 0 100%}
+.page input[data-draft][aria-invalid]{border:2px solid var(--bad)}
+.refused{order:1;flex:1 0 100%;display:block;margin:4px 0;padding:2px 8px;border-left:3px solid;background:var(--paper);color:var(--bad);font-size:14px}
 .row select{width:152px}
 .row select[data-narrow]{width:96px}
-.row .range{grid-column:1/-1}
 .sub{padding-left:12px;border-left:2px solid var(--rule)}
 .props :is(input[type=text],input[type=number],select),.jump,.pick{height:36px;border:1px solid var(--rule2);border-radius:4px;background:var(--paper);padding:0 7px}
 .props input[type=text]{width:86px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
-.props input[type=text].font{width:100%;grid-column:1/-1}
+.props input[type=text].font{width:100%}
 .props input[type=number]{width:68px}
 .props input[type=color]{width:36px;height:36px;border:1px solid var(--rule2)}
 .props input[type=range]{width:100%;height:24px;accent-color:var(--p);margin:0}
@@ -125,12 +131,19 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .page code{font:.92em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .import{width:100%;height:76px;padding:8px;border:1px solid var(--rule2);border-radius:4px;background:var(--paper);font:13px/1.5 ui-monospace,Menlo,monospace;resize:vertical;display:block;margin:4px 0 8px}
 .message{min-height:1.5em;margin:8px 0 0}
-.note{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:4px;z-index:99}
+.unsaved{padding:8px 16px;border-bottom:1px solid var(--rule);background:var(--sunk);color:var(--bad);font-weight:600;overflow-wrap:anywhere}
+.unsaved:empty{padding:0;border:0}
+.note{position:fixed;left:50%;bottom:20px;width:max-content;max-width:min(560px,calc(100vw - 32px));pointer-events:none;overflow-wrap:anywhere;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:4px;z-index:99}
 .note:empty{display:none}
 .agent{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--rule2);background:var(--sunk)}
 .agent p{flex:1 1 220px;margin:0;overflow-wrap:anywhere}
+.agent:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .agent :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .agent~.note{bottom:80px}
+/* What to copy by hand when the clipboard fails, in the studio's bar and in the dark blocks of code.tsx. */
+.byhand{flex:1 1 220px;min-width:0}
+.byhand label{display:block;margin-bottom:4px;font-size:14px}
+.byhand textarea{display:block;width:100%;padding:8px;border:1px solid;border-radius:4px;background:none;color:inherit;font:16px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;resize:vertical}
 .plug{display:flex;align-items:center;gap:8px;min-height:40px;margin-left:auto;padding:0 12px;border:1px solid var(--rule2);border-radius:4px;background:none;color:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 .plug:hover{background:var(--sunk)}
 .plug svg{flex:none;width:20px;height:20px}

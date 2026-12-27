@@ -6,6 +6,14 @@ import { ChevronIcon, DeleteIcon, DuplicateIcon, PlusIcon } from "./icons";
 import { addSystem, deleteSystem, duplicateSystem, isStarter, openSystem, renameSystem, useStudio } from "./store";
 import styles from "./studio.module.css";
 
+/** Below the header for as long as work is not saved, also with the menu closed. The box is always there, so its text is announced when it comes, and only then. */
+export function Unsaved() {
+  const { systems, unsaved } = useStudio(), names = systems.filter(({ id }) => unsaved.includes(id)).map(({ name }) => `“${name}”`), one = names.length === 1;
+  return <div className={styles.unsaved} role="status">
+    {names.length > 0 && `${names.length > 2 ? `${names.length} systems` : names.join(" and ")} ${one ? "is" : "are"} not saved: this browser's storage is full or blocked. Export ${one ? "it" : "them"} before you close this tab.`}
+  </div>;
+}
+
 export function SystemSwitcher() {
   const { id, systems, unreadable, unsaved } = useStudio();
   const [open, setOpen] = useState(false);
@@ -31,7 +39,7 @@ export function SystemSwitcher() {
 
   return <div className={styles.systems} ref={root}
     onKeyDown={e => {
-      if (!open || e.key !== "Escape" && !(e.key === "Enter" && e.target instanceof HTMLInputElement)) return;
+      if (!open || e.key !== "Escape" && !(e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.value.trim())) return;
       e.preventDefault(); // or Enter would press the button that gets focus
       close();
     }}
@@ -51,7 +59,7 @@ export function SystemSwitcher() {
           onClick={() => { if (confirm(`Delete “${name}”? This can't be undone.`)) { deleteSystem(); close(); } }}><DeleteIcon /></button>}
       </div>
       {unreadable > 0 && <p>{unreadable === 1 ? "1 saved system" : `${unreadable} saved systems`} can&apos;t be read. Nothing was deleted.</p>}
-      {unsaved && <p role="alert">Not saved. This browser&apos;s storage is full or blocked.</p>}
+      {unsaved.length > 0 && <p>Not saved: {systems.filter(system => unsaved.includes(system.id)).map(system => system.name).join(", ")}. This browser&apos;s storage is full or blocked.</p>}
     </div>}
   </div>;
 }

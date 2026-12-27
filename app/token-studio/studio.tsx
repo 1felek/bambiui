@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AgentBar, AgentButton } from "./agent";
+import { CopyByHand, writeClipboard } from "./code";
 import { byId, contrastRatio, families, groups, resolve, stops, type Mode, type Resolved } from "./core.ts";
 import { Segmented } from "./controls";
 import { ExportView } from "./export-view";
@@ -9,11 +10,13 @@ import { BothIcon, DarkIcon, LightIcon, RedoIcon, UndoIcon } from "./icons";
 import { Mark } from "./mark";
 import { LiveStyles } from "./live-styles";
 import { Stages } from "./preview";
-import { PropertyPanel } from "./property-panel";
+import { firstField, PropertyPanel } from "./property-panel";
 import { copiedNote, foundations, isStarter, redo, resetDesign, show, undo, useStudio } from "./store";
 import styles from "./studio.module.css";
-import { SystemSwitcher } from "./system-switcher";
+import { SystemSwitcher, Unsaved } from "./system-switcher";
 
+/** Everything that is typed in has an undo of its own: text, dates and numbers, but not a slider or a checkbox. */
+const typedIn = (e: HTMLElement) => e.isContentEditable || e.tagName === "TEXTAREA" || e.tagName === "INPUT" && !/^(range|color|checkbox|radio|file|button|submit|reset|image)$/.test((e as HTMLInputElement).type);
 const views = [["design", "Design"], ["export", "Export"]] as const;
 const previewModes = [["light", "Light"], ["dark", "Dark"], ["both", "Both"]] as const;
 const modeIcons = { light: <LightIcon />, dark: <DarkIcon />, both: <BothIcon /> };
@@ -29,7 +32,13 @@ function search(text: string) {
 function Navigation({ sel }: { sel: string }) {
   const [text, setText] = useState("");
   const current = useRef<HTMLButtonElement>(null), found = search(text), searching = text.trim() !== "";
-  useEffect(() => { if (!searching) current.current?.scrollIntoView({ block: "nearest" }); }, [sel, searching]);
+  // Not scrollIntoView: in some versions of Chromium it also makes the next Tab start there, past the skip link.
+  useEffect(() => {
+    const item = current.current, list = item?.closest("nav");
+    if (searching || !item || !list) return;
+    const { top, bottom } = item.getBoundingClientRect(), view = list.getBoundingClientRect();
+    list.scrollTop += Math.min(0, top - view.top - 96) || Math.max(0, bottom - view.bottom + 24); // clear of the sticky search and heading
+  }, [sel, searching]);
   return <nav className={styles.side} aria-label="Foundations and components">
     <div className={styles.search}><input type="search" aria-label="Search components" placeholder="Search" autoComplete="off" spellCheck={false} value={text} onChange={e => setText(e.target.value)}
       onKeyDown={e => {
@@ -64,9 +73,10 @@ function Palette({ colors, mode, copy }: { colors: Resolved; mode: Mode; copy: (
 
 /** `sources` is the TSX text of every example, read at build time, so the code shown is the code that runs. */
 export function TokenStudio({ sources, fontClassName }: { sources: Record<string, string>; fontClassName: string }) {
-  const { id, design, sel, mode, past, future, copied } = useStudio();
+  const { id, design, sel, mode, past, future, copied, news } = useStudio();
   const [view, setView] = useState<"design" | "export">("design");
   const [note, setNote] = useState("");
+  const [failed, setFailed] = useState<{ text: string; from: Element | null } | null>(null);
   const colors = useMemo(() => resolve(design), [design]);
   // Variants keep the order they have in the file.
   const variants = useMemo(() => Object.fromEntries(Object.entries(sources).map(([id, text]) => [id, [...text.matchAll(/^export (?:const|function) (\w+)/gm)].map(match => match[1])])), [sources]);
@@ -78,8 +88,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
   }, [note]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLInputElement;
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || /^(text|search|number|url|password|date)$|area/.test(target.type ?? "")) return;
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || typedIn(e.target as HTMLElement)) return;
       e.preventDefault();
       if (e.shiftKey) redo(); else undo();
     };
@@ -87,12 +96,20 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
     return () => removeEventListener("keydown", onKey);
   }, []);
   const copy = (text: string, done: string) => {
-    navigator.clipboard.writeText(text).then(() => setNote(done), () => setNote("Copy failed. Select the text and copy it yourself."));
+    const from = document.activeElement;
+    writeClipboard(text).then(() => { setFailed(null); setNote(done); }, () => { setFailed({ text, from }); setNote(""); });
+  };
+  /** Back to the button that was pressed, or to the current screen's when it is gone. */
+  const closeFailed = () => {
+    const back = failed?.from?.isConnected ? failed.from : document.querySelector("header [aria-pressed=true]");
+    (back as HTMLElement | null)?.focus();
+    setFailed(null);
   };
   const modes: Mode[] = mode === "both" ? ["light", "dark"] : [mode];
 
   return <div className={`${styles.page} ${styles.screen} ${fontClassName}`} style={{ "--p": colors.light["color.primary"] } as React.CSSProperties}>
     <LiveStyles design={design} />
+    {view === "design" && <button type="button" className={styles.skip} onClick={() => firstField()?.focus()}>Skip to properties</button>}
     <header className={styles.header}>
       <h1 className={styles.hidden}>Token studio</h1>
       <Link href="/" className={styles.home} aria-label="bambiui home"><Mark className={styles.logo} /><span>bambiui</span></Link>
@@ -100,6 +117,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
       <Segmented label="Screens" options={views} value={view} onChange={setView} />
       <AgentButton say={setNote} />
     </header>
+    <Unsaved />
     <main>
       {view === "export" ? <ExportView sources={sources} copy={copy} /> : <section className={styles.design}>
         <Navigation sel={sel} />
@@ -125,7 +143,11 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
         <PropertyPanel colors={colors} />
       </section>}
     </main>
+    {failed && <div className={styles.agent} role="region" aria-label="Text to copy" onKeyDown={e => { if (e.key === "Escape") closeFailed(); }}>
+      <CopyByHand text={failed.text} attempt={failed} />
+      <button type="button" className={styles.btn} onClick={closeFailed}>Close</button>
+    </div>}
     <AgentBar />
-    <div className={styles.note} role="status">{note || copiedNote(copied)}</div>
+    <div className={styles.note} role="status">{note || news || copiedNote(copied)}</div>
   </div>;
 }
