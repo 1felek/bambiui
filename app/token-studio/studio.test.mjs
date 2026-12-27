@@ -997,6 +997,20 @@ test("studio: every refused entry says what is valid and what stays, until the n
   assert.deepEqual(errors.splice(0), []);
 });
 
+test("agent: a link that the page has already written over still asks, once", async () => {
+  await open("studio");
+  const { requests } = agentServer(), bar = () => $('[aria-label="AI agent"]')?.textContent;
+  // What the listener finds when Next.js writes the address between a link and its event. The browser smoke has the real thing.
+  const arrive = hash => { window.dispatchEvent(new window.HashChangeEvent("hashchange", { newURL: `http://localhost/${hash}` })); return settled(); };
+  for (const hash of ["", "#agent=5123.short", "#agent=http://example.com", "#other"]) { await arrive(hash); assert.equal(bar(), undefined, `${hash} is no link`); }
+  await arrive("#agent=5123.0123456789abcdefKEY");
+  assert.match(bar() ?? "", /Connect only if you asked it to/);
+  await click(button("Not now", '[aria-label="AI agent"]'));
+  await arrive("");
+  assert.deepEqual([bar(), requests.length, window.location.hash], [undefined, 0, ""], "answered once, and nothing was contacted");
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test("agent: a command that names a system applies to that one or to nothing", async () => {
   const a = `${systemKey}a`, record = (name, created) => JSON.stringify({ name, created, design: create(), catalog: list.length });
   await open("studio", { [a]: record("Alpha", 1), [`${systemKey}b`]: record("Beta", 2), [viewKey]: { active: "b", sel: "button" } });

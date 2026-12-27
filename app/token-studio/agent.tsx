@@ -121,11 +121,27 @@ function close() {
   set(none);
 }
 
+/** An event has the address with the link in it, even if the page wrote another one since. */
+const linkIn = (hash = location.hash) => hash.startsWith("#agent=") ? parseLink(hash.slice(7)) : null;
+const linkOf = (e?: HashChangeEvent) => linkIn(e && new URL(e.newURL).hash);
+
+/**
+ * The last link that arrived before the button subscribed. Next.js notes the address when it starts, and writes that one back once the
+ * page is ready: a link that came in between is gone from the address by then. This file runs before that write.
+ */
+let early: Address | null = null;
+const noteEarly = (e?: HashChangeEvent) => { early = linkOf(e) ?? early; };
+if (typeof window !== "undefined") {
+  noteEarly();
+  addEventListener("hashchange", noteEarly);
+}
+
 /** Takes a link out of the address: the key does not belong in one that is copied. */
-function readAddress() {
-  const link = location.hash.startsWith("#agent=") ? parseLink(location.hash.slice(7)) : null;
+function readAddress(e?: HashChangeEvent) {
+  const here = linkIn(), link = here ?? linkOf(e) ?? early;
+  early = null;
   if (!link) return false;
-  history.replaceState(null, "", location.pathname + location.search);
+  if (here) history.replaceState(null, "", location.pathname + location.search);
   stop?.abort();
   set({ link, status: "ask", last: null });
   return true;
@@ -135,6 +151,7 @@ function readAddress() {
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (listeners.size === 1) {
+    removeEventListener("hashchange", noteEarly);
     addEventListener("hashchange", readAddress);
     const before = readAddress() ? null : remembered();
     if (before?.ask) set({ link: before.link, status: "ask", last: null });
