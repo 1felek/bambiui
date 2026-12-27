@@ -16,18 +16,20 @@ export function Unsaved() {
  * On small screens the page scrolls, and the warning may come above what is on screen. That stays where it is then, and a short line says it for a while,
  * clear of the field in use. Screen readers have heard the warning itself, so the line is not for them.
  */
-class Warning extends Component<{ ids: string[]; children: React.ReactNode }, { top: number | null }> {
-  state = { top: null };
+class Warning extends Component<{ ids: string[]; children: React.ReactNode }, { top: number | null; low?: boolean }> {
+  state = { top: null, low: false };
   box = createRef<HTMLDivElement>();
   timer?: ReturnType<typeof setTimeout>;
-  getSnapshotBeforeUpdate() { return this.box.current!.offsetHeight; }
-  componentDidUpdate({ ids }: { ids: string[] }, _: unknown, before: number) {
-    const box = this.box.current!;
-    if (box.getBoundingClientRect().top >= 0) return;
-    if (box.offsetHeight !== before) scrollBy(0, box.offsetHeight - before);
+  getSnapshotBeforeUpdate() { return this.box.current!.getBoundingClientRect(); }
+  componentDidUpdate({ ids }: { ids: string[] }, _: unknown, before: DOMRect) {
+    if (before.top >= 0) return;
+    // How far the rest really moved: at its end, a page that gets shorter has already scrolled itself.
+    const moved = this.box.current!.getBoundingClientRect().bottom - before.bottom;
+    if (moved) scrollBy(0, moved);
     if (this.props.ids.every(id => ids.includes(id))) return;
     const field = document.activeElement?.matches("input, select, textarea") && document.activeElement.getBoundingClientRect();
-    this.setState({ top: field && field.top < 90 && field.bottom > 0 ? field.bottom + 8 : 10 });
+    const low = field && field.top < 90 && field.bottom > 0;
+    this.setState({ top: low ? field.bottom + 8 : 10, low });
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.setState({ top: null }), 5000);
   }
@@ -35,7 +37,7 @@ class Warning extends Component<{ ids: string[]; children: React.ReactNode }, { 
   render() {
     return <>
       <div className={styles.unsaved} role="status" ref={this.box}>{this.props.children}</div>
-      {this.state.top !== null && this.props.ids.length > 0 && <p className={styles.brief} style={{ top: this.state.top }} aria-hidden>Not saved: storage is full or blocked.</p>}
+      {this.state.top !== null && this.props.ids.length > 0 && <p className={styles.brief} style={{ top: this.state.top }} data-low={this.state.low || undefined} aria-hidden>Not saved: storage is full or blocked.</p>}
     </>;
   }
 }

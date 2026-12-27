@@ -1317,14 +1317,16 @@ try {
       await evaluate(`(${JSON.stringify([...Array.from({ length: 198 }, (_, i) => `System ${i}`), ...names])}).forEach((name, i) => localStorage.setItem("bambiui.token-studio.system.v1.small-" + i, JSON.stringify({ name, created: i + 1, design: ${JSON.stringify(create())}, catalog: ${list.length} })))`);
       await open("/studio", q("nav"));
       await evaluate(reach);
-      await evaluate(`Storage.prototype.setItem = () => { throw new Error("full"); }, navigator.clipboard.writeText = () => Promise.reject(new Error("no")), 0`);
+      const full = `Storage.prototype.setItem = () => { throw new Error("full"); }`;
+      await evaluate(`window.store = Storage.prototype.setItem, ${full}, navigator.clipboard.writeText = () => Promise.reject(new Error("no")), 0`);
       await choose(names[0]);
       // The first edit that is not saved, far down the page, with the field at the top of the screen. The agent's question below makes the page long enough for that.
       const question = q('[aria-label="AI agent"]'), arrive = `new Promise(done => { addEventListener("hashchange", () => requestAnimationFrame(() => requestAnimationFrame(() => done(scrollY)))); location.hash = "#agent=5123.0123456789abcdefKEY"; })`;
       await size(320, 256);
       await evaluate(arrive);
-      await click("#t-height");
-      await evaluate(`scrollBy(0, ${q("#t-height")}.getBoundingClientRect().top - 12)`);
+      const save = async () => { await evaluate(`Storage.prototype.setItem = store, (e => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, "44"); e.dispatchEvent(new Event("input", { bubbles: true })); })(${q("#t-height")})`); await wait(`!${q("header + [role=status]")}.textContent`); };
+      const atTop = async y => { await click("#t-height"); await evaluate(`scrollBy(0, ${q("#t-height")}.getBoundingClientRect().top - ${y})`); };
+      await atTop(12);
       const place = `Math.round(${q("#t-height")}.getBoundingClientRect().top)`, before = await evaluate(place);
       assert.ok(before < 20, `the field is at the top, at ${before}`);
       await tap("ArrowUp");
@@ -1333,10 +1335,21 @@ try {
       assert.equal(await evaluate(place), before, "the field in use stays where it is");
       const seen = await evaluate(`[...document.querySelectorAll("body *")].filter(e => !e.children.length && /not saved/i.test(e.textContent) && !e.closest("script, style")).map(e => { const r = e.getBoundingClientRect(), f = ${q("#t-height")}.getBoundingClientRect(); return { status: Boolean(e.closest("[role=status], [role=alert]")), hidden: Boolean(e.closest("[aria-hidden=true]")), shown: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && (r.top >= f.bottom || r.bottom <= f.top) }; })`);
       assert.deepEqual(seen, [{ status: true, hidden: false, shown: false }, { status: false, hidden: true, shown: true }], "said once to screen readers, and once on screen, clear of the field");
-      await size(1440);
-      await choose(names[1]);
-      await click("#t-height");
+      // Saved again with the page at its end, which gets shorter then.
+      await evaluate("scrollTo(0, 9999)");
+      const main = `Math.round(${q("main")}.getBoundingClientRect().top)`, from = await evaluate(main);
+      await save();
+      assert.equal(await evaluate(main), from, "the screen stays where it is when the warning goes");
+      await choose("Fawn");
+      await atTop(84); // where that line comes low
+      await evaluate(`${full}, 0`);
       await tap("ArrowUp");
+      assert.ok(await evaluate(`((note, line) => note.textContent.startsWith("Created") && line.bottom <= note.getBoundingClientRect().top && note.getBoundingClientRect().bottom <= innerHeight)([...document.querySelectorAll("[role=status]")].at(-1), ${q("header ~ [aria-hidden=true]")}.getBoundingClientRect())`), "the note about the copy is clear of that line");
+      await shot("small-320x256-not-saved-copy");
+      await save();
+      await evaluate(`${full}, 0`);
+      await size(1440);
+      for (const name of names) { await choose(name); await click("#t-height"); await tap("ArrowUp"); }
       await press("Export", "header");
       await press("Copy init command");
       await wait(`document.body.textContent.includes("are not saved") && ${q("textarea[readonly]")}`);
