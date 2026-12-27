@@ -35,7 +35,7 @@ dir=$(mktemp -d) && cp scripts/react-18/*.json "$dir" && (cd "$dir" && npm ci --
 BAMBIUI_REACT="$dir" node scripts/react-18/run.mjs
 ```
 
-It prints the versions, the tests and the families, and fails when the React or the types it used are not the pinned ones. Without the script, a forgotten variable would test React 19 and pass. The `React 18` job in CI does the same; it is not a required check, and [React 18 is accepted](mvp/component-api.md#react-18-in-the-tests) only when all applicable families pass. Files named `components*.test.mjs` run with both Reacts and take React, `react-dom/server` included, from the folder in `BAMBIUI_REACT`, since the repository's one imported in Node.js stops the run; what exists only in React 19, such as the `react-server` condition, is tested in `server-components.test.mjs`, which this run leaves out.
+It prints the versions, the tests and the families, and fails when the React or the types it used are not the pinned ones. Without the script, a forgotten variable would test React 19 and pass. The `React 18` job in CI does the same. Every pull request that touches the components needs it green; that is a rule of development, since the ruleset does not enforce it yet, and [React 18 is accepted](mvp/component-api.md#react-18-in-the-tests) only when all applicable families pass. Files named `components*.test.mjs` run with both Reacts and take React, `react-dom/server` included, from the folder in `BAMBIUI_REACT`, since the repository's one imported in Node.js stops the run; what exists only in React 19, such as the `react-server` condition, is tested in `server-components.test.mjs`, which this run leaves out.
 
 ## Saved design systems
 
