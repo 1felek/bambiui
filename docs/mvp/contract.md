@@ -6,7 +6,7 @@ Status: **approved by the owner on 2026-12-26** as the MVP product contract. **A
 
 | Term | At the baseline | Note |
 | --- | --- | --- |
-| React first; native Base UI composition. Reusable components are a thin source layer that the user owns, without a runtime package | Amended for #110, not met | Until 2026-12-27 the row said "React first; native Base UI composition, no wrapper API". `add` copies showcases today; the layer has three of 52 families: [component-api.md](component-api.md) |
+| React first; native Base UI composition. Reusable components are a thin source layer that the user owns, without a runtime package | Amended for #110, not met | Until 2026-12-27 the row said "React first; native Base UI composition, no wrapper API". `add` on main installs the layer, which has three of 52 families, and published 0.5.1 copies showcases: [component-api.md](component-api.md) |
 | Base UI is the primary foundation | Holds, version unstated | Say "Base UI 1.8" wherever coverage is claimed (BF-09) |
 | 52 families: all 37 of Base UI 1.8, plus 15 basics | Registered; not all accepted | At the baseline 22 pass, 27 partial, 3 fail. After Sprint 7: 41 pass, 11 partial, 0 fail in the automated checks: [component-matrix.md](component-matrix.md) |
 | Studio first, local first | Holds | Say on the site that designs live only in this browser (BF-63) |

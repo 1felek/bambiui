@@ -1,18 +1,22 @@
-/* Builds the CLI and runs it as a person would, in throwaway projects. */
+/* Builds the CLI and runs it as a person would, in throwaway projects. Families whose component is not built yet have a stand-in here: see repository.mjs. */
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import ts from "typescript";
 import { create, encode, files, list } from "../app/token-studio/core.ts";
+import { closure, exportsOf } from "../app/token-studio/sources.ts";
 import { judge, packagesIn, spans, versionOf } from "./detect.ts";
+import { repository, root } from "./repository.mjs";
 
-const root = fileURLToPath(new URL("../", import.meta.url)), bin = join(root, "cli/dist/bambiui.mjs");
-const work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-cli-")));
+const work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-cli-"))), bin = join(work, "bambiui.mjs"), copy = repository(join(work, "repository"));
+/** What the CLI in these tests delivers, by path: the repository's own files and the stand-ins. */
+let sources;
 let count = 0;
 function project(extra = {}, folders = ["src"]) {
   const dir = join(work, `p${count++}`);
@@ -27,7 +31,12 @@ const design = create();
 design.foundation.color.source = "#2563eb";
 design.components.button = { height: 44 };
 
-before(() => execFileSync(process.execPath, [join(root, "scripts/build-cli.mjs")]));
+before(() => {
+  execFileSync(process.execPath, [join(root, "scripts/build-cli.mjs")]);
+  copy.complete();
+  copy.build(bin);
+  sources = Object.fromEntries(readdirSync(copy.path(""), { recursive: true }).filter(path => /\.tsx?$/.test(path)).map(path => [path.replaceAll("\\", "/"), readFileSync(copy.path(path), "utf8")]));
+});
 after(() => rmSync(work, { recursive: true, force: true }));
 
 test("init writes the studio's own CSS from a design code", () => {
@@ -45,8 +54,8 @@ test("detects the app folder, Tailwind v4 and the package manager", () => {
   p.write("pnpm-lock.yaml", "");
   assert.doesNotMatch(p.run("init").out, /Install/);
   assert.match(p.read("src/app/bambiui.tailwind.css"), /@theme inline/);
-  assert.match(p.run("add", "table").out, /^ {2}pnpm add "@tanstack\/react-table@\^9\.3\.7"$/m);
-  assert.ok(p.has("src/components/bui/table.tsx"));
+  assert.match(p.run("add", "table", "--examples").out, /^ {2}pnpm add "@tanstack\/react-table@\^9\.3\.7"$/m);
+  assert.ok(p.has("src/components/bui/table.tsx") && p.has("src/components/bui/examples/table.tsx"));
   assert.ok(!project({ devDependencies: { tailwindcss: "^3.4.0" } }).run("init").out.includes("tailwind"));
 });
 
@@ -136,9 +145,9 @@ test("versions: old packages are named with the found and the needed version, an
   const p = project({ dependencies: { [base]: "^1.0.0", [tanstack]: "^8.0.0" } });
   put(p.dir, { ...installed(base, "1.0.0"), ...installed(tanstack, "8.21.3") });
   p.run("init");
-  const { code, out, err } = p.run("add", "table");
+  const { code, out, err } = p.run("add", "table", "--examples");
   assert.deepEqual([code, err], [0, ""]);
-  assert.ok(out.endsWith(`
+  assert.ok(out.includes(`
 Check the versions of these packages:
   @base-ui/react: found 1.0.0, older than tested, so parts may be missing. Tested with ${own[base]}: use that or a later 1.x
   @tanstack/react-table: found 8.21.3, an older major version that does not work. Tested with ${own[tanstack]}: use that or a later 9.x
@@ -147,6 +156,7 @@ Update them:
 `), out);
   const button = p.run("add", "button").out;
   assert.ok(button.includes("@base-ui/react: found 1.0.0") && !button.includes("tanstack"), "only what the written files import");
+  assert.doesNotMatch(p.run("add", "table").out, /tanstack/, "only the example of Table needs TanStack Table");
   assert.match(p.run("update", "--dry-run").out, /Update it:\n {2}npm install "@base-ui\/react@/);
 });
 
@@ -157,7 +167,7 @@ test("versions: 1.8.0 and later 1.x print nothing, 2.x and an unknown version do
     p.run("init");
     const { code, out } = p.run("add", "button");
     assert.equal(code, 0);
-    if (said) assert.match(out, said); else assert.equal(out, "created  src/components/bui/button.tsx\nunchanged  src/bambiui.css\nunchanged  bambiui.json\n", version);
+    if (said) assert.match(out, said); else assert.equal(out, "created  src/components/bui/cx.ts\ncreated  src/components/bui/button.tsx\nunchanged  src/bambiui.css\nunchanged  bambiui.json\n", version);
   }
   const p = project({ dependencies: { [base]: "latest" } });
   p.run("init");
@@ -182,9 +192,8 @@ test("versions: what a range allows is compared, and what it leaves open is unkn
 test("versions: every package that a file of add imports has a tested version in this repository", () => {
   const p = project();
   p.run("init");
-  assert.equal(p.run("add", ...list.map(({ id }) => id)).code, 0);
-  const texts = list.map(({ id }) => p.read(`src/components/bui/${id}.tsx`));
-  const names = packagesIn(texts);
+  assert.equal(p.run("add", ...list.map(({ id }) => id), "--examples").code, 0);
+  const names = packagesIn(Object.keys(sources).map(path => p.read(`src/components/bui/${path}`)));
   assert.deepEqual(names.sort(), [base, tanstack]);
   for (const name of names) assert.match(own[name], /^\d+\.\d+\.\d+$/);
   const readme = readFileSync(join(root, "cli/README.md"), "utf8");
@@ -198,7 +207,7 @@ test("versions: the installed one counts, in a parent folder and behind a pnpm l
   mkdirSync(join(p.dir, "node_modules/@base-ui"), { recursive: true });
   linkFolder(join(p.dir, "../../node_modules/.pnpm/base"), join(p.dir, "node_modules", base));
   p.run("init");
-  assert.match(p.run("add", "table"), /react: found 1\.2\.0, older[^\n]+\n[^\n]+react-table: found 8\.0\.0, an older major[\s\S]*\n {2}pnpm add "@base-ui/);
+  assert.match(p.run("add", "table", "--examples"), /react: found 1\.2\.0, older[^\n]+\n[^\n]+react-table: found 8\.0\.0, an older major[\s\S]*\n {2}pnpm add "@base-ui/);
 });
 
 const pnpmCatalogs = `packages:
@@ -258,7 +267,7 @@ test("printed commands act on the project they are about, from the folder they a
     const after = contents(outer.dir);
     for (const path of Object.keys(before)) assert.equal(after[path], before[path], path);
     assert.ok(after[`${name}/bambiui.tailwind.css`] && after[`${name}/components/bui/button.tsx`] && !after["src/bambiui.tailwind.css"]);
-    for (const args of [["init"], ["add"]]) assert.match(outer.run(...args, "--cwd", name).err, /"npx bambiui (update <design>|add button) --cwd [^\n]+app/);
+    for (const args of [["init"], ["add"]]) assert.match(outer.run(...args, "--cwd", name).err, /"npx bambiui (update|add button) --cwd [^\n]+app/);
     rmSync(join(outer.dir, name, "bambiui.json"));
     run(/"(npx bambiui init .*)" first/.exec(outer.run("update", "--cwd", name).err)[1]);
     assert.ok(outer.has(`${name}/bambiui.json`));
@@ -323,7 +332,7 @@ test("printed commands: a folder that is no plain word is named beside the comma
   assert.equal(run("update"), `No bambiui.json here. Run "npx bambiui init"${beside} first.\n`);
   const out = run("init", "--css", "my styles/x.css");
   assert.ok(out.includes(`run this for the theme and its import${beside}:\n  npx bambiui update --tailwind bambiui.tailwind.css\n`) && out.includes(`\nThen add a component${beside}:\n  npx bambiui add button\n`), out);
-  assert.equal(run("init"), `bambiui.json already exists. Use "npx bambiui update <design>"${beside} for a new design.\n`);
+  assert.equal(run("init"), `bambiui.json already exists. For a new design, use "npx bambiui update"${beside} with its design code after "update".\n`);
   assert.equal(run("add"), `Name at least one component, such as "npx bambiui add button"${beside}. See npx bambiui list.\n`);
   // In the project itself, only the name of the CSS counts.
   const inside = p.run("init", "--css", "my styles/x.css").out;
@@ -345,10 +354,8 @@ test("package.json: peer dependencies count as listed, and long text is cut", ()
 });
 
 test("the CLI holds the tested versions and nothing else of the repository's package.json", () => {
-  const copy = join(work, "repository"), text = readFileSync(join(root, "package.json"), "utf8"), out = name => join(work, `${name}.mjs`);
-  for (const path of ["cli", "app/token-studio", "scripts/build-cli.mjs"]) cpSync(join(root, path), join(copy, path), { recursive: true, filter: from => !from.endsWith("dist") });
-  linkFolder(join(root, "node_modules"), join(copy, "node_modules"));
-  const make = (name, change) => { writeFileSync(join(copy, "package.json"), JSON.stringify(change(JSON.parse(text)))); execFileSync(process.execPath, [join(copy, "scripts/build-cli.mjs"), out(name)], { cwd: copy }); return readFileSync(out(name), "utf8"); };
+  const dir = join(work, "versions"), built = repository(dir), text = readFileSync(join(root, "package.json"), "utf8");
+  const make = (name, change) => { writeFileSync(join(dir, "package.json"), JSON.stringify(change(JSON.parse(text)))); return built.build(join(work, `${name}.mjs`)); };
   const same = make("same", all => all), other = make("other", all => ({ ...all, name: "x", scripts: { odd: "odd" }, devDependencies: {}, dependencies: { ...all.dependencies, next: "0.0.1", react: "0.0.1" } }));
   assert.ok(same === other, "a change elsewhere in package.json changed the bundle");
   assert.ok(make("raised", all => ({ ...all, dependencies: { ...all.dependencies, [base]: "1.77.0" } })).includes("1.77.0"));
@@ -405,7 +412,7 @@ test("package manager: the root of a workspace needs a flag in pnpm and Yarn 1",
   const outer = project({ workspaces: ["packages/*"] });
   put(outer.dir, { "packages/ui/package.json": {}, "bun.lock": "" });
   const out = outer.run("init", "--cwd", "packages/ui").out;
-  assert.ok(out.includes(`Install what the components use, in ${join(outer.dir, "packages/ui")}:\n  bun add "`), out);
+  assert.ok(out.includes(`Install what the components use, in a terminal opened in ${join(outer.dir, "packages/ui")}:\n  bun add "`), out);
 });
 
 test("package manager: the home folder and what is above it do not decide", () => {
@@ -432,17 +439,17 @@ test("detection: files that cannot be used are passed over, without a crash or a
 });
 
 test("line endings: a byte order mark or CRLF alone is unchanged, and the file keeps its bytes", () => {
-  const p = project({ dependencies: { tailwindcss: "4.1.0" } }), paths = ["bambiui.json", "src/bambiui.css", "src/bambiui.tailwind.css", "src/components/bui/button.tsx"];
+  const p = project({ dependencies: { tailwindcss: "4.1.0" } }), paths = ["bambiui.json", "src/bambiui.css", "src/bambiui.tailwind.css", ...["cx.ts", "button.tsx", "examples/button.tsx"].map(name => `src/components/bui/${name}`)];
   p.run("init");
-  p.run("add", "button");
+  p.run("add", "button", "--examples");
   for (const change of [text => `\uFEFF${text}`, text => text.replaceAll("\n", "\r\n"), text => `\uFEFF${text.replaceAll("\n", "\r\n")}`]) {
     const was = paths.map(p.read);
     paths.forEach((path, i) => p.write(path, change(was[i])));
     const before = tree(p.dir);
     for (const flags of flagSets) {
-      const { code, out, err } = p.run("add", "button", ...flags);
+      const { code, out, err } = p.run("add", "button", "--examples", ...flags);
       assert.equal(code, 0, err);
-      assert.equal(out.match(/^unchanged {2}/gm)?.length, 4, out);
+      assert.equal(out.match(/^unchanged {2}/gm)?.length, 6, out);
     }
     assert.deepEqual(tree(p.dir), before);
     // A real change of the design still reaches CSS that is ours but for the mark.
@@ -486,17 +493,19 @@ function linked() {
   const p = project(), outside = join(work, `outside${count++}`);
   mkdirSync(outside);
   assert.equal(p.run("init", "--css", "css/a.css", "--tailwind", "tw/a.css", "--components", "ui").code, 0);
-  assert.equal(p.run("add", "button").code, 0);
+  assert.equal(p.run("add", "button", "--examples").code, 0);
   return { ...p, outside };
 }
-const outputs = [["css", "css/a.css"], ["tailwind", "tw/a.css"], ["example", "ui/button.tsx"], ["bambiui.json", "bambiui.json"]];
-const command = what => (what === "example" ? ["add", "button"] : ["update", encode(design)]);
+const outputs = [["css", "css/a.css"], ["tailwind", "tw/a.css"], ["component", "ui/button.tsx"], ["helper", "ui/cx.ts"], ["example", "ui/examples/button.tsx"], ["bambiui.json", "bambiui.json"]];
+const isSource = what => ["component", "helper", "example"].includes(what);
+/** The helper is needed by the component that is named, and not named itself. */
+const command = what => (isSource(what) ? ["add", "button", "--examples"] : ["update", encode(design)]);
 
 for (const [what, path] of outputs) {
   test(`links: refuses ${what} through a link to an existing file outside`, () => {
     const p = linked(), target = join(p.outside, "theirs");
     // The CLI's own older text, which it would replace without --overwrite.
-    writeFileSync(target, what === "example" ? "// theirs" : p.read(path) + (what === "bambiui.json" ? "" : "/* older */"));
+    writeFileSync(target, isSource(what) ? "// theirs" : p.read(path) + (what === "bambiui.json" ? "" : "/* older */"));
     rmSync(join(p.dir, path));
     linkFile(target, join(p.dir, path));
     refuses(p, command(what), [target, "--cwd"], [p.outside, p.dir]);
@@ -674,8 +683,8 @@ test("collisions: CSS may lie in the components folder, but not be an example of
   assert.equal(p.run("add", "button").code, 0);
   assert.equal(p.run("update", encode(design)).code, 0);
   assert.ok(p.has("ui/button.tsx") && p.read("ui/dialog.tsx").includes("--bui-button-height: 44px"));
-  refuses(p, ["add", "table", "dialog"], /same file as the dialog example/);
-  refuses(p, ["add", "table", "--css", "UI/Table.tsx"], /same file as the table example/);
+  refuses(p, ["add", "table", "dialog"], /same file as the dialog component/);
+  refuses(p, ["add", "table", "--css", "UI/Table.tsx"], /same file as the table component/);
 });
 
 test("control characters: refused in output paths and escaped in every path that is printed", () => {
@@ -736,7 +745,7 @@ if (FAIL) {
   const [name, nth, how] = FAIL.split(":"), real = fs[name];
   let count = 0;
   fs[name] = (...args) => {
-    if (name === "writeFileSync" && args[1].length < 500 || ++count !== Number(nth)) return real(...args);
+    if (name === "writeFileSync" && args[1].length < 100 || ++count !== Number(nth)) return real(...args);
     if (how !== "error" && name === "writeFileSync") real(args[0], args[1].slice(0, 100));
     if (how === "kill") { process.kill(process.pid, "SIGKILL"); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000); }
     throw Object.assign(new Error("ENOSPC: no space left on device, " + name), { code: "ENOSPC", syscall: name });
@@ -784,6 +793,8 @@ const steps = {
   "init": [() => {}, ["init", encode(design), "--css", "new/folder/a.css", "--tailwind", "new/a.css"], ["update"]],
   "init --overwrite": [p => p.write("src/a.css", "theirs"), ["init", encode(design), "--css", "src/a.css", "--overwrite"], ["update", "--overwrite"]],
   "add": [p => { p.run("init"); const config = JSON.parse(p.read("bambiui.json")); p.write("bambiui.json", JSON.stringify({ ...config, include: ["button"] })); }, ["add", "card", "dialog"], ["add", "card", "dialog"]],
+  "add with what it imports": [p => p.run("init"), ["add", "field", "--examples"], ["add", "field", "--examples"]],
+  "add --overwrite": [p => { p.run("init"); p.run("add", "button", "--examples"); for (const name of ["button.tsx", "examples/button.tsx"]) p.write(`src/components/bui/${name}`, `// mine${"-".repeat(200)}`); rmSync(join(p.dir, "src/components/bui/cx.ts")); }, ["add", "button", "--examples", "--overwrite"], ["add", "button", "--examples", "--overwrite"]],
 };
 for (const how of ["error", "cut", "kill"]) {
   test(`writes: ${how === "kill" ? "a run killed" : how === "cut" ? "a disk that is full" : "an error"} at any step leaves every file old or new, and the run can be finished`, async () => {
@@ -961,15 +972,322 @@ test("update keeps the fields of bambiui.json that this version does not know", 
   assert.match(p.run("update").out, /unchanged {2}bambiui\.json/);
 });
 
-test("every example typechecks and bundles in a project of its own", async () => {
+/* ---------- add ---------- */
+const ui = "src/components/bui", published = JSON.parse(readFileSync(join(root, "app/token-studio/fixtures/showcases.json"), "utf8"));
+/** A project that is set up, with these files in its components folder. */
+function ready(files = {}) {
+  const p = project({ dependencies: { [base]: "1.8.0", [tanstack]: "9.3.7" } });
+  p.run("init");
+  put(join(p.dir, ui), files);
+  return { ...p, include: ids => p.write("bambiui.json", JSON.stringify({ ...JSON.parse(p.read("bambiui.json")), include: ids })) };
+}
+const installedIn = dir => contents(join(dir, ui));
+const pick = paths => Object.fromEntries(paths.map(path => [path, sources[path]]));
+const edited = path => `${sources[path]}\n// mine\n`;
+const refusal = lines => `Nothing was written. ${lines}\n`;
+
+test("add: each family alone brings exactly the files it imports, with the bytes of the repository, also into a folder of its own", async () => {
+  const real = path => readFileSync(join(root, "app/token-studio/components", path)), built = list.map(({ id }) => id).filter(id => existsSync(join(root, "app/token-studio/components", `${id}.tsx`)));
+  assert.ok(built.length >= 3);
+  await sideBySide(built.flatMap(id => [[], ["--components", "lib/my ui"], ["--examples"]].map(flags => async () => {
+    const p = ready(), { code, out, err } = await start(p.dir, ["add", id, ...flags]), folder = flags[1] ?? ui, wanted = closure(sources, [`${id}.tsx`, ...(flags[0] === "--examples" ? [`examples/${id}.tsx`] : [])]);
+    assert.equal(code, 0, err);
+    assert.deepEqual(readdirSync(join(p.dir, folder), { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => join(entry.parentPath, entry.name).slice(join(p.dir, folder).length + 1).replaceAll("\\", "/")).sort(), [...wanted].sort(), id);
+    for (const path of wanted) assert.ok(readFileSync(join(p.dir, folder, path)).equals(real(path)), `${id}: the bytes of ${path}`);
+    assert.deepEqual(out.match(/^created {2}.+/gm), wanted.map(path => `created  ${folder}/${path}`), "dependencies first");
+    if (folder !== ui) assert.ok(!p.has(ui) && JSON.parse(p.read("bambiui.json")).output.components === folder);
+  })));
+  const field = ready();
+  field.run("add", "field");
+  assert.deepEqual(Object.keys(installedIn(field.dir)).sort(), ["cx.ts", "field.tsx", "input.tsx"]);
+  // The CSS of all it needs is there, and only the family itself is added to the list.
+  field.include(["badge"]);
+  field.run("add", "field", "button");
+  assert.deepEqual(JSON.parse(field.read("bambiui.json")).include.toSorted(), ["badge", "button", "field"]);
+  for (const name of ["field", "input", "button", "badge"]) assert.ok(field.read("src/bambiui.css").includes(`.bui-${name}`), name);
+});
+
+test("add: families without a component are refused by name, with nothing written, also when others are ready", () => {
+  const out = join(work, "partial.mjs"), partial = repository(join(work, "partial"));
+  partial.complete();
+  partial.without(["card", "dialog"]);
+  partial.build(out);
+  const p = ready();
+  p.include(["button"]);
+  const before = tree(p.dir), run = (...args) => spawnSync(process.execPath, [out, ...args], { cwd: p.dir, encoding: "utf8" });
+  for (const flags of flagSets) for (const names of [["button", "card", "field", "dialog"], ["card", "dialog"], ["cx", "card", "dialog"]]) {
+    const { status, stderr, stdout } = run("add", ...names, "--examples", ...flags);
+    assert.deepEqual([status, stdout, stderr, tree(p.dir)], [1, "", refusal("This version of bambiui has no component yet for: card, dialog."), before]);
+  }
+  assert.match(run("list").stdout, /\bdialog\b/);
+  assert.equal(run("add", "button").status, 0);
+});
+
+test("add: what files import is followed through other files, each once, and what a build must not contain stops it", () => {
+  const out = join(work, "graph.mjs"), graph = repository(join(work, "graph")), long = "-".repeat(200);
+  graph.complete();
+  const texts = {
+    "card.tsx": `export * from "./badge";\nimport * as kbd from "./kbd";\nimport { cx } from "./cx";\nexport const Card = [kbd, cx, "${long}"];\n`,
+    "badge.tsx": `import { Kbd } from "./kbd";\nexport { cx } from "./cx";\nexport const Badge = [Kbd, "${long}"];\n`, "kbd.tsx": `import { join } from "./join";\nexport const Kbd = [join, "${long}"];\n`, "join.ts": `export const join = "${long}";\n`,
+  };
+  for (const [path, text] of Object.entries(texts)) writeFileSync(graph.path(path), text);
+  graph.build(out);
+  const at = p => (...args) => { const { status, stdout, stderr } = spawnSync(process.execPath, [out, ...args], { cwd: p.dir, encoding: "utf8" }); return { code: status, out: stdout, err: stderr }; };
+  const p = ready(), run = at(p);
+  assert.deepEqual(run("add", "card").out.match(/^created.+/gm), ["join.ts", "kbd.tsx", "cx.ts", "badge.tsx", "card.tsx"].map(path => `created  ${ui}/${path}`));
+  // Card takes everything of Badge and Kbd, so their exports cannot be compared one by one.
+  p.write(`${ui}/badge.tsx`, "export const Badge = 1;\n");
+  p.write(`${ui}/kbd.tsx`, "export const Other = 1;\n");
+  assert.match(run("add", "card").out, /^kept {2}src\/components\/bui\/badge\.tsx {2}\(yours differs; its exports cannot be told from its text, so nothing was checked\)$/m);
+  // A kept file's own imports are the person's: join.ts was needed only by the Kbd that is not theirs any more.
+  rmSync(join(p.dir, ui, "join.ts"));
+  assert.equal(run("add", "card").code, 0);
+  assert.ok(!p.has(`${ui}/join.ts`));
+  // A second shared file is updated by its own name too.
+  assert.match(run("add", "join").out, /^created {2}src\/components\/bui\/join\.ts\n$/);
+  writeFileSync(graph.path("join.ts"), 'import { Badge } from "./badge";\nexport const join = Badge;\n');
+  assert.throws(() => graph.build(out), /import each other: (kbd\.tsx → join\.ts → badge\.tsx|badge\.tsx → kbd\.tsx → join\.ts|join\.ts → badge\.tsx → kbd\.tsx)/);
+  rmSync(graph.path("join.ts"));
+  assert.throws(() => graph.build(out), /kbd\.tsx imports \.\/join, which is not one of the component sources/);
+});
+
+/* The table in docs/mvp/component-api.md#add: what is there, by how the command reaches it. mcp.test.mjs has the same without --overwrite. */
+const saysImport = "import { cx } from \"./cx\";\nexport const Input = cx;\nexport const Mine = 1;\n";
+for (const [name, args, path, text, flags, expected] of [
+  ["named, same text", ["add", "input"], "input.tsx", () => sources["input.tsx"], [], { line: "unchanged" }],
+  ["named, same text, --overwrite", ["add", "input"], "input.tsx", () => `\uFEFF${sources["input.tsx"].replaceAll("\n", "\r\n")}`, ["--overwrite"], { line: "unchanged" }],
+  ["only needed, same text", ["add", "field"], "input.tsx", () => sources["input.tsx"].replaceAll("\n", "\r\n"), [], { line: "unchanged" }],
+  ["only needed, same text, --overwrite", ["add", "field"], "input.tsx", () => sources["input.tsx"], ["--overwrite"], { line: "unchanged" }],
+  ["named, different with every export", ["add", "input"], "input.tsx", () => saysImport, [], { refused: `These files exist and hold something else:\n  ${ui}/input.tsx  not written by this version of bambiui\nUse --overwrite to replace them, or choose another path.` }],
+  ["named, different with every export, --overwrite", ["add", "input"], "input.tsx", () => saysImport, ["--overwrite"], { line: "updated", lost: "Mine" }],
+  ["only needed, different with every export", ["add", "field"], "input.tsx", () => saysImport, [], { line: "kept", note: "(yours differs; only its exports were checked: Input)" }],
+  ["only needed, different with every export, --overwrite", ["add", "field"], "input.tsx", () => saysImport, ["--overwrite"], { line: "kept", note: "(yours differs; only its exports were checked: Input)" }],
+  ["named, different without an export", ["add", "input"], "input.tsx", () => "export const Mine = 1;\n", [], { refused: `These files exist and hold something else:\n  ${ui}/input.tsx  not written by this version of bambiui\nUse --overwrite to replace them, or choose another path.` }],
+  ["named, different without an export, --overwrite", ["add", "input"], "input.tsx", () => "export const Mine = 1;\n", ["--overwrite"], { line: "updated", lost: "Mine" }],
+  ...[[], ["--overwrite"]].map(flags => [`only needed, different without an export${flags.map(flag => `, ${flag}`)}`, ["add", "field"], "input.tsx", () => "export const Mine = 1;\n", flags, { refused: `These files are yours and lack what the new files import from them:\n  ${ui}/input.tsx  lacks Input; not written by this version of bambiui\n--overwrite replaces only what the command names. To replace them too, add to it: input --overwrite` }]),
+  ["only needed, exports that cannot be told", ["add", "field"], "input.tsx", () => 'export * from "./mine";\n', ["--overwrite"], { line: "kept", note: "(yours differs; its exports cannot be told from its text, so nothing was checked)" }],
+  ["named, exports that cannot be told, --overwrite", ["add", "input"], "input.tsx", () => 'export * from "./mine";\n', ["--overwrite"], { line: "updated", unknown: true }],
+  ["a named example, different", ["add", "input", "--examples"], "examples/input.tsx", () => "export const Mine = 1;\n", [], { refused: `These files exist and hold something else:\n  ${ui}/examples/input.tsx  not written by this version of bambiui\nUse --overwrite to replace them, or choose another path.` }],
+  ["a named example, different, --overwrite", ["add", "input", "--examples"], "examples/input.tsx", () => "export const Mine = 1;\n", ["--overwrite"], { line: "updated", lost: "Mine" }],
+  ["an example that is not asked for", ["add", "input"], "examples/input.tsx", () => "export const Mine = 1;\n", ["--overwrite"], { line: null }],
+]) test(`add, a file that is there: ${name}`, () => {
+  const p = ready({ [path]: text() });
+  p.include(["badge"]);
+  const before = tree(p.dir), mine = p.read(`${ui}/${path}`), dry = p.run(...args, ...flags, "--dry-run");
+  assert.deepEqual(tree(p.dir), before, "a dry run writes nothing");
+  const { code, out, err } = p.run(...args, ...flags);
+  if (expected.refused) {
+    assert.deepEqual([code, out, err], [1, "", refusal(expected.refused)]);
+    assert.deepEqual([dry.code, dry.err], [1, err], "a dry run says the same");
+    return assert.deepEqual(tree(p.dir), before, "nothing was written, bambiui.json included");
+  }
+  assert.deepEqual([code, dry.code], [0, 0], err);
+  const line = out.split("\n").find(line => line.includes(`${ui}/${path}`) && /^\w/.test(line));
+  assert.equal(line, expected.line === null ? undefined : `${expected.line}  ${ui}/${path}${expected.note ? `  ${expected.note}` : ""}`, out);
+  assert.equal(p.read(`${ui}/${path}`), expected.line === "updated" ? sources[path] : mine);
+  assert.equal(dry.out.replaceAll("would write", "*").replaceAll("would no longer export", "no longer exports"), out.replace(/^(created|updated)(?= )/gm, "*"), "a dry run says the same");
+  assert.equal(out.includes("no longer exports"), !!expected.lost, out);
+  if (expected.lost) assert.ok(out.includes(`\n${ui}/${path} no longer exports: ${expected.lost}\n`), out);
+  assert.equal(out.includes(`\nThe exports of your ${ui}/${path} cannot be told from its text, so look at what your app imports from it.\n`), !!expected.unknown, out);
+  assert.doesNotMatch(out, /compatible|verified/);
+});
+
+test("add: --overwrite reaches only the named files, and both kinds of refusal come together", () => {
+  const p = ready({ "input.tsx": edited("input.tsx"), "cx.ts": edited("cx.ts"), "field.tsx": edited("field.tsx") });
+  assert.equal(p.run("add", "field", "--overwrite").code, 0);
+  assert.deepEqual([p.read(`${ui}/field.tsx`), p.read(`${ui}/input.tsx`), p.read(`${ui}/cx.ts`)], [sources["field.tsx"], edited("input.tsx"), edited("cx.ts")]);
+  p.write(`${ui}/field.tsx`, "// mine");
+  p.write(`${ui}/cx.ts`, "// mine");
+  const { code, err } = p.run("add", "field");
+  assert.deepEqual([code, err.match(/^Nothing was written\. These files exist[^]*\n {2}[^\n]+field\.tsx {2}[^]*\nThese files are yours and lack[^]*\n {2}[^\n]+cx\.ts {2}lacks cx;[^]*add to it: cx --overwrite\n$/)?.length], [1, 1], err);
+  assert.equal(p.run("add", "field", "cx", "input", "--overwrite").code, 0);
+  assert.deepEqual(installedIn(p.dir), pick(["cx.ts", "field.tsx", "input.tsx"]));
+});
+
+test("add: a dependency that was moved away is written again at its place, and the moved file stays", () => {
+  const p = ready();
+  p.run("add", "field");
+  put(p.dir, { "src/mine/input.tsx": p.read(`${ui}/input.tsx`) });
+  rmSync(join(p.dir, ui, "input.tsx"));
+  assert.match(p.run("add", "field").out, /^created {2}src\/components\/bui\/input\.tsx$/m);
+  assert.equal(p.read("src/mine/input.tsx"), sources["input.tsx"]);
+});
+
+test("add: what goes well with a component is named when it is not there, and never installed", () => {
+  const p = ready(), beside = /\nGoes well with: ([^.]+)\. To install (it|them):\n {2}npx bambiui (add .+)\n/;
+  const first = p.run("add", "card").out.match(beside);
+  assert.deepEqual(first?.slice(1), ["button, field", "them", "add button field"]);
+  assert.ok(!p.has(`${ui}/button.tsx`) && !p.has(`${ui}/field.tsx`));
+  assert.ok(p.read("src/bambiui.css").includes(".bui-field"), "its CSS is there");
+  p.write(`${ui}/button.tsx`, "// any file counts");
+  assert.deepEqual(p.run("add", "card").out.match(beside)?.slice(1), ["field", "it", "add field"]);
+  assert.equal(p.run(...first[3].split(" "), "--overwrite").code, 0);
+  assert.doesNotMatch(p.run("add", "card").out, beside);
+  assert.doesNotMatch(p.run("add", "field").out, beside, "Input came along with Field");
+});
+
+test("add: works on a member of a workspace, and update and init never touch a component", () => {
+  const p = workspace({ "pnpm-workspace.yaml": "packages:\n  - packages/*\n" }, { [base]: "1.8.0" });
+  p.run("init");
+  p.run("add", "field", "--examples");
+  assert.deepEqual(installedIn(p.dir), pick(["cx.ts", "examples/field.tsx", "field.tsx", "input.tsx"]));
+  for (const path of ["field.tsx", "examples/field.tsx", "input.tsx", "cx.ts"]) writeFileSync(join(p.dir, ui, path), "// mine");
+  const mine = installedIn(p.dir);
+  for (const args of [["update"], ["update", encode(design)], ["update", "--overwrite", "--examples"], ["init", "--css", "other.css", "--overwrite", "--examples"]]) {
+    if (args[0] === "init") rmSync(join(p.dir, "bambiui.json"));
+    assert.doesNotMatch(p.run(...args), /components\/bui/);
+    assert.deepEqual(installedIn(p.dir), mine, args.join(" "));
+  }
+});
+
+test("add: names the packages of the files it writes, and not of one it keeps", () => {
   const p = project();
   p.run("init");
-  assert.equal(p.run("add", ...list.map(({ id }) => id)).code, 0);
-  symlinkSync(join(root, "node_modules"), join(p.dir, "node_modules"), "dir");
-  p.write("src/main.tsx", `import "./bambiui.css";\n${list.map(({ id }, i) => `import * as c${i} from "./components/bui/${id}";`).join("\n")}\nconsole.log(${list.map((_, i) => `c${i}.Default`).join(", ")});\n`);
+  assert.doesNotMatch(p.run("add", "table").out, /tanstack/);
+  assert.match(p.run("add", "table", "--examples").out, /\n {2}npm install "@base-ui\/react@\^1\.8\.0" "@tanstack\/react-table@\^9\.3\.7"\n/);
+  assert.ok(!p.has("node_modules"));
+  // pnpm writes "catalog:" for a package of its default catalog, so an old version there comes back whatever the command asks for.
+  for (const [version, raised] of [["^8.21.3", true], ["^9.3.7", false]]) for (const listed of [{}, { [tanstack]: "^8.0.0" }]) {
+    const w = workspace({ "pnpm-workspace.yaml": `packages:\n  - packages/*\ncatalog:\n  "${tanstack}": ${version}\n` }, { [base]: "1.8.0", ...listed });
+    w.run("init");
+    const out = w.run("add", "table", "--examples");
+    assert.match(out, /pnpm add "@tanstack\/react-table@\^9\.3\.7"/);
+    assert.equal(out.includes("Raise a version from a catalog in the catalog itself, then install again."), raised, out);
+  }
+});
+
+/* ---------- the shared helper ---------- */
+test("add cx: writes that one file when it is missing, and changes nothing when it is the same", () => {
+  for (const folder of [ui, "lib/own"]) {
+    const p = ready();
+    p.include(["badge"]);
+    if (folder !== ui) p.run("update", "--components", folder);
+    const before = contents(p.dir);
+    assert.equal(p.run("add", "cx", "--dry-run").out, `would write  ${folder}/cx.ts\n`);
+    assert.deepEqual(contents(p.dir), before);
+    assert.equal(p.run("add", "cx").out, `created  ${folder}/cx.ts\n`);
+    assert.deepEqual(contents(p.dir), { ...before, [`${folder}/cx.ts`]: sources["cx.ts"] });
+    const after = tree(p.dir);
+    for (const flags of flagSets) assert.deepEqual([p.run("add", "cx", ...flags).out, tree(p.dir)], [`unchanged  ${folder}/cx.ts\n`, after]);
+  }
+});
+
+test("add cx: a different one is refused, and --overwrite replaces that file alone and warns", () => {
+  const p = ready();
+  p.run("add", "field", "--examples");
+  p.include(["badge"]);
+  p.write("src/bambiui.css", `${p.read("src/bambiui.css")}/* older */`);
+  for (const path of ["cx.ts", "field.tsx", "examples/field.tsx"]) p.write(`${ui}/${path}`, edited(path));
+  p.write(`${ui}/cx.ts`, `${edited("cx.ts")}export const other = 1;\n`);
+  const before = contents(p.dir), warning = `\n${ui}/cx.ts no longer exports: other\n\nThe components in your project import ${ui}/cx.ts, so this change can affect them, the ones you edited too.\n`;
+  for (const flags of [[], ["--dry-run"]]) assert.deepEqual([p.run("add", "cx", ...flags), contents(p.dir)], [{ code: 1, out: "", err: refusal(`These files exist and hold something else:\n  ${ui}/cx.ts  not written by this version of bambiui\nUse --overwrite to replace them, or choose another path.`) }, before]);
+  assert.equal(p.run("add", "cx", "--overwrite", "--dry-run").out, `would write  ${ui}/cx.ts\n${warning.replace("no longer exports", "would no longer export")}`);
+  assert.deepEqual(contents(p.dir), before);
+  assert.equal(p.run("add", "cx", "--overwrite").out, `updated  ${ui}/cx.ts\n${warning}`);
+  assert.deepEqual(contents(p.dir), { ...before, [`${ui}/cx.ts`]: sources["cx.ts"] });
+});
+
+test("add cx: it is no family, and links, the lock and an unreadable file stop it as they stop any other", async () => {
+  const p = linked(), at = join(p.dir, "ui/cx.ts");
+  assert.equal(list.length, 52);
+  assert.ok(!list.some(({ id }) => id === "cx") && !/\bcx\b/.test(p.run("list").out) && !JSON.parse(p.read("bambiui.json")).include?.includes("cx"));
+  rmSync(at);
+  linkFile(join(p.outside, "cx.ts"), at);
+  refuses(p, ["add", "cx"], [join(p.outside, "cx.ts"), "--cwd"], [p.outside, p.dir]);
+  rmSync(at);
+  mkdirSync(at);
+  refuses(p, ["add", "cx"], /^The cx helper path ui\/cx\.ts cannot be read: it is not a file\./);
+  refuses(p, ["add", "button"], /^The cx helper path ui\/cx\.ts cannot be read/);
+  rmSync(at, { recursive: true });
+  if (process.platform !== "win32") {
+    writeFileSync(at, "// mine");
+    chmodSync(at, 0);
+    try { for (const flags of flagSets) { const { code, err } = p.run("add", "cx", ...flags); assert.deepEqual([code, err], [1, "The cx helper path ui/cx.ts cannot be read: permission denied (EACCES).\n"]); } } finally { chmodSync(at, 0o644); }
+    rmSync(at);
+  }
+  p.write(lock, "4242\n");
+  const before = tree(p.dir), held = await start(p.dir, ["add", "cx"], { HURRY: "1" });
+  assert.deepEqual([held.code, tree(p.dir)], [1, before]);
+  assert.match(held.err, /^Nothing was written: bambiui\.json\.lock/);
+});
+
+/* ---------- from the examples of 0.3 to 0.5, with the texts those releases wrote ---------- */
+const unedited = "an example of bambiui 0.3 to 0.5, not edited";
+test("migration: an old example is recognized, refused, and replaced only by name", () => {
+  for (const [id, text] of [["button", published.button], ["button", `\uFEFF${published.button.replaceAll("\n", "\r\n")}`], ["dialog", published.dialog], ["field", published.field]]) {
+    const p = ready({ [`${id}.tsx`]: text }), before = tree(p.dir), { code, err } = p.run("add", id);
+    assert.deepEqual([code, err, tree(p.dir)], [1, refusal(`These files exist and hold something else:\n  ${ui}/${id}.tsx  ${unedited}\nUse --overwrite to replace them, or choose another path.`), before]);
+    const { out } = p.run("add", id, "--examples", "--overwrite");
+    assert.ok(out.includes(`\n${ui}/${id}.tsx no longer exports: ${exportsOf(published[id]).join(", ")}\n`), out);
+    assert.deepEqual([p.read(`${ui}/${id}.tsx`), p.read(`${ui}/examples/${id}.tsx`)], [sources[`${id}.tsx`], sources[`examples/${id}.tsx`]]);
+    // The names an app imported are in the example.
+    for (const name of exportsOf(published[id])) assert.ok(exportsOf(sources[`examples/${id}.tsx`]).includes(name), `${id}: ${name}`);
+  }
+});
+
+test("migration: an edited example, and the studio's text of today, are not called unedited", () => {
+  const shown = JSON.parse(readFileSync(join(root, "app/token-studio/showcases.json"), "utf8")), changed = Object.keys(shown).find(id => shown[id] !== published[id]);
+  for (const [id, text] of [["button", published.button.replace("Save changes", "Send")], [changed, shown[changed]]]) assert.match(ready({ [`${id}.tsx`]: text }).run("add", id).err, new RegExp(`${id}\\.tsx {2}looks like a bambiui example, edited or copied from the studio\n`));
+  assert.match(ready({ "button.tsx": "export const Default = () => null;\n" }).run("add", "button").err, /not written by this version of bambiui/);
+});
+
+test("migration: old and new side by side, other families, and an example that needs a component with an old name", () => {
+  const p = ready({ "button.tsx": published.button });
+  assert.equal(p.run("add", "field").code, 0, "Field does not import Button");
+  assert.equal(p.read(`${ui}/button.tsx`), published.button);
+  const only = ready({ "button.tsx": published.button });
+  assert.equal(only.run("add", "button", "--components", "src/components/bambi").code, 0);
+  assert.deepEqual([JSON.parse(only.read("bambiui.json")).output.components, only.read(`${ui}/button.tsx`), only.has("src/components/bambi/cx.ts")], ["src/components/bambi", published.button, true]);
+  // The example of Field takes only Field's own parts, so one that shows Button is put in its place.
+  const out = join(work, "shows.mjs"), shows = repository(join(work, "shows"));
+  shows.complete();
+  writeFileSync(shows.path("examples/dialog.tsx"), `"use client";\nimport { Button } from "../button";\nexport const Default = () => <Button>Open</Button>;\n`);
+  shows.build(out);
+  const run = (...args) => spawnSync(process.execPath, [out, ...args], { cwd: q.dir, encoding: "utf8" }), q = ready({ "button.tsx": published.button });
+  assert.equal(run("add", "dialog").status, 0);
+  const before = tree(q.dir);
+  for (const flags of flagSets) {
+    const { status, stderr } = run("add", "dialog", "--examples", ...flags);
+    assert.deepEqual([status, stderr, tree(q.dir)], [1, refusal(`These files are yours and lack what the new files import from them:\n  ${ui}/button.tsx  lacks Button; ${unedited}\n--overwrite replaces only what the command names. To replace them too, add to it: button --overwrite`), before]);
+  }
+  assert.equal(run("add", "dialog", "button", "--examples", "--overwrite").status, 0);
+  assert.equal(q.read(`${ui}/button.tsx`), sources["button.tsx"]);
+});
+
+test("the packed CLI installs the repository's bytes, and holds the hashes of the 52 published examples", async () => {
+  const packed = join(root, "cli/dist/bambiui.mjs"), text = readFileSync(packed, "utf8"), p = ready(), folder = join(root, "app/token-studio/components");
+  const paths = readdirSync(folder, { recursive: true }).map(path => path.replaceAll("\\", "/")).filter(path => /\.tsx?$/.test(path)), built = list.map(({ id }) => id).filter(id => paths.includes(`${id}.tsx`));
+  const { status, stderr } = spawnSync(process.execPath, [packed, "add", ...built, "--examples"], { cwd: p.dir, encoding: "utf8" });
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(installedIn(p.dir), Object.fromEntries(closure(sources, built.flatMap(id => [`${id}.tsx`, `examples/${id}.tsx`])).map(path => [path, readFileSync(join(folder, path), "utf8")])));
+  assert.deepEqual(Object.keys(published).sort(), list.map(({ id }) => id).sort());
+  for (const [id, old] of Object.entries(published)) assert.ok(text.includes(createHash("sha256").update(old).digest("hex")), id);
+});
+
+/** The strictest types a project can ask for, and a bundle, from src/main.tsx. */
+async function strict(p) {
   p.write("src/css.d.ts", 'declare module "*.css";');
   const program = ts.createProgram([join(p.dir, "src/main.tsx"), join(p.dir, "src/css.d.ts")], { noEmit: true, strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, skipLibCheck: true, types: [], jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022 });
   assert.deepEqual(ts.getPreEmitDiagnostics(program).map(d => ts.flattenDiagnosticMessageText(d.messageText, "\n")), []);
   const { warnings } = await build({ absWorkingDir: p.dir, entryPoints: ["src/main.tsx"], bundle: true, write: false, outdir: "out", jsx: "automatic", logLevel: "silent" });
   assert.deepEqual(warnings.map(({ text }) => text), []);
+}
+
+test("every example typechecks and bundles in a project of its own", async () => {
+  const p = project();
+  p.run("init");
+  // The texts that the studio's TSX tab still offers.
+  put(p.dir, Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(root, "app/token-studio/showcases.json"), "utf8"))).map(([id, text]) => [`src/components/bui/${id}.tsx`, text])));
+  symlinkSync(join(root, "node_modules"), join(p.dir, "node_modules"), "dir");
+  p.write("src/main.tsx", `import "./bambiui.css";\n${list.map(({ id }, i) => `import * as c${i} from "./components/bui/${id}";`).join("\n")}\nconsole.log(${list.map((_, i) => `c${i}.Default`).join(", ")});\n`);
+  await strict(p);
+});
+
+test("the installed components and examples typecheck and bundle with what add wrote, and nothing else", async () => {
+  const p = ready(), built = list.map(({ id }) => id).filter(id => existsSync(join(root, "app/token-studio/components", `${id}.tsx`)));
+  assert.equal(p.run("add", ...built, "--examples").code, 0);
+  linkFolder(join(root, "node_modules"), join(p.dir, "node_modules"));
+  const paths = closure(sources, built.flatMap(id => [`${id}.tsx`, `examples/${id}.tsx`]));
+  p.write("src/main.tsx", `import "./bambiui.css";\n${paths.map((path, i) => `import * as c${i} from "./components/bui/${path.replace(/\.tsx?$/, "")}";`).join("\n")}\nconsole.log(${paths.map((_, i) => `c${i}`).join(", ")});\n`);
+  await strict(p);
 });

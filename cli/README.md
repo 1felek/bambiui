@@ -1,6 +1,6 @@
 # bambiui
 
-Adds a design made in the bambiui studio to a React project that uses Base UI. It writes plain CSS and, if you want them, React examples you own. There is no runtime package.
+Adds a design made in the bambiui studio to a React project that uses Base UI. It writes plain CSS and, if you want them, React components you own. There is no runtime package.
 
 ```sh
 npx bambiui init bui1_…      # the code from "Copy design code" in the studio
@@ -9,8 +9,8 @@ npx bambiui update bui1_…    # after changing the design
 ```
 
 - `init` writes `bambiui.json` and `bambiui.css`, plus a Tailwind v4 theme when the project uses Tailwind 4. It then prints the import and install steps, for the package manager of the project or its workspace; it does not edit your layout or install packages.
-- `add` copies examples to `components/bui/`. They are yours to edit, and are not replaced without `--overwrite`.
-- `update` writes the CSS again from a new design, or from your edits to `bambiui.json`.
+- `add` writes components to `components/bui/`, with the files they import. They are yours to edit. `--examples` adds examples of how to use them. See [components](#components).
+- `update` writes the CSS again from a new design, or from your edits to `bambiui.json`. It never touches a component.
 - `init`, `add` and `update` name the packages that are missing, older than tested, of another major version or of an unknown one, and go on.
 - `list` shows every component. `--dry-run` shows what would change. `--help` lists the path options, which are kept in `bambiui.json` under `output`.
 
@@ -26,7 +26,40 @@ Two outputs cannot be the same file, and none can be `bambiui.json` or `package.
 
 Each file is replaced whole, so a run that fails leaves it old or new, never cut. If a run stops part way, the message says how to finish it. One run at a time writes to a project: others wait a few seconds for `bambiui.json.lock`. If a killed run left that file behind, the next one says so; delete it when no bambiui is running. Fields you add to `bambiui.json` yourself are kept.
 
-The files `add` copies today are examples: each shows the variants of one component, with sample text. Take the markup you need from them. Components to import and use as they are, such as `<Button variant="soft">`, are planned and are not in this version.
+## Components
+
+`npx bambiui add field` writes `field.tsx` and what it imports: `input.tsx` and the small helper `cx.ts`. Import them and give them your own content:
+
+```tsx
+import { Button } from "@/components/bui/button";
+
+<Button variant="soft" onClick={save}>Save</Button>
+```
+
+- They are thin: Base UI's own parts and props with the design's classes. There is no bambiui package to import from.
+- `--examples` also writes `examples/<component>.tsx`, which shows the variants with sample text, and the components that example uses. The Table example needs `@tanstack/react-table`; the Table component does not.
+- "Goes well with" names other components that are often used with it. They are not installed until you ask.
+- A component this version does not have yet is refused by name, and nothing is written.
+
+What happens to a file that is there already:
+
+| Your file | You named it in the command | Another component only needs it |
+| --- | --- | --- |
+| Same text | Left alone | Left alone |
+| Different, and it exports all that is needed | Refused; `--overwrite` replaces it | Kept, also with `--overwrite` |
+| Different, and an export is missing | Refused; `--overwrite` replaces it | Refused, with the missing names. Name it too, with `--overwrite`, to replace it |
+
+Only the exports of a kept file are compared, by name, so test your app after you add to it. If they cannot be told from its text, as with `export *`, the file is kept and the message says that nothing was checked. `--overwrite` prints the exports a file loses. Look first with `--dry-run`.
+
+The components share `cx.ts`. `npx bambiui add cx --overwrite` updates that one file and nothing else, and it can affect every component that imports it. With `add cx`, `--components` holds for that run only and is not saved.
+
+### From 0.3, 0.4 or 0.5
+
+There, `add` copied examples, to the same file names. They keep working, and this version does not replace one unless you name it with `--overwrite`. It tells you when a file is such an example and whether you edited it.
+
+- To keep the old files, install beside them: `npx bambiui add button --components src/components/bambi`. Later runs use that folder too.
+- To replace one, first look at what your app imports from it, with `npx bambiui add button --overwrite --dry-run`. The names it lists, such as `Soft`, are in the new example: add `--examples` and import them from there.
+- Do not run 0.5 on the project again: it writes examples. `npx bambiui@latest` avoids that.
 
 ## What it works with
 
@@ -56,7 +89,7 @@ claude mcp add bambiui -- npx -y bambiui@latest mcp
 Other agents take the same command in their MCP settings: `npx` with the arguments `-y`, `bambiui@latest`, `mcp`.
 
 - In the studio: the agent opens [the studio](https://bambiui.com/studio) in your browser and you press Connect. It then works on the design system you have open, and you see and can undo each change. A system it creates stays until you delete it in the studio. If you open another system, the agent has to read that one before it can change it or copy it to the project. The connection is a server on `127.0.0.1` with a key that changes on every start; it answers only the studio.
-- In the project: the agent changes `bambiui.json` and writes the CSS again. It can also copy a design from the studio to the project, or back.
+- In the project: the agent changes `bambiui.json` and writes the CSS again. It can also copy a design from the studio to the project, or back, read the source of a component, and add components with their examples. It never replaces a file that is different; only you can, with the CLI.
 - `--cwd <path>` sets the project folder, `--no-open` prints the link instead of opening a browser, and `--studio <url>` connects to another copy of the studio.
 
 Version 0.5.1 changes a design in the studio only when it is the one the agent read. Agents that still run 0.5.0 change whichever is open, so start a new session after updating. If the agent asks you to reload the studio, that tab is from before 0.5.1.
@@ -67,4 +100,4 @@ Version 0.3 was a new program. Projects set up with bambiui 0.2 or earlier are n
 
 ## License
 
-MIT, for the CLI, the CSS it generates and the examples it copies. Your designs are yours.
+MIT, for the CLI, the CSS it generates and the components and examples it copies. Your designs are yours.
