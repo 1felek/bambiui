@@ -627,6 +627,11 @@ test("systems: Escape drops an unfinished name, Enter keeps it", async () => {
   await key("Enter");
   assert.equal(trigger().textContent, "Yes");
   assert.equal(window.document.activeElement, trigger());
+  await openPanel();
+  $("#system-name").focus();
+  await type($("#system-name"), " ");
+  await key("Enter");
+  assert.match($("header [role=alert]")?.textContent ?? "", /can't be empty/, "an empty name keeps the menu open and says why");
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -919,7 +924,11 @@ test("agent: focus goes on when its control leaves, and a field in use keeps it"
   const use = async text => { const control = button(text, bar); control.focus(); await click(control); };
   let answer;
   window.fetch = () => new Promise((done, fail) => { answer = status => status ? done({ status, ok: status < 300 }) : fail(new Error("gone")); });
+  // Another bar of the same look, before this one.
+  const other = window.document.createElement("div");
   await ask();
+  other.className = $(bar).className;
+  $("main").after(other);
   await use("Connect");
   assert.equal(now(), "AI agent", "Connect leaves the bar");
   await use("Cancel");
