@@ -11,7 +11,8 @@ import type { AddressInfo } from "node:net";
 /** `system` is the one the agent means. The studio refuses when another is open. */
 export type Command = { type: "read"; system?: string } | { type: "patch"; changes: unknown; system: string } | { type: "create"; name?: string; code: string };
 /** What the studio answers: the open system after the command, and what the command changed. A studio from before CLI 0.5.1 leaves `system`, its id, out. */
-export type Reply = { name: string; code: string; system?: string; changed?: string[] };
+/** `unsaved`: the browser could not store the open system. A studio that was loaded before this field existed does not say. */
+export type Reply = { name: string; code: string; system?: string; changed?: string[]; unsaved?: boolean };
 /** `until` is on the clock of performance.now(), which changes to the time of day do not move. */
 type Job = { id: number; until: number; command: Command; done: (error: Error | null, reply?: Reply) => void };
 type Message = { tab?: unknown; hello?: unknown; done?: { id?: unknown; error?: unknown; reply?: unknown } };
@@ -160,7 +161,7 @@ export class Bridge {
     if (done && job) {
       const reply = done.reply as Reply | undefined;
       if (typeof done.error === "string") job.done(new Error(done.error));
-      else if (typeof reply?.name === "string" && typeof reply.code === "string") job.done(null, { name: reply.name, code: reply.code, system: typeof reply.system === "string" ? reply.system : undefined, changed: Array.isArray(reply.changed) ? reply.changed.map(String) : undefined });
+      else if (typeof reply?.name === "string" && typeof reply.code === "string") job.done(null, { name: reply.name, code: reply.code, system: typeof reply.system === "string" ? reply.system : undefined, changed: Array.isArray(reply.changed) ? reply.changed.map(String) : undefined, unsaved: reply.unsaved === true });
       else job.done(new Error("The studio sent an answer this version does not understand. Use npx bambiui@latest."));
     }
 
