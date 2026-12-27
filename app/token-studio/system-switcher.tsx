@@ -28,6 +28,8 @@ export function SystemSwitcher() {
     return () => removeEventListener("pointerdown", onPress);
   }, [open]);
 
+  useEffect(() => { if (open) root.current?.querySelector("li [aria-current]")?.scrollIntoView({ block: "nearest" }); }, [open]);
+
   // The panel goes first, so an unfinished name is dropped with it instead of being saved when focus moves.
   const close = () => { flushSync(() => setOpen(false)); trigger.current?.focus(); };
   const add = (make: () => string) => {

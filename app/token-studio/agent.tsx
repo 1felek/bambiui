@@ -218,6 +218,7 @@ export function AgentButton({ say }: { say: (text: string) => void }) {
 /** What needs the reader's answer or attention: the question before connecting, and a connection that failed. */
 export function AgentBar() {
   const { link, status } = useAgent();
+  useEffect(() => { bar()?.scrollIntoView({ block: "nearest" }); }, [link, status]); // on small screens the page scrolls
   if (!link || status === "on") return <KeepFocus next={afterBar}>{null}</KeepFocus>;
   const text = {
     ask: "An AI agent on this computer wants to see and change your design systems. Connect only if you asked it to.",
