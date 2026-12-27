@@ -33,7 +33,8 @@ Automated gates pass on the release commit. Manual and pilot results from the be
 | Components | 52 rows without FAIL; each PARTIAL names a finding or manual item | Pass: 41 PASS, 11 PARTIAL, 0 FAIL, in the automated checks |
 | Contrast | In three starters and both modes: 4.5:1 for text, 3:1 for the highlighted option, pressed, checked and selected states, and focus. Progress and meter are exempt where the value is also text (the bar is 2.13:1 in Fawn light) | Text and pressed styles pass in Node tests, the marks of BF-21 in Chromium, both in CI. Focus and the other checked and selected states: no 3:1 check in CI |
 | CLI | The BF-04 to BF-07 tests pass on Linux and Windows | Pass |
-| Consumers | Vite and Next.js, plain CSS and Tailwind v4: all components render in CI without console errors | Passed by hand, not in CI |
+| Component API | Lines 1 to 11 of [component-api.md](component-api.md#acceptance) pass on one commit: all 52 families have reusable exports, one source, safe `add` and migration. Also blocks 0.6.0 | Planned (#110), not built |
+| Consumers | Vite and Next.js, plain CSS and Tailwind v4: lines 12 to 15 of [component-api.md](component-api.md#acceptance). Own pages use the components that the packed CLI installed, without console errors. Rendering the examples is not enough. Also blocks 0.6.0 | Passed by hand, not in CI |
 | Node.js | The packed CLI passes on 20, 22 and 24, on Linux and Windows | macOS by hand; Windows unverified |
 | MCP | Targeting, takeover, expiry and cancel tests pass; an SDK client passes in both modes; the previous published CLI works with the new studio | Targeting, takeover, expiry and cancel tests pass. 0.5.0 worked with the studio of 0.5.1. The SDK client is not in CI (#63) |
 | Site | Hosted check exits 0 for `https://bambiui.com`; assets equal the release build | BF-33, deferred to Sprint 10 |
@@ -57,6 +58,7 @@ Each result records date, version, system, browser or device, and person.
 - [ ] Claude Code, Codex, Cursor and VS Code, set up only from our docs, with `bambiui@beta`
 - [ ] CLI in a Windows terminal: `init`, `add`, `update` and the agent connection (junctions are tested in CI)
 - [ ] Visual quality of all 52 components in light and dark
+- [ ] A person who has not seen the project builds a form with a dialog from the installed components, with only `/docs` (planned, #110)
 
 ## Official MCP SDK
 
