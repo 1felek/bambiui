@@ -90,13 +90,14 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .props details>div{padding-bottom:12px}
 /* Wraps: the sentence about a refused entry and then the slider take a line each below the field. */
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;padding:4px 0}
-.row>label{flex:1 1 0;min-width:0;margin-right:3px;font:13px/1.3 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.row>label{flex:1 1 0;min-width:min-content;margin-right:3px;font:13px/1.3 ui-monospace,Menlo,monospace}
 .row .ctl{display:contents}
 .row>.range{order:2;flex:1 0 100%}
 .page input[data-draft][aria-invalid]{border:2px solid var(--bad)}
 .refused{order:1;flex:1 0 100%;display:block;margin:4px 0;padding:2px 8px;border-left:3px solid;background:var(--paper);color:var(--bad);font-size:14px}
-.row select{width:152px}
-.row select[data-narrow]{width:96px}
+/* As wide as what is chosen, on a line of its own where that is too long. Without field-sizing, as wide as the longest choice. */
+.row select{field-sizing:content;min-width:152px;max-width:100%;margin-left:auto}
+.row select[data-narrow]{min-width:96px}
 .sub{padding-left:12px;border-left:2px solid var(--rule)}
 .props :is(input[type=text],input[type=number],select),.jump,.pick{height:36px;border:1px solid var(--rule2);border-radius:4px;background:var(--paper);padding:0 7px}
 .props input[type=text]{width:86px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
@@ -130,7 +131,7 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .code{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:10px;padding:12px 20px 20px;min-width:0}
 .code .seg{flex-wrap:wrap}
 .fhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fhead .hint{flex:1 1 200px;margin:0}
-.code pre{margin:0;background:#17110f;color:#f7ece8;padding:16px;border-radius:4px;font:13px/1.55 ui-monospace,Menlo,monospace;tab-size:2}
+.code pre{color-scheme:dark;margin:0;background:#17110f;color:#f7ece8;padding:16px;border-radius:4px;font:13px/1.55 ui-monospace,Menlo,monospace;tab-size:2}
 .pane .hint a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .pane ol{margin:12px 0 0;padding-left:20px;list-style:decimal}.pane ol li{margin:0 0 8px}
 .page code{font:.92em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
@@ -158,7 +159,7 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .help p{margin:0 0 10px}.help>p:last-child{margin:0}
 .help ol{margin:0 0 12px;padding-left:20px;list-style:decimal}.help li{margin:0 0 10px}
 .help .seg{flex-wrap:wrap;margin:6px 0}.help .seg button{min-height:36px;padding:0 10px}
-.help pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.help pre{white-space:pre-wrap;overflow-wrap:anywhere}.help pre span{white-space:nowrap}
 .help a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .help :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .links{display:flex;flex-wrap:wrap;gap:4px 16px}

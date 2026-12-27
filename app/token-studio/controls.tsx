@@ -1,5 +1,5 @@
 "use client";
-import { Component, useId, useState } from "react";
+import { Component, Fragment, useId, useState } from "react";
 import styles from "./studio.module.css";
 
 /** `#abc`, `abc` and `#aabbcc` all become `#aabbcc`; anything else is null. */
@@ -69,9 +69,12 @@ export function Slider({ label, value, min, max, step = 1, onChange }: NumberPro
   return <input type="range" className={styles.range} aria-label={`${label} slider`} value={value} min={min} max={max} step={step} onChange={e => onChange(Number(e.target.value))} />;
 }
 
+/** A token's name, which may go on in the next line before a capital, but not inside a word. */
+export const TokenName = ({ children }: { children: string }) => children.split(/(?=[A-Z])/).map((word, i) => <Fragment key={i}>{i > 0 && <wbr />}{word}</Fragment>);
+
 export function NumberRow({ id, back, ...props }: NumberProps & { id: string; back?: React.ReactNode }) {
   return <div className={styles.row}>
-    <label htmlFor={id}>{props.label}</label>
+    <label htmlFor={id}><TokenName>{props.label}</TokenName></label>
     <span className={styles.ctl}>{back}<NumberInput id={id} {...props} /></span>
     <Slider {...props} />
   </div>;
