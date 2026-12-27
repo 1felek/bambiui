@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { lowContrast } from "../../cli/mcp.ts";
-import { create, encode, files, groups, list } from "./core.ts";
+import { create, decode, encode, files, groups, list } from "./core.ts";
 import { starters } from "./starters.ts";
 import { startersKey, storageKey, systemKey, viewKey } from "./store.ts";
 
@@ -413,6 +413,22 @@ test("docs: the init command carries the saved design", async () => {
   assert.equal(command, "npx -y bambiui@latest mcp");
   for (const label of ["Claude Code command", "Codex command"]) assert.ok($(`[aria-label="${label}"]`).textContent.endsWith(`mcp add bambiui -- ${command}`), label);
   assert.ok($("#agent"), "the landing page and the export link here");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("docs: a long design code does not hold the page up", async () => {
+  const long = decode(readFileSync(new URL("fixtures/0.5.0.code.txt", import.meta.url), "utf8").trim()), code = encode(long);
+  assert.ok(code.length > 30_000 && !code.includes("-"), "one long word without a hyphen");
+  // Every copy renders both commands again. A search that starts over at each letter takes half a second for them, a single pass nothing to speak of.
+  const copy = async design => {
+    await open("docs", { [storageKey]: { design } });
+    const start = performance.now();
+    await click(button("Copy init command"));
+    return performance.now() - start;
+  };
+  const short = await copy(create()), more = await copy(long) - short;
+  assert.equal($('[aria-label="init command"]').textContent, `npx bambiui init ${code}`);
+  assert.ok(more < 200, `${Math.round(more)} ms more than for a short code`);
   assert.deepEqual(errors.splice(0), []);
 });
 

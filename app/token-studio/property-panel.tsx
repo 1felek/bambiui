@@ -4,7 +4,7 @@ import { colorTokenKeys, type ColorTokenKey } from "./foundation/color-engine.ts
 import type { FontFamily } from "./foundation/schema.ts";
 import { radiusField, spacingField, typographyNumericFields, type NumericBounds } from "./foundation/units.ts";
 import { byId, contrastGoals, contrasts, fontList, literal, modes, ratioText, refs, section, sections, shadowLimits, value, type Component, type Contrast, type Design, type Mode, type Resolved, type Shadow, type Token, type TokenValue } from "./core.ts";
-import { BackButton, ColorPicker, DraftText, KeepFocus, NumberInput, NumberRow, parseHex, Slider } from "./controls";
+import { BackButton, ColorPicker, DraftText, KeepFocus, NumberInput, NumberRow, parseHex, Slider, TokenName } from "./controls";
 import { edit, setBrandColor, show, useStudio } from "./store";
 import styles from "./studio.module.css";
 
@@ -38,11 +38,11 @@ function ColorPanel({ design, colors, mode }: { design: Design; colors: Resolved
     <h2>Color, {mode} mode</h2>
     <p className={styles.hint}>Generated from the brand color. A color you change applies to {mode} mode only.</p>
     {colorTokenKeys.map(key => <div className={styles.row} key={`${mode}.${key}`}>
-      <label htmlFor={`c-${key}`}>{key}</label>
+      <label htmlFor={`c-${key}`}><TokenName>{key}</TokenName></label>
       <span className={styles.ctl}>
         {key in overrides && <BackButton name={key} title="Back to generated" onClick={() => edit(d => { delete d.foundation.color.overrides[mode][key]; })} />}
         <ColorPicker label={`${key} picker`} value={colors[mode][`color.${key}`]} onChange={color => change(key, color)} />
-        <DraftText id={`c-${key}`} value={colors[mode][`color.${key}`]} maxLength={7} parse={parseHex} rule={`${key} must be a color such as #1a2b3c.`} onCommit={color => change(key, color)} />
+        <DraftText id={`c-${key}`} label={key} value={colors[mode][`color.${key}`]} maxLength={7} parse={parseHex} rule={`${key} must be a color such as #1a2b3c.`} onCommit={color => change(key, color)} />
       </span>
     </div>)}
     <h2>Contrast</h2>
@@ -97,14 +97,14 @@ function TokenRow({ component, token, design, colors, mode }: { component: Compo
   const numeric = custom && typeof current === "number";
   return <>
     <div className={styles.row}>
-      <label htmlFor={id}>{key}</label>
+      <label htmlFor={id}><TokenName>{key}</TokenName></label>
       <span className={styles.ctl}>
         {back}
         {type === "color" && (custom
           ? <ColorPicker label={`${key} picker`} value={current as string} onChange={change} />
           : <i className={styles.dot} style={current === "transparent" ? undefined : { background: colors[mode][current as string] }} />)}
         {numeric && <NumberInput label={`${key} value`} value={current} {...limits} onChange={change} />}
-        <select id={id} data-narrow={numeric || undefined} value={custom ? "custom" : current as string}
+        <select id={id} aria-label={key} data-narrow={numeric || undefined} value={custom ? "custom" : current as string}
           onChange={e => change(e.target.value === "custom" ? literal(design, current, mode, type) : e.target.value)}>
           {options.map(ref => <option key={ref}>{ref}</option>)}
           {type !== "line" && <option value="custom">Custom</option>}

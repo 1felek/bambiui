@@ -1497,6 +1497,44 @@ try {
     });
   };
 
+  const whole = async session => {
+    const { send, evaluate } = session, { frame, size, open, show, press } = tools(session);
+    await check("text: token names, chosen references and commands are not cut or broken inside a word", async () => {
+      const found = [], split = `(node, words) => [...node.data.matchAll(words)].filter(({ 0: word, index }) => { const range = document.createRange(); range.setStart(node, index); range.setEnd(node, index + word.length); return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size > 1; }).map(([word]) => word)`;
+      const text = (selector, words) => evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].flatMap(e => { const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), out = []; while (walk.nextNode()) out.push(...(${split})(walk.currentNode, ${words})); return out; })`);
+      for (const width of [1440, 900, 320]) {
+        await size(width);
+        for (const name of ["Button", "Navigation menu"]) {
+          await show(name);
+          found.push(...await text("[data-panel] label", "/[A-Z]?[^A-Z]+/g"));
+          // Its arrow and padding take about 34px.
+          found.push(...await evaluate(`(() => { const pen = document.createElement("canvas").getContext("2d"); return [...document.querySelectorAll("[data-panel] select")].filter(e => { pen.font = getComputedStyle(e).font; return e.clientWidth - pen.measureText(e.value).width < 28; }).map(e => e.value); })()`));
+        }
+      }
+      // A place to break in the label may not end up in the name of its field, as Chromium tells it to screen readers.
+      for (const name of ["Button", "Navigation menu", "Color"]) {
+        await evaluate(`[...document.querySelectorAll("nav button")].find(e => e.textContent === "${name}").click()`);
+        await frame();
+        const fields = (await send("Accessibility.getFullAXTree")).nodes.filter(({ role }) => /^(combobox|spinbutton|textbox)$/i.test(role?.value)).map(({ name }) => name?.value);
+        const labels = await evaluate(`[...document.querySelectorAll("[data-panel] label")].filter(e => e.checkVisibility()).map(e => e.textContent)`);
+        assert.ok(labels.length > 5, `${name} has fields`);
+        found.push(...labels.filter(label => label !== "source" && !fields.includes(label)).map(label => `${name}: no field is named ${label}`));
+      }
+      await size(390);
+      await press("Connect agent", "header");
+      found.push(...await text("#agent-help pre", "/\\S*-\\S*/g"));
+      await open("/docs", q("h1"));
+      const light = where => evaluate(`[...document.querySelectorAll("pre")].filter(e => getComputedStyle(e).colorScheme !== "dark").map(() => "a light scrollbar on dark code, ${where}")`);
+      found.push(...await light("docs"));
+      await size(1440);
+      await open("/studio", q("nav"));
+      await press("Export", "header");
+      assert.ok(await evaluate(`Boolean(${q("main pre")})`), "the export shows code");
+      found.push(...await light("export"));
+      assert.deepEqual([...new Set(found)], []);
+    });
+  };
+
   /** Requests that match wait until the returned function is called. */
   let held = null;
   const hold = matches => { let release; held = { matches, until: new Promise(done => { release = () => { held = null; done(); }; }) }; return release; };
@@ -1709,6 +1747,7 @@ try {
       });
 
       await small(session, agent);
+      await whole(session);
       await connect();
       await read();
       await saving(session, agent);
