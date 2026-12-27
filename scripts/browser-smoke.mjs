@@ -365,12 +365,10 @@ try {
       await shot("nav-search");
       await search("");
       await wait(`document.querySelectorAll('${nav} button').length === ${list.length + 4}`);
-      // Down to the last component and back up: the open one comes into view, clear of the search and the heading.
+      // Down to the last component and back up, not through the search, which would shorten the list and scroll it itself: the open one comes into view, clear of the search and the heading.
       for (const name of [list.at(-1).name, "Button"]) {
-        await search(name);
-        await tap("Enter");
-        await search("");
-        await wait(`document.querySelectorAll('${nav} button').length === ${list.length + 4}`);
+        await evaluate(`(e => { e.value = [...e.options].find(option => option.text === ${JSON.stringify(name)}).value; e.dispatchEvent(new Event("change", { bubbles: true })); })(${q('[aria-label="Foundation or component"]')})`);
+        await wait(`${q(`${nav} [aria-current]`)}.textContent === ${JSON.stringify(name)}`);
         assert.ok(await evaluate(`(() => { const list = ${q(nav)}.getBoundingClientRect(), item = ${q(`${nav} [aria-current]`)}, { top, bottom } = item.getBoundingClientRect(); return item.textContent === ${JSON.stringify(name)} && top >= list.top + 95 && bottom <= list.bottom; })()`), `${name} is in view`);
       }
     });
