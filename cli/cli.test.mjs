@@ -140,8 +140,8 @@ test("versions: old packages are named with the found and the needed version, an
   assert.deepEqual([code, err], [0, ""]);
   assert.ok(out.endsWith(`
 Check the versions of these packages:
-  @base-ui/react: found 1.0.0, which is too old. Needed: ${own[base]} or a later 1.x
-  @tanstack/react-table: found 8.21.3, which is too old. Needed: ${own[tanstack]} or a later 9.x
+  @base-ui/react: found 1.0.0, older than tested, so parts may be missing. Tested with ${own[base]}: use that or a later 1.x
+  @tanstack/react-table: found 8.21.3, an older major version that does not work. Tested with ${own[tanstack]}: use that or a later 9.x
 Update them:
   npm install "@base-ui/react@^${own[base]}" "@tanstack/react-table@^${own[tanstack]}"
 `), out);
@@ -151,7 +151,7 @@ Update them:
 });
 
 test("versions: 1.8.0 and later 1.x print nothing, 2.x and an unknown version do", () => {
-  for (const [version, said] of [["1.8.0", null], ["1.8.1", null], ["1.10.0", null], ["1.9.0-beta.1", null], ["1.8.0-beta.1", /found 1\.8\.0-beta\.1, which is too old/], ["2.0.0", /found 2\.0\.0, with which bambiui is not tested\. Needed: 1\.8\.0 or a later 1\.x\n$/]]) {
+  for (const [version, said] of [["1.8.0", null], ["1.8.1", null], ["1.10.0", null], ["1.9.0-beta.1", null], ["1.8.0-beta.1", /found 1\.8\.0-beta\.1, older than tested/], ["2.0.0", /found 2\.0\.0, a newer major version that is not tested\. Tested with 1\.8\.0: use that or a later 1\.x\n$/]]) {
     const p = project({ dependencies: { [base]: "latest" } });
     put(p.dir, installed(base, version));
     p.run("init");
@@ -161,7 +161,7 @@ test("versions: 1.8.0 and later 1.x print nothing, 2.x and an unknown version do
   }
   const p = project({ dependencies: { [base]: "latest" } });
   p.run("init");
-  assert.match(p.run("add", "button").out, /@base-ui\/react: version unknown, package\.json asks for "latest" and it is not installed\. Needed: 1\.8\.0/);
+  assert.match(p.run("add", "button").out, /@base-ui\/react: version unknown, package\.json asks for "latest" and it is not installed\. Tested with 1\.8\.0/);
   put(p.dir, { [`node_modules/${base}/package.json`]: "{ damaged" });
   assert.match(p.run("add", "button").out, /version unknown/, "a damaged package is not installed");
 });
@@ -169,11 +169,13 @@ test("versions: 1.8.0 and later 1.x print nothing, 2.x and an unknown version do
 test("versions: what a range allows is compared, and what it leaves open is unknown", () => {
   const expected = {
     fine: ["1.8.0", "=1.8.0", "v1.8.0", "^1.8.0", "~1.8", "1.9.x", "1.9", "^1.9.0-rc.1", ">=1.8.0 <2", ">= 1.8.0 < 2.0.0", "~1.8.1 || ^1.10.0", "npm:@base-ui/react@^1.8.0", "workspace:^1.8.0", "1.8.0+build.5"],
-    old: ["1.0.0", "~1.7.0", "1.7", "<1.8.0", "<=1.7", "0.x", "^0.9.0", "^0.0.3", "1.8.0-beta.1", "~1.2 || 1.4.x"],
+    incompatible: ["0.x", "^0.9.0", "^0.0.3", "<1"],
+    older: ["1.0.0", "~1.7.0", "1.7", "<1.8.0", "<=1.7", "^0.9 || 1.2", "1.8.0-beta.1", "~1.2 || 1.4.x"],
     newer: ["2.0.0", "^2.0.0", "2.0.0-beta.1", ">1", ">=2", "^2 || ^3"],
     unknown: ["*", "", "x", "^1.0.0", "1", ">=1.8.0", "^1 || ^2", "latest", "next", "workspace:*", "workspace:^", "workspace:~", "catalog:", "file:../ui", "link:../ui", "github:mui/base-ui#v1.8.0", "git+https://example.com/a.git", "npm:other@1.8.0", "https://example.com/1.8.0.tgz", ">=2 <1", "1.8.0 - 1.12.0", "1.8.0.1", "9".repeat(300)],
   };
   for (const [state, ranges] of Object.entries(expected)) for (const range of ranges) assert.equal(judge(own[base], versionOf([work], base, range).spans), state, `"${range}"`);
+  for (const [range, state] of [["8.21.3", "incompatible"], ["9.0.0-beta.1", "older"], ["9.3.6", "older"], ["9.3.8", "fine"], ["10.0.0", "newer"]]) assert.equal(judge(own[tanstack], spans(range)), state, range);
   assert.deepEqual(spans("^0.2.3"), [{ min: [0, 2, 3, 1], end: [0, 3, 0, 0] }]);
 });
 
@@ -185,6 +187,8 @@ test("versions: every package that a file of add imports has a tested version in
   const names = packagesIn(texts);
   assert.deepEqual(names.sort(), [base, tanstack]);
   for (const name of names) assert.match(own[name], /^\d+\.\d+\.\d+$/);
+  const readme = readFileSync(join(root, "cli/README.md"), "utf8");
+  assert.ok(readme.includes(`Tested with Base UI ${own[base]} and TanStack Table ${own[tanstack]}`), "the README names the same versions");
   assert.deepEqual(packagesIn(['import a from "./a";\nimport "@x/y/z.css";\nimport {\n  b,\n} from "b/c";\nexport * from "../d";\nconst e = import("e");\nimport f from "@/f";']), ["@x/y", "b", "e"]);
 });
 
@@ -194,7 +198,7 @@ test("versions: the installed one counts, in a parent folder and behind a pnpm l
   mkdirSync(join(p.dir, "node_modules/@base-ui"), { recursive: true });
   linkFolder(join(p.dir, "../../node_modules/.pnpm/base"), join(p.dir, "node_modules", base));
   p.run("init");
-  assert.match(p.run("add", "table"), /react: found 1\.2\.0, which[^\n]+\n[^\n]+react-table: found 8\.0\.0, which[\s\S]*\n {2}pnpm add "@base-ui/);
+  assert.match(p.run("add", "table"), /react: found 1\.2\.0, older[^\n]+\n[^\n]+react-table: found 8\.0\.0, an older major[\s\S]*\n {2}pnpm add "@base-ui/);
 });
 
 const pnpmCatalogs = `packages:
@@ -243,7 +247,7 @@ test("Tailwind: an installed version that is not 4 is named, and an insiders bui
 });
 
 test("printed commands act on the project they are about, from the folder they are printed in", () => {
-  for (const name of ["app", "it's an $app"]) {
+  for (const name of ["app", "apps/my.app-2"]) {
     const outer = project({ dependencies: { tailwindcss: "next" } });
     put(outer.dir, { [`${name}/package.json`]: { dependencies: { tailwindcss: "next" } } });
     const run = line => { const r = spawnSync(line.trim().replace("npx bambiui", `"${process.execPath}" "${bin}"`), { cwd: outer.dir, shell: true, encoding: "utf8" }); assert.equal(r.status, 0, `${line}\n${r.stderr}`); };
@@ -312,6 +316,21 @@ for (const [shell, ...rest] of shells) test(`printed commands: ${shell} runs the
   assert.deepEqual(wrong, []);
 });
 
+test("printed commands: a folder that is no plain word is named beside the command, not in it", () => {
+  const p = project({ dependencies: { [base]: "1.8.0", tailwindcss: "next" } }, ["a b"]), dir = join(p.dir, "a b"), beside = ` in a terminal opened in ${dir}`;
+  put(dir, { "package.json": { dependencies: { [base]: "1.8.0", tailwindcss: "next" } } });
+  const run = (...args) => { const { out, err } = p.run(...args, "--cwd", "a b"); return out + err; };
+  assert.equal(run("update"), `No bambiui.json here. Run "npx bambiui init"${beside} first.\n`);
+  const out = run("init", "--css", "my styles/x.css");
+  assert.ok(out.includes(`run this for the theme and its import${beside}:\n  npx bambiui update --tailwind bambiui.tailwind.css\n`) && out.includes(`\nThen add a component${beside}:\n  npx bambiui add button\n`), out);
+  assert.equal(run("init"), `bambiui.json already exists. Use "npx bambiui update <design>"${beside} for a new design.\n`);
+  assert.equal(run("add"), `Name at least one component, such as "npx bambiui add button"${beside}. See npx bambiui list.\n`);
+  // In the project itself, only the name of the CSS counts.
+  const inside = p.run("init", "--css", "my styles/x.css").out;
+  assert.ok(inside.includes("its import:\n  npx bambiui update --tailwind bambiui.tailwind.css\n") && inside.includes("\nThen add a component:\n  npx bambiui add button\n"), inside);
+  assert.match(p.run("update", "--tailwind", "bambiui.tailwind.css").out, /@import "\.\.\/bambiui\.tailwind\.css";\n {2}@import "\.\/x\.css" layer/);
+});
+
 test("a project folder that is a link belongs to the workspace it is in, not to the one the link is in", () => {
   const p = workspace({ "pnpm-workspace.yaml": pnpmCatalogs }, { [base]: "catalog:", tailwindcss: "catalog:" }), link = join(work, `link${count++}`);
   linkFolder(p.dir, link);
@@ -337,7 +356,7 @@ test("the CLI holds the tested versions and nothing else of the repository's pac
 
 test("Tailwind: a version from a catalog is raised in the catalog, not by the install command", () => {
   const p = workspace({ "pnpm-workspace.yaml": pnpmCatalogs }, { [base]: "catalog:" }), out = p.run("init");
-  assert.match(out, /@base-ui\/react: found 1\.2\.0, which is too old[^\n]+\nRaise a version from a catalog in the catalog itself, then install again\.\n/);
+  assert.match(out, /@base-ui\/react: found 1\.2\.0, older than tested[^\n]+\nRaise a version from a catalog in the catalog itself, then install again\.\n/);
   assert.doesNotMatch(out, /pnpm add/);
   // pnpm writes "catalog:" for a package of the default catalog, so the command alone would bring the old version back.
   const own = tree => workspace(tree, { [base]: "1.2.0" }).run("init"), raise = /pnpm add "@base-ui\/react@\^1\.8\.0"\nRaise a version from a catalog/;

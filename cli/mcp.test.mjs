@@ -12,7 +12,7 @@ import { create, decode, encode, files, list, patch } from "../app/token-studio/
 import { starters } from "../app/token-studio/starters.ts";
 import { lowContrast } from "./mcp.ts";
 
-const root = fileURLToPath(new URL("../", import.meta.url)), work = mkdtempSync(join(tmpdir(), "bambiui-mcp-")), bin = join(work, "bambiui.mjs");
+const root = fileURLToPath(new URL("../", import.meta.url)), work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-mcp-"))), bin = join(work, "bambiui.mjs");
 const studio = "https://studio.test", children = new Set();
 let count = 0;
 before(() => execFileSync(process.execPath, [join(root, "scripts/build-cli.mjs"), bin]));
@@ -120,7 +120,7 @@ test("protocol: the current revision without a handshake, and earlier ones with 
 
 test("project: create, read, change and copy components, with the files the CLI writes", async () => {
   const p = project(), a = agent(p.dir);
-  assert.match((await a.call("get_design", { target: "project" })).text, /No bambiui\.json/);
+  assert.equal((await a.call("get_design", { target: "project" })).text, `No bambiui.json here. Run "npx bambiui init --cwd ${p.dir.replaceAll("\\", "/")}" first.`);
   assert.ok((await a.call("update_design", { target: "project", changes: { foundation: { shape: { md: 2 } } } })).failed);
   assert.ok(!p.has("bambiui.json"), "changing never sets a project up");
   assert.match((await a.call("create_design", { target: "project", from: "defaults" })).text, /created {2}src\/bambiui\.css/);
@@ -268,7 +268,7 @@ test("answers have the same text as before, without a raw control character on t
   writeFileSync(join(p.dir, "package.json"), JSON.stringify({ dependencies: { "@base-ui/react": "1.0.0", "@tanstack/react-table": name } }));
   const { text, failed } = await a.call("add_components", { ids: ["table"] });
   assert.ok(!failed && text.includes('asks for "a\\u009b2K\\u202eb\\u007f"'), text);
-  assert.match(text, /@base-ui\/react: found 1\.0\.0, which is too old[^]*Update it, in /);
+  assert.match(text, /@base-ui\/react: found 1\.0\.0, older than tested[^]*Update it, in /);
   const t = await tab(a);
   t.state.name = name;
   await t.start();

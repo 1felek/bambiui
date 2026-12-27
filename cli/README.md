@@ -11,7 +11,7 @@ npx bambiui update bui1_…    # after changing the design
 - `init` writes `bambiui.json` and `bambiui.css`, plus a Tailwind v4 theme when the project uses Tailwind 4. It then prints the import and install steps, for the package manager of the project or its workspace; it does not edit your layout or install packages.
 - `add` copies examples to `components/bui/`. They are yours to edit, and are not replaced without `--overwrite`.
 - `update` writes the CSS again from a new design, or from your edits to `bambiui.json`.
-- `init`, `add` and `update` name the packages that are missing, too old or of an unknown version, and go on.
+- `init`, `add` and `update` name the packages that are missing, older than tested, of another major version or of an unknown one, and go on.
 - `list` shows every component. `--dry-run` shows what would change. `--help` lists the path options, which are kept in `bambiui.json` under `output`.
 
 Generated CSS is replaced on every run, so change the design rather than that file. A file that differs only in Windows line endings or a byte order mark counts as unchanged and is left alone. A file bambiui did not write is never replaced without `--overwrite`, and if one file is refused, none are written.
@@ -30,7 +30,8 @@ The files `add` copies today are examples: each shows the variants of one compon
 
 ## What it works with
 
-- All 37 families of Base UI 1.8, with Base UI 1.8.0 or a later 1.x, and 15 basics Base UI does not have. Families added after 1.8 are not covered. The Table example also needs `@tanstack/react-table` 9.
+- All 37 families of Base UI 1.8, with Base UI 1.8.0 or a later 1.x, and 15 basics Base UI does not have. Families added after 1.8 are not covered. The Table example also needs `@tanstack/react-table`.
+- Tested with Base UI 1.8.0 and TanStack Table 9.3.7, so use these or a later 1.x and 9.x. Older 1.x and 9.x versions are not tested; Base UI before 1.6 lacks parts that are used, such as the OTP field's. TanStack Table 8 has another API and does not work. A later major version is not tested.
 - React 18 or 19, and Node.js 20 or later for the CLI.
 - Tailwind is optional. With version 4, put these lines in your main CSS file, after `@import "tailwindcss"`; `init` prints them with the paths of your project:
 

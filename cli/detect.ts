@@ -130,14 +130,16 @@ export function versionOf(folders: string[], name: string, listed: string): Foun
 export type Tested = Record<string, string>;
 /** A range for the install command. The quotes are for shells to which ^ means something. */
 const wanted = (tested: Tested, name: string) => (tested[name] ? `"${name}@^${tested[name]}"` : name);
-export const needed = (version: string) => `${version} or a later ${version.split(".")[0]}.x`;
+export const guidance = (version: string) => `Tested with ${version}: use that or a later ${version.split(".")[0]}.x`;
 
-export function judge(tested: string | undefined, found: Span[] | null): "fine" | "old" | "newer" | "unknown" {
+export function judge(tested: string | undefined, found: Span[] | null): "fine" | "older" | "incompatible" | "newer" | "unknown" {
   if (!tested) return "fine";
   if (!found) return "unknown";
   const need = spans(tested)![0].min, top: Version = [need[0] + 1, 0, 0, 0];
   if (found.every(({ min, end }) => compare(min, need) >= 0 && compare(end, top) <= 0)) return "fine";
-  if (found.every(({ end }) => compare(end, need) <= 0)) return "old";
+  // An older version of the same major may work, nobody checked. An older major has another API, as TanStack Table 8 has.
+  if (found.every(({ end }) => compare(end, [need[0], 0, 0, 0]) <= 0)) return "incompatible";
+  if (found.every(({ end }) => compare(end, need) <= 0)) return "older";
   return found.every(({ min }) => compare(min, top) >= 0) ? "newer" : "unknown";
 }
 
