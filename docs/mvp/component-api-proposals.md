@@ -1,6 +1,6 @@
-# Component API: seven proposals
+# Component API: seven families in code
 
-Status: **proposal for #110, not built.** Rules and reasons: [component-api.md](component-api.md). All 52 families: [component-api-matrix.md](component-api-matrix.md).
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](component-api.md#decisions) included. Not built.** The code shows how the approved rules read; the real files are written and reviewed in the work packages. Rules and reasons: [component-api.md](component-api.md). All 52 families: [component-api-matrix.md](component-api-matrix.md).
 
 The code below was compiled, not only written: strict TypeScript with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`, `@base-ui/react` 1.8.0, with the types of React 18 and of React 19. How it was compared with today's showcases, and what was not checked, is under [Evidence](component-api.md#evidence).
 

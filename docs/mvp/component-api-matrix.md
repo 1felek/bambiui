@@ -1,6 +1,6 @@
 # Component API: matrix of the 52 families
 
-Status: **proposal for [#110](https://github.com/1felek/bambiui/issues/110), not built.** Rules and reasons: [component-api.md](component-api.md). Code of seven families: [component-api-proposals.md](component-api-proposals.md). This is not [component-matrix.md](component-matrix.md), which records how the CSS and examples of today did in the audit.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](component-api.md#decisions) included. Not built.** This matrix is the approved specification: a correction needs evidence and is recorded here, and no export is added for symmetry alone. Rules and reasons: [component-api.md](component-api.md). Code of seven families: [component-api-proposals.md](component-api-proposals.md). This is not [component-matrix.md](component-matrix.md), which records how the CSS and examples of today did in the audit.
 
 Written against main with the merges of Sprint 7 and `@base-ui/react` 1.8.0. 303 exports, 50 of them Base UI's own, unchanged. 12 families need no `"use client"`.
 
@@ -265,7 +265,7 @@ Native HTML as well, but its interactive examples need a package.
 
 - **Exports:** `Select`°, `SelectValue`° (span), `SelectGroup`° (div), `SelectTrigger` (button; `icon`), `SelectPopup` (div; `portal`, `positioner`), `SelectItem` (element; `indicator`), `SelectGroupLabel` (div), `SelectSeparator` (div).
 - **State in the CSS:** `aria-disabled`, `data-disabled`, `data-ending-style`, `data-highlighted`, `data-invalid`, `data-placeholder`, `data-readonly`, `data-side` (none), `data-starting-style`.
-- **Content:** See the [proposal](component-api-proposals.md#select). `alignItemWithTrigger` is a prop of the popup too.
+- **Content:** See the [code](component-api-proposals.md#select). `alignItemWithTrigger` is a prop of the popup too.
 - **Accessibility:** ours: arrow and check mark are hidden. `aria-label` on the popup goes to the list. The app's: a name for the trigger.
 - **Also test:** objects as values with `isItemEqualToValue`; typing finds an item; form value; `alignItemWithTrigger`.
 - **Not exported:** `Label`, `Backdrop`, `Arrow`, `ScrollDownArrow`, `ScrollUpArrow`.
@@ -275,7 +275,7 @@ Native HTML as well, but its interactive examples need a package.
 
 - **Exports:** `Combobox`°, `ComboboxValue`°, `ComboboxList`° (div), `ComboboxGroup`° (div), `ComboboxCollection`°, `useComboboxFilter`°, `ComboboxInputGroup` (div), `ComboboxInput` (input), `ComboboxClear` (button), `ComboboxTrigger` (button), `ComboboxValueTrigger` (button), `ComboboxSearch` (input), `ComboboxPopup` (div; `portal`, `positioner`), `ComboboxEmpty` (div), `ComboboxItem` (div; `indicator`), `ComboboxGroupLabel` (div), `ComboboxChips` (div), `ComboboxChip` (div), `ComboboxChipRemove` (button; `aria-label` required), `ComboboxSeparator` (div).
 - **State in the CSS:** `aria-disabled`, `data-disabled`, `data-ending-style`, `data-highlighted`, `data-invalid`, `data-readonly`, `data-side` (none), `data-starting-style`.
-- **Content:** See the [proposal](component-api-proposals.md#combobox).
+- **Content:** See the [code](component-api-proposals.md#combobox).
 - **Accessibility:** ours: clear and open buttons have names, which `aria-label` replaces. `ComboboxChipRemove` requires `aria-label`. The app's: a name for the input, text of the empty state, an `aria-label` per removable chip.
 - **Also test:** one, several and object values; filter; search inside the popup; Backspace removes a chip.
 - **Not exported:** `Label`, `Status`, `Backdrop`, `Arrow`, `Icon`, `Row`, `useFilteredItems`, `createItems`.
@@ -324,7 +324,7 @@ Native HTML as well, but its interactive examples need a package.
 
 - **Exports:** `Dialog`°, `DialogTrigger`° (button), `DialogClose`° (button), `createDialogHandle`°, `DialogPopup` (div; `backdrop`, `portal`), `DialogTitle` (heading), `DialogDescription` (p), `DialogActions` (div).
 - **State in the CSS:** `data-ending-style`, `data-starting-style`.
-- **Content:** See the [proposal](component-api-proposals.md#dialog).
+- **Content:** See the [code](component-api-proposals.md#dialog).
 - **Accessibility:** ours: nothing extra. The app's: `DialogTitle`, or `aria-label` on the popup.
 - **Also test:** focus goes in and returns; Escape; nested; long content scrolls; `backdrop={false}`; `createDialogHandle` with a detached trigger.
 - **Not exported:** `Viewport`, `Handle`.
@@ -413,7 +413,7 @@ Native HTML as well, but its interactive examples need a package.
 
 - **Exports:** `Tabs` (div), `TabsList` (div), `TabsTab` (element), `TabsPanel` (div).
 - **State in the CSS:** `aria-disabled`, `data-active`, `data-disabled`, `data-orientation` (vertical), `data-readonly`.
-- **Content:** See the [proposal](component-api-proposals.md#tabs).
+- **Content:** See the [code](component-api-proposals.md#tabs).
 - **Accessibility:** ours: nothing extra. The app's: a name for the list; the same `value` on tab and panel.
 - **Also test:** arrow keys; `activateOnFocus`; the line follows the active tab; vertical.
 
@@ -605,7 +605,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Exports:** `Table` (table; `caption` required, `striped`, `density`, `lines`, `sticky`, `box`), `TableLayout` (div), `TableBar` (div), `TableStatus` (span), `TableHidden` (span), `TableSkeleton` (span), `TableEmpty` (td), `TableDetail` (td), `TableSort` (button; `sorted`), `TableIconButton` (button; `aria-label` required).
 - **`render`:** no part.
 - **State in the CSS:** `aria-disabled`, `aria-expanded`, `data-align` (end), `data-density`, `data-disabled`, `data-fit`, `data-lines`, `data-part`, `data-popup-open`, `data-readonly`, `data-selected`, `data-sorted`, `data-sticky` (column, header), `data-striped`.
-- **Content:** See the [proposal](component-api-proposals.md#table). Rows and cells are native `thead`, `tr`, `th` and `td`. `data-align="end"`, `data-fit` and `data-selected` go on them by hand.
+- **Content:** See the [code](component-api-proposals.md#table). Rows and cells are native `thead`, `tr`, `th` and `td`. `data-align="end"`, `data-fit` and `data-selected` go on them by hand.
 - **Accessibility:** ours: the caption is required and names the table and its scrolling box, which is a Tab stop. The sort icon is hidden. `aria-label` is required on `TableIconButton`. The app's: `scope` on heads, `aria-sort` on the sorted one, `role="status"` on a changing count, `aria-busy` while loading, names of row checkboxes and menus.
 - **Also test:** the component compiles in a project without `@tanstack/react-table`; each example with it; sticky header and column; box named and scrollable by key.
 - **Note:** **Extra library in the examples only.** The component imports nothing but React; `add table` must not ask for TanStack Table, `add table --examples` must. The three attributes on native cells are the one place without type checking; three tiny cell components would add nothing else. `bui-table-search` is a class on the app's `Input`, in the example. The sort icon keeps its class and its `data-part`s, which the CSS for forced colors reads.
@@ -642,4 +642,4 @@ A throwaway folder outside the repository held all 52 files, on 2026-12-27. Afte
 - **Rendering:** each of the 52 uses was mounted in jsdom on React 19.2.8 and 18.3.1 without an error or warning. The 11 families besides Table that need no `"use client"` were also rendered with React's server build.
 - **Names:** a script compared this document with the catalog: the same 52 ids, each once; every `bui-*` class and `data-*` attribute exists in the CSS; imports lie within `needs`.
 
-**Not checked:** the markup of the showcases of the 45 families outside the proposals, their look, keys, focus and screen readers in a browser, and builds in Next.js or Vite. "Also test" is a list of work to do, not of results.
+**Not checked:** the markup of the showcases of the 45 families outside the seven in code, their look, keys, focus and screen readers in a browser, and builds in Next.js or Vite. "Also test" is a list of work to do, not of results.
