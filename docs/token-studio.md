@@ -7,7 +7,7 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 - `catalog.ts`: every component with its tokens and the CSS that reads them. `core.ts`: the design document, validation and output. Neither uses the DOM or React, so the CLI can run the same files.
 - `components/`: the reusable sources of ten families so far, with their helper `cx.ts`; see [reusable components](#reusable-components). `sources.ts` reads their import and export lines.
 - `components/examples/*.tsx`: the variants of each component, which the studio's previews render. `examples.ts` registers them.
-- `showcases.json`: the same variants as text, one per component, from before there were components. The TSX output, the list of variants, `add` and the MCP tools take them from here.
+- `showcases.json`: the same variants as text, one per component, from before there were components. The TSX output and the list of variants take them from here. The CLI does not.
 - `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the records of earlier versions.
 - `studio.tsx`: the studio's frame and the list of foundations and components, by the groups of `catalog.ts`. The search above the list matches names and groups; Enter opens the first match and Escape clears it. Narrow screens have one select for everything instead. The studio is one screen whose panes scroll; where a small screen or high zoom leaves no room for the least height of each pane, the page scrolls too.
 - `system-switcher.tsx`: the menu in the studio's header that switches, creates, duplicates, renames and deletes design systems, with the read-only starters in a group of their own. It opens with the open system in view, and scrolls when the screen is low.
@@ -22,7 +22,7 @@ To add a component: one entry with its `pairs`, its `icons` if it has any, and i
 
 Approved by the owner on 2026-12-27; [#110](https://github.com/1felek/bambiui/issues/110). The plan, with the exports of all 52 families, is in [component-api.md](mvp/component-api.md), and each of its work packages changes this document with the code. Today ten families have a component: Button, Input, Field, Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip.
 
-- **Users do not get them yet.** `add`, the TSX tab and the MCP tools still give the showcases, from `showcases.json`. Do not say on the site or in the CLI that components can be installed.
+- **`add` and the MCP tools give them**, as this folder has them; [the CLI](#cli) says how. The TSX tab still gives the showcases, from `showcases.json`, and the site does not say that components can be installed, until the CLI that installs them is published.
 - A component file has the class of each part, Base UI's own props and types, and nothing else to learn. It imports only React, Base UI, `./cx` and its siblings. A showcase of such a family uses it, for example `<Button variant="soft">`.
 - **A change to a showcase is made twice**, in `components/examples/` and in `showcases.json`. For a family without a component both are the same text. For one with a component the markup has to be the same, except for the few entries of `differences` in `components.test.mjs`, each with its reason. That test fails when only one side changed.
 - A new component also gets its row in `component-families.mjs`, with its exports from the matrix, a test of its own whose name begins with its id, and its uses in `component-types.tsx`, right ones and wrong ones.
@@ -105,7 +105,16 @@ Token names, their values and all defaults hold within format version 1. A desig
 
 ## CLI
 
-`cli/` turns a design code or `bambiui.json` into files in a project; see its [README](../cli/README.md). `pnpm build:cli` bundles it with the catalog and every example into `cli/dist/bambiui.mjs`, so one release always matches one catalog. It adds an `output` object with paths to `bambiui.json`, which the studio ignores.
+`cli/` turns a design code or `bambiui.json` into files in a project; see its [README](../cli/README.md). `pnpm build:cli` bundles it with the catalog and every file of `components/` into `cli/dist/bambiui.mjs`, so one release always matches one catalog. It adds an `output` object with paths to `bambiui.json`, which the studio ignores.
+
+`add` installs components. Its rules, with a table for files that are there already, are in [component-api.md](mvp/component-api.md#add); `save` in `cli/run.ts` applies them, for the MCP server too.
+
+- **What it writes** comes from the folder, so a new component needs no change here. `closure` in `sources.ts` follows the imports. `build-cli.mjs` stops when one leads nowhere or files import each other. So a component or an example that uses another family waits until that one has a component. A family without a component is refused by name, all of them at once.
+- **What it can't tell:** `exportsOf` reads text and runs nothing. `null`, as for `export *`, means unknown, and the messages say so; they never call a file compatible.
+- **Packages** of a file are its imports that are not relative. An alias such as `@/lib` would count as one, so component sources use relative imports only.
+- **Old examples:** the bundle has the SHA-256 of the 52 texts that 0.3.0 to 0.5.1 wrote, from `fixtures/showcases.json`. It only makes the message better.
+- **`cx.ts`** is a shared helper with its own name in `add`, not a family. What it exports has to stay compatible with components that are installed already.
+- **Tests:** `cli/repository.mjs` builds a CLI in which families without a component have a stand-in, and another one all of stand-ins where some are missing. No test counts on a family being built or not.
 
 A project can be hostile, or only linked in an unusual way, so the CLI trusts no path in it. `cli/run.ts` follows every link of an output, dangling ones and Windows junctions included, before it reads or writes one, and compares the real path with the project's. An output outside is refused, for `bambiui.json` and the MCP tools too, and `--overwrite` does not change that. Reads and writes then use the real path, so links inside the project stay links. A design may be read from anywhere. `separate` refuses outputs that are the same file or lie inside one another, by path without case and Unicode form, and by device and inode. Control characters are refused in output paths. Limits:
 
@@ -146,7 +155,7 @@ Only the owner publishes. The first gate this serves is the one for [0.5.1](mvp/
 2. Someone who did not write the changes reviews that commit against the gate and records commit, evidence and verdict in the pull request. Merge it with green CI, and wait for CI on the merge commit too. The merge commit must have the reviewed files: `git rev-parse <reviewed>^{tree} <merge>^{tree}` prints one hash twice. If not, because main had moved on, the merge commit is reviewed as well.
 3. Check that the studio of that commit is live and that the published CLI still works with it: configure an agent with `npx -y bambiui@<published version> mcp` as its MCP server, let it connect to the studio and change a token. The agent starts that command; on its own in a terminal it only waits.
 4. On `main`, run `git pull --ff-only`, `pnpm install --frozen-lockfile` and `git fetch && git rev-parse HEAD origin/main`. Both must be the merge commit of that pull request.
-5. In `cli/`, run `npm publish --dry-run`. `scripts/prepublish-cli.mjs` refuses uncommitted changes, untracked files included, then runs the Node tests and builds the bundle. The output must have its last line, "Clean tree, tests passed, bundle built.": with `ignore-scripts` set, npm skips all of it. The tarball holds only `LICENSE`, `README.md`, `package.json` and `dist/bambiui.mjs`.
+5. In `cli/`, run `npm publish --dry-run`. `scripts/prepublish-cli.mjs` refuses uncommitted changes, untracked files included, and a catalog in which any of the 52 families has no component or no example. Then it runs the Node tests and builds the bundle. The output must have its last line, "Clean tree, a component for each family, tests passed, bundle built.": with `ignore-scripts` set, npm skips all of it. The tarball holds only `LICENSE`, `README.md`, `package.json` and `dist/bambiui.mjs`.
 6. Run `npm publish`, which repeats those checks, then tag the same commit: `git tag -a v<version> -m "bambiui <version>" && git push origin v<version>`.
 7. In a fresh clone of the tag, run `pnpm install --frozen-lockfile`, then in `cli/` `node ../scripts/build-cli.mjs && npm pack --dry-run`. Its shasum must equal `npm view bambiui@<version> dist.shasum`. Build in `cli/`, as the bundle contains paths relative to the current folder.
 

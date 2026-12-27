@@ -144,7 +144,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** mark for each of the three states; a click on the label toggles once; `name`, `value` and `required` in a form.
 - **`id` and ref:** `id` goes to Base UI's hidden `input`, so `<label htmlFor>` works; the ref is the visible box.
 - **Note:** `CheckboxLabel` is a native `label`, because Base UI's `Field.Label` throws outside a `Field`. In a `Field` with one checkbox, `FieldLabel` works as well.
-- **Built in c1:** `children` is not a prop, so nothing is dropped in silence. The dash follows Base UI's state, not the prop, so the checkbox for a whole `CheckboxGroup` has it too. After a form's `reset()` the box goes on showing the last choice while the form sends the first value: Base UI 1.8.0 does that, and its own checkbox is the same. An app with a reset button controls the value, or gives the form a new `key`.
+- **Built in c1:** `children` is not a prop, so nothing is dropped in silence. The dash follows Base UI's state, not the prop, so the checkbox for a whole `CheckboxGroup` has it too. After a form's `reset()` the box goes on showing the last choice while the form sends the first value: Base UI 1.8.0 does that, and its own checkbox is the same. An app with a reset button gives the `Field`, or the checkbox if there is none, a new `key` in `onReset`, or controls the value and sets it there. With React's `<form action>` it does so inside the action: [#126](https://github.com/1felek/bambiui/issues/126).
 
 ### switch
 
