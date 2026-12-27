@@ -805,6 +805,49 @@ try {
         assert.deepEqual(wrong, []);
       });
 
+      await check("states: a read-only Toolbar input looks different from an editable and a disabled one, in six modes and forced colors", async () => {
+        const same = [], emulate = palette => media({ "prefers-reduced-motion": "reduce", ...(palette && { "forced-colors": "active", "prefers-color-scheme": palette }) });
+        // Marked as Base UI does it.
+        const as = { "read-only": "target.readOnly = true, 0", editable: "target.readOnly = false, 0", disabled: `target.readOnly = false, target.setAttribute("data-disabled", ""), target.setAttribute("aria-disabled", "true"), 0` };
+        await evaluate(`window.edges = (states, seen = {}) => {
+          for (const mode of ["light", "dark"]) {
+            window.target = document.querySelector('div[data-bui-mode="' + mode + '"] [data-variant-name="ReadOnlyInput"] .bui-toolbar-input');
+            if (!target.readOnly) throw Error("The example is read-only");
+            seen[mode] = Object.fromEntries(Object.entries(states).map(([name, code]) => { eval(code); const s = getComputedStyle(target); return [name, { edge: s.borderTopStyle + s.outlineStyle + s.backgroundColor + s.opacity, text: [s.color, s.opacity, s.cursor].join(" ") }]; }));
+            target.removeAttribute("data-disabled"); target.removeAttribute("aria-disabled"); target.readOnly = true;
+          }
+          return seen;
+        }, 0`);
+        for (const starter of ["Moss", "Flint", "Fawn"]) {
+          await system(starter);
+          await press("Both");
+          await show("Toolbar");
+          for (const palette of ["", ...modes]) {
+            await emulate(palette);
+            for (const [mode, seen] of Object.entries(await evaluate(`edges(${JSON.stringify(as)})`))) {
+              const label = `${starter} ${mode}${palette && `, forced ${palette}`}`;
+              for (const other of ["editable", "disabled"]) if (seen["read-only"].edge === seen[other].edge) same.push(`${label}: like the ${other} one`);
+              assert.equal(seen["read-only"].text, seen.editable.text, `${label}: its text stays as it was`);
+            }
+          }
+        }
+        for (const palette of ["", ...modes]) {
+          await emulate(palette);
+          await take(stage("light", "ReadOnlyInput", ".bui-toolbar-input"));
+          await shot(`toolbar-read-only-${palette ? `forced-${palette}` : "normal"}`);
+          const seen = {};
+          for (const [state, code] of Object.entries(as)) { await evaluate(code); seen[state] = await picture(); }
+          await evaluate(`target.removeAttribute("data-disabled"), target.removeAttribute("aria-disabled"), target.readOnly = true, 0`);
+          for (const other of ["editable", "disabled"]) if (await difference(seen["read-only"], seen[other]) < 0.01) same.push(`${palette || "normal"} colors, on the screen: like the ${other} one`);
+        }
+        await media({});
+        await evaluate("target.focus(), target.select(), 0");
+        await tap("5");
+        assert.deepEqual(await evaluate("[document.activeElement === target, target.value, target.selectionEnd - target.selectionStart]"), [true, "12", 2], "its text can be selected, not changed");
+        await rest();
+        assert.deepEqual(same, []);
+      });
+
       await check("states: a press looks different from hover and from what is on, and moves nothing; locked controls ignore it", async () => {
         const wrong = [];
         await media({ "prefers-reduced-motion": "reduce" });
@@ -1198,6 +1241,30 @@ try {
       assert.deepEqual(weak, []);
     });
 
+    await collect("components: the options of a Checkbox group have 24 px of size or spacing in six modes, also without a gap", async () => {
+      const close = [];
+      await show("Checkbox group");
+      await press("Both");
+      for (const starter of ["Fawn", "Moss", "Flint"]) {
+        await system(starter);
+        // WCAG 2.5.8: a target is 24 px high, or a circle of 24 px around its center meets no other one.
+        const { groups, small } = await evaluate(`(() => {
+          const small = [], groups = [...document.querySelectorAll(".bui-checkbox-group")];
+          for (const gap of ["", "0px"]) for (const e of groups) {
+            e.style.setProperty("--bui-checkbox-group-gap", gap);
+            const boxes = [...e.querySelectorAll(".bui-checkbox-label")].map(label => label.getBoundingClientRect());
+            boxes.forEach((box, i) => { const step = i ? (box.top + box.bottom - boxes[i - 1].top - boxes[i - 1].bottom) / 2 : 24; if (Math.min(box.height, boxes[i - 1]?.height ?? 24) < 24 && step < 23.99) small.push([e.closest("[data-bui-mode]").dataset.buiMode, e.closest("[data-variant-name]").dataset.variantName, gap && "no gap", step.toFixed(2)].join(" ")); });
+            e.style.removeProperty("--bui-checkbox-group-gap");
+          }
+          return { groups: groups.length, small };
+        })()`);
+        assert.ok(groups > 1, "light and dark are in view");
+        close.push(...small.map(found => `${starter} ${found}`));
+        await shot(`checkbox-group-${starter.toLowerCase()}`);
+      }
+      assert.deepEqual(close, []);
+    });
+
     await collect("components: every popup has an edge in forced colors, also where a starter gives it no border", async () => {
       const open = [], look = async (starter, { id, name }) => {
         await show(name);
@@ -1229,6 +1296,50 @@ try {
         for (const component of popups) if (starter === "Moss" || component.id === "tooltip") await look(starter, component);
       }
       assert.deepEqual(open, []);
+    });
+
+    await collect("components: the Spinner, sort and select icons have 3:1 in light and dark forced colors", async () => {
+      const weak = [], palette = scheme => media({ "forced-colors": "active", "prefers-color-scheme": scheme, "prefers-reduced-motion": "reduce" });
+      const atLeast = (label, a, b) => { const ratio = contrastRatio(a, b); if (ratio < 3) weak.push(`${label}: ${ratio.toFixed(2)}`); };
+      await media({ "prefers-reduced-motion": "reduce" });
+      await press("Both");
+      /** In this mode and variant: the head and ring of a Spinner, the arrow of a select and what it lies on, or the two sort arrows and the page. As they show, with their opacity over the page. */
+      await evaluate(`window.icons = (mode, variant) => {
+        const at = document.querySelector('div[data-bui-mode="' + mode + '"] [data-variant-name="' + variant + '"]'), page = at.appendChild(document.createElement("i"));
+        page.style.backgroundColor = "Canvas";
+        at.scrollIntoView({ block: "center" });
+        const numbers = color => color.match(/[\\d.]+/g).map(Number), under = numbers(getComputedStyle(page).backgroundColor);
+        page.remove();
+        const solid = (color, opacity = 1) => { const over = numbers(color), alpha = (over[3] ?? 1) * opacity; return "#" + [0, 1, 2].map(i => Math.round(over[i] * alpha + under[i] * (1 - alpha)).toString(16).padStart(2, "0")).join(""); };
+        const style = selector => getComputedStyle(at.querySelector(selector)), spinner = at.querySelector(".bui-spinner"), sort = at.querySelector(".bui-table-sort");
+        if (spinner) return [solid(style(".bui-spinner").borderTopColor), solid(style(".bui-spinner").borderRightColor)];
+        if (sort) return [...["up", "down"].map(part => { const { stroke, opacity } = style('.bui-table-sort [data-part="' + part + '"]'); return solid(stroke, +opacity); }), solid("rgba(0, 0, 0, 0)"), sort.dataset.sorted ?? ""];
+        return [solid(style(".bui-native-select > svg").stroke), solid(style("select").backgroundColor)];
+      }, 0`);
+      for (const starter of ["Moss", "Fawn", "Flint"]) {
+        await system(starter);
+        for (const [name, variant] of [["Spinner", "Default"], ["Spinner", "CurrentColor"], ["Native select", "Default"], ["Table", "Sortable"]]) {
+          await show(name);
+          for (const sorted of name === "Table" ? ["", "asc", "desc"] : [""]) {
+            if (sorted) { await evaluate(`for (const at of document.querySelectorAll('[data-variant-name="${variant}"]')) at.querySelector(".bui-table-sort").click()`); await soon(); }
+            for (const scheme of ["light", "dark"]) {
+              await palette(scheme);
+              for (const mode of ["light", "dark"]) {
+                const label = `${starter} ${mode}, ${scheme} palette: ${name} ${variant}`, [a, b, page, now] = await evaluate(`icons("${mode}", "${variant}")`);
+                if (starter === "Fawn" && mode === "dark" && sorted !== "desc") await shot(`forced-icons-${`${name} ${sorted || variant}`.toLowerCase().replaceAll(" ", "-")}-${scheme}`);
+                if (name !== "Table") { atLeast(label, a, b); continue; }
+                assert.equal(now, sorted, `${label}: the click sorts`);
+                if (sorted) atLeast(`${label}, the arrows of ${sorted}`, a, b);
+                if (sorted !== "desc") atLeast(`${label}, up ${sorted || "at rest"}`, a, page);
+                if (sorted !== "asc") atLeast(`${label}, down ${sorted || "at rest"}`, b, page);
+              }
+            }
+          }
+        }
+        await media({ "prefers-reduced-motion": "reduce" });
+      }
+      await media({});
+      assert.deepEqual(weak, []);
     });
 
     if (failed.length) throw new AggregateError(failed, failed.map(error => error.message).join("\n\n"));
@@ -1427,10 +1538,78 @@ try {
   /** Requests that match wait until the returned function is called. */
   let held = null;
   const hold = matches => { let release; held = { matches, until: new Promise(done => { release = () => { held = null; done(); }; }) }; return release; };
+  /** An invalid control that is held down, in forced colors. It runs in the browser of the frozen tab, which has the most time left. */
+  const heldInvalid = async session => {
+    const { send, evaluate, wait } = session, { open, press, tap, soon, media, show, system } = tools(session);
+    await open("/studio", q("nav"));
+    await system("Fawn");
+    await press("Light");
+    await check("states: an invalid control keeps its mark, its focus and a pressed look while held, in light and dark forced colors", async () => {
+      const wrong = [], down = { button: "left", buttons: 1, clickCount: 1 }, space = { key: " ", code: "Space", windowsVirtualKeyCode: 32 };
+      const box = () => evaluate(`(() => { const r = target.getBoundingClientRect(), x = Math.round(r.x), y = Math.round(r.y); return { x: x - 6, y: y - 6, width: Math.round(r.right) - x + 12, height: Math.round(r.bottom) - y + 12, scale: 1 }; })()`);
+      const picture = async () => (await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true, clip: await box() })).data;
+      /** Down from 5px above the middle of the control to 5px inside, then a point 6px inside: "#rrggbb" each. */
+      await evaluate(`window.look = async data => {
+        const image = Object.assign(new Image(), { src: "data:image/png;base64," + data });
+        await image.decode();
+        const context = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d");
+        context.drawImage(image, 0, 0);
+        return Array.from({ length: 13 }, (_, y) => "#" + [...context.getImageData(image.width >> 1, y, 1, 1).data].slice(0, 3).map(c => c.toString(16).padStart(2, "0")).join(""));
+      }, 0`);
+      /** A line, then a gap of one pixel, then what is inside, each 3:1 to the one before. The gap to a focus ring further out is wider. */
+      const marked = colors => { const edges = colors.slice(4).flatMap((color, i) => contrastRatio(colors[i + 3], color) >= 3 ? [i + 4] : []); return edges.some((at, i) => i > 1 && at === edges[i - 1] + 1); };
+      // A popup that opens would end the press. Its trigger does not get to hear of the mouse, so the press lasts and can be seen.
+      await evaluate(`for (const type of ["pointerdown", "mousedown"]) addEventListener(type, e => window.still && e.stopPropagation(), true)`);
+      for (const [name, variant, selector, key] of [["Checkbox", "Invalid", ".bui-checkbox", " "], ["Radio group", "Invalid", ".bui-radio", " "], ["Switch", "Invalid", ".bui-switch", " "], ["Select", "Invalid", ".bui-select-trigger", " "], ["Combobox", "SearchInsidePopup", "button.bui-combobox-control", " "], ["Slider", "Invalid", ".bui-slider-thumb"]]) {
+        await show(name);
+        await evaluate(`window.target = ${q(`[data-variant-name="${variant}"] ${selector}`)}; target.scrollIntoView({ block: "center" }); window.still = ${/^(Select|Combobox)$/.test(name)}; ${name === "Combobox" ? `target.setAttribute("data-invalid", "")` : ""}; 0`);
+        for (const scheme of ["light", "dark"]) {
+          await media({ "forced-colors": "active", "prefers-color-scheme": scheme, "prefers-reduced-motion": "reduce" });
+          // Any key makes the browser show the focus.
+          await evaluate(`(target.querySelector("input") ?? target).focus({ preventScroll: true })`);
+          await tap("Shift");
+          const { x, y, width, height } = await box(), at = { x: x + width / 2, y: y + height / 2 }, rest = await evaluate(`look(${JSON.stringify(await picture())})`);
+          const held = async how => {
+            const label = `${scheme}: ${name} held with ${how}`, data = await picture(), colors = await evaluate(`look(${JSON.stringify(data)})`);
+            // Enlarged, since the mark is three pixels wide.
+            if (screenshots) await writeFile(join(shots, `forced-invalid-held-${name.toLowerCase().replace(" ", "-")}-${how.split(" ").at(-1).toLowerCase()}-${scheme}.png`), Buffer.from((await send("Page.captureScreenshot", { format: "png", clip: { ...await box(), scale: 6 } })).data, "base64"));
+            if (!marked(colors)) wrong.push(`${label}: no mark, ${colors.slice(4).join(" ")}`);
+            if (!await evaluate(`target.matches(":focus-visible, :has(:focus-visible)") && getComputedStyle(target).outlineStyle === "solid"`)) wrong.push(`${label}: no focus ring`);
+            return colors;
+          };
+          if (!marked(rest)) wrong.push(`${scheme}: ${name} at rest: no mark, ${rest.slice(4).join(" ")}`);
+          await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+          await send("Input.dispatchMouseEvent", { type: "mousePressed", ...at, ...down });
+          await soon();
+          assert.ok(await evaluate(`target.matches(":active")`), `${name}: the press reaches it`);
+          const pressed = await held("the mouse");
+          // As far from what is on as the starters' fills are from each other; a Switch is on after the first press of Space.
+          if (contrastRatio(pressed[12], rest[12]) < 1.25) wrong.push(`${scheme}: ${name} does not look pressed, ${rest[12]} and ${pressed[12]}`);
+          await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1, y: 1, ...down, buttons: 0 });
+          if (!key) continue;
+          await send("Input.dispatchKeyEvent", { type: "keyDown", text: " ", ...space });
+          await soon();
+          await held("Space");
+          await send("Input.dispatchKeyEvent", { type: "keyUp", ...space });
+          await soon();
+          if (!await evaluate("still")) continue;
+          // Here it opens the popup.
+          await wait(`target.ariaExpanded === "true"`);
+          await tap("Escape");
+          await wait(`target.ariaExpanded === "false"`);
+        }
+      }
+      await media({});
+      await show("Button"); // where the next check starts
+      assert.deepEqual(wrong, []);
+    });
+  };
+
   /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
   const frozen = async session => {
     const { send, evaluate, open, wait, origin, click, press, tap, show, shot, frame } = { ...session, ...tools(session) }, agent = agentWith(session, join(downloads, "frozen")), { call, read, set, systems, ask, connect, connected, stop } = agent;
     try {
+      await heldInvalid(session);
       await check("agent: a link that arrives at any stage of loading asks, once, and leaves the address", async () => {
         const link = "#agent=5123.0123456789abcdefKEY", bar = q('[aria-label="AI agent"]');
         const arrive = `new Promise(done => { addEventListener("hashchange", () => done(true), { once: true }); window.kept = true; location.hash = "${link}"; })`;
