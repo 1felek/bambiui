@@ -397,6 +397,24 @@ try {
       assert.match(await readFile(join(downloads, "pages/bambiui.css"), "utf8"), /--bui-button-height: 52px/);
     });
 
+    await check("studio: when copying fails, the text is selected, and the keyboard goes on from there", async () => {
+      const at = expression => evaluate(`(() => { const e = document.activeElement; return ${expression}; })()`);
+      for (const fail of ["{ writeText: () => Promise.reject(Error()) }", "undefined"]) {
+        await evaluate(`Object.defineProperty(navigator, "clipboard", { configurable: true, value: ${fail} }); 0`);
+        await press("Copy design code", "main");
+        await wait(`${q('[aria-label="Text to copy"]')}?.contains(document.activeElement)`);
+        assert.match(await at("getSelection().toString()"), /^bui1_[\w-]+$/);
+        assert.match(await at("e.labels[0].textContent"), /^Copy failed/);
+        await shot("copy-failed");
+        await tap("Tab");
+        assert.equal(await at("e.textContent"), "Close");
+        await tap("Escape");
+        assert.equal(await at("e.textContent"), "Copy design code");
+        assert.equal(await evaluate(q('[aria-label="Text to copy"]')), null);
+      }
+      await evaluate("delete navigator.clipboard; 0");
+    });
+
     await check("studio: the first edit on a starter works like one on a copy, and a real switch drops drafts", async () => {
       const trigger = q("header button[aria-expanded]"), keys = { ArrowRight: 39, Enter: 13, Escape: 27, "#": 51 };
       const key = async (key, text = key.length === 1 ? key : undefined) => {

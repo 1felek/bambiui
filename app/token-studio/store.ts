@@ -284,8 +284,11 @@ export function duplicateSystem() {
   return addSystem(`${name} copy`, design, isStarter(id) ? id : from);
 }
 
-export function renameSystem(name: string) {
+/** A taken name gets a number, as in `addSystem`. */
+export function renameSystem(wanted: string) {
   if (!ready() || isStarter(state.id)) return;
+  const name = freeName(wanted, state.id);
+  if (name === current().name) return;
   change({ name });
   save();
 }
@@ -333,10 +336,17 @@ export function patchSystem(changes: unknown, meant?: string[]) {
   return changed;
 }
 
-/** Takes what was tried on the landing page to the studio. Without a pick, the studio opens where it was. */
+/** The system each pick became. A link opened in another tab leaves the landing page as it is, so the same pick can come again. */
+const taken = new WeakMap<object, string>();
+
+/** Takes what was tried on the landing page to the studio, as one system per `pick` object. Without a pick, or when its system was deleted, the studio opens where it was. */
 export function startWith(pick: { id: string; color?: string } | null, sel?: string) {
   if (!loaded) load();
-  if (pick) openSystem(pick.id);
-  if (pick?.color) setBrandColor(pick.color);
+  if (pick) {
+    const before = taken.get(pick);
+    openSystem(before ?? pick.id);
+    if (!before && pick.color) setBrandColor(pick.color);
+    if (!before) taken.set(pick, state.id);
+  }
   if (sel) show({ sel });
 }

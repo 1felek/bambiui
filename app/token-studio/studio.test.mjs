@@ -148,6 +148,37 @@ test("landing: offers only the starters and leaves the reader's own systems alon
   assert.deepEqual(errors.splice(0), []);
 });
 
+test("landing: one pick makes at most one system, however many links take it to the studio", async () => {
+  await open("landing");
+  const go = () => $$("a").find(e => e.textContent === "Open the studio"), sample = name => $(`[aria-label="${name}: open in the studio"]`);
+  const press = async (link, init) => { link.dispatchEvent(new window.MouseEvent(init.button ? "auxclick" : "click", { bubbles: true, cancelable: true, ...init })); await settled(); };
+  const copies = () => Object.entries(stored()).map(([name, { design }]) => [name, design.foundation.color.source]);
+  await click($('[aria-label="Use #2563eb"]'));
+  for (const link of [go(), go(), sample("Table"), sample("Tabs")]) await press(link, { metaKey: true });
+  await press(go(), { ctrlKey: true });
+  await press(go(), { button: 1 });
+  assert.deepEqual(copies(), [["Fawn copy", "#2563eb"]]);
+  assert.equal(saved().sel, "tabs", "each link still opens its component");
+  await click($('[aria-label="Use #2563eb"]'));
+  await press(go(), { metaKey: true });
+  assert.equal(copies().length, 1, "the same choice again is no new pick");
+
+  // Edited in the tab that opened: it opens as it is there.
+  const { key, ...record } = stored()["Fawn copy"];
+  record.design.foundation.color.source = "#123456";
+  await otherTab(key, JSON.stringify(record));
+  await press(go(), { metaKey: true });
+  assert.deepEqual(copies(), [["Fawn copy", "#123456"]]);
+
+  await click($('[aria-label="Use #7a3cc8"]'));
+  for (const link of [go(), sample("Table")]) await press(link, { metaKey: true });
+  assert.deepEqual(copies(), [["Fawn copy", "#123456"], ["Fawn copy 2", "#7a3cc8"]], "a new pick is a new system");
+  await otherTab(stored()["Fawn copy 2"].key, null);
+  await press(go(), { metaKey: true });
+  assert.equal(copies().length, 1, "one that was deleted does not come back");
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test("studio: every variant of every component renders in light and dark", async () => {
   await open("studio");
   assert.equal($$("header input").length, 0, "the brand color is under Foundations, Color");
@@ -407,6 +438,66 @@ test("export: files, design code and component ticks", async () => {
   assert.deepEqual(errors.splice(0), []);
 });
 
+test("copying: when the clipboard refuses or is missing, the text is there, selected and named", async () => {
+  const uncaught = [], byHand = () => $$("textarea[readonly]"), active = () => window.document.activeElement;
+  const refuse = { rejected: () => { window.navigator.clipboard = { writeText: async () => { throw new Error("denied"); } }; }, missing: () => { window.navigator.clipboard = undefined; } };
+  const onRejection = reason => uncaught.push(String(reason));
+  process.on("unhandledRejection", onRejection);
+  try {
+    for (const [how, fail] of Object.entries(refuse)) {
+      const press = async element => { element.focus(); await click(element); }; // as a browser does
+      /** Presses a copy button and gives the field with the text, once with a working clipboard to know what the text is. */
+      const check = async (opener, what) => {
+        const allow = { writeText: async text => { clipboard = text; } };
+        window.navigator.clipboard = allow;
+        await press(opener());
+        const text = clipboard;
+        assert.equal(byHand().length, 0, `${what}: no field when copying works`);
+        fail();
+        for (const time of ["first", "second"]) {
+          await press(opener());
+          const [field, ...more] = byHand(), at = `${what}, ${how} clipboard, ${time} time`;
+          assert.ok(field && !more.length, `${at}: one field`);
+          assert.equal(field.value, text, at);
+          assert.deepEqual([active() === field, field.selectionStart, field.selectionEnd], [true, 0, text.length], `${at}: focused and selected`);
+          assert.match(field.labels[0].textContent, /Copy failed.*Ctrl\+C/, at);
+          field.setSelectionRange(0, 0);
+        }
+      };
+      await open("studio");
+      const close = async opener => { await click(button("Close", '[aria-label="Text to copy"]')); assert.deepEqual([byHand().length, active() === opener()], [0, true], "Close goes back to the button"); };
+      await click(button("Color", "nav"));
+      const steps = $$("main [title*=': #']").map(e => e.getAttribute("aria-label"));
+      assert.equal(steps.length, 84);
+      for (const step of [steps[0], steps.at(-1)]) { await check(() => button(step), step); await close(() => button(step)); }
+      $("#agent-help").removeAttribute("popover"); // jsdom can't open one, and nothing in a closed one takes the focus
+      const guide = [["Claude Code", "Claude Code command"], ["Cursor", "MCP configuration"], ["Codex", "Codex command"], ["VS Code", "MCP configuration"]];
+      for (const [agent, label] of guide) { await click(button(agent, "#agent-help")); await check(() => button(`Copy ${label}`), `${agent} guide`); }
+      assert.equal(byHand().length, 1);
+      await click(button("Claude Code", "#agent-help"));
+      assert.equal(byHand().length, 0, "another command has not failed");
+      await click(button("Export", "header"));
+      for (const name of ["Copy init command", "Copy design code"]) { await check(() => button(name, "main"), name); await close(() => button(name, "main")); }
+      for (const output of $$('[aria-label="Output files"] button').map(e => e.textContent)) {
+        await click(button(output, "main"));
+        await check(() => button("Copy", "main"), output);
+        byHand()[0].dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        await settled();
+        assert.deepEqual([byHand().length, active() === button("Copy", "main")], [0, true], "Escape closes it and goes back");
+      }
+      for (const page of ["landing", "docs"]) {
+        await open(page);
+        const names = $$("button").map(e => e.getAttribute("aria-label") ?? "").filter(name => name.startsWith("Copy "));
+        assert.equal(names.length, page === "docs" ? 14 : 1);
+        for (const name of names) { await check(() => button(name), `${page}: ${name}`); window.navigator.clipboard = { writeText: async () => {} }; await click(button(name)); assert.equal(byHand().length, 0, "it goes when copying works again"); }
+      }
+    }
+    await new Promise(setImmediate);
+    assert.deepEqual(uncaught, []);
+    assert.deepEqual(errors.splice(0), []);
+  } finally { process.off("unhandledRejection", onRejection); }
+});
+
 const reload = page => open(page, { ...window.localStorage });
 const trigger = () => $("header button[aria-expanded]");
 const openPanel = async () => { if (trigger().getAttribute("aria-expanded") !== "true") await click(trigger()); };
@@ -503,6 +594,23 @@ test("systems: create, rename, duplicate, switch, delete, and all of it after a 
   await click(button("Delete", "header"));
   assert.equal(trigger().textContent, "Acme");
   assert.equal(stored()["Fawn copy"].design.foundation.color.source, "#111111");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: renaming to a taken name adds a number, and to its own name changes nothing", async () => {
+  await open("studio");
+  const rename = async name => { await openPanel(); await type($("#system-name"), name, true); return trigger().textContent; };
+  await make("Acme");
+  await make("Other");
+  assert.equal(await rename("Acme"), "Acme 2");
+  assert.equal($("#system-name").value, "Acme 2", "the field shows the name it got");
+  assert.equal(await rename("Fawn"), "Fawn 2", "the names of the starters are taken too");
+  assert.equal(await rename("Acme"), "Acme 2");
+  const before = { ...window.localStorage }, writes = [], { setItem } = window.Storage.prototype;
+  window.Storage.prototype.setItem = function (...args) { writes.push(args[0]); setItem.apply(this, args); };
+  for (const name of ["Acme 2", " Acme 2 ", "Acme"]) assert.equal(await rename(name), "Acme 2", name);
+  assert.deepEqual([{ ...window.localStorage }, writes], [before, []], "nothing is written");
+  assert.deepEqual(Object.keys(stored()).sort(), ["Acme", "Acme 2"]);
   assert.deepEqual(errors.splice(0), []);
 });
 

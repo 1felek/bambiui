@@ -51,6 +51,8 @@ function BrandColor({ value, onChange }: { value: string; onChange: (color: stri
 export function Landing({ fontClassName }: { fontClassName: string }) {
   // Only tried out here. Nothing is saved or copied until a link takes it to the studio.
   const [pick, setPick] = useState<{ id: string; color?: string } | null>(null);
+  // A new object is a new pick, and becomes a system of its own. Choosing the same again is not.
+  const choose = (id: string, color?: string) => setPick(now => now?.id === id && now.color === color ? now : { id, color });
   const { id, design: base } = designs.find(starter => starter.id === pick?.id) ?? designs[0], color = pick?.color ?? base.foundation.color.source;
   const design = useMemo(() => ({ ...base, foundation: { ...base.foundation, color: { ...base.foundation.color, source: color } } }), [base, color]);
   const colors = useMemo(() => resolve(design).light, [design]);
@@ -62,8 +64,8 @@ export function Landing({ fontClassName }: { fontClassName: string }) {
         <Mark className={styles.deer} />
         <h1>{productTitle}</h1>
         <p>{productDescription}</p>
-        <Systems id={id} onPick={id => setPick({ id })} />
-        <BrandColor value={color} onChange={color => setPick({ id, color })} />
+        <Systems id={id} onPick={id => choose(id)} />
+        <BrandColor value={color} onChange={color => choose(id, color)} />
         <Link className={styles.go} href="/studio" onClick={() => startWith(pick)}>Open the studio</Link>
       </div></div>
       <div className={styles.ramp} aria-hidden>{stops.map(stop => <i key={stop} style={{ background: colors[`colorScale.primary.${stop}`] }} />)}</div>

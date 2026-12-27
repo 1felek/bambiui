@@ -140,6 +140,10 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .agent:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .agent :focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .agent~.note{bottom:80px}
+/* What to copy by hand when the clipboard fails, in the studio's bar and in the dark blocks of code.tsx. */
+.byhand{flex:1 1 220px;min-width:0}
+.byhand label{display:block;margin-bottom:4px;font-size:14px}
+.byhand textarea{display:block;width:100%;padding:8px;border:1px solid;border-radius:4px;background:none;color:inherit;font:16px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;resize:vertical}
 .plug{display:flex;align-items:center;gap:8px;min-height:40px;margin-left:auto;padding:0 12px;border:1px solid var(--rule2);border-radius:4px;background:none;color:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
 .plug:hover{background:var(--sunk)}
 .plug svg{flex:none;width:20px;height:20px}
