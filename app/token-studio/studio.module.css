@@ -139,6 +139,7 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .unsaved{padding:8px 16px;border-bottom:1px solid var(--rule);background:var(--sunk);color:var(--bad);font-weight:600;overflow-wrap:anywhere}
 .unsaved:empty{padding:0;border:0}
 .brief{position:fixed;z-index:99;left:16px;right:16px;width:max-content;max-width:calc(100vw - 32px);margin:0 auto;padding:6px 12px;border:1px solid;border-radius:4px;background:var(--sunk);color:var(--bad);font-size:14px;font-weight:600;pointer-events:none}
+.brief[data-low]~.note{bottom:8px}
 .note{position:fixed;left:50%;bottom:20px;width:max-content;max-width:min(560px,calc(100vw - 32px));pointer-events:none;overflow-wrap:anywhere;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:4px;z-index:99}
 .note:empty{display:none}
 .agent{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--rule2);background:var(--sunk)}
