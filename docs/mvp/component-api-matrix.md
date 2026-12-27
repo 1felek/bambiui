@@ -1,6 +1,6 @@
 # Component API: matrix of the 52 families
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](component-api.md#decisions) included. Built so far: Button, Input and Field.** This matrix is the approved specification: a correction needs evidence and is recorded here, and no export is added for symmetry alone. Rules and reasons: [component-api.md](component-api.md). Code of seven families: [component-api-proposals.md](component-api-proposals.md). This is not [component-matrix.md](component-matrix.md), which records how the CSS and examples of today did in the audit.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](component-api.md#decisions) included. Built so far: Button, Input, Field, Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip.** This matrix is the approved specification: a correction needs evidence and is recorded here, and no export is added for symmetry alone. Rules and reasons: [component-api.md](component-api.md). Code of seven families: [component-api-proposals.md](component-api-proposals.md). This is not [component-matrix.md](component-matrix.md), which records how the CSS and examples of today did in the audit.
 
 Written against main with the merges of Sprint 7 and `@base-ui/react` 1.8.0. 303 exports, 50 of them Base UI's own, unchanged. 12 families need no `"use client"`.
 
@@ -142,7 +142,9 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** The mark is ours: a tick, or a dash when indeterminate. `indicator` replaces both. `CheckboxLabel` holds the box and its text.
 - **Accessibility:** ours: the mark is hidden from screen readers. The app's: a name: put it in `CheckboxLabel`, or `aria-label`.
 - **Also test:** mark for each of the three states; a click on the label toggles once; `name`, `value` and `required` in a form.
+- **`id` and ref:** `id` goes to Base UI's hidden `input`, so `<label htmlFor>` works; the ref is the visible box.
 - **Note:** `CheckboxLabel` is a native `label`, because Base UI's `Field.Label` throws outside a `Field`. In a `Field` with one checkbox, `FieldLabel` works as well.
+- **Built in c1:** `children` is not a prop, so nothing is dropped in silence. The dash follows Base UI's state, not the prop, so the checkbox for a whole `CheckboxGroup` has it too. After a form's `reset()` the box goes on showing the last choice while the form sends the first value: Base UI 1.8.0 does that, and its own checkbox is the same. An app with a reset button controls the value, or gives the form a new `key`.
 
 ### switch
 
@@ -300,6 +302,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** arrow keys, typing, submenu by key and by pointer; focus returns to a `Button` used as trigger; distances 6, 10 with arrow, 2 for a submenu.
 - **Not exported:** `Backdrop`, `Viewport`, `Handle`.
 - **Note:** An item with `tone="danger"` is not only red: its text has to say what it does.
+- **Built in c1:** no default `side` or `align`, so Base UI's hold: below and centered, a submenu beside its item. The showcases ask for `align="start"`. A submenu with an `arrow` also has the distance 10.
 
 ### context-menu
 
@@ -388,6 +391,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** hover and focus open, Escape closes; arrow; a second tooltip opens without delay in one provider.
 - **Not exported:** `Viewport`, `Handle`.
 - **Note:** No `Provider` is hidden in `Tooltip`: each would have its own delay.
+- **Built in c1. Difference to the showcases**, also in the one of Kbd: the trigger is a `Button` now, which writes `tabindex="0"`, as the triggers of Dialog and Menu do. A native button is a tab stop with or without it.
 
 ### navigation-menu
 
@@ -499,6 +503,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: the arrow is hidden. The app's: a name.
 - **Also test:** `Field` links; `multiple`; the ref is the `select`; keys are the browser's.
 - **Note:** **`className` goes to the `select`, `wrapper` to the `span` around it**, which carries `bui-native-select` and the size. `size` is ours, the native number is `htmlSize`. There is no `onValueChange`: with `multiple`, Base UI would pass only the first value.
+- **Built in c1:** it is Base UI's `Field.Control` with a `select` in it, so `className` and `style` also take a function of the state; there is no `render`. `icon` has to be an `svg`, which the CSS places. **Difference to the showcases:** outside a `Field` six of eight variants were a plain `select`; now each has the id that Base UI generates, and `data-disabled` when disabled. Nothing refers to that id, and the rule for `data-disabled` says the same as the one for `:disabled`, so the look does not change.
 
 ### card
 
@@ -577,6 +582,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: `aria-hidden` on the spinner, `role="status"` on `SpinnerStatus`. The app's: the text. In a button, keep its name and use `focusableWhenDisabled`.
 - **Also test:** in `Button` with `tone="current"`; label below.
 - **Note:** A bare `<Spinner />` says nothing to a screen reader, on purpose: most stand beside a text.
+- **Built in c1. Difference to the showcases:** `LabelBelow` was a `div`, the only one of eight. `SpinnerStatus` is a `span` without `render`, as listed above, so it is a `span` there too. The CSS gives both `display: flex`, and the look is the same.
 
 ### breadcrumb
 

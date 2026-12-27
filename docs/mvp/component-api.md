@@ -1,6 +1,6 @@
 # Component API: architecture
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: package a**, the source layout with Button, Input and Field. The other 49 families are not built, and `add` copies showcases until package b, as [the CLI's README](../../cli/README.md) says. The audit below describes the repository before package a.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a and c1**, the source layout with Button, Input and Field, and Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip. The other 42 families are not built, and `add` copies showcases until package b, as [the CLI's README](../../cli/README.md) says. The audit below describes the repository before package a.
 
 Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven families in code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md), whose 303 exports are the approved specification.
 
@@ -356,5 +356,11 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **Confirm in an alert dialog**, jsdom, React 18.3.1 and 19.2.8: it closes at once, and stays open when `onClick` calls `event.preventBaseUIHandler()`.
 
 **Package a**, 2026-12-27: Button, Input and Field in the repository pass lines 1 to 4 with React 19.2.8 in CI, and with 18.3.1 once by hand.
+
+**Package c1**, 2026-12-28: Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip pass the same lines, together with the three before, with React 19.2.8 in CI. With 18.3.1 they were run by hand on the author's machine; CI does that once [#121](https://github.com/1felek/bambiui/pull/121) is merged.
+
+- **Server and client:** each file was rendered with the React for server components of Next.js 16.5.3. Eight need `"use client"`, Kbd and Spinner do not, and a server page is sent their markup and no code. `useRender` works there.
+- **Next.js 16.5.3, production build**, strict TypeScript: a server page with all ten families, and a client part with a controlled Dialog that has a Menu in it. In Chromium by real keys: focus in and back, a close that the app refuses, `event.preventBaseUIHandler()`, a submenu, a long dialog that scrolls, a menu in a container with its own mode. No console or hydration error. On a page with only Kbd and Spinner no script has a class of theirs.
+- **Differences to the stored markup** are in the matrix, under tooltip, native-select and spinner.
 
 Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.
