@@ -103,7 +103,6 @@ Then the studio is deployed, published 0.5.0 is tried against it, and the owner 
 | Owner: deploy the studio before the CLI | S5-05 |
 | Owner: approve the table of pressed styles (P3) | S6-02 |
 | Owner: decide BF-49 (P3) | Its part of S6-03 only |
-| Owner: choose how the tests get React 18: [open points](component-api.md#decisions) | S8-00g |
 | Someone other than the publisher: verify the published 0.6.0 | S8-00h |
 | Owner: hosting (BF-33, BF-65, BF-66) and npm deprecation (BF-64), in Sprint 10 | S10-01 |
 | Owner: publish 0.5.1, 0.6.0, 0.7.0-beta.1 and 0.7.0 | Each release |
@@ -130,7 +129,12 @@ BF-56 (option elements), Web Locks for BF-12, npm trusted publishing with proven
 
 **Approved by the owner on 2026-12-27**
 
-The [component API](component-api.md) of #110 with its [nine decisions](component-api.md#decisions). They change the contract and the order of Sprint 8. Approved is the plan; nothing of it is built.
+The [component API](component-api.md) of #110 with its [nine decisions](component-api.md#decisions). They change the contract and the order of Sprint 8. Approved is the plan; what is built stands at the top of that document.
+
+Two points that were open in it:
+
+- **React 18 in the tests:** an environment of its own with pinned versions, never in the root `package.json` or lock file. The test asserts the versions it used, and its CI run is separate from the browser step. Mandatory for every applicable component before S8-00g is accepted: [details](component-api.md#react-18-in-the-tests).
+- **`add cx`:** the shared helper is updated on purpose with `add cx --overwrite`, that file alone. It is no family. S8-00b builds it: [details](component-api.md#changing-a-shared-file).
 
 **Deferred to Sprint 10 (S10-01)**
 
@@ -143,5 +147,4 @@ The [component API](component-api.md) of #110 with its [nine decisions](componen
 
 | Question | State |
 | --- | --- |
-| #110: React 18 in the tests, and `add cx` | [component-api.md](component-api.md#decisions). Both with the owner: the first before S8-00g, the second before S8-00b is merged |
 | BF-49: may the default of `avatar.lineHeight` change? | Not covered by decision 3. On hold until the owner approves it with a stated migration strategy. P3, and it blocks nothing |

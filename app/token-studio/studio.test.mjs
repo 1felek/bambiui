@@ -1,6 +1,6 @@
 /* Runs the real landing and studio in jsdom: behavior and output, not appearance. */
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -10,8 +10,8 @@ import { create, decode, encode, files, groups, list } from "./core.ts";
 import { starters } from "./starters.ts";
 import { startersKey, storageKey, systemKey, viewKey } from "./store.ts";
 
-const here = fileURLToPath(new URL("./", import.meta.url)), folder = new URL("./examples/", import.meta.url);
-const sources = Object.fromEntries(readdirSync(folder).sort().map(name => [name.replace(".tsx", ""), readFileSync(new URL(name, folder), "utf8")]));
+const here = fileURLToPath(new URL("./", import.meta.url));
+const sources = JSON.parse(readFileSync(new URL("./showcases.json", import.meta.url), "utf8"));
 const names = id => [...sources[id].matchAll(/^export (?:const|function) (\w+)/gm)].map(match => match[1]);
 const errors = [];
 const starterNames = starters.map(({ name }) => name);
@@ -82,19 +82,21 @@ async function open(page, storage = {}, userAgent, prepare) {
   watch(window);
   prepare?.();
   window.eval(script);
-  window.start(page, sources);
+  window.start(page);
   await until(() => $("#root").hasChildNodes(), "the page to appear");
   await settled();
 }
 
 before(async () => {
-  const link = { name: "next-link", setup(b) {
+  const link = { name: "next", setup(b) {
     b.onResolve({ filter: /^next\/link$/ }, () => ({ path: "link", namespace: "stub" }));
-    b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ resolveDir: here, loader: "jsx", contents: 'import * as React from "react"; export default props => <a {...props} />;' }));
+    b.onResolve({ filter: /^next\/font\/local$/ }, () => ({ path: "font", namespace: "stub" }));
+    b.onLoad({ filter: /^font$/, namespace: "stub" }, () => ({ contents: 'export default () => ({ variable: "" });' }));
+    b.onLoad({ filter: /^link$/, namespace: "stub" }, () => ({ resolveDir: here, loader: "jsx", contents: 'import * as React from "react"; export default props => <a {...props} />;' }));
   } };
   const result = await build({
-    stdin: { resolveDir: here, loader: "tsx", contents: `import { createRoot } from "react-dom/client"; import { Landing } from "./landing"; import { TokenStudio } from "./studio"; import { Docs } from "./docs";
-      window.start = (page, sources) => createRoot(document.getElementById("root")).render(page === "landing" ? <Landing fontClassName="" /> : page === "docs" ? <Docs fontClassName="" /> : <TokenStudio sources={sources} fontClassName="" />);` },
+    stdin: { resolveDir: here, loader: "tsx", contents: `import { createRoot } from "react-dom/client"; import { Landing } from "./landing"; import StudioPage from "../studio/page"; import { Docs } from "./docs";
+      window.start = page => createRoot(document.getElementById("root")).render(page === "landing" ? <Landing fontClassName="" /> : page === "docs" ? <Docs fontClassName="" /> : <StudioPage />);` },
     bundle: true, write: false, outdir: here, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' }, plugins: [link], logLevel: "error",
   });
   script = result.outputFiles.find(({ path }) => path.endsWith(".js")).text;
@@ -438,6 +440,12 @@ test("export: files, design code and component ticks", async () => {
   assert.equal($("main pre").textContent, files(create()).css);
   await click(button("TSX"));
   assert.equal($("main pre").textContent, sources.button);
+  for (const { id, name } of list) {
+    await type($('main select[aria-label="Component"]'), id);
+    assert.equal($("main pre").textContent, sources[id], `${name}: the tab shows the text of showcases.json`);
+    await click(button("Copy", "main"));
+    assert.equal(clipboard, sources[id], `${name}: and copies it`);
+  }
   await click(button("Copy init command"));
   assert.match(clipboard, /^npx bambiui@latest init bui1_[\w-]+$/);
   await click(button("Copy design code"));
