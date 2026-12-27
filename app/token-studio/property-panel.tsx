@@ -4,7 +4,7 @@ import { colorTokenKeys, type ColorTokenKey } from "./foundation/color-engine.ts
 import type { FontFamily } from "./foundation/schema.ts";
 import { radiusField, spacingField, typographyNumericFields, type NumericBounds } from "./foundation/units.ts";
 import { byId, contrastGoals, contrasts, fontList, literal, modes, ratioText, refs, section, sections, shadowLimits, value, type Component, type Contrast, type Design, type Mode, type Resolved, type Shadow, type Token, type TokenValue } from "./core.ts";
-import { BackButton, ColorPicker, DraftText, NumberInput, NumberRow, parseHex, Slider } from "./controls";
+import { BackButton, ColorPicker, DraftText, KeepFocus, NumberInput, NumberRow, parseHex, Slider } from "./controls";
 import { edit, setBrandColor, show, useStudio } from "./store";
 import styles from "./studio.module.css";
 
@@ -42,7 +42,7 @@ function ColorPanel({ design, colors, mode }: { design: Design; colors: Resolved
       <span className={styles.ctl}>
         {key in overrides && <BackButton name={key} title="Back to generated" onClick={() => edit(d => { delete d.foundation.color.overrides[mode][key]; })} />}
         <ColorPicker label={`${key} picker`} value={colors[mode][`color.${key}`]} onChange={color => change(key, color)} />
-        <DraftText id={`c-${key}`} value={colors[mode][`color.${key}`]} maxLength={7} parse={parseHex} onCommit={color => change(key, color)} />
+        <DraftText id={`c-${key}`} value={colors[mode][`color.${key}`]} maxLength={7} parse={parseHex} rule={`${key} must be a color such as #1a2b3c.`} onCommit={color => change(key, color)} />
       </span>
     </div>)}
     <h2>Contrast</h2>
@@ -69,8 +69,8 @@ function TypePanel({ design }: { design: Design }) {
       <select id="f-family" value={type.fontFamily} onChange={e => edit(d => { d.foundation.typography.fontFamily = e.target.value as FontFamily; })}>
         {["system", "serif", "mono"].map(name => <option key={name}>{name}</option>)}
       </select></span></div>
-    {typeSteps.map(([key, step]) => <NumberRow key={key} id={`f-${key}`} label={key} value={type[key]} min={typographyNumericFields[key].min} max={typographyNumericFields[key].max} step={step}
-      onChange={next => { if (key !== "fontWeight" || Number.isInteger(next)) edit(d => { d.foundation.typography[key] = next; }, `type.${key}`); }} />)}
+    {typeSteps.map(([key, step]) => <NumberRow key={key} id={`f-${key}`} label={key} value={type[key]} min={typographyNumericFields[key].min} max={typographyNumericFields[key].max} step={step} whole={key === "fontWeight"}
+      onChange={next => edit(d => { d.foundation.typography[key] = next; }, `type.${key}`)} />)}
   </>;
 }
 
@@ -113,7 +113,7 @@ function TokenRow({ component, token, design, colors, mode }: { component: Compo
     </div>
     {numeric && <div className={styles.row}><Slider label={key} value={current} {...limits} onChange={change} /></div>}
     {custom && type === "font" && <div className={styles.row}><DraftText className={styles.font} label={`${key} names`} value={current as string} maxLength={120}
-      parse={text => fontList.test(text.trim()) ? text.trim() : null} onCommit={change} /></div>}
+      parse={text => fontList.test(text.trim()) ? text.trim() : null} rule={`${key} must be font names with commas between them: letters, digits, spaces and hyphens, starting with a letter.`} onCommit={change} /></div>}
     {custom && type === "shadow" && <ShadowFields id={id} shadow={current as Shadow} onChange={change} />}
   </>;
 }
@@ -140,15 +140,34 @@ function ComponentPanel({ component, closed, ...context }: { component: Componen
   </>;
 }
 
+const heading = () => {
+  const title = document.querySelector<HTMLElement>(`.${styles.props} > h2`);
+  if (title) title.tabIndex = -1;
+  return title;
+};
+const fieldIn = (row: Element) => row.querySelector("label")?.control;
+
+/** For the skip link: the first field in view, or the heading when every section is closed. */
+export const firstField = () => {
+  const row = [...document.querySelectorAll(`.${styles.props} .${styles.row}`)].find(row => !row.closest("details:not([open])"));
+  return row && fieldIn(row) || heading();
+};
+
+/** After "×" or a change of the control itself, the field of that row. Otherwise the heading. */
+function next(control: Element) {
+  const row = control.closest(`.${styles.row}`);
+  return control.closest(`.${styles.props}`) && (() => row?.isConnected && fieldIn(row) || heading());
+}
+
 export function PropertyPanel({ colors }: { colors: Resolved }) {
   const { opened, design, sel, mode: preview, closed } = useStudio();
   const mode = preview === "dark" ? "dark" : "light", component = byId.get(sel);
   // Another system starts with fresh controls. The copy a first change makes keeps them, or the control in use would lose its focus and drag.
-  return <div className={styles.props} key={`${opened} ${sel}`}>
+  return <KeepFocus next={next}><div className={styles.props} key={`${opened} ${sel}`} data-panel>
     {component ? <ComponentPanel component={component} closed={closed} design={design} colors={colors} mode={mode} />
       : sel === "color" ? <ColorPanel design={design} colors={colors} mode={mode} />
       : sel === "spacing" ? <SizePanel design={design} domain="spacing" title="Spacing" hint="Padding and gaps in components come from these three steps, in px." limits={spacingField} />
       : sel === "shape" ? <SizePanel design={design} domain="shape" title="Corners" hint="sm is for controls, md for popups, lg for dialogs, in px." limits={radiusField} />
       : <TypePanel design={design} />}
-  </div>;
+  </div></KeepFocus>;
 }

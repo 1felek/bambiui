@@ -39,7 +39,7 @@ export function SystemSwitcher() {
 
   return <div className={styles.systems} ref={root}
     onKeyDown={e => {
-      if (!open || e.key !== "Escape" && !(e.key === "Enter" && e.target instanceof HTMLInputElement)) return;
+      if (!open || e.key !== "Escape" && !(e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.value.trim())) return;
       e.preventDefault(); // or Enter would press the button that gets focus
       close();
     }}
