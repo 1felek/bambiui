@@ -39,9 +39,9 @@ Each has its own undo history, which lasts until the page is reloaded. The name 
 - Nothing is written until something changes. A `design.include` as long as `catalog` means "everything" and grows with the catalog, per system.
 - There is no index to fall out of step: the list is whatever system records exist. Tabs on different systems never write the same record.
 - A tab takes in what other tabs saved when it happens, and looks again right before each change. When another tab changed the open system, this tab shows that version and drops its undo history for it, so undo can't take back the other tab's work. When another tab deleted it, this tab moves to another system or a starter, and a change meant for the deleted one is dropped. A note says so for ten seconds, counted from when the tab is in view.
-- Work that is not saved is never dropped for another tab's. When another tab changed that system, this tab keeps its own version as a copy; when another tab deleted it, it stays in this tab.
+- Work that is not saved is never dropped for another tab's. When another tab changed that system, this tab keeps its own version as a copy, unless both are the same; when another tab deleted it, it stays in this tab.
 - A record that can't be read stays as it is. The menu says how many there are, the only design from before included.
-- If storage is full or blocked, work goes on in this tab, and a line below the header names the systems that are not saved until they are. Each write that works, and deleting a system, tries them again.
+- If storage is full or blocked, work goes on in this tab, and a line below the header names the systems that are not saved until they are. Each write that works, and deleting a system, tries them again 50 ms later, so that a change another tab saved at the same time is seen first. There is no lock between tabs: when two write the same system within a few milliseconds, the last one stays.
 - The first edit drops record fields this version doesn't know. When records get a new field, raise the design's `version`, so older tabs leave them alone.
 
 ## Output
