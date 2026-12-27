@@ -62,7 +62,8 @@ async function type(element, value, blur = false) {
   await settled();
   if (blur) { element.blur(); await settled(); }
 }
-async function open(page, storage = {}, userAgent) {
+/** `prepare` runs before the page does. */
+async function open(page, storage = {}, userAgent, prepare) {
   window?.close();
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", error => { if (!/Could not parse CSS|Not implemented/.test(error.message)) errors.push(error.message); });
@@ -79,6 +80,7 @@ async function open(page, storage = {}, userAgent) {
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
   if (userAgent) Object.defineProperty(window.navigator, "userAgent", { value: userAgent });
   watch(window);
+  prepare?.();
   window.eval(script);
   window.start(page, sources);
   await until(() => $("#root").hasChildNodes(), "the page to appear");
@@ -627,6 +629,11 @@ test("systems: Escape drops an unfinished name, Enter keeps it", async () => {
   await key("Enter");
   assert.equal(trigger().textContent, "Yes");
   assert.equal(window.document.activeElement, trigger());
+  await openPanel();
+  $("#system-name").focus();
+  await type($("#system-name"), " ");
+  await key("Enter");
+  assert.match($("header [role=alert]")?.textContent ?? "", /can't be empty/, "an empty name keeps the menu open and says why");
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -694,8 +701,22 @@ function failing(full = () => true) {
   window.Storage.prototype.setItem = function (key, value) { if (full(key)) throw new Error("full"); store.call(this, key, value); };
   return () => { window.Storage.prototype.setItem = store; };
 }
+/** Holds back the end of the notes that stay ten seconds. Returns how to let that time pass. */
+function tenSeconds() {
+  const due = new Map(), start = window.setTimeout, stop = window.clearTimeout;
+  window.setTimeout = (run, delay, ...args) => { if (delay !== 10_000) return start(run, delay, ...args); const id = {}; due.set(id, run); return id; };
+  window.clearTimeout = id => { if (!due.delete(id)) stop(id); };
+  return () => { const runs = [...due.values()]; due.clear(); runs.forEach(run => run()); return settled(); };
+}
+function inBackground(hidden) {
+  Object.defineProperty(window.document, "hidden", { configurable: true, value: hidden });
+  window.document.dispatchEvent(new window.Event("visibilitychange"));
+  return settled();
+}
 /** What the studio says with the menu closed: the texts of its own live regions. */
 const said = () => $$('[role="status"], [role="alert"]').filter(e => !e.closest("main, header")).map(e => e.textContent).join(" ").trim();
+/** What was not saved is tried again half a second after a write that worked. */
+const allSaved = () => until(() => !/not saved:/.test(said()), "the systems that were not saved");
 const buttonHeight = name => stored()[name].design.components.button?.height;
 const recordOf = (name, created, height) => JSON.stringify({ name, created, design: { ...create(), components: { button: { height } } }, catalog: list.length });
 
@@ -736,8 +757,8 @@ test("systems: what is not saved is said once, with the menu closed, until that 
   assert.match(said(), /“A” and “B” are not saved/);
   full = [];
   await type($("#t-height"), "45");
+  await allSaved();
   assert.deepEqual([buttonHeight("A"), buttonHeight("B")], [42, 45], "the next write that works saves both");
-  assert.equal(said(), "");
 
   // Deleting makes room too.
   full = ["a"];
@@ -747,8 +768,8 @@ test("systems: what is not saved is said once, with the menu closed, until that 
   await openPanel();
   window.confirm = () => { full = []; return true; };
   await click(button("Delete", "header"));
+  await allSaved();
   assert.equal(buttonHeight("A"), 46);
-  assert.equal(said(), "");
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -763,21 +784,66 @@ test("systems: a change and a deletion in another tab are told in this one", asy
   assert.match(said(), /“A” was changed in another tab.*undo history starts over/);
 
   // A tab in the background keeps the news until someone looks.
-  let hidden = true;
-  Object.defineProperty(window.document, "hidden", { get: () => hidden });
+  await inBackground(true);
   await otherTab(a, null);
   assert.equal(trigger().textContent, "B");
   assert.doesNotMatch(said(), /deleted/);
-  hidden = false;
-  window.document.dispatchEvent(new window.Event("visibilitychange"));
-  await settled();
+  await inBackground(false);
   assert.match(said(), /“A” was deleted in another tab\. Another system is open here now\./);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: a note about another tab goes after ten seconds in view, not before it was seen", async () => {
+  const a = `${systemKey}a`;
+  await open("studio", { [a]: recordOf("A", 1, 40), [viewKey]: { active: "a", sel: "button" } });
+  const pass = tenSeconds();
+  await otherTab(a, recordOf("A", 1, 41));
+  assert.match(said(), /“A” was changed/);
+  await inBackground(true);
+  await otherTab(a, null);
+  await pass();
+  await inBackground(false);
+  assert.match(said(), /“A” was deleted/, "the time of the note before does not count");
+  await pass();
+  assert.equal(said(), "");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: a retry sees what another tab saved at the same moment", async () => {
+  const a = `${systemKey}a`, b = `${systemKey}b`;
+  await open("studio", { [a]: recordOf("A", 1, 40), [b]: recordOf("B", 2, 40), [viewKey]: { active: "a", sel: "button" } });
+  const store = window.Storage.prototype.setItem, room = failing(key => key === a);
+  await type($("#t-height"), "50");
+  room();
+  await choose("B");
+  // The other tab's record shows up only after this tab looked and wrote its own.
+  window.Storage.prototype.setItem = function (key, value) { store.call(this, key, value); if (key !== b) return; window.Storage.prototype.setItem = store; store.call(this, a, recordOf("A", 1, 60)); };
+  await type($("#t-height"), "45");
+  await allSaved();
+  assert.deepEqual([buttonHeight("A"), buttonHeight("A copy"), buttonHeight("B")], [60, 50, 45]);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: the first version's design gets no copy when another tab saves it", async () => {
+  const old = JSON.stringify({ design: create(), sel: "button", catalog: list.length }), first = `${systemKey}first`;
+  const record = design => JSON.stringify({ name: "My design", created: 0, design, catalog: list.length });
+  for (const [design, news] of [[create(), /^$/], [{ ...create(), components: { button: { height: 50 } } }, /^“My design” was changed in another tab/]]) {
+    let room;
+    await open("studio", { [storageKey]: old }, undefined, () => { room = failing(); });
+    assert.match(said(), /“My design” is not saved/);
+    room();
+    await otherTab(first, record(design));
+    await openPanel();
+    assert.deepEqual(systemNames(), [...starterNames, "My design"]);
+    assert.match(said(), news);
+  }
   assert.deepEqual(errors.splice(0), []);
 });
 
 test("systems: work that is not saved outlives a change and a deletion in another tab", async () => {
   const b = `${systemKey}b`;
   await open("studio", { [b]: recordOf("B", 2, 40), [viewKey]: { active: "b", sel: "button" } });
+  const pass = tenSeconds();
   let room = failing(key => key.startsWith(systemKey));
   await type($("#t-height"), "50");
   room();
@@ -786,14 +852,22 @@ test("systems: work that is not saved outlives a change and a deletion in anothe
   assert.match(css(), /--bui-button-height: 44px/);
   assert.match(said(), /“B copy” is not saved.*“B” was changed in another tab.*What was not saved here is in “B copy”/);
   await type($("#t-height"), "45");
+  await allSaved();
   assert.deepEqual([buttonHeight("B"), buttonHeight("B copy")], [45, 50], "the change went to the system it was meant for, and the copy was saved with it");
+  await otherTab(b, recordOf("B", 2, 43));
+  assert.match(said(), /What was not saved here is in “B copy”/, "the next change from there does not take this away");
+  await pass();
+  assert.equal(said(), "");
 
   room = failing(key => key.startsWith(systemKey));
   await type($("#t-height"), "46");
-  room();
   await otherTab(b, null);
   assert.equal(trigger().textContent, "B");
   assert.match(said(), /“B” was deleted in another tab\. It stays in this one/);
+  await pass();
+  await type($("#t-height"), "48");
+  assert.doesNotMatch(said(), /deleted/, "told once");
+  room();
   await type($("#t-height"), "47");
   assert.equal(buttonHeight("B"), 47);
 
@@ -919,7 +993,11 @@ test("agent: focus goes on when its control leaves, and a field in use keeps it"
   const use = async text => { const control = button(text, bar); control.focus(); await click(control); };
   let answer;
   window.fetch = () => new Promise((done, fail) => { answer = status => status ? done({ status, ok: status < 300 }) : fail(new Error("gone")); });
+  // Another bar of the same look, before this one.
+  const other = window.document.createElement("div");
   await ask();
+  other.className = $(bar).className;
+  $("main").after(other);
   await use("Connect");
   assert.equal(now(), "AI agent", "Connect leaves the bar");
   await use("Cancel");
@@ -1063,7 +1141,7 @@ test("agent: the answer says when a change was not saved", async () => {
   assert.match(said(), /“Fawn copy” and “Calm” are not saved/);
   room();
   assert.ok(!(await change(32)).reply.unsaved);
-  assert.doesNotMatch(said(), /not saved/);
+  await allSaved();
   assert.deepEqual(errors.splice(0), []);
 });
 

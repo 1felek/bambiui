@@ -365,6 +365,12 @@ try {
       await shot("nav-search");
       await search("");
       await wait(`document.querySelectorAll('${nav} button').length === ${list.length + 4}`);
+      // Down to the last component and back up, not through the search, which would shorten the list and scroll it itself: the open one comes into view, clear of the search and the heading.
+      for (const name of [list.at(-1).name, "Button"]) {
+        await evaluate(`(e => { e.value = [...e.options].find(option => option.text === ${JSON.stringify(name)}).value; e.dispatchEvent(new Event("change", { bubbles: true })); })(${q('[aria-label="Foundation or component"]')})`);
+        await wait(`${q(`${nav} [aria-current]`)}.textContent === ${JSON.stringify(name)}`);
+        assert.ok(await evaluate(`(() => { const list = ${q(nav)}.getBoundingClientRect(), item = ${q(`${nav} [aria-current]`)}, { top, bottom } = item.getBoundingClientRect(); return item.textContent === ${JSON.stringify(name)} && top >= list.top + 95 && bottom <= list.bottom; })()`), `${name} is in view`);
+      }
     });
 
     await check("studio: every component paints in light and dark", async () => {
@@ -1264,7 +1270,7 @@ try {
 
     await check("saving: a change and a deletion in another tab are said in this one", async () => {
       await evaluate(`window.opened = window.open("/studio"), 0`);
-      await wait(`opened.document.readyState === "complete" && opened.document.querySelector("${height}")`);
+      await wait(`opened.document.readyState === "complete" && opened.document.querySelector("header button[aria-expanded]")?.textContent === "Alpha"`); // not only the page as it was built, which shows a starter
       const there = script => evaluate(`(() => { const { document } = opened, trigger = document.querySelector("header button[aria-expanded]"); ${script} })()`);
       await there(`if (trigger.textContent !== "Alpha") throw Error("open there: " + trigger.textContent); const input = document.querySelector("${height}");
         Object.getOwnPropertyDescriptor(opened.HTMLInputElement.prototype, "value").set.call(input, "47"); input.dispatchEvent(new opened.Event("input", { bubbles: true }));`);
@@ -1374,7 +1380,7 @@ try {
   const hold = matches => { let release; held = { matches, until: new Promise(done => { release = () => { held = null; done(); }; }) }; return release; };
   /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
   const frozen = async session => {
-    const { send, evaluate, open, wait, origin, click, press, tap, show, shot } = { ...session, ...tools(session) }, agent = agentWith(session, join(downloads, "frozen")), { call, read, set, systems, ask, connect, connected, stop } = agent;
+    const { send, evaluate, open, wait, origin, click, press, tap, show, shot, frame } = { ...session, ...tools(session) }, agent = agentWith(session, join(downloads, "frozen")), { call, read, set, systems, ask, connect, connected, stop } = agent;
     try {
       await check("agent: a link that arrives at any stage of loading asks, once, and leaves the address", async () => {
         const link = "#agent=5123.0123456789abcdefKEY", bar = q('[aria-label="AI agent"]');
@@ -1397,12 +1403,24 @@ try {
             await evaluate(arrive);
           } finally { release(); }
           await asks(stage);
+          await press("Not now");
+          await evaluate(`new Promise(done => { addEventListener("hashchange", () => done(true), { once: true }); location.hash = "#other"; })`);
+          await frame();
+          assert.equal(await evaluate(`Boolean(${bar})`), false, `${stage}: an answered link does not come back`);
           await send("Page.navigate", { url: "about:blank" });
         }
         const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: `{ const write = history.replaceState; history.replaceState = function (...args) { history.replaceState = write; window.kept = true; location.hash = "${link}"; return write.apply(this, args); }; }` });
         await send("Page.navigate", { url: `${origin}/studio` });
         await asks("just before the router writes the address");
         await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+
+        await send("Page.navigate", { url: `${origin}/${link}` });
+        await wait(`location.pathname === "/" && document.readyState === "complete" && ${q("h1")}`);
+        await evaluate("window.same = true");
+        await press("Open the studio");
+        await wait(`location.pathname === "/studio" && ${q("header [popovertarget]")}`);
+        await frame();
+        assert.deepEqual(await evaluate(`[window.same, Boolean(${bar})]`), [true, false], "a link on another page is not for the studio");
       });
       await open("/studio", q("nav"));
       // Where the keyboard is: the name or the text of the control.
@@ -1477,6 +1495,20 @@ try {
         assert.ok(!(await set("badge", 30)).failed);
         await wait(`document.body.textContent.includes("Agent changed badge.height.")`);
         assert.deepEqual(await evaluate(`[${title}, document.activeElement.id, document.activeElement.value]`), ["Color", "brand-hex", "12"]);
+        let height = 25;
+        for (const [name, variant] of [["Combobox", "SearchInsidePopup"], ["Select", "Default"]]) {
+          await show(name);
+          await evaluate(`${q(`[data-variant-name="${variant}"] [role=combobox]`)}.focus()`);
+          await tap("Enter");
+          await wait("document.activeElement.closest('body > [data-base-ui-portal]')");
+          await evaluate("window.held = document.activeElement, 0");
+          assert.ok(!(await set("badge", ++height)).failed);
+          await wait(`document.querySelector("#agent-help").textContent.includes("Last: changed badge.height")`);
+          await frame();
+          assert.deepEqual(await evaluate(`[${title}, held.isConnected, held === document.activeElement]`), [name, true, true], "an open popup is in use too");
+          await tap("Escape");
+          await wait("!document.activeElement.closest('body > [data-base-ui-portal]')");
+        }
         await click("main h2:not(nav h2)");
         await set("badge", 31);
         await wait(`${title} === "Badge"`);
