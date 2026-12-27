@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Component, createRef, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { DraftText } from "./controls";
 import { ChevronIcon, DeleteIcon, DuplicateIcon, PlusIcon } from "./icons";
@@ -9,9 +9,37 @@ import styles from "./studio.module.css";
 /** Below the header for as long as work is not saved, also with the menu closed. The box is always there, so its text is announced when it comes, and only then. */
 export function Unsaved() {
   const { systems, unsaved } = useStudio(), names = systems.filter(({ id }) => unsaved.includes(id)).map(({ name }) => `“${name}”`), one = names.length === 1;
-  return <div className={styles.unsaved} role="status">
-    {names.length > 0 && `${names.length > 2 ? `${names.length} systems` : names.join(" and ")} ${one ? "is" : "are"} not saved: this browser's storage is full or blocked. Export ${one ? "it" : "them"} before you close this tab.`}
-  </div>;
+  return <Warning ids={unsaved}>{names.length > 0 && `${names.length > 2 ? `${names.length} systems` : names.join(" and ")} ${one ? "is" : "are"} not saved: this browser's storage is full or blocked. Export ${one ? "it" : "them"} before you close this tab.`}</Warning>;
+}
+
+/**
+ * On small screens the page scrolls, and the warning may come above what is on screen. That stays where it is then, and a short line says it for a while,
+ * clear of the field in use. Screen readers have heard the warning itself, so the line is not for them.
+ */
+class Warning extends Component<{ ids: string[]; children: React.ReactNode }, { top: number | null; low?: boolean }> {
+  state = { top: null, low: false };
+  box = createRef<HTMLDivElement>();
+  timer?: ReturnType<typeof setTimeout>;
+  getSnapshotBeforeUpdate() { return this.box.current!.getBoundingClientRect(); }
+  componentDidUpdate({ ids }: { ids: string[] }, _: unknown, before: DOMRect) {
+    if (before.top >= 0) return;
+    // How far the rest really moved: at its end, a page that gets shorter has already scrolled itself.
+    const moved = this.box.current!.getBoundingClientRect().bottom - before.bottom;
+    if (moved) scrollBy(0, moved);
+    if (this.props.ids.every(id => ids.includes(id))) return;
+    const field = document.activeElement?.matches("input, select, textarea") && document.activeElement.getBoundingClientRect();
+    const low = field && field.top < 90 && field.bottom > 0;
+    this.setState({ top: low ? field.bottom + 8 : 10, low });
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.setState({ top: null }), 5000);
+  }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  render() {
+    return <>
+      <div className={styles.unsaved} role="status" ref={this.box}>{this.props.children}</div>
+      {this.state.top !== null && this.props.ids.length > 0 && <p className={styles.brief} style={{ top: this.state.top }} data-low={this.state.low || undefined} aria-hidden>Not saved: storage is full or blocked.</p>}
+    </>;
+  }
 }
 
 export function SystemSwitcher() {
@@ -26,6 +54,15 @@ export function SystemSwitcher() {
     const onPress = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
     addEventListener("pointerdown", onPress);
     return () => removeEventListener("pointerdown", onPress);
+  }, [open]);
+
+  // Only the list and the menu scroll to the open system, not the page: that would take the button away, which has the focus.
+  useEffect(() => {
+    const item = open && root.current?.querySelector("li [aria-current]");
+    if (item) for (const box of [item.closest("ul")!, item.closest("[role=group]")!]) {
+      const { top, bottom } = item.getBoundingClientRect(), view = box.getBoundingClientRect();
+      box.scrollTop += Math.min(0, top - view.top - 40) || Math.max(0, bottom - view.bottom + 40);
+    }
   }, [open]);
 
   // The panel goes first, so an unfinished name is dropped with it instead of being saved when focus moves.

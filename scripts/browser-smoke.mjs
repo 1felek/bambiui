@@ -226,6 +226,25 @@ const probe = `(() => {
   window.until = (test, ms = 2000) => new Promise(done => { const end = performance.now() + ms, look = () => { let ok = false; try { ok = Boolean(test()); } catch {} if (ok || performance.now() > end) done(ok); else requestAnimationFrame(look); }; look(); });
 })(), 0`;
 
+/** Runs in the studio's page: the controls of `root` that a reader cannot get to. By pointer only boxes that a person can scroll move, not one that hides the rest. By keyboard the focus has to bring its control into view. */
+const reach = `(() => {
+  const words = e => (e.getAttribute("aria-label") || e.labels?.[0]?.textContent || e.textContent).trim().slice(0, 40) || e.outerHTML.slice(0, 60), hides = e => /hidden|clip/.test(getComputedStyle(e).overflowY);
+  // The first line, for links that go on in the next one.
+  const middle = e => { const r = e.getClientRects()[0]; return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const hit = (e, down = 0) => { const [x, y] = middle(e), found = document.elementFromPoint(x, y + down); return found && (e.contains(found) || [...e.labels ?? []].some(label => label.contains(found))); };
+  window.controls = root => [...root.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex]")].filter(e => e.tabIndex >= 0 && !e.disabled && e.checkVisibility() && !e.closest("[aria-hidden=true]"));
+  window.unreachable = root => controls(root).filter(e => getComputedStyle(e).clipPath === "none").flatMap(e => {
+    e.focus();
+    const edge = e.getClientRects()[0].height / 2 - 4, keyboard = hit(e) || hit(e, -edge) || hit(e, edge); // a tall text field shows its caret
+    for (let box = e.parentElement; box; box = box.parentElement) {
+      const page = box === document.documentElement, { top, height } = page ? { top: 0, height: innerHeight } : box.getBoundingClientRect();
+      if (page ? hides(document.body) || hides(box) : hides(box)) box.scrollTop = 0;
+      else if (page || /auto|scroll/.test(getComputedStyle(box).overflowY)) box.scrollTop += middle(e)[1] - top - height / 2;
+    }
+    return [!keyboard && words(e) + " by keyboard", !hit(e) && words(e) + " by pointer"].filter(Boolean);
+  });
+})(), 0`;
+
 /** The CLI as an agent runs it, and the studio in this tab as it sees it. */
 const agentWith = (session, project) => {
   const { evaluate, wait, click, origin } = session, { open, press } = tools(session);
@@ -346,12 +365,10 @@ try {
       await shot("nav-search");
       await search("");
       await wait(`document.querySelectorAll('${nav} button').length === ${list.length + 4}`);
-      // Down to the last component and back up: the open one comes into view, clear of the search and the heading.
+      // Down to the last component and back up, not through the search, which would shorten the list and scroll it itself: the open one comes into view, clear of the search and the heading.
       for (const name of [list.at(-1).name, "Button"]) {
-        await search(name);
-        await tap("Enter");
-        await search("");
-        await wait(`document.querySelectorAll('${nav} button').length === ${list.length + 4}`);
+        await evaluate(`(e => { e.value = [...e.options].find(option => option.text === ${JSON.stringify(name)}).value; e.dispatchEvent(new Event("change", { bubbles: true })); })(${q('[aria-label="Foundation or component"]')})`);
+        await wait(`${q(`${nav} [aria-current]`)}.textContent === ${JSON.stringify(name)}`);
         assert.ok(await evaluate(`(() => { const list = ${q(nav)}.getBoundingClientRect(), item = ${q(`${nav} [aria-current]`)}, { top, bottom } = item.getBoundingClientRect(); return item.textContent === ${JSON.stringify(name)} && top >= list.top + 95 && bottom <= list.bottom; })()`), `${name} is in view`);
       }
     });
@@ -1387,6 +1404,99 @@ try {
     });
   };
 
+  /** Before the agent of that browser connects. The crowded studio: long names, work that is not saved, a copy that failed, an agent's question and a refused entry, all at once. */
+  const small = async (session, { choose }) => {
+    const { evaluate, wait, click, send } = session, { shot, size, open, press, tap, noSideScroll } = tools(session);
+    await check("small screens: every control can be reached by pointer and keyboard, and the preview keeps its room", async () => {
+      const found = [], names = ["one", "two"].map(end => `A long name for a system of our own, the ${end}`), trigger = q("header button[aria-expanded]"), menu = q("header [role=group]:has(li)");
+      const at = async (state, root, more = "[]", ...before) => {
+        for (const [width, height] of [[320, 256], [320, 640], [640, 512], [844, 390], [360, 640]]) {
+          await size(width, height);
+          for (const script of before) await evaluate(script);
+          await noSideScroll(`${state} ${width}`);
+          if (height < 400) await shot(`small-${width}x${height}-${state}`);
+          found.push(...(await evaluate(`[...${more}, ...unreachable(${root})]`)).map(what => `${width}x${height}, ${state}: ${what}`));
+        }
+      };
+      /** Real Tab presses from the first control on, and the controls they do not get to. */
+      const byTab = async (state, root) => {
+        await evaluate(`window.missed = new Set(controls(${root})), addEventListener("focusin", e => missed.delete(e.target)), controls(${root})[0].focus(), 0`);
+        const count = await evaluate("missed.size");
+        await Promise.all(Array.from({ length: count + 2 }, () => ["keyDown", "keyUp"].map(type => send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }))).flat());
+        found.push(...await evaluate(`[...missed].map(e => "${state}: Tab does not get to " + (e.ariaLabel || e.id || e.textContent))`));
+      };
+      await evaluate(`(${JSON.stringify([...Array.from({ length: 198 }, (_, i) => `System ${i}`), ...names])}).forEach((name, i) => localStorage.setItem("bambiui.token-studio.system.v1.small-" + i, JSON.stringify({ name, created: i + 1, design: ${JSON.stringify(create())}, catalog: ${list.length} })))`);
+      await open("/studio", q("nav"));
+      await evaluate(reach);
+      const full = `Storage.prototype.setItem = () => { throw new Error("full"); }`;
+      await evaluate(`window.store = Storage.prototype.setItem, ${full}, navigator.clipboard.writeText = () => Promise.reject(new Error("no")), 0`);
+      await choose(names[0]);
+      // The first edit that is not saved, far down the page, with the field at the top of the screen. The agent's question below makes the page long enough for that.
+      const question = q('[aria-label="AI agent"]'), arrive = `new Promise(done => { addEventListener("hashchange", () => requestAnimationFrame(() => requestAnimationFrame(() => done(scrollY)))); location.hash = "#agent=5123.0123456789abcdefKEY"; })`;
+      await size(320, 256);
+      await evaluate(arrive);
+      const save = async () => { await evaluate(`Storage.prototype.setItem = store, (e => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, "44"); e.dispatchEvent(new Event("input", { bubbles: true })); })(${q("#t-height")})`); await wait(`!${q("header + [role=status]")}.textContent`); };
+      const atTop = async y => { await click("#t-height"); await evaluate(`scrollBy(0, ${q("#t-height")}.getBoundingClientRect().top - ${y})`); };
+      await atTop(12);
+      const place = `Math.round(${q("#t-height")}.getBoundingClientRect().top)`, before = await evaluate(place);
+      assert.ok(before < 20, `the field is at the top, at ${before}`);
+      await tap("ArrowUp");
+      await wait(`${q("header + [role=status]")}.textContent`);
+      await shot("small-320x256-not-saved");
+      assert.equal(await evaluate(place), before, "the field in use stays where it is");
+      const seen = await evaluate(`[...document.querySelectorAll("body *")].filter(e => !e.children.length && /not saved/i.test(e.textContent) && !e.closest("script, style")).map(e => { const r = e.getBoundingClientRect(), f = ${q("#t-height")}.getBoundingClientRect(); return { status: Boolean(e.closest("[role=status], [role=alert]")), hidden: Boolean(e.closest("[aria-hidden=true]")), shown: r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && (r.top >= f.bottom || r.bottom <= f.top) }; })`);
+      assert.deepEqual(seen, [{ status: true, hidden: false, shown: false }, { status: false, hidden: true, shown: true }], "said once to screen readers, and once on screen, clear of the field");
+      // Saved again with the page at its end, which gets shorter then.
+      await evaluate("scrollTo(0, 9999)");
+      const main = `Math.round(${q("main")}.getBoundingClientRect().top)`, from = await evaluate(main);
+      await save();
+      assert.equal(await evaluate(main), from, "the screen stays where it is when the warning goes");
+      await choose("Fawn");
+      await atTop(84); // where that line comes low
+      await evaluate(`${full}, 0`);
+      await tap("ArrowUp");
+      assert.ok(await evaluate(`((note, line) => note.textContent.startsWith("Created") && line.bottom <= note.getBoundingClientRect().top && note.getBoundingClientRect().bottom <= innerHeight)([...document.querySelectorAll("[role=status]")].at(-1), ${q("header ~ [aria-hidden=true]")}.getBoundingClientRect())`), "the note about the copy is clear of that line");
+      await shot("small-320x256-not-saved-copy");
+      await save();
+      await evaluate(`${full}, 0`);
+      await size(1440);
+      for (const name of names) { await choose(name); await click("#t-height"); await tap("ArrowUp"); }
+      await press("Export", "header");
+      await press("Copy init command");
+      await wait(`document.body.textContent.includes("are not saved") && ${q("textarea[readonly]")}`);
+      await size(320, 256);
+      await evaluate("document.activeElement.blur(), scrollTo(0, 0)");
+      await evaluate(arrive);
+      assert.ok(await evaluate(`(({ top, bottom }) => top >= 0 && bottom <= innerHeight + 1)(${question}.getBoundingClientRect())`), "an agent's question comes into view");
+      await click("#import");
+      assert.equal(await evaluate("scrollY"), await evaluate(arrive), "but not while a field is in use");
+      const bars = `[${q("main")}, ...document.querySelectorAll("main ~ [role=region]")].flatMap((e, i, all) => Math.abs(e.getBoundingClientRect().bottom - (all[i + 1]?.getBoundingClientRect().top ?? document.documentElement.scrollHeight - scrollY)) > 1 ? [(e.ariaLabel ?? "the screen") + " does not end where the next bar or the page does"] : [])`;
+      await at("export", "document", bars);
+      await size(1440);
+      await press("Design", "header");
+      const preview = `(e => e.clientHeight < 120 ? ["the preview is " + e.clientHeight + "px high"] : [])(${q("main [data-bui-mode]:has([data-variant-name], section)")}.parentElement)`;
+      await click("#t-height");
+      await evaluate(`${q("#t-height")}.select()`);
+      for (const key of "999") await tap(key);
+      await tap("Tab");
+      await wait(q("#t-height + [role=alert]"));
+      await at("design", "document", `[...${preview}, ...${bars}, ...(innerWidth <= 380 && ${trigger}.offsetWidth < 200 ? ["the header has no room for the name"] : [])]`);
+      await byTab("design", "document");
+      await size(1440);
+      await press("Color", "nav");
+      await at("color", "document", `[...${preview}, ...${bars}, ...[...document.querySelectorAll("main [title*=': #']")].filter(e => { const r = e.getBoundingClientRect(); return r.width < 24 || r.height < 24; }).slice(0, 1).map(e => { const r = e.getBoundingClientRect(); return "a palette step is " + r.width + " x " + r.height; })]`);
+      await press("Connect agent", "header");
+      await at("guide", q("#agent-help"));
+      await evaluate(`${q("#agent-help")}.hidePopover()`);
+      await at("menu", menu, `(e => e.contains(document.elementFromPoint(e.getBoundingClientRect().x + 20, e.getBoundingClientRect().y + 18)) ? [] : ["the open system is out of view"])(${q("header li [aria-current]")}).concat(${menu}.getBoundingClientRect().bottom <= innerHeight && ${trigger}.getBoundingClientRect().top >= 0 ? [] : ["the menu or its button is not on the screen"])`, `scrollTo(0, 0), ${trigger}.ariaExpanded === "true" && ${trigger}.click()`, `${trigger}.click()`);
+      await byTab("menu", menu);
+      await evaluate(`Object.keys(localStorage).filter(key => key.includes(".small-")).forEach(key => localStorage.removeItem(key))`);
+      await size(1440);
+      await open("/studio", q("nav"));
+      assert.deepEqual(found, []);
+    });
+  };
+
   /** Requests that match wait until the returned function is called. */
   let held = null;
   const hold = matches => { let release; held = { matches, until: new Promise(done => { release = () => { held = null; done(); }; }) }; return release; };
@@ -1598,6 +1708,7 @@ try {
         await on("Connect agent", "after Disconnect");
       });
 
+      await small(session, agent);
       await connect();
       await read();
       await saving(session, agent);

@@ -1025,6 +1025,36 @@ test("agent: focus goes on when its control leaves, and a field in use keeps it"
   assert.deepEqual([now(), field.value], ["brand-hex", "#12"], "a connection takes no focus from a field");
 });
 
+test("agent: its bar comes into view, but not while a field or a popup is in use", async () => {
+  await open("studio");
+  const bar = '[aria-label="AI agent"]', scrolls = [], scroll = window.Element.prototype.scrollIntoView;
+  window.Element.prototype.scrollIntoView = function () { if (this.matches(bar)) scrolls.push(this.querySelector("p").textContent.split(/[ .]/)[0]); };
+  let answer;
+  window.fetch = () => new Promise(done => { answer = status => done({ status, ok: status < 300 }); });
+  try {
+    for (const [status, text] of [[500, "No"], [409, "The"]]) for (const place of ["", "#t-height", "[data-variant-name] input", "[data-base-ui-portal] button", '[aria-label="Design systems"] button']) {
+      window.location.hash = "#agent=5123.0123456789abcdefKEY";
+      await until(() => /Connect only/.test($(bar)?.textContent), "the question");
+      await click(button("Connect", bar));
+      await click(button(place.startsWith("[data-variant") ? "Input" : "Button", "nav"));
+      if (place.startsWith('[aria')) await openPanel();
+      const popup = window.document.createElement("div");
+      popup.setAttribute("data-base-ui-portal", "");
+      popup.append(window.document.createElement("button"));
+      window.document.body.append(popup);
+      window.document.activeElement.blur();
+      if (place) $(place).focus();
+      scrolls.length = 0;
+      answer(status);
+      await until(() => $(bar)?.textContent.startsWith(text), "the end of the connection");
+      await settled();
+      assert.deepEqual(scrolls, place ? [] : [text], `${status}, in use: ${place || "nothing"}`);
+      popup.remove();
+      await click(button("Close", bar));
+    }
+  } finally { window.Element.prototype.scrollIntoView = scroll; }
+});
+
 test("agent: a change to the token in use, or a new system, moves focus instead of losing it", async () => {
   await open("studio");
   const { send } = agentServer(), now = () => window.document.activeElement;
