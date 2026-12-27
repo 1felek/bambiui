@@ -1,40 +1,19 @@
 /*
  * The component sources: what they export and import, their types, their markup beside the stored showcases, and each part in jsdom.
+ * What they are in a server page is in components-server.test.mjs.
  * BAMBIUI_REACT=<folder> runs it with the React and the types installed there from scripts/react-18. See Reusable components in docs/token-studio.md.
  */
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { JSDOM, VirtualConsole } from "jsdom";
 import ts from "typescript";
+import { converted, families, here, ids, root, sources, stored } from "./component-families.mjs";
 import { create, included } from "./core.ts";
 import { closure, exportsOf, importsOf, packages } from "./sources.ts";
-
-const here = fileURLToPath(new URL("./", import.meta.url)), root = fileURLToPath(new URL("../../", import.meta.url));
-const stored = JSON.parse(readFileSync(join(here, "showcases.json"), "utf8"));
-/** The whole folder, as sources.ts takes it. */
-const sources = Object.fromEntries(readdirSync(join(here, "components"), { recursive: true }).filter(path => /\.tsx?$/.test(path)).map(path => [path.replaceAll("\\", "/"), readFileSync(join(here, "components", path), "utf8")]));
-const ids = Object.keys(stored), converted = ids.filter(id => `${id}.tsx` in sources);
-
-/**
- * The exports of docs/mvp/component-api-matrix.md. `parts` are wrapped: the class, the element, and where needed the part it has to be `inside`,
- * the `props` it needs to show, and `native: true` for native markup, whose `className` is text and which has `render` only with `render: true`.
- * `client: false` is for a file that needs no "use client".
- * `same` are other modules' parts, unchanged: a sibling's file, or Base UI's. `alone` uses the family with only the files `add` will install.
- */
-const families = {
-  button: { parts: { Button: ["bui-button", "button"] }, alone: `import { Button } from "./components/bui/button";\nexport const use = <Button variant="soft" onClick={() => {}}>Save</Button>;` },
-  input: { parts: { Input: ["bui-input", "input"] }, alone: `import { Input } from "./components/bui/input";\nexport const use = <label>Name <Input defaultValue="Forest house" /></label>;` },
-  field: {
-    parts: { Field: ["bui-field", "div"], FieldLabel: ["bui-field-label", "label", { inside: "Field" }], FieldDescription: ["bui-field-description", "p", { inside: "Field" }], FieldError: ["bui-field-error", "div", { inside: "Field", props: { match: true } }] },
-    same: { FieldControl: page => page.components.input.Input, FieldItem: page => page.Base.Field.Item },
-    alone: `import { Field, FieldControl, FieldDescription, FieldError, FieldItem, FieldLabel } from "./components/bui/field";\nexport const use = <Field><FieldItem><FieldLabel>Name</FieldLabel></FieldItem><FieldControl required /><FieldDescription>Shown to all.</FieldDescription><FieldError match="valueMissing">Enter it.</FieldError></Field>;`,
-  },
-};
 
 /** The React under test and the versions it has to have: the repository's own, or those pinned in scripts/react-18. */
 const other = process.env.BAMBIUI_REACT, modules = realpathSync(join(other ? resolve(other) : root, "node_modules"));
@@ -337,11 +316,12 @@ test("markup: the comparison lets ids differ, but not what they connect", async 
 
 for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: ref, className, style, attributes, handlers and render on every wrapped part`, async t => {
   const on = page(), { h, $ } = on;
-  for (const [name, [own, tag, { inside, props, native, render: takesRender = !native } = {}]] of Object.entries(parts)) await t.test(name, async () => {
+  for (const [name, [own, tag, { inside, props, native, render: takesRender = !native, state: field = "disabled" } = {}]] of Object.entries(parts)) await t.test(name, async () => {
     const Part = on.components[id][name], show = more => on.show(h(inside ? on.components[id][inside] : on.window.React.Fragment, null, h(Part, { ...props, ...more })));
     const box = on.window.React.createRef(), seen = [], got = [];
     const part = { ref: box, style: { marginTop: "3px" }, "data-own": "yes", title: "Mine", onClick: event => seen.push(event.currentTarget) };
     await show({ ...part, className: "mine" });
+    assert.deepEqual(on.errors, [], "its first render logs nothing");
     const element = $(`.${own}`);
     assert.equal(element?.localName, tag);
     assert.ok(box.current === element, "the ref is the element");
@@ -351,17 +331,23 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
     assert.ok(seen.length === 1 && seen[0] === element, "the handler runs once, on the element");
     await show({});
     assert.equal($(`.${own}`).className, own);
-    if (native) {
-      await show({ className: () => "mine" });
-      assert.match(on.errors.splice(0).join(), /className/, "a part that takes a function is not a native one");
-    } else {
+    // React says each of these once in a page, so what counts is what became of the element.
+    const refused = async (more, prop) => {
+      assert.deepEqual(on.errors, [], "nothing was logged before");
+      await show({ ref: box, ...more });
+      assert.deepEqual(on.errors.splice(0).filter(error => !error.includes(prop)), [], `only about ${prop}`);
+      return box.current;
+    };
+    if (native) assert.equal((await refused({ className: () => "mine" }, "className")).getAttribute("class"), null, "a part that takes a function is not a native one");
+    else {
       await show({ className: state => { got.push(state); return "mine"; } });
       assert.equal($(`.${own}`).className, `${own} mine`);
-      assert.equal(typeof got[0].disabled, "boolean", "a function gets the state of the part");
+      assert.equal(typeof got[0][field], "boolean", "a function gets the state of the part");
       await show({ className: () => undefined });
       assert.equal($(`.${own}`).className, own);
     }
-    if (takesRender) for (const render of [h(tag, { "data-rendered": "" }), props => h(tag, { ...props, "data-rendered": "" })]) {
+    if (!takesRender) assert.equal((await refused({ render: () => h("section") }, "render"))?.localName, tag, "it takes `render`, so its row has to say so");
+    else for (const render of [h(tag, { "data-rendered": "" }), props => h(tag, { ...props, "data-rendered": "" })]) {
       await on.clear();
       await show({ ...part, ref: element => { box.current = element; }, className: "mine", render });
       assert.ok(box.current?.matches(`${tag}[data-rendered][data-own=yes]`), "render gives the element, and the ref is that one");
@@ -371,6 +357,7 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
     }
     await on.clear();
     assert.equal(box.current, null);
+    assert.deepEqual(on.errors, []);
   });
   for (const [name, original] of Object.entries(same)) assert.ok(on.components[id][name] === original(on), `${name} is unchanged`);
   assert.deepEqual(on.errors, []);
