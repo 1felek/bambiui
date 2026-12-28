@@ -201,18 +201,18 @@ test("project: get_component gives exports, source, imports and example apart, a
   assert.deepEqual(JSON.parse(p.read("bambiui.json")).include.toSorted(), list.map(({ id }) => id).toSorted(), "a new design has every family, and nothing left the list");
 });
 
-test("project: get_component names the files of a component and those of its example apart, for each family exactly those that add_components installs", async () => {
+test("project: get_component names the files of a component and those of its example apart, for each family exactly those that add_components installs, and their packages", async () => {
   const names = text => text.split(/, (?:and through them )?|^none$/).filter(Boolean);
   /** What the answer says of the component and of its example. */
   const ask = async (a, id, extra) => {
     const { text, failed } = await a.call("get_component", { target: "project", ids: [id], ...extra }), line = start => text.split("\n").filter(one => one.startsWith(start)).map(one => one.slice(start.length));
     assert.ok(!failed, text);
-    return { source: line("Files it imports, which add_components installs too: "), example: line("Files the example imports, which add_components installs with examples: true: "), more: line("Of these, the component itself does not need: "), packages: [line("Packages it imports: "), line("Packages the example imports: ")] };
+    return { source: line("Files it imports, which add_components installs too: "), example: line("Files the example imports, which add_components installs with examples: true: "), more: line("Of these, the component itself does not need: "), packages: [line("Packages it imports: "), line("Packages that the example and all files it needs import: ")] };
   };
   // Four projects at the same time, each with every fourth family.
   await Promise.all([0, 1, 2, 3].map(async lane => {
     const { p, a, ui, installed } = await readyWith(), told = (id, extra) => ask(a, id, extra);
-    if (!lane) assert.deepEqual(await told("dialog", { source: true, example: true }), { source: ["cx.ts"], example: ["button.tsx, dialog.tsx, and through them cx.ts"], more: ["button.tsx"], packages: [["@base-ui/react, react"], ["react"]] });
+    if (!lane) assert.deepEqual(await told("dialog", { source: true, example: true }), { source: ["cx.ts"], example: ["button.tsx, dialog.tsx, and through them cx.ts"], more: ["button.tsx"], packages: [["@base-ui/react, react"], ["@base-ui/react, react"]] });
     for (const { id } of list.filter((_, i) => i % 4 === lane)) {
       const file = `${id}.tsx`, both = await told(id, { source: true, example: true });
       assert.deepEqual(await told(id), { source: [], example: [], more: [], packages: [[], []] }, id);
@@ -220,15 +220,20 @@ test("project: get_component names the files of a component and those of its exa
       assert.deepEqual(await told(id, { example: true }), { ...both, source: [], packages: [[], both.packages[1]] }, `${id}: the example alone`);
       const own = names(both.source[0]), used = names(both.example[0]), write = async examples => {
         rmSync(join(p.dir, ui), { recursive: true, force: true });
-        assert.ok(!(await a.call("add_components", { ids: [id], examples })).failed, id);
-        return Object.keys(installed()).toSorted();
+        const { text, failed } = await a.call("add_components", { ids: [id], examples }), files = Object.keys(installed()).toSorted();
+        // The example of a stand-in does not import it, so there both lines together say what is needed.
+        const needed = [...new Set((examples && !used.includes(file) ? both.packages.flat() : both.packages[+examples]).flatMap(names))].toSorted();
+        assert.ok(!failed, text);
+        assert.deepEqual(needed, packages(sources, files), `${id}: the packages of all files that were written`);
+        // `add` leaves React out, which the project has, and names Base UI for every family.
+        assert.deepEqual([...new Set(["@base-ui/react", ...needed])].filter(name => name !== "react").toSorted(), [...text.matchAll(/"(@?[^"@\s]+)@\^/g)].map(([, name]) => name).toSorted(), `${id}: the packages that add names`);
+        return files;
       };
       const alone = await write(false), all = await write(true);
       assert.deepEqual([file, ...own].toSorted(), alone, `${id}: the files of the component`);
       assert.deepEqual([...new Set([file, `examples/${file}`, ...own, ...used])].toSorted(), all, `${id}: the files of both`);
       assert.deepEqual(names(both.more[0]).toSorted(), all.filter(path => !alone.includes(path) && path !== `examples/${file}`), `${id}: only for the example`);
       if (used.includes(file)) assert.deepEqual([`examples/${file}`, ...used].toSorted(), all, `${id}: the example names all that it needs`);
-      assert.deepEqual(both.packages.map(([line]) => names(line)), [file, `examples/${file}`].map(path => packages(sources, [path])), id);
     }
   }));
 });

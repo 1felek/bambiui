@@ -111,13 +111,19 @@ function imported(sources: Sources, path: string) {
   return `${direct.join(", ") || "none"}${further.length ? `, and through them ${further.join(", ")}` : ""}`;
 }
 
+/** The packages that a component's file imports, and after them those that only the files it needs import. */
+function packagesOf(sources: Sources, path: string) {
+  const direct = packages(sources, [path]), further = packages(sources, closure(sources, [path])).filter(name => !direct.includes(name));
+  return `${direct.join(", ") || "none"}${further.length ? `, and through them ${further.join(", ")}` : ""}`;
+}
+
 /** What a component's file exports, and on request its text and its example, each with what it imports. The texts are those that `add` writes. */
 function code(sources: Sources, id: string, { source, example }: Arguments) {
   const file = `${id}.tsx`, shown = `examples/${file}`, ready = Object.hasOwn(sources, file), own = ready ? closure(sources, [file]) : [];
   return `${ready ? `\nExports of ${file}: ${exportsOf(sources[file])?.join(", ") ?? "unknown"}` : "\nThis version of bambiui has no component to install for it yet."}${
-    source === true && ready ? `\n\nSource, ${file}:\n${sources[file]}\nFiles it imports, which add_components installs too: ${imported(sources, file)}\nPackages it imports: ${packages(sources, [file]).join(", ") || "none"}` : ""}${
+    source === true && ready ? `\n\nSource, ${file}:\n${sources[file]}\nFiles it imports, which add_components installs too: ${imported(sources, file)}\nPackages it imports: ${packagesOf(sources, file)}` : ""}${
     example === true ? `\n\nExample, ${shown}:\n${sources[shown]}\nFiles the example imports${ready ? ", which add_components installs with examples: true" : ""}: ${imported(sources, shown)}${
-      ready ? `\nOf these, the component itself does not need: ${closure(sources, [shown]).filter(one => one !== shown && !own.includes(one)).join(", ") || "none"}` : ""}\nPackages the example imports: ${packages(sources, [shown]).join(", ") || "none"}` : ""}`;
+      ready ? `\nOf these, the component itself does not need: ${closure(sources, [shown]).filter(one => one !== shown && !own.includes(one)).join(", ") || "none"}` : ""}\nPackages that the example and all files it needs import: ${packages(sources, closure(sources, [shown])).join(", ") || "none"}` : ""}`;
 }
 
 function describe(design: Design, wanted: string[], sources: Sources, args: Arguments) {
