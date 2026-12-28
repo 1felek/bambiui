@@ -27,7 +27,7 @@ export const AlertContent = React.forwardRef<HTMLDivElement, AlertContentProps>(
 });
 
 export type AlertTitleProps = useRender.ComponentProps<"p">;
-/** A `p`. `render={<h2 />}` makes it a heading. */
+/** A `p`. `render={<h2 />}` makes it a heading, whose size the page sets when it has no CSS reset. */
 export const AlertTitle = React.forwardRef<HTMLParagraphElement, AlertTitleProps>(function AlertTitle({ className, render, ...props }, ref) {
   return useRender({ defaultTagName: "p", render, ref, props: { className: cx("bui-alert-title", className), ...props } });
 });

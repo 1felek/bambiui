@@ -34,6 +34,7 @@ export const ItemContent = React.forwardRef<HTMLDivElement, ItemContentProps>(fu
 });
 
 export type ItemTitleProps = useRender.ComponentProps<"span">;
+/** `render={<h3 />}` makes it a heading, whose size the page sets when it has no CSS reset. */
 export const ItemTitle = React.forwardRef<HTMLSpanElement, ItemTitleProps>(function ItemTitle({ className, render, ...props }, ref) {
   return useRender({ defaultTagName: "span", render, ref, props: { className: cx("bui-item-title", className), ...props } });
 });
