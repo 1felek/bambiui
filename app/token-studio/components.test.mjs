@@ -140,6 +140,15 @@ function sourceOf(id) {
   return { components, base: /import \{ (\w+) as Base \}/.exec(sources[`${id}.tsx`])?.[1] };
 }
 
+/** The parts of a row as an app would write them: right with its values, wrong with another value, and with what native markup does not take. */
+function asCode(id, parts) {
+  const lines = Object.entries(parts).flatMap(([name, [, tag, { props = {}, looks = {}, native, render: takesRender = !native } = {}]]) => {
+    const line = (more = "") => `() => <Parts.${name} {...${JSON.stringify(tag === "img" ? { alt: "", ...props } : props)}} ${more} />,`, wrong = (what, more) => `// @ts-expect-error ${name}: ${what}\n${line(more)}`;
+    return [line(), ...Object.entries(looks).flatMap(([prop, look]) => [line(`${prop}={${JSON.stringify([look].flat()[0])}}`), wrong(`another ${prop}`, `${prop}="no such value"`)]), ...(native ? [wrong("a class function", 'className={() => "x"}')] : []), ...(takesRender ? [] : [wrong("render", "render={<i />}")])];
+  });
+  return `import * as Parts from "./components/bui/${id}";\nexport const uses = [\n${lines.join("\n")}\n];\n`;
+}
+
 /* ---------- which React ---------- */
 
 test(`the React under test is ${pins.react}, for the code and for the types`, () => {
@@ -254,23 +263,13 @@ test("sources.ts: exported names of a component, a showcase and a user's file, o
 test("types: every use in component-types.tsx, and each family alone with only the files it brings along", () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "bambiui-components-")));
   try {
-    const alone = Object.entries(families).map(([id, { alone }]) => {
+    const alone = Object.entries(families).flatMap(([id, { alone, parts }]) => {
       for (const path of closure(sources, [`${id}.tsx`])) { mkdirSync(dirname(join(dir, id, "components/bui", path)), { recursive: true }); writeFileSync(join(dir, id, "components/bui", path), sources[path]); }
-      writeFileSync(join(dir, id, "use.tsx"), alone);
-      return join(dir, id, "use.tsx");
-    });
-    // Each row as an app would write it: right with its values, wrong with another value, and with what native markup does not take.
-    const rows = Object.entries(families).map(([id, { parts }]) => {
-      const lines = Object.entries(parts).flatMap(([name, [, tag, { props = {}, looks = {}, native, render: takesRender = !native } = {}]]) => {
-        const line = (more = "") => `() => <Parts.${name} {...${JSON.stringify(tag === "img" ? { alt: "", ...props } : props)}} ${more} />,`, wrong = (what, more) => `// @ts-expect-error ${name}: ${what}\n${line(more)}`;
-        return [line(), ...Object.entries(looks).flatMap(([prop, look]) => [line(`${prop}={${JSON.stringify([look].flat()[0])}}`), wrong(`another ${prop}`, `${prop}="no such value"`)]), ...(native ? [wrong("a class function", 'className={() => "x"}')] : []), ...(takesRender ? [] : [wrong("render", "render={<i />}")])];
-      });
-      writeFileSync(join(dir, id, "row.tsx"), `import * as Parts from "./components/bui/${id}";\nexport const uses = [\n${lines.join("\n")}\n];\n`);
-      return join(dir, id, "row.tsx");
+      return Object.entries({ "use.tsx": alone, "row.tsx": asCode(id, parts) }).map(([name, text]) => { writeFileSync(join(dir, id, name), text); return join(dir, id, name); });
     });
     const paths = Object.fromEntries([["react", "@types/react"], ["react-dom", "@types/react-dom"]].flatMap(([name, types]) => [[name, [folder(types)]], [`${name}/*`, [`${folder(types)}/*`]]]));
     paths["@base-ui/react/*"] = [`${realpathSync(join(root, "node_modules/@base-ui/react"))}/*`];
-    const program = ts.createProgram([join(here, "component-types.tsx"), ...converted.map(id => join(here, `components/examples/${id}.tsx`)), ...alone, ...rows], {
+    const program = ts.createProgram([join(here, "component-types.tsx"), ...converted.map(id => join(here, `components/examples/${id}.tsx`)), ...alone], {
       noEmit: true, strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, skipLibCheck: true, types: [], paths,
       jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022,
     });
