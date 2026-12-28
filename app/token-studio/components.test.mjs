@@ -375,6 +375,8 @@ test("rendered to HTML without a browser, and taken over by React there: each sh
     const rendered = picture(on);
     await on.clear();
     await on.hydrate(html, all(window.React, window.current[id]));
+    // A page has the style that Base UI hides a scrollbar with in its head. Here it comes with the HTML.
+    window.document.head.append(...on.$$("style[data-precedence]"));
     // A server writes styles without spaces.
     for (const element of on.$$("[style]")) if (element.style.cssText) element.setAttribute("style", element.style.cssText); else element.removeAttribute("style"); // only properties jsdom does not know
     assert.equal(picture(on), rendered, id);
