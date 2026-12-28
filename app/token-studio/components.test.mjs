@@ -2652,6 +2652,12 @@ test("toast: drawn by default or by the app, its action and close, where focus g
     }
     assert.deepEqual(scrolls.map(options => options?.preventScroll), [true], "and the page does not jump there");
     assert.ok(seen.includes("focus") && seen.includes("blur"), "the app's handlers run as well");
+    await on.focus($("#app"));
+    await add({ title: "Note" });
+    await on.focus($(".bui-toast-close"));
+    for (const type of ["focusout", "focusin"]) document.activeElement.dispatchEvent(new window.FocusEvent(type, { bubbles: true, relatedTarget: null }));
+    await on.click($(".bui-toast-close"));
+    assert.ok(document.activeElement === $("#app"), "back too when the window lost focus and got it again in between");
     const other = document.body.appendChild(document.createElement("input"));
     await add({ title: "Note" });
     await on.focus($(".bui-toast-close"));
