@@ -696,7 +696,7 @@ test("collisions: refuses two paths that meet through a link inside the project"
   refuses(p, ["init", "--css", "src/t.css"], /same file as package\.json/);
 });
 
-test("collisions: CSS may lie in the components folder, but not be an example of the run", () => {
+test("collisions: CSS may lie in the components folder but cannot replace a component, dependency or example", () => {
   const p = project();
   assert.equal(p.run("init", "--css", "ui/dialog.tsx", "--tailwind", "ui/theme.css", "--components", "ui").code, 0);
   assert.equal(p.run("add", "button").code, 0);
@@ -704,6 +704,8 @@ test("collisions: CSS may lie in the components folder, but not be an example of
   assert.ok(p.has("ui/button.tsx") && p.read("ui/dialog.tsx").includes("--bui-button-height: 44px"));
   refuses(p, ["add", "table", "dialog"], /same file as the dialog component/);
   refuses(p, ["add", "table", "--css", "UI/Table.tsx"], /same file as the table component/);
+  refuses(p, ["add", "field", "--examples", "--css", "ui/input.tsx"], /same file as the input component/);
+  refuses(p, ["add", "field", "--examples", "--css", "ui/examples/field.tsx"], /same file as the field example/);
 });
 
 test("control characters: refused in output paths and escaped in every path that is printed", () => {
@@ -885,6 +887,16 @@ test("writes: a folder in place of a file, or a file in place of a folder, is on
   rmSync(join(p.dir, "bambiui.json"));
   mkdirSync(join(p.dir, "bambiui.json"));
   refuses(p, ["update"], [/bambiui\.json cannot be read: .*not a file/]);
+});
+
+test("lock: a held lock blocks a component, its dependencies and its example together", () => {
+  const p = project();
+  assert.equal(p.run("init").code, 0);
+  p.write(lock, "4242 someone\n");
+  const before = tree(p.dir), { code, err } = p.run("add", "field", "--examples");
+  assert.equal(code, 1);
+  assert.match(err, /process 4242/);
+  assert.deepEqual(tree(p.dir), before);
 });
 
 test("lock: a run waits a few seconds for another one, --dry-run and list do not", async () => {
