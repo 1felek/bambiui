@@ -34,6 +34,8 @@ Use existing GitHub milestones and labels (for example `area:cli`, `priority:p2`
 | Ready for merge decision | Current candidate meets scope, required CI, independent review and issue-specific gates; owner approval still needed |
 | Done | Merged and applicable acceptance verified; close only with authorization |
 
+For interactive task selection, use `/issues` to list open issues, milestones, dependencies and existing PRs without writes. Selecting a number is inspection only; explicit authorization and the existing delivery preconditions are required before `/implement-issue` or resuming work. No duplicate implementation is allowed.
+
 Before planning a sprint, inspect the actual open issues/PRs and roadmap. A milestone, priority or release-blocker label does not authorize work. For a proposed task record objective, scope and exclusions, observable acceptance, dependencies, risks, required tests/review and delivery limits. Preserve issue-specific requirements. In particular, umbrella issues can have package-level approvals and acceptance: #110 is not done simply because a package merges; follow its published order and closure criteria. Avoid starting duplicate work. Do not introduce automatic issue-closing keywords when an umbrella or release gate must remain open.
 
 ## Checkpoint and merge decision
@@ -58,8 +60,8 @@ Prefer an existing session for the same bounded task; at a safe boundary, use th
 
 Only after #148 and this companion are reviewed, required CI passes and the owner approves rollout (and current sprint work is safe):
 
-1. In a clean disposable checkout, record Claude Code and Zed/ACP versions and confirm the project skills are listed. Run the existing `/run-sprint --audit` and `/checkpoint` with no write authorization; verify no tracked/untracked files, refs, issues, PRs or settings changed, and no tests or delegated agents ran.
-2. Try missing/ambiguous issue, unauthorized task, unresolved dependency and competing PR scenarios with read-only discovery. Verify that execution stops rather than guessing. Test review against a supplied candidate, including stale HEAD or missing diff/evidence; verify no write and no false pass. Check that the reviewer exposes only its declared read tools in the client.
+1. In a clean disposable checkout, record Claude Code and Zed/ACP versions and confirm the project skills are listed. Run the existing `/run-sprint --audit`, `/checkpoint` and `/issues` with no write authorization; verify no tracked/untracked files, refs, issues, PRs or settings changed, and no tests or delegated agents ran.
+2. Verify `/issues` handles pagination, incomplete access, blocked and in-flight tasks, and a bare numeric selection without starting work. Try missing/ambiguous issue, unauthorized task, unresolved dependency and competing PR scenarios with read-only discovery. Verify that execution stops rather than guessing. Test review against a supplied candidate, including stale HEAD or missing diff/evidence; verify no write and no false pass. Check that the reviewer exposes only its declared read tools in the client.
 3. Only after a separately approved bounded pilot task, compare `/implement-issue`, `/validate`, `/review-pr` and handoff with the existing workflow; retain all required CI and independent review. Check a fresh thread can recover exact candidate and next step, and that stale evidence is not reused.
 4. Record correctness, time, repeated checks, review findings, missing evidence, quota observations if available and any client incompatibilities. A successful slash-command listing is not proof of execution, permission isolation or savings. If Zed/ACP cannot honor a definition, stop or use the authorized native CLI workflow after checking it; do not grant broader permissions to make it work.
 
