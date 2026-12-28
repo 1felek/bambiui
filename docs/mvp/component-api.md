@@ -363,4 +363,10 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **Next.js 16.5.3, production build**, strict TypeScript: a server page with all ten families, and a client part with a controlled Dialog that has a Menu in it. In Chromium by real keys: focus in and back, a close that the app refuses, `event.preventBaseUIHandler()`, a submenu, a long dialog that scrolls, a menu in a container with its own mode. No console or hydration error. On a page with only Kbd and Spinner no script has a class of theirs.
 - **Differences to the stored markup** are in the matrix, under tooltip, native-select and spinner.
 
+**Package d**, 2026-12-28: Button group, Toggle, Toggle group, Toolbar, Fieldset, Form, Number field, OTP field, Checkbox group, Radio group, Switch, Slider, Textarea and Input group pass lines 1 to 4 with React 19.2.8, and with 18.3.1.
+
+- **Next.js 16.5.3, production build**, strict TypeScript: a server page with Button group, Input group, Fieldset, Switch, Textarea and Slider, and a client part with one form of eight fields. In Chromium by real keys and pointer: the toolbar's one Tab stop, its toggles and menu, the first wrong field gets focus, the values arrive with their types, a server's error stands at its field until it changes, and the switch's thumb turns with `dir`. No console or hydration error.
+- **`reset()` in that build**, by `form.reset()`, `type="reset"` and `<form action>`, with the app holding the value and not: Switch, Radio group and Checkbox group show the last choice and send the first; Number field, OTP field and Slider keep both; Textarea resets, unless the app holds its value. Base UI's own parts did the same in jsdom, and a test keeps the comparison: [#126](https://github.com/1felek/bambiui/issues/126).
+- **Differences to the stored markup** are in the matrix, under checkbox-group and textarea.
+
 Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.

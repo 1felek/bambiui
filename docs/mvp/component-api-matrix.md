@@ -85,7 +85,7 @@ No behavior of Base UI, or only its `Input` around a native control.
 | Family | WP | Exports | Imports | CSS `needs` | Look | Value and events | Root ref | Client |
 |---|---|---|---|---|---|---|---|---|
 | [button-group](#button-group) | d | 4 | `button` | button, input, menu | `size` small, large; `orientation` vertical; `variant` soft, outline, ghost (Button); `iconOnly` (Button) | – | `div` | no |
-| [input-group](#input-group) | d | 4 | `button`, `input` | input, button, kbd, spinner, menu | `align` block (Addon); `variant` filled (Addon); `variant` soft, outline, ghost (Button); `iconOnly` (Button); `end` (Button) | On `InputGroupInput`, as Input | `div` | yes |
+| [input-group](#input-group) | d | 4 | `button`, `input` | input, button, kbd, spinner, menu | `align` block (Addon); `variant` filled (Addon); `variant` soft, outline, ghost (Button); `iconOnly` (Button); `end` (Button) | On `InputGroupInput`, as Input | `div` | no |
 | [textarea](#textarea) | d | 3 | – | field | `resize` none; `autosize`; `over` (Count) | `value`, `defaultValue` → `onValueChange`, `onChange` | `textarea` | yes |
 | [native-select](#native-select) | c1 | 1 | – | field | `size` small | `value`, `defaultValue` → `onChange` | `select` | yes |
 | [card](#card) | f | 10 | – | button, field | `size` small; `orientation` horizontal; `variant` elevated, filled; `divided` | – | `element` | no |
@@ -153,6 +153,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** The thumb is included. `SwitchLabel` holds the switch and its text.
 - **Accessibility:** ours: nothing extra. The app's: a name, as for Checkbox.
 - **Also test:** click on the label toggles once; right to left moves the thumb the other way; form value.
+- **Built in d:** After a form's `reset()` it goes on showing the last choice while the form sends the first value, as Checkbox does: [#126](https://github.com/1felek/bambiui/issues/126).
 
 ### scroll-area
 
@@ -179,6 +180,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra; Base UI moves focus to the first invalid field. The app's: field names, and `errors` keyed by them.
 - **Also test:** server `errors` appear in the right `FieldError`; generic form values keep their type; focus goes to the first invalid field.
 - **Note:** The showcases hold a fake request with a delay. It stays in the example.
+- **Built in d:** with a native `select multiple` in a `Field`, `onFormSubmit` gives only the first value, since Base UI reads `value` of the element. `new FormData(form).getAll(name)` has them all.
 
 ## Compound
 
@@ -199,6 +201,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: a name for the toolbar and for icon-only items.
 - **Also test:** arrow keys pass over every kind of item, toggles and the input included; one Tab stop.
 - **Note:** A pressed button needs two Base UI parts at once: `Toolbar.Button` rendering `Toggle`. `ToolbarToggle` does that. A menu in a toolbar is `<MenuTrigger render={<ToolbarButton />}>`. [#106](https://github.com/1felek/bambiui/issues/106) is about the input's look, not its API.
+- **Built in d:** `className`, `style` and `render` of `ToolbarToggle` go to Base UI's `Toggle`, so a function gets `pressed`. A disabled one keeps its place for the arrow keys and has `aria-disabled`. `ToolbarToggleGroup` does not learn the direction from the toolbar: in a vertical one it needs `orientation="vertical"` too. Home and End do nothing in a toolbar, which is Base UI's choice.
 
 ### field
 
@@ -226,6 +229,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: glyphs are hidden or named: Base UI names the buttons "Decrease" and "Increase". The app's: a name for the input. `aria-label` on the buttons in another language.
 - **Also test:** arrow keys, minimum and maximum, `format` as currency and percent, commit on blur.
 - **Note:** The root has no class of ours, so it is re-exported. The scrub area is for pointers only: its text has to be a label of the input as well.
+- **Built in d:** a form's `reset()` changes neither what it shows nor what the form sends, in Base UI 1.8.0 as here. An app with a reset button gives the `Field` a new `key`, or controls the value: [#126](https://github.com/1felek/bambiui/issues/126).
 
 ### otp-field
 
@@ -235,6 +239,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: the label names the first box. **Every other box needs an `aria-label`**, such as "Character 2 of 6".
 - **Also test:** paste fills all boxes; Backspace goes back; all boxes have different names; `mask`.
 - **Note:** The inputs are not generated from `length`: with a separator only the app knows the groups, and the names are text. Base UI ignores `aria-label` on the first box.
+- **Built in d:** a form's `reset()` changes nothing, as for Number field: [#126](https://github.com/1felek/bambiui/issues/126).
 
 ### checkbox-group
 
@@ -244,6 +249,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: a name for the group.
 - **Also test:** the parent goes through all three states; a disabled child keeps its value.
 - **Note:** `CheckboxGroupItem` is `CheckboxLabel` with the class that indents it.
+- **Built in d:** after a form's `reset()` the boxes go on showing the last choice while the form sends the first value: [#126](https://github.com/1felek/bambiui/issues/126). **Difference to the showcases:** the mark is Checkbox's own and has no `width` and `height` of 16. The CSS gives it its size, so the look is the same.
 
 ### radio-group
 
@@ -253,6 +259,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: a name for the group. In a `Field`, each option in a `FieldItem` with `FieldLabel` (BF-17).
 - **Also test:** arrow keys; inside a `Field` every option keeps its own name; generic `value`.
 - **Note:** Base UI's group has no `orientation`. The CSS reads `data-orientation="horizontal"`, so the prop is ours and changes the look only: arrow keys work in all four directions anyway. `Radio` keeps Base UI's name instead of `RadioGroupItem`.
+- **Built in d:** `RadioLabel` in a `FieldItem` names each option by itself, so no `FieldLabel` is needed. Without the `FieldItem` all options get one name. `children` is not a prop of `Radio`, as for Checkbox. After a form's `reset()` it goes on showing the last choice while the form sends the first value: [#126](https://github.com/1felek/bambiui/issues/126).
 
 ### slider
 
@@ -262,6 +269,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: `SliderLabel` or `aria-label`; with two thumbs a name for each, through `getAriaLabel` or `aria-label` on the thumb.
 - **Also test:** one and two values keep their type; vertical; keys on each thumb; the thumbs have different names.
 - **Note:** The thumbs are not generated from the value, because each needs its own name and `index`.
+- **Built in d:** a form's `reset()` changes nothing, as for Number field: [#126](https://github.com/1felek/bambiui/issues/126).
 
 ### select
 
@@ -485,6 +493,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: the name of the input; `aria-hidden` on decorative addons; names of icon-only buttons; focus after Clear (BF-51).
 - **Also test:** states of the inner control reach the frame: disabled, invalid, read-only; a click on text in the addon; Textarea.
 - **Note:** `InputGroupButton` is `Button` from `./button` with one or two more classes. The second, `bui-input-group-end`, is a **modifier written as a class**, not as an attribute; the flag `end` sets it. The frame reads its state from the control through CSS, so the group itself has no `disabled` or `invalid`.
+- **Built in d:** the file needs no `"use client"`, against the first version of this matrix: like Button group it imports only its siblings and native markup, and those have the directive. A server page can render it, and is sent the code of Button and Input only. Nothing changes for accessibility or for apps.
 
 ### textarea
 
@@ -494,6 +503,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: `TextareaCount` is a `Field.Description`, so it is linked to the control. The app's: a name; the text of the count; not only color when it is over.
 - **Also test:** `rows`, `maxLength` and the ref reach the `textarea`; `autosize` where the browser supports `field-sizing`; error and description links.
 - **Note:** Native element, Base UI's Input around it, so that `Field` works. `TextareaCount` throws outside a `Field`: that is Base UI's rule.
+- **Built in d:** it is Base UI's `Field.Control` with a `textarea` in it, so `className` and `style` also take a function of the state; there is no `render`. A form's `reset()` works. **Difference to the showcases:** outside a `Field` it now has the id that Base UI generates, and `data-disabled` when disabled, as Native select. Nothing refers to that id, and the look does not change.
 
 ### native-select
 
