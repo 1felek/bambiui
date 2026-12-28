@@ -236,6 +236,7 @@ test("project: get_component names the files of a component and those of its exa
       if (used.includes(file)) assert.deepEqual([`examples/${file}`, ...used].toSorted(), all, `${id}: the example names all that it needs`);
     }
   }));
+});
 
 test("project: for all 52 families, the source, the example and the installed files are the bytes of the repository", async () => {
   const { a, installed } = await readyWith(), ids = list.map(({ id }) => id), folder = join(root, "app/token-studio/components"), file = path => readFileSync(join(folder, path), "utf8");
