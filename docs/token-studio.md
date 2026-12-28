@@ -28,7 +28,7 @@ Approved by the owner on 2026-12-27; [#110](https://github.com/1felek/bambiui/is
 - A new component also gets its row in `component-families.mjs`, with its exports from the matrix, a test of its own whose name begins with its id, and its uses in `component-types.tsx`, right ones and wrong ones.
 - `server-components.test.mjs` renders each file as a server page of Next.js does. A file has `"use client"` exactly when it has a hook, context, a handler or a part of Base UI in it. React 18 has no server components, so this test is a file of its own and runs only with the React inside the installed Next.js.
 
-`components.test.mjs` checks the files, the types, the markup beside the showcases, at rest, opened and after each control was used, each part in jsdom, and the HTML of a server with React taking it over, with the repository's React 19. The same test runs with React 18, which is pinned in `scripts/react-18/` and installed outside the repository:
+`components.test.mjs` checks the files, the types, with and without `strict`, the markup beside the showcases, at rest, opened and after each control was used, each part in jsdom, and the HTML of a server with React taking it over, with the repository's React 19. The same test runs with React 18, which is pinned in `scripts/react-18/` and installed outside the repository:
 
 ```sh
 dir=$(mktemp -d) && cp scripts/react-18/*.json "$dir" && (cd "$dir" && npm ci --ignore-scripts)

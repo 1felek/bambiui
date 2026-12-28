@@ -13,13 +13,15 @@ export type NativeSelectProps = Omit<React.ComponentPropsWithoutRef<"select">, "
   wrapper?: React.ComponentPropsWithoutRef<"span"> | undefined;
 };
 
+/** Base UI types them for an `input`. Without `strict`, TypeScript refuses to compare those with ours. */
+type Handlers = keyof React.DOMAttributes<Element>;
 /** The browser's own select. In a `Field` it gets the label, the description, the error and the states. */
 export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(function NativeSelect(
   { className, children, size, htmlSize, icon = <Chevron />, wrapper, ...props }, ref,
 ) {
   return (
     <span data-size={size} {...wrapper} className={cx("bui-native-select", wrapper?.className)}>
-      <Base.Control className={cx("bui-input", className)} {...(props as Base.Control.Props)} render={<select ref={ref} size={htmlSize}>{children}</select>} />
+      <Base.Control className={cx("bui-input", className)} {...(props as Omit<typeof props, Handlers> as Base.Control.Props)} render={<select ref={ref} size={htmlSize}>{children}</select>} />
       {!props.multiple && icon}
     </span>
   );
