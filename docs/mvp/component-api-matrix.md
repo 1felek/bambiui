@@ -303,7 +303,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** `mode`, `autoHighlight`, `limit`, grouped items; Enter takes the highlighted text.
 - **Not exported:** `Value`, `Trigger`, `InputGroup`, `Icon`, `Clear`, `Status`, `Backdrop`, `Arrow`, `Row`, `useFilteredItems`.
 - **Note:** The value is always text, so there is no `onItemChange`; for a choice from a list, use Combobox. `bui-autocomplete-separator` has CSS that no showcase uses.
-- **Built in e:** distance 6; no default `align`, so Base UI's holds, centered, and the showcases ask for `start`. `AutocompleteEmpty` passes `ref`, `className` and the rest to the outer part, which stays in the page so that the text is announced; `bui-autocomplete-empty` is on a `div` in it.
+- **Built in e:** distance 6; no default `align`, so Base UI's holds, centered, and the showcases ask for `start`. `cancel()` in `onValueChange` does not keep the old text, since Base UI 1.8.0 takes the new one before it asks; an app that refuses a change holds the `value`. `AutocompleteEmpty` passes `ref`, `className` and the rest to the outer part, which stays in the page so that the text is announced; `bui-autocomplete-empty` is on a `div` in it.
 
 ### menu
 
