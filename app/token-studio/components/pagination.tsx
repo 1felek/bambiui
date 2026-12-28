@@ -25,7 +25,7 @@ export type PaginationLinkProps = useRender.ComponentProps<"a"> & {
   /** As wide as it is high. */
   iconOnly?: boolean | undefined;
 };
-/** A page or a step. Name it with `aria-label`, such as "Page 3" or "Next page". `render` takes a router's link or a `button`. */
+/** A page or a step. Name it with `aria-label`, such as "Go to page 3". `render` takes a router's link or a `button`. */
 export const PaginationLink = React.forwardRef<HTMLAnchorElement, PaginationLinkProps>(function PaginationLink({ className, render, current, disabled, iconOnly, ...props }, ref) {
   return useRender({
     defaultTagName: "a", render, ref,
@@ -49,7 +49,7 @@ export const PaginationText = React.forwardRef<HTMLSpanElement, PaginationTextPr
 });
 
 export type PaginationStatusProps = React.ComponentPropsWithoutRef<"span">;
-/** A text such as "Page 2 of 5". Give it `role="status"` when it changes in place. */
+/** The page that is open, or the rows, in words. Give it `role="status"` when it changes in place. */
 export const PaginationStatus = React.forwardRef<HTMLSpanElement, PaginationStatusProps>(function PaginationStatus({ className, ...props }, ref) {
   return <span ref={ref} className={cx("bui-pagination-status", className)} {...props} />;
 });

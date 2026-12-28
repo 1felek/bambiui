@@ -264,6 +264,7 @@ const differences = {
   tooltip: [[...trigger]], kbd: [[...trigger]],
   // Outside a `Field` it is Base UI's control too, which has an id of its own and says that it is disabled.
   "native-select": [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"], ['.bui-native-select > select:disabled[data-disabled=""]', "data-disabled"]],
+  pagination: [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"]],
   // `SpinnerStatus` is always a `span`. One of eight variants was a `div`; the CSS makes both `display: flex`.
   spinner: [['span.bui-spinner-status[data-orientation="vertical"][role="status"]', "<div>"]],
   // Each `Skeleton` is hidden itself, not only through the stack or row around it, and so is the dot, as the matrix asks: neither holds anything to read.
