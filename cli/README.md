@@ -53,6 +53,87 @@ Only the exports of a kept file are compared, by name, so test your app after yo
 
 The components share `cx.ts`. `npx bambiui add cx --overwrite` updates that one file and nothing else, and it can affect every component that imports it. With `add cx` alone, `--components` holds for that run only and is not saved, and options for other files are refused.
 
+### Forms: reset and multiple native selects
+
+Two limits of forms with Base UI 1.8.0 are open. The components of bambiui do not fix them, so handle them in your app. This is about the components that `add` writes now; 0.5.1 and earlier [copied examples](#from-03-04-or-05).
+
+**A reset does not bring every control back.** ([#126](https://github.com/1felek/bambiui/issues/126)) It is the same for `<button type="reset">`, `form.reset()` and React 19's `<form action>`:
+
+| Control | After a reset |
+| --- | --- |
+| Checkbox, Switch, Radio group, Checkbox group | Shows the last choice, but the form sends the first value |
+| Number field, OTP field, Slider, Select, Combobox, Autocomplete | Keeps the last value, shown and sent |
+| Any control whose value your app holds, Input, Textarea and Native select too | Your value does not change until you set it back |
+
+If a form can be reset, take over in `onReset`: set the values you hold back, and give a new `key` to a `Fragment` around the fields.
+
+```tsx
+import { Fragment, useState, type FormEvent } from "react";
+import { Button } from "@/components/bui/button";
+import { Checkbox, CheckboxLabel } from "@/components/bui/checkbox";
+import { Field } from "@/components/bui/field";
+import { Form } from "@/components/bui/form";
+import { Switch, SwitchLabel } from "@/components/bui/switch";
+
+export function Settings() {
+  const [round, setRound] = useState(0);
+  const [mail, setMail] = useState(true); // a value your app holds
+
+  function reset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); // the browser's own reset changes only some controls
+    setMail(true); // set back every value you hold
+    setRound((n) => n + 1); // the other controls start again
+  }
+
+  return (
+    <Form onReset={reset}>
+      <Fragment key={round}>
+        <Field name="terms">
+          <CheckboxLabel><Checkbox /> I agree</CheckboxLabel>
+        </Field>
+        <Field name="mail">
+          <SwitchLabel><Switch checked={mail} onCheckedChange={setMail} /> News by mail</SwitchLabel>
+        </Field>
+      </Fragment>
+      <Button type="reset">Reset</Button>
+    </Form>
+  );
+}
+```
+
+Put every field inside the `Fragment` and the button outside, so that the button keeps the focus. Keep all three steps: without `preventDefault()`, a Native select whose value you hold can still show the wrong option. With `<form action>`, set the values and the `key` inside the action, before any `await`, since `onReset` may not run.
+
+**`<NativeSelect multiple>` in a `Field` loses choices.** ([#132](https://github.com/1felek/bambiui/issues/132)) `onFormSubmit` gets only the first one, and `validate` gets no list. Use `<Select multiple>`, or read the form and the element yourself:
+
+```tsx
+import { useRef } from "react";
+import { Button } from "@/components/bui/button";
+import { Field, FieldError, FieldLabel } from "@/components/bui/field";
+import { Form } from "@/components/bui/form";
+import { NativeSelect } from "@/components/bui/native-select";
+
+export function Kinds({ save }: { save: (kinds: FormDataEntryValue[]) => void }) {
+  const select = useRef<HTMLSelectElement>(null);
+  return (
+    <Form onSubmit={(event) => {
+      event.preventDefault();
+      save(new FormData(event.currentTarget).getAll("kinds")); // in place of onFormSubmit
+    }}>
+      <Field name="kinds" validate={() => (select.current!.selectedOptions.length < 2 ? "Choose at least two." : null)}>
+        <FieldLabel>Kinds</FieldLabel>
+        <NativeSelect multiple ref={select}>
+          <option value="a">A</option>
+          <option value="b">B</option>
+          <option value="c">C</option>
+        </NativeSelect>
+        <FieldError />
+      </Field>
+      <Button type="submit">Save</Button>
+    </Form>
+  );
+}
+```
+
 ### From 0.3, 0.4 or 0.5
 
 There, `add` copied examples, to the same file names. They keep working, and this version does not replace one unless you name it with `--overwrite`. It tells you when a file is such an example and whether you edited it.
