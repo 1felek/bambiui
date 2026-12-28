@@ -112,7 +112,54 @@ Then the studio is deployed, published 0.5.0 is tried against it, and the owner 
 
 ## After the MVP
 
-BF-56 (option elements), Web Locks for BF-12, npm trusted publishing with provenance (part of BF-41), a full CSP (part of BF-65), and components that need packages.
+**Product direction agreed by the owner on 2026-12-27:** evolve BambiUI from an agent-native design system studio into an agent-native UI development platform. Prioritize advanced components, then reusable blocks and compositions, then project creation and agent-driven screen and user-flow development.
+
+This is a directional roadmap, not implementation authorization, a delivery schedule, or a commitment to specific release numbers. The phases below are logical milestones; the decision on 1.0.0 remains separate. The 0.7.0 MVP scope, acceptance gates and active sprint order above are unchanged. Each phase needs a reviewed specification, explicit owner approval and a verified exit before its capabilities are claimed as supported.
+
+| Phase | Product outcome | Exit intent |
+| --- | --- | --- |
+| 1 — Advanced components | Extend the component catalog with application-grade components and a path for project-owned custom components | Advanced components are reusable, configurable through the design system, accessible, documented and proven in real consumer projects |
+| 2 — Blocks and compositions | Ship reusable, theme-aware layouts, component compositions and screen templates | Blocks use the same component sources and tokens, install with their dependency closure, and can be independently edited in a consumer project |
+| 3 — Project and screen foundation | Create projects and manage pages, layouts, navigation and UI flows with live previews | A developer can scaffold a working application, compose several connected screens, preview them at different viewport sizes, and build the resulting project without the Studio |
+| 4 — Agentic UI development | Let the user's own agent plan, create, inspect, edit and validate complete UI flows through MCP | An agent can take a brief to a working, multi-screen application using BambiUI's supported components and blocks, with reviewable changes and repeatable build and UI checks |
+
+### Phase 1 — Advanced components
+
+Candidate families include advanced data tables, date and date-range pickers, charts, tree views, file uploads and rich text editors. The actual list and order depend on pilot feedback, accessibility requirements and dependency review. No new dependency is approved by this roadmap.
+
+Explore a catalog extension mechanism for project-owned components. Preserve the source-owned component architecture, the single source used by Studio and delivery, and the design system compatibility commitments.
+
+### Phase 2 — Blocks and compositions
+
+Candidate blocks include application shells, sidebars, dashboards, authentication screens, CRUD screens, detail views, settings and multi-step forms. Blocks compose the existing typed component APIs and inherit the user's design tokens; they do not introduce a second component system or a mandatory runtime.
+
+Define block metadata, dependency closure, configuration and installation behavior. Prove that installed blocks are ordinary editable React source, with accessible interactions, responsive behavior and safe updates that preserve manual changes.
+
+### Phase 3 — Project and screen foundation
+
+Start with a focused React/Next.js application workflow, subject to a separate framework and architecture decision. Define a project model that describes pages, shared layouts, navigation, screen composition and interaction states. Support project scaffolding, screen previews, responsive inspection and reviewable source generation or edits.
+
+User flows describe UI navigation, form steps, loading, empty, error and success states, and interactions between screens. They do not define authoritative backend business rules or access-control policy. Demonstrate connected screens in a real independently buildable project rather than a preview-only mockup.
+
+### Phase 4 — Agentic UI development
+
+Extend the MCP surface incrementally in every preceding phase, not only at this milestone. Agents should be able to discover component and block APIs, inspect the design system and project structure, plan changes, create or edit screens and flows, preview results, inspect rendered output and validate design consistency, accessibility and functional behavior.
+
+Prefer structured, validated operations with explicit project targeting, preview/diff, consent for consequential changes, conflict detection and recoverable writes. The agent handles composition and project-specific decisions; the toolkit supplies consistent components, contracts and verification. Exact MCP methods and the screen representation require separate design and approval.
+
+The end-to-end acceptance scenario is a user brief becoming a working multi-screen application through an external MCP-compatible agent, with the generated source owned by the user and the project buildable and deployable without an active agent, Studio or BambiUI service.
+
+### Product boundaries and interoperability
+
+- Keep BambiUI local-first and source-owned. Do not require a hosted AI provider, proprietary runtime, account or central control plane to build or run generated applications.
+- BambiUI owns the UI layer: tokens, components, blocks, layouts, screens and user-interface flows. Backend APIs, database access, CRUD semantics, business workflows and authoritative authentication/authorization remain outside its core responsibility.
+- Frontspan is a complementary, independently usable toolkit for the data and API layer. The two products may be used by the same agent in a project, but neither should require the other. A future interoperability contract needs separate approval.
+- Preserve existing design format, CLI/MCP compatibility, project boundaries and source ownership. Any incompatible change needs its own migration strategy and owner approval.
+- Radix, additional frameworks, cloud sync, accounts, Figma integration and hosted AI are not priorities in this direction and are not authorized by it.
+
+### Deferred engineering backlog
+
+Retain the previously recorded post-MVP work: BF-56 (option elements), Web Locks for BF-12, npm trusted publishing with provenance (part of BF-41), a full CSP (part of BF-65), and components that need packages. Reassess these against phase prerequisites; security and correctness regressions must not be deferred merely to advance the roadmap.
 
 ## Decision record
 

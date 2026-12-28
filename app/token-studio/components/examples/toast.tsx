@@ -1,65 +1,20 @@
 "use client";
-import * as React from "react";
-import { Toast } from "@base-ui/react/toast";
+import { Button } from "../button";
+import { ToastProvider, ToastViewport, useToastManager } from "../toast";
 
-type Manager = ReturnType<typeof Toast.useToastManager>;
+type Manager = ReturnType<typeof useToastManager>;
+type ShellProps = { label: string; show: (manager: Manager) => void };
 
-function Shell({ label, show }: { label: string; show: (manager: Manager) => void }) {
-  return (
-    <Toast.Provider>
-      <ShowToast label={label} show={show} />
-      <Toast.Portal>
-        <ToastList />
-      </Toast.Portal>
-    </Toast.Provider>
-  );
-}
+const Shell = (props: ShellProps) => (
+  <ToastProvider>
+    <ShowToast {...props} />
+    <ToastViewport />
+  </ToastProvider>
+);
 
-function ShowToast({ label, show }: { label: string; show: (manager: Manager) => void }) {
-  const manager = Toast.useToastManager();
-  return (
-    <button type="button" className="bui-button" data-variant="outline" onClick={() => show(manager)}>
-      {label}
-    </button>
-  );
-}
-
-function ToastList() {
-  const { toasts } = Toast.useToastManager();
-  const before = React.useRef<HTMLElement | null>(null);
-
-  // Base UI returns focus only after F6. When a toast that had focus is removed, this returns it after Tab or a click too.
-  React.useEffect(() => {
-    if (document.activeElement !== document.body) return;
-    before.current?.focus({ preventScroll: true });
-    before.current = null;
-  }, [toasts]);
-
-  return (
-    <Toast.Viewport
-      className="bui-toast-viewport"
-      onFocus={({ currentTarget, relatedTarget }) => {
-        if (relatedTarget instanceof HTMLElement && !currentTarget.contains(relatedTarget)) before.current = relatedTarget;
-      }}
-      onBlur={({ currentTarget, target, relatedTarget }) => {
-        // Focus went elsewhere, so it stays there. If the target is still active, only the window changed.
-        if (!currentTarget.contains(relatedTarget) && document.activeElement !== target) before.current = null;
-      }}
-    >
-      {toasts.map((toast) => (
-        <Toast.Root key={toast.id} toast={toast} className="bui-toast">
-          <Toast.Content className="bui-toast-content">
-            <div className="bui-toast-text">
-              <Toast.Title className="bui-toast-title" />
-              <Toast.Description className="bui-toast-description" />
-            </div>
-            <Toast.Action className="bui-toast-action" />
-            <Toast.Close className="bui-toast-close" aria-label="Dismiss">×</Toast.Close>
-          </Toast.Content>
-        </Toast.Root>
-      ))}
-    </Toast.Viewport>
-  );
+function ShowToast({ label, show }: ShellProps) {
+  const manager = useToastManager();
+  return <Button variant="outline" onClick={() => show(manager)}>{label}</Button>;
 }
 
 export const Default = () => (

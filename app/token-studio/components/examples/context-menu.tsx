@@ -1,39 +1,33 @@
 "use client";
 import * as React from "react";
-import { ContextMenu } from "@base-ui/react/context-menu";
-import { Menu } from "@base-ui/react/menu";
+import { Button } from "../button";
+import {
+  ContextMenu, ContextMenuArea, ContextMenuCheckboxItem, ContextMenuGroup, ContextMenuGroupLabel, ContextMenuItem, ContextMenuPopup, ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSeparator,
+  ContextMenuSubmenu, ContextMenuSubmenuPopup, ContextMenuSubmenuTrigger,
+} from "../context-menu";
+import { Menu, MenuPopup, MenuTrigger } from "../menu";
 
-function Popup({ children, ...position }: ContextMenu.Positioner.Props) {
-  return (
-    <ContextMenu.Portal>
-      <ContextMenu.Positioner className="bui-positioner" {...position}>
-        <ContextMenu.Popup className="bui-menu-popup" aria-label="Actions">
-          {children ?? (
-            <>
-              <ContextMenu.Item className="bui-menu-item">Copy</ContextMenu.Item>
-              <ContextMenu.Item className="bui-menu-item">Paste</ContextMenu.Item>
-              <ContextMenu.Separator className="bui-menu-separator" />
-              <ContextMenu.Item className="bui-menu-item" data-tone="danger">Delete</ContextMenu.Item>
-            </>
-          )}
-        </ContextMenu.Popup>
-      </ContextMenu.Positioner>
-    </ContextMenu.Portal>
-  );
-}
+const actions = (
+  <>
+    <ContextMenuItem>Copy</ContextMenuItem>
+    <ContextMenuItem>Paste</ContextMenuItem>
+    <ContextMenuSeparator />
+    <ContextMenuItem tone="danger">Delete</ContextMenuItem>
+  </>
+);
 
 // The keyboard cannot reach the area, so a button opens a menu with the same actions. Keep such a route in your app.
-function Shell({ children, disabled = false }: { children?: React.ReactNode; disabled?: boolean }) {
+function Shell({ children = actions, disabled = false }: { children?: React.ReactNode; disabled?: boolean }) {
   return (
     <div style={{ display: "grid", gap: 8 }}>
-      <ContextMenu.Root disabled={disabled}>
-        <ContextMenu.Trigger className="bui-context-menu-area">Right click here</ContextMenu.Trigger>
-        <Popup>{children}</Popup>
-      </ContextMenu.Root>
-      <Menu.Root disabled={disabled}>
-        <Menu.Trigger className="bui-button" data-variant="outline" style={{ justifySelf: "start" }}>Actions</Menu.Trigger>
-        <Popup sideOffset={6} align="start">{children}</Popup>
-      </Menu.Root>
+      <ContextMenu disabled={disabled}>
+        <ContextMenuArea>Right click here</ContextMenuArea>
+        <ContextMenuPopup aria-label="Actions">{children}</ContextMenuPopup>
+      </ContextMenu>
+      <Menu disabled={disabled}>
+        <MenuTrigger render={<Button variant="outline" />} style={{ justifySelf: "start" }}>Actions</MenuTrigger>
+        <MenuPopup align="start" aria-label="Actions">{children}</MenuPopup>
+      </Menu>
     </div>
   );
 }
@@ -42,16 +36,16 @@ export const Default = () => <Shell />;
 
 export const WithGroups = () => (
   <Shell>
-    <ContextMenu.Group>
-      <ContextMenu.GroupLabel className="bui-menu-group-label">Project</ContextMenu.GroupLabel>
-      <ContextMenu.Item className="bui-menu-item">Rename</ContextMenu.Item>
-      <ContextMenu.Item className="bui-menu-item" disabled>Move</ContextMenu.Item>
-    </ContextMenu.Group>
-    <ContextMenu.Separator className="bui-menu-separator" />
-    <ContextMenu.Group>
-      <ContextMenu.GroupLabel className="bui-menu-group-label">Team</ContextMenu.GroupLabel>
-      <ContextMenu.Item className="bui-menu-item">Invite</ContextMenu.Item>
-    </ContextMenu.Group>
+    <ContextMenuGroup>
+      <ContextMenuGroupLabel>Project</ContextMenuGroupLabel>
+      <ContextMenuItem>Rename</ContextMenuItem>
+      <ContextMenuItem disabled>Move</ContextMenuItem>
+    </ContextMenuGroup>
+    <ContextMenuSeparator />
+    <ContextMenuGroup>
+      <ContextMenuGroupLabel>Team</ContextMenuGroupLabel>
+      <ContextMenuItem>Invite</ContextMenuItem>
+    </ContextMenuGroup>
   </Shell>
 );
 
@@ -61,17 +55,13 @@ export function CheckboxItems() {
   return (
     <Shell>
       {["Rulers", "Grid"].map((name) => (
-        <ContextMenu.CheckboxItem
+        <ContextMenuCheckboxItem
           key={name}
-          className="bui-menu-item"
           checked={shown.includes(name)}
           onCheckedChange={(checked) => setShown(checked ? [...shown, name] : shown.filter((other) => other !== name))}
         >
           {name}
-          <ContextMenu.CheckboxItemIndicator className="bui-menu-item-indicator">
-            <Check />
-          </ContextMenu.CheckboxItemIndicator>
-        </ContextMenu.CheckboxItem>
+        </ContextMenuCheckboxItem>
       ))}
     </Shell>
   );
@@ -81,45 +71,26 @@ export function RadioItems() {
   const [order, setOrder] = React.useState("date");
   return (
     <Shell>
-      <ContextMenu.RadioGroup value={order} onValueChange={setOrder}>
+      <ContextMenuRadioGroup value={order} onValueChange={setOrder}>
         {["date", "name", "size"].map((name) => (
-          <ContextMenu.RadioItem key={name} value={name} className="bui-menu-item">
-            Sort by {name}
-            <ContextMenu.RadioItemIndicator className="bui-menu-item-indicator">
-              <Check />
-            </ContextMenu.RadioItemIndicator>
-          </ContextMenu.RadioItem>
+          <ContextMenuRadioItem key={name} value={name}>Sort by {name}</ContextMenuRadioItem>
         ))}
-      </ContextMenu.RadioGroup>
+      </ContextMenuRadioGroup>
     </Shell>
   );
 }
 
 export const Submenu = () => (
   <Shell>
-    <ContextMenu.Item className="bui-menu-item">Open</ContextMenu.Item>
-    <ContextMenu.SubmenuRoot>
-      <ContextMenu.SubmenuTrigger className="bui-menu-item">
-        Export <span aria-hidden="true">›</span>
-      </ContextMenu.SubmenuTrigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Positioner className="bui-positioner" sideOffset={2}>
-          <ContextMenu.Popup className="bui-menu-popup">
-            <ContextMenu.Item className="bui-menu-item">PDF</ContextMenu.Item>
-            <ContextMenu.Item className="bui-menu-item">PNG</ContextMenu.Item>
-          </ContextMenu.Popup>
-        </ContextMenu.Positioner>
-      </ContextMenu.Portal>
-    </ContextMenu.SubmenuRoot>
+    <ContextMenuItem>Open</ContextMenuItem>
+    <ContextMenuSubmenu>
+      <ContextMenuSubmenuTrigger>Export</ContextMenuSubmenuTrigger>
+      <ContextMenuSubmenuPopup>
+        <ContextMenuItem>PDF</ContextMenuItem>
+        <ContextMenuItem>PNG</ContextMenuItem>
+      </ContextMenuSubmenuPopup>
+    </ContextMenuSubmenu>
   </Shell>
 );
 
 export const Disabled = () => <Shell disabled />;
-
-function Check() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
-      <path d="m3.5 8.5 3 3 6-7" />
-    </svg>
-  );
-}
