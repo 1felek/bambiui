@@ -1,22 +1,15 @@
 "use client";
-import { PreviewCard } from "@base-ui/react/preview-card";
+import { PreviewCard, PreviewCardDescription, PreviewCardPopup, PreviewCardTitle, PreviewCardTrigger, type PreviewCardPopupProps } from "../preview-card";
 
-function Shell({ arrow, ...position }: PreviewCard.Positioner.Props & { arrow?: boolean }) {
-  return (
-    <PreviewCard.Root>
-      <PreviewCard.Trigger className="bui-preview-card-trigger" href="https://base-ui.com">Base UI</PreviewCard.Trigger>
-      <PreviewCard.Portal>
-        <PreviewCard.Positioner className="bui-positioner" sideOffset={arrow ? 12 : 8} {...position}>
-          <PreviewCard.Popup className="bui-preview-card-popup">
-            {arrow && <PreviewCard.Arrow className="bui-preview-card-arrow" />}
-            <strong className="bui-preview-card-title">Base UI</strong>
-            <span className="bui-preview-card-description">Unstyled, accessible React components.</span>
-          </PreviewCard.Popup>
-        </PreviewCard.Positioner>
-      </PreviewCard.Portal>
-    </PreviewCard.Root>
-  );
-}
+const Shell = (popup: Pick<PreviewCardPopupProps, "side" | "arrow">) => (
+  <PreviewCard>
+    <PreviewCardTrigger href="https://base-ui.com">Base UI</PreviewCardTrigger>
+    <PreviewCardPopup {...popup}>
+      <PreviewCardTitle>Base UI</PreviewCardTitle>
+      <PreviewCardDescription>Unstyled, accessible React components.</PreviewCardDescription>
+    </PreviewCardPopup>
+  </PreviewCard>
+);
 
 export const Default = () => <Shell />;
 

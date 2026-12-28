@@ -265,6 +265,8 @@ const differences = {
   "native-select": [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"], ['.bui-native-select > select:disabled[data-disabled=""]', "data-disabled"]],
   // `SpinnerStatus` is always a `span`. One of eight variants was a `div`; the CSS makes both `display: flex`.
   spinner: [['span.bui-spinner-status[data-orientation="vertical"][role="status"]', "<div>"]],
+  // The app's own button that adds a toast is a `Button`, with the tab index of the triggers above.
+  toast: [['section > button.bui-button[tabindex="0"]', "tabindex"]],
 };
 /** What opens a popup or a part of a showcase, where it is not this: a button that says so. */
 const opens = { toast: "button", tooltip: "button", kbd: "button", "preview-card": "a", "context-menu": ".bui-context-menu-area, [aria-haspopup]" };
@@ -282,7 +284,8 @@ async function pictures(which, families) {
       const what = `${id}, ${element.closest("section")?.dataset.variantName}`;
       const outside = $$(opener);
       await on.focus(element);
-      if (["tooltip", "kbd"].includes(id)) taken[`${what}, focused ${i}`] = picture(on, known[id], met);
+      if (id === "preview-card") await on.until(() => $(".bui-preview-card-popup"), "it opens after its delay");
+      if (["tooltip", "kbd", "preview-card"].includes(id)) taken[`${what}, focused ${i}`] = picture(on, known[id], met);
       await on.click(element, element.matches(".bui-context-menu-area") ? "contextmenu" : "click");
       if (element.tagName === "INPUT") await on.key("ArrowDown", element);
       taken[`${what}, opened by ${i}`] = picture(on, known[id], met);
@@ -818,7 +821,7 @@ test("dialog: names, focus, closing, its own container, controlled and by a hand
 /** Gives a page a size, and each trigger of a popup a place in the middle of it, which jsdom does not. */
 function placed({ window }) {
   for (const [name, value] of [["clientWidth", 1000], ["clientHeight", 800]]) Object.defineProperty(window.document.documentElement, name, { value });
-  window.Element.prototype.getBoundingClientRect = function () { return this.matches("[aria-haspopup], [data-base-ui-tooltip-trigger]") ? new window.DOMRect(500, 400, 100, 30) : new window.DOMRect(); };
+  window.Element.prototype.getBoundingClientRect = function () { return this.matches("[aria-haspopup], [data-base-ui-tooltip-trigger], .bui-preview-card-trigger, .bui-navigation-menu-trigger") ? new window.DOMRect(500, 400, 100, 30) : new window.DOMRect(); };
 }
 /** How far the popup, which has no size here, is from such a trigger, on its side. */
 function distance(positioner) {
@@ -989,6 +992,682 @@ test("tooltip: focus and pointer open it, Escape closes it, one provider shares 
     await on.show(hint("one", null, null, { disabled: true }));
     await on.focus($("#one"));
     assert.deepEqual(shown(), []);
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+/* ---------- package e: popups, menus and toasts ---------- */
+
+/** What the stored showcase and ours look like after the same steps, each in a page of its own. */
+async function same(id, name, steps) {
+  const [before, now] = await Promise.all(["stored", "current"].map(async which => {
+    const on = page(), taken = [], known = which === "current" ? differences[id] : [];
+    await on.show(on.h("section", null, on.h(on.window[which][id][name])));
+    await steps(on, () => taken.push(picture(on, known)));
+    assert.deepEqual(on.errors, []);
+    return taken;
+  }));
+  assert.ok(before.length && new Set(before).size === before.length, "each step changes something");
+  before.forEach((text, i) => assert.equal(now[i], text, `${id}, ${name}, step ${i}`));
+}
+
+test("autocomplete: typing, keys, modes, groups, the empty text, a Field and a form", async t => {
+  const on = page(), { h, $, $$, Base } = on, m = on.components.autocomplete, { Field, FieldDescription, FieldError, FieldLabel } = on.components.field, document = on.window.document;
+  placed(on);
+  const tags = ["animation", "bug", "docs", "donate"], input = () => $("input"), options = () => $$("[role=option]").map(option => option.textContent), lit = () => document.getElementById(input().getAttribute("aria-activedescendant"))?.textContent;
+  const list = (popup, ...more) => h(m.AutocompletePopup, popup, h(m.AutocompleteEmpty, null, "None."), ...(more.length ? more : [h(m.AutocompleteList, { key: 1 }, tag => h(m.AutocompleteItem, { key: tag, value: tag }, tag))]));
+  const start = async (root, field, popup, ...more) => { await on.clear(); await on.show(h(m.Autocomplete, { items: tags, ...root }, h(m.AutocompleteInput, { "aria-label": "Tag", ...field }), list(popup, ...more))); await on.focus(input()); };
+  await t.test("filters what is typed; arrows light an item, Enter takes its text, Escape closes and then clears", async () => {
+    const changes = [], opened = [];
+    await start({ onValueChange: (value, details) => changes.push([value, details.reason]), onOpenChange: open => opened.push(open) });
+    await on.type(input(), "do");
+    assert.deepEqual([options(), lit()], [["docs", "donate"], undefined]);
+    await on.key("ArrowDown");
+    assert.equal(lit(), "docs");
+    assert.ok($("[role=option]").hasAttribute("data-highlighted"));
+    await on.key("Enter");
+    assert.deepEqual([input().value, options()], ["docs", []]);
+    await on.key("ArrowDown");
+    await on.key("Escape");
+    assert.deepEqual([input().value, options()], ["docs", []]);
+    assert.deepEqual([changes, opened], [[["do", "input-change"], ["docs", "item-press"]], [true, false, true, false]]);
+  });
+  await t.test("nothing found: the class is inside the part that stays in the page", async () => {
+    await start();
+    await on.type(input(), "bu");
+    const empty = $(".bui-autocomplete-popup > [role=status]");
+    assert.ok(empty && !$(".bui-autocomplete-empty"));
+    await on.type(input(), "zzz");
+    assert.ok($(".bui-autocomplete-empty").parentElement === empty && empty.textContent === "None.");
+  });
+  await t.test("autoHighlight, mode, limit and a filter of the app", async () => {
+    await start({ autoHighlight: true });
+    await on.type(input(), "do");
+    assert.equal(lit(), "docs");
+    await start({ mode: "both" });
+    await on.type(input(), "do");
+    await on.key("ArrowDown");
+    assert.equal(input().value, "docs", "filled in while it is lit");
+    await start({ mode: "none" });
+    await on.type(input(), "do");
+    assert.equal(options().length, 4);
+    await start({ limit: 1 });
+    await on.type(input(), "do");
+    assert.deepEqual(options(), ["docs"]);
+    function Ends() { const { endsWith } = m.useAutocompleteFilter(); return h(m.Autocomplete, { items: tags, filter: endsWith }, h(m.AutocompleteInput), list()); }
+    await on.clear();
+    await on.show(h(Ends));
+    await on.focus(input());
+    await on.type(input(), "e");
+    assert.deepEqual(options(), ["donate"]);
+  });
+  await t.test("groups with their labels, a separator, and objects as items", async () => {
+    const chosen = [];
+    await start({ items: [{ label: "Work", items: [{ id: 1, value: "Docs" }] }, { label: "Look", items: [{ id: 2, value: "Design" }] }], openOnInputClick: true, onValueChange: value => chosen.push(value) }, null, null, h(m.AutocompleteList, null, group =>
+      h(m.AutocompleteGroup, { key: group.label, items: group.items }, h(m.AutocompleteGroupLabel, null, group.label), h(m.AutocompleteCollection, null, item => h(m.AutocompleteItem, { key: item.id, value: item }, `#${item.id} ${item.value}`)), h(m.AutocompleteSeparator))));
+    await on.click(input());
+    assert.deepEqual($$("[role=group]").map(group => [document.getElementById(group.getAttribute("aria-labelledby"))?.textContent, group.querySelector("[role=option]").textContent]), [["Work", "#1 Docs"], ["Look", "#2 Design"]]);
+    assert.equal($$(".bui-autocomplete-separator[role=presentation]").length, 2);
+    await on.click($$("[role=option]")[1]);
+    assert.deepEqual([chosen, input().value], [["Design"], "Design"]);
+  });
+  await t.test("controlled, cancelled, read-only and disabled", async () => {
+    await on.clear();
+    function Controlled() { const [value, set] = on.window.React.useState(""); return h(m.Autocomplete, { items: tags, value, onValueChange: next => set(next.toUpperCase()) }, h(m.AutocompleteInput), list()); }
+    await on.show(h(Controlled));
+    await on.focus(input());
+    await on.type(input(), "do");
+    assert.deepEqual([input().value, options()], ["DO", ["docs", "donate"]]);
+    await start({ onOpenChange: (_, details) => details.cancel() });
+    await on.type(input(), "do");
+    assert.deepEqual([input().value, options()], ["do", []]);
+    await start({ readOnly: true, defaultValue: "docs" });
+    assert.ok(input().readOnly && input().value === "docs");
+    await start({ disabled: true });
+    assert.equal(input().disabled, true);
+  });
+  await t.test("distance 6, or what the app says, and a container", async () => {
+    for (const [popup, expected] of [[null, [6, "bottom"]], [{ side: "top", sideOffset: 2 }, [2, "top"]]]) {
+      await start(null, null, popup);
+      await on.type(input(), "do");
+      assert.deepEqual([distance($(".bui-positioner")), $(".bui-positioner").dataset.side], expected);
+    }
+    const dark = document.body.appendChild(document.createElement("div"));
+    await start(null, null, { portal: { container: dark } });
+    document.body.append(dark);
+    await on.type(input(), "do");
+    assert.ok(dark.contains($("[role=listbox]")));
+    dark.remove();
+  });
+  await t.test("in a Field: label, description, error and states; in a form: name, value, required and reset", async () => {
+    await on.clear();
+    await on.show(h("form", null, h(Field, { invalid: true, name: "tag" }, h(FieldLabel, null, "Tag"), h(m.Autocomplete, { items: tags, required: true }, h(m.AutocompleteInput), list()), h(FieldDescription, null, "One."), h(FieldError, { match: true }, "Pick one."))));
+    assert.deepEqual([input().labels[0]?.textContent, input().getAttribute("aria-describedby").split(" ").map(id => document.getElementById(id)?.textContent).sort(), input().getAttribute("aria-invalid"), $("form").checkValidity()], ["Tag", ["One.", "Pick one."], "true", false]);
+    const reset = [];
+    for (const [Root, Text] of [[Base.Autocomplete.Root, Base.Autocomplete.Input], [m.Autocomplete, m.AutocompleteInput]]) {
+      await on.clear();
+      await on.show(h("form", null, h(Root, { items: tags, name: "tag", defaultValue: "bug" }, h(Text))));
+      const sent = () => [new on.window.FormData($("form")).getAll("tag"), input().value];
+      await on.type(input(), "docs");
+      reset.push([sent()]);
+      $("form").reset();
+      await on.settled();
+      reset.at(-1).push(sent());
+    }
+    assert.deepEqual(reset[1], reset[0], "as Base UI's own");
+    assert.deepEqual(reset[1][0], [["docs"], "docs"]);
+  });
+  await t.test("typed into, the showcases look as the stored ones, with items, without, and with one lit", async () => {
+    for (const name of ["Default", "InlineCompletion", "Grouped"]) await same("autocomplete", name, async (on, take) => {
+      const input = on.$("input");
+      await on.focus(input);
+      for (const text of ["d", "zzz", "do"]) { await on.type(input, text); take(); }
+      for (const key of ["ArrowDown", "Enter"]) { await on.key(key, input); take(); }
+    });
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("context-menu: opens at the pointer by right click and long press, with the items of a menu", async t => {
+  const on = page(), { h, $, $$, window } = on, m = on.components["context-menu"], document = window.document;
+  const area = () => $("#area"), items = [h(m.ContextMenuItem, { key: 1 }, "Copy"), h(m.ContextMenuItem, { key: 2, tone: "danger" }, "Delete")];
+  const start = async (root, popup, children = items, trigger = h(m.ContextMenuArea, { id: "area" }, "Here")) => { await on.clear(); await on.show(h(m.ContextMenu, root, trigger, h(m.ContextMenuPopup, { "aria-label": "Photo", ...popup }, children))); };
+  const right = async (x, y) => { const event = new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y }); area().dispatchEvent(event); await on.settled(); return event.defaultPrevented; };
+  const at = () => $(".bui-positioner").getAttribute("style").match(/translate\(([^)]*)\)/)?.[1];
+  await t.test("at the pointer, in place of the browser's menu, with side, align and offsets of the app", async () => {
+    placed(on);
+    await start();
+    assert.equal(await right(120, 90), true);
+    const first = at();
+    assert.deepEqual([$("[role=menu]").getAttribute("aria-label"), $(".bui-positioner").dataset.side, $(".bui-positioner").dataset.align], ["Photo", "bottom", "start"]);
+    await on.key("Escape");
+    assert.equal($("[role=menu]"), null);
+    await right(150, 130);
+    const [a, b] = [first, at()].map(text => text.split(",").map(parseFloat));
+    assert.deepEqual([b[0] - a[0], b[1] - a[1]], [30, 40]);
+    await start(null, { side: "right", align: "end", sideOffset: 20, positioner: { id: "own" } });
+    await right(120, 90);
+    assert.deepEqual([$("#own").dataset.side, $("#own").dataset.align, parseFloat(at()) - a[0]], ["right", "end", 20 - (a[0] - 120)]);
+  });
+  await t.test("a long press of a finger opens it, a short one does not", async () => {
+    await start();
+    const touch = type => { const event = new window.Event(type, { bubbles: true, cancelable: true }), touches = type === "touchend" ? [] : [{ clientX: 40, clientY: 50, identifier: 1, target: area() }]; Object.assign(event, { touches, changedTouches: touches, targetTouches: touches }); area().dispatchEvent(event); };
+    touch("touchstart");
+    touch("touchend");
+    await on.settled();
+    assert.equal($("[role=menu]"), null);
+    touch("touchstart");
+    await on.until(() => $("[role=menu]"), "a long press opens it");
+    touch("touchend");
+  });
+  await t.test("any content as the trigger; keys, handlers, a submenu and disabled", async () => {
+    const chosen = [];
+    await start(null, null, [h(m.ContextMenuItem, { key: 1, onClick: () => chosen.push("Copy") }, "Copy"), h(m.ContextMenuSubmenu, { key: 2 }, h(m.ContextMenuSubmenuTrigger, null, "More"), h(m.ContextMenuSubmenuPopup, { className: "sub" }, h(m.ContextMenuItem, null, "Print")))], h(m.ContextMenuTrigger, { id: "area", render: h("figure") }, h("img", { alt: "" })));
+    assert.deepEqual([area().localName, area().className], ["figure", ""]);
+    await right(10, 10);
+    assert.ok(area().hasAttribute("data-popup-open"));
+    for (const key of ["ArrowDown", "ArrowDown", "ArrowRight"]) await on.key(key);
+    assert.ok($(".bui-menu-popup.sub") && document.activeElement.textContent === "Print");
+    await on.key("ArrowLeft");
+    await on.key("Home");
+    await on.key("Enter");
+    assert.deepEqual([chosen, $("[role=menu]")], [["Copy"], null]);
+    await start({ disabled: true });
+    await right(10, 10);
+    assert.equal($("[role=menu]"), null);
+  });
+  await t.test("controlled, refused, and in a container with its own mode", async () => {
+    const reasons = [];
+    await start({ onOpenChange: (open, details) => { reasons.push([open, details.reason]); details.cancel(); } });
+    await right(10, 10);
+    assert.deepEqual([reasons.length, reasons[0]?.[0], $("[role=menu]")], [1, true, null]);
+    const dark = document.createElement("div");
+    await start({ defaultOpen: false }, { portal: { container: dark } });
+    document.body.append(dark);
+    await right(10, 10);
+    assert.ok(dark.contains($("[role=menu]")) && $$("[role=menuitem]")[1].dataset.tone === "danger");
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("menubar: arrows between the menus, open or not, vertical, one tab stop, and handlers", async t => {
+  const on = page(), { h, $, $$ } = on, m = on.components.menubar, document = on.window.document, at = () => document.activeElement.textContent;
+  placed(on);
+  const menu = (label, ...items) => h(m.MenubarMenu, { key: label }, h(m.MenubarTrigger, null, label), h(m.MenubarPopup, { align: "start" }, items.map(item => h(m.MenubarItem, { key: item }, item))));
+  const start = async (bar, ...menus) => { await on.clear(); await on.show(h(m.Menubar, { "aria-label": "Editor", ...bar }, menus.length ? menus : [menu("File", "New", "Open"), menu("Edit", "Undo", "Redo")])); await on.focus($(".bui-menubar-trigger")); };
+  await t.test("one tab stop; arrows move, and Down opens", async () => {
+    await start();
+    assert.deepEqual([$("[role=menubar]").getAttribute("aria-label"), $$(".bui-menubar-trigger").map(trigger => [trigger.getAttribute("role"), trigger.tabIndex])], ["Editor", [["menuitem", 0], ["menuitem", -1]]]);
+    await on.key("ArrowRight");
+    assert.equal(at(), "Edit");
+    await on.key("ArrowDown");
+    assert.equal(at(), "Undo");
+    assert.deepEqual([distance($(".bui-positioner")), $(".bui-positioner").dataset.side, $(".bui-positioner").dataset.align], [6, "bottom", "start"]);
+  });
+  await t.test("with a menu open, the arrows open the next one; Escape goes back to its trigger", async () => {
+    await start();
+    await on.click($(".bui-menubar-trigger"));
+    assert.deepEqual($$("[role=menu]").map(menu => menu.textContent), ["NewOpen"]);
+    await on.focus($("[role=menuitem].bui-menu-item"));
+    await on.key("ArrowRight");
+    assert.deepEqual($$("[role=menu]").map(menu => menu.textContent), ["UndoRedo"]);
+    await on.key("Escape");
+    assert.ok(!$("[role=menu]") && at() === "Edit");
+  });
+  await t.test("vertical: up and down move, and it opens to the side by itself", async () => {
+    await start({ orientation: "vertical" });
+    assert.equal($(".bui-menubar").dataset.orientation, "vertical");
+    await on.key("ArrowDown");
+    assert.equal(at(), "Edit");
+    await on.key("ArrowRight");
+    assert.deepEqual([at(), $(".bui-positioner").dataset.side, distance($(".bui-positioner"))], ["Undo", "inline-end", 6]);
+  });
+  await t.test("disabled, not modal, a handler that stops ours, and a trigger that is another element", async () => {
+    await start({ disabled: true });
+    await on.click($(".bui-menubar-trigger"));
+    assert.ok(!$("[role=menu]") && $(".bui-menubar-trigger").disabled);
+    for (const modal of [true, false]) {
+      await start({ modal });
+      await on.click($(".bui-menubar-trigger"));
+      assert.equal(document.body.style.overflow === "hidden" || document.documentElement.style.overflow === "hidden" || document.documentElement.hasAttribute("data-base-ui-scroll-locked") || !!$("[role=presentation][data-base-ui-inert]"), modal, `modal is ${modal}`);
+    }
+    let stop = true;
+    await start(null, h(m.MenubarMenu, { key: 1 }, h(m.MenubarTrigger, { onMouseDown: event => { if (stop) event.preventBaseUIHandler(); }, onClick: event => { if (stop) event.preventBaseUIHandler(); } }, "File"), h(m.MenubarPopup, null, h(m.MenubarItem, null, "New"))));
+    await on.click($(".bui-menubar-trigger"));
+    assert.equal($("[role=menu]"), null);
+    stop = false;
+    await on.click($(".bui-menubar-trigger"));
+    assert.ok($("[role=menu]"));
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("alert-dialog: stays through a press outside, starts on an action, and Confirm acts, then closes, unless the app waits", async t => {
+  const on = page(), { h, $, $$ } = on, { Button } = on.components.button, m = on.components["alert-dialog"], document = on.window.document;
+  const popup = () => $("[role=alertdialog]"), trigger = () => $("#open"), confirm = () => $(".bui-alert-dialog-confirm");
+  const inside = (props, act) => h(m.AlertDialogPopup, props, h(m.AlertDialogTitle, null, "Delete it?"), h(m.AlertDialogDescription, null, "For everyone."), h(m.AlertDialogActions, null, h(m.AlertDialogClose, { id: "keep", render: h(Button, { variant: "ghost" }) }, "Keep it"), h(m.AlertDialogConfirm, act, "Delete")));
+  const start = async (root, ...more) => { await on.clear(); await on.show(h(m.AlertDialog, root, h(m.AlertDialogTrigger, { id: "open", render: h(Button, { variant: "outline" }) }, "Delete"), ...more)); await on.focus(trigger()); await on.click(trigger()); };
+  await t.test("names, focus, a press outside, Escape and the way back", async () => {
+    await start(null, inside());
+    assert.deepEqual(["aria-labelledby", "aria-describedby"].map(name => document.getElementById(popup().getAttribute(name))?.textContent), ["Delete it?", "For everyone."]);
+    assert.ok(document.activeElement === $("#keep"));
+    await on.click($(".bui-alert-dialog-backdrop"));
+    assert.ok(popup(), "still open");
+    await on.key("Escape");
+    assert.ok(!popup() && document.activeElement === trigger());
+  });
+  await t.test("Confirm is the red Button: it runs the handler once, then closes", async () => {
+    const seen = [];
+    await start({ onOpenChange: (open, details) => seen.push([open, details.reason]) }, inside(null, { onClick: () => seen.push(["click", !!popup()]) }));
+    assert.deepEqual([confirm().localName, confirm().type, confirm().className], ["button", "button", "bui-button bui-alert-dialog-confirm"]);
+    await on.click(confirm());
+    assert.deepEqual([seen, popup()], [[[true, "trigger-press"], ["click", true], [false, "close-press"]], null]);
+  });
+  await t.test("a request that can fail: it stays open until the app closes it", async () => {
+    let settle;
+    function Remove() {
+      const [open, set] = on.window.React.useState(false), [failed, fail] = on.window.React.useState(false);
+      return h(m.AlertDialog, { open, onOpenChange: set }, h(m.AlertDialogTrigger, { id: "open" }, "Delete"), h(m.AlertDialogPopup, null, h(m.AlertDialogTitle, null, failed ? "Could not delete it" : "Delete it?"),
+        h(m.AlertDialogConfirm, { onClick: event => { event.preventBaseUIHandler(); new Promise((done, stop) => { settle = { done, stop }; }).then(() => set(false), () => fail(true)); } }, "Delete")));
+    }
+    await on.clear();
+    await on.show(h(Remove));
+    await on.click(trigger());
+    for (const [how, title] of [["stop", "Could not delete it"], ["done", undefined]]) {
+      await on.click(confirm());
+      assert.ok(popup(), "open while it waits");
+      settle[how]();
+      await on.settled();
+      assert.equal($(".bui-alert-dialog-title")?.textContent, title);
+    }
+  });
+  await t.test("Confirm disabled, and as another element with the look of the button", async () => {
+    await start(null, inside(null, { disabled: true }));
+    assert.equal(confirm().disabled, true);
+    await on.click(confirm());
+    assert.ok(popup());
+    await start(null, inside(null, { nativeButton: false, render: h("div") }));
+    assert.deepEqual([confirm().localName, confirm().getAttribute("role"), confirm().className], ["div", "button", "bui-button bui-alert-dialog-confirm"]);
+    await on.focus(confirm());
+    await on.key("Enter");
+    assert.equal(popup(), null);
+  });
+  await t.test("no backdrop, or one with props; a container, and a handle with a payload", async () => {
+    await start(null, inside({ backdrop: false }));
+    assert.ok(popup() && !$(".bui-alert-dialog-backdrop"));
+    const dark = document.createElement("div"), handle = m.createAlertDialogHandle();
+    await on.clear();
+    document.body.append(dark);
+    await on.show(h("div", null, h(m.AlertDialogTrigger, { id: "open", handle, payload: "INV-0042" }, "Pay"), h(m.AlertDialog, { handle }, ({ payload }) => h(m.AlertDialogPopup, { backdrop: { className: "dim", title: "Behind" }, portal: { container: dark } }, h(m.AlertDialogTitle, null, payload)))));
+    await on.click(trigger());
+    assert.ok(dark.contains(popup()) && dark.contains($(".bui-alert-dialog-backdrop.dim[title=Behind]")) && $(".bui-alert-dialog-title").textContent === "INV-0042");
+    for (const [backdrop, count] of [[undefined, 1], [{ forceRender: true }, 2]]) {
+      await on.clear();
+      await on.show(h(m.AlertDialog, { defaultOpen: true }, h(m.AlertDialogPopup, null, h(m.AlertDialog, { defaultOpen: true }, h(m.AlertDialogPopup, { backdrop })))));
+      assert.deepEqual([$$("[role=alertdialog]").length, $$(".bui-alert-dialog-backdrop").length], [2, count]);
+    }
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("drawer: its edge, names, focus, closing, the viewport, and Base UI's own root", async t => {
+  const on = page(), { h, $, $$, Base } = on, { Button } = on.components.button, m = on.components.drawer, document = on.window.document;
+  const popup = () => $("[role=dialog]"), trigger = () => $("#open"), view = () => $(".bui-drawer-viewport");
+  const inside = props => h(m.DrawerPopup, props, h(m.DrawerTitle, null, "Filters"), h(m.DrawerDescription, null, "Newest first."), h(m.DrawerActions, null, h(m.DrawerClose, { id: "done", render: h(Button) }, "Done")));
+  const start = async (root, popup, Root = m.Drawer) => { await on.clear(); await on.show(h(Root, root, h(m.DrawerTrigger, { id: "open", render: h(Button, { variant: "soft" }) }, "Filters"), inside(popup))); await on.focus(trigger()); await on.click(trigger()); };
+  await t.test("the direction is on the popup and on the viewport, and `down` when left out", async () => {
+    for (const swipeDirection of ["right", "left", "down", "up", undefined]) {
+      await start({ swipeDirection });
+      assert.deepEqual([popup().dataset.swipeDirection, view().dataset.side], [swipeDirection ?? "down", swipeDirection ?? "down"]);
+    }
+    await start({ swipeDirection: "left" }, null, Base.Drawer.Root);
+    assert.deepEqual([popup().dataset.swipeDirection, view().hasAttribute("data-side")], ["left", false], "nothing is made up under Base UI's own root");
+  });
+  await t.test("names, focus, Escape, the button and a press outside", async () => {
+    await start({ swipeDirection: "right" });
+    assert.deepEqual(["aria-labelledby", "aria-describedby"].map(name => document.getElementById(popup().getAttribute(name))?.textContent), ["Filters", "Newest first."]);
+    assert.ok(document.activeElement === popup() && $(".bui-drawer-popup > .bui-drawer-content > .bui-drawer-title"));
+    for (const close of [() => on.key("Escape"), () => on.click($("#done")), () => on.click($(".bui-drawer-backdrop"))]) {
+      await close();
+      assert.ok(!popup() && document.activeElement === trigger());
+      await on.click(trigger());
+    }
+  });
+  await t.test("not modal and without a backdrop, the page stays usable; props of backdrop, viewport and portal", async () => {
+    await start({ modal: false, disablePointerDismissal: true }, { backdrop: false });
+    await on.click(document.body);
+    assert.ok(popup() && !$(".bui-drawer-backdrop"));
+    const dark = document.createElement("div");
+    await on.clear();
+    document.body.append(dark);
+    await on.show(h(m.Drawer, { defaultOpen: true }, inside({ backdrop: { className: "dim", title: "Behind" }, viewport: { className: "mine", id: "view", style: { padding: "3px" }, "data-side": "own" }, portal: { container: dark } })));
+    assert.ok(dark.contains(popup()) && dark.contains($(".bui-drawer-backdrop.dim[title=Behind]")));
+    assert.deepEqual([view().className, view().id, view().style.padding, view().dataset.side], ["bui-drawer-viewport mine", "view", "3px", "own"]);
+    for (const [backdrop, count] of [[undefined, 1], [{ forceRender: true }, 2]]) {
+      await on.clear();
+      await on.show(h(m.Drawer, { defaultOpen: true }, h(m.DrawerPopup, null, h(m.Drawer, { defaultOpen: true, swipeDirection: "up" }, h(m.DrawerPopup, { backdrop })))));
+      assert.deepEqual([$$(".bui-drawer-viewport").map(view => view.dataset.side), $$(".bui-drawer-backdrop").length], [["down", "up"], count]);
+    }
+  });
+  await t.test("controlled and refused, and a handle with a payload", async () => {
+    const reasons = [], handle = m.createDrawerHandle();
+    function Controlled() { const [open, set] = on.window.React.useState(false); return h(m.Drawer, { open, onOpenChange: (next, details) => { reasons.push(details.reason); if (details.reason === "escape-key") details.cancel(); else set(next); } }, h(m.DrawerTrigger, { id: "open" }, "Open"), inside()); }
+    await on.clear();
+    await on.show(h(Controlled));
+    await on.click(trigger());
+    await on.key("Escape");
+    assert.ok(popup());
+    await on.click($("#done"));
+    assert.deepEqual([popup(), reasons], [null, ["trigger-press", "escape-key", "close-press"]]);
+    await on.clear();
+    await on.show(h("div", null, h(m.DrawerTrigger, { id: "open", handle, payload: "INV-0042" }, "Pay"), h(m.Drawer, { handle }, ({ payload }) => h(m.DrawerPopup, null, h(m.DrawerTitle, null, payload)))));
+    await on.click(trigger());
+    assert.equal($(".bui-drawer-title").textContent, "INV-0042");
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("popover: names, focus, sides and distance, a backdrop only when asked for, modal, hover and a handle", async t => {
+  const on = page(), { h, $ } = on, { Button } = on.components.button, m = on.components.popover, document = on.window.document;
+  placed(on);
+  const popup = () => $(".bui-popover-popup"), trigger = () => $("#open");
+  const inside = props => h(m.PopoverPopup, props, h(m.PopoverTitle, null, "Last release"), h(m.PopoverDescription, null, "Yesterday."), h(m.PopoverClose, { render: h(Button, { variant: "soft" }) }, "Got it"));
+  const start = async (props, root, more) => { await on.clear(); await on.show(h(m.Popover, root, h(m.PopoverTrigger, { id: "open", render: h(Button, { variant: "outline" }), ...more }, "Details"), inside(props))); await on.focus(trigger()); await on.click(trigger()); };
+  await t.test("the title names it; focus goes in and comes back by Escape, the button and a press outside", async () => {
+    await start();
+    assert.deepEqual([popup().getAttribute("role"), ...["aria-labelledby", "aria-describedby"].map(name => document.getElementById(popup().getAttribute(name))?.textContent)], ["dialog", "Last release", "Yesterday."]);
+    assert.deepEqual([$(".bui-popover-close").className, $(".bui-popover-close").dataset.variant], ["bui-button bui-popover-close", "soft"]);
+    assert.ok(document.activeElement === $(".bui-popover-close"));
+    for (const close of [() => on.key("Escape"), () => on.click($(".bui-popover-close"))]) {
+      await close();
+      assert.ok(!popup() && document.activeElement === trigger());
+      await on.click(trigger());
+    }
+    await on.click(document.body);
+    assert.equal(popup(), null);
+  });
+  await t.test("distance 8, with an arrow 12, or what the app says, on every side", async () => {
+    for (const [props, expected] of [[null, [8, "bottom", "center"]], ...["bottom", "top", "left", "right"].map(side => [{ side, arrow: true }, [12, side, "center"]]), [{ side: "top", align: "end", sideOffset: 3 }, [3, "top", "end"]], [{ arrow: true, sideOffset: 0 }, [0, "bottom", "center"]], [{ positioner: { className: "mine", side: "left" } }, [8, "left", "center"]]]) {
+      await start(props);
+      const positioner = $(".bui-positioner");
+      assert.deepEqual([distance(positioner), positioner.dataset.side, positioner.dataset.align], expected, JSON.stringify(props));
+      assert.deepEqual([!!$(".bui-popover-popup > .bui-popover-arrow"), positioner.className], [!!props?.arrow, props?.positioner ? "bui-positioner mine" : "bui-positioner"]);
+    }
+    const places = [];
+    for (const alignOffset of [undefined, 9]) { await start({ align: "start", alignOffset }); places.push(/translate\((\d+)px/.exec($(".bui-positioner").getAttribute("style"))[1]); }
+    assert.deepEqual(places, ["500", "509"]);
+  });
+  await t.test("a backdrop only when given, its props, modal, and a container", async () => {
+    await start(null, { modal: true });
+    assert.equal($(".bui-popover-backdrop"), null);
+    const dark = document.createElement("div");
+    await start({ backdrop: { className: "dim", title: "Behind" }, portal: { container: dark } }, { modal: true });
+    document.body.append(dark);
+    assert.ok(dark.contains(popup()) && dark.contains($(".bui-popover-backdrop.dim[title=Behind]")));
+    await start({ backdrop: {} });
+    assert.equal($(".bui-popover-backdrop").className, "bui-popover-backdrop");
+  });
+  await t.test("by hover, controlled and refused, a handler that stops ours, and a handle", async () => {
+    await on.clear();
+    await on.show(h(m.Popover, null, h(m.PopoverTrigger, { id: "open", openOnHover: true, delay: 0 }, "Details"), inside()));
+    for (const type of ["pointerenter", "mouseenter", "mousemove"]) trigger().dispatchEvent(new on.window.MouseEvent(type, { bubbles: type === "mousemove" }));
+    await on.settled();
+    assert.ok(popup());
+    const reasons = [];
+    await start(null, { onOpenChange: (open, details) => { reasons.push(details.reason); if (!open && details.reason === "escape-key") details.cancel(); } });
+    await on.key("Escape");
+    assert.ok(popup() && reasons.join() === "trigger-press,escape-key");
+    await start(null, null, { onClick: event => event.preventBaseUIHandler() });
+    assert.equal(popup(), null);
+    const handle = m.createPopoverHandle();
+    await on.clear();
+    await on.show(h("div", null, h(m.PopoverTrigger, { id: "open", handle, payload: "INV-0042" }, "Pay"), h(m.Popover, { handle }, ({ payload }) => h(m.PopoverPopup, null, h(m.PopoverTitle, null, payload)))));
+    await on.click(trigger());
+    assert.equal($(".bui-popover-title").textContent, "INV-0042");
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("preview-card: a link that shows a card by focus and pointer, sides and distance, and a handle", async t => {
+  const on = page(), { h, $ } = on, m = on.components["preview-card"], document = on.window.document;
+  placed(on);
+  const card = () => $(".bui-preview-card-popup"), link = () => $("a"), start = async (popup, trigger, root) => { await on.clear(); await on.show(h(m.PreviewCard, root, h(m.PreviewCardTrigger, { href: "#docs", delay: 0, closeDelay: 0, ...trigger }, "Docs"), h(m.PreviewCardPopup, popup, h(m.PreviewCardTitle, null, "The docs"), h(m.PreviewCardDescription, null, "All of them.")))); };
+  await t.test("focus opens it and stays on the link; Escape and blur close it", async () => {
+    await start();
+    assert.equal(link().getAttribute("href"), "#docs");
+    await on.focus(link());
+    await on.until(card, "focus opens it");
+    assert.ok(document.activeElement === link() && card().textContent === "The docsAll of them.");
+    await on.key("Escape");
+    assert.equal(card(), null);
+    link().blur();
+    await on.focus(link());
+    await on.until(card, "focus opens it again");
+    link().blur();
+    await on.until(() => !card(), "blur closes it");
+  });
+  await t.test("the pointer opens it, and a press follows the link", async () => {
+    const pressed = [];
+    await start(null, { onClick: event => { pressed.push(event.defaultPrevented); event.preventDefault(); } });
+    for (const type of ["pointerenter", "mouseenter", "mousemove"]) link().dispatchEvent(new on.window.MouseEvent(type, { bubbles: type === "mousemove" }));
+    await on.until(card, "the pointer opens it");
+    await on.click(link());
+    assert.deepEqual(pressed, [false]);
+  });
+  await t.test("distance 8, with an arrow 12, or what the app says; a container; refused; and a handle", async () => {
+    for (const [props, expected] of [[null, [8, "bottom", "center"]], [{ arrow: true, side: "top" }, [12, "top", "center"]], [{ side: "right", align: "start", sideOffset: 3 }, [3, "right", "start"]], [{ positioner: { className: "mine", sideOffset: 5 } }, [5, "bottom", "center"]]]) {
+      await start(props);
+      await on.focus(link());
+      await on.until(card, "it opens");
+      const positioner = $(".bui-positioner");
+      assert.deepEqual([distance(positioner), positioner.dataset.side, positioner.dataset.align], expected, JSON.stringify(props));
+      assert.deepEqual([!!$(".bui-preview-card-popup > .bui-preview-card-arrow"), positioner.className], [!!props?.arrow, props?.positioner ? "bui-positioner mine" : "bui-positioner"]);
+    }
+    await start({ align: "start", alignOffset: 9 });
+    await on.focus(link());
+    await on.until(card, "it opens");
+    assert.match($(".bui-positioner").getAttribute("style"), /translate\(509px, /);
+    const asked = [];
+    await start(null, null, { onOpenChange: (open, details) => { asked.push([open, details.reason]); details.cancel(); } });
+    await on.focus(link());
+    await on.until(() => asked.length, "it asks the app");
+    assert.deepEqual([asked[0], card()], [[true, "trigger-focus"], null]);
+    const dark = document.createElement("div"), handle = m.createPreviewCardHandle();
+    await on.clear();
+    document.body.append(dark);
+    await on.show(h("div", null, h(m.PreviewCardTrigger, { handle, payload: "INV-0042", href: "#pay", delay: 0 }, "Pay"), h(m.PreviewCard, { handle }, ({ payload }) => h(m.PreviewCardPopup, { portal: { container: dark } }, h(m.PreviewCardTitle, null, payload)))));
+    await on.focus(link());
+    await on.until(card, "it opens");
+    assert.ok(dark.contains(card()) && $("strong").textContent === "INV-0042");
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("navigation-menu: opens by click and key, moves between items, links, vertical, controlled and a router's link", async t => {
+  const on = page(), { h, $, $$ } = on, m = on.components["navigation-menu"], document = on.window.document;
+  placed(on);
+  const item = (name, props) => h(m.NavigationMenuItem, { key: name, value: name }, h(m.NavigationMenuTrigger, { id: name, ...props }, name), h(m.NavigationMenuContent, null, h(m.NavigationMenuLink, { href: `#${name}`, id: `${name}-link` }, h(m.NavigationMenuLinkTitle, null, `All of ${name}`), h(m.NavigationMenuLinkDescription, null, "Read more."))));
+  const site = (root, popup, ...more) => h(m.NavigationMenu, { "aria-label": "Site", ...root }, h(m.NavigationMenuList, null, item("Product"), item("Company"), h(m.NavigationMenuItem, { key: "p" }, h(m.NavigationMenuTriggerLink, { href: "#pricing", active: true }, "Pricing")), ...more), h(m.NavigationMenuPopup, popup));
+  const start = async (...all) => { await on.clear(); await on.show(site(...all)); }, content = () => $(".bui-navigation-menu-viewport .bui-navigation-menu-content")?.textContent;
+  await t.test("a click opens the content in the popup, another trigger changes it, Escape goes back", async () => {
+    const changes = [];
+    await start({ onValueChange: (value, details) => changes.push([value, details.reason]) });
+    assert.deepEqual([$("nav").getAttribute("aria-label"), $("#Product").getAttribute("aria-expanded"), $("#Product .bui-navigation-menu-icon > svg").getAttribute("aria-hidden")], ["Site", "false", "true"]);
+    await on.focus($("#Product"));
+    await on.click($("#Product"));
+    assert.deepEqual([content(), $("#Product").getAttribute("aria-expanded")], ["All of ProductRead more.", "true"]);
+    await on.click($("#Company"));
+    assert.equal($$(".bui-navigation-menu-viewport .bui-navigation-menu-content").at(-1).textContent, "All of CompanyRead more.");
+    assert.equal($$(".bui-navigation-menu-popup").length, 1);
+    await on.key("Escape");
+    assert.equal($(".bui-navigation-menu-popup"), null);
+    assert.deepEqual(changes, [["Product", "trigger-press"], ["Company", "trigger-press"], [null, "escape-key"]]);
+  });
+  await t.test("arrows move along the bar, also to a plain link; Down opens, and Tab goes into the content", async () => {
+    await start();
+    await on.focus($("#Product"));
+    const seen = [];
+    for (const key of ["ArrowRight", "ArrowRight", "ArrowLeft"]) { await on.key(key); seen.push(document.activeElement.textContent); }
+    assert.deepEqual(seen, ["Company", "Pricing", "Company"]);
+    await on.key("ArrowDown");
+    assert.equal(content(), "All of CompanyRead more.");
+    // The next Tab stop is a guard of Base UI, which passes focus on.
+    assert.ok(document.activeElement.nextElementSibling.matches("[data-base-ui-focus-guard][tabindex='0']"));
+    await on.focus(document.activeElement.nextElementSibling);
+    assert.equal(document.activeElement.id, "Company-link");
+  });
+  await t.test("the current page, another icon or none, and a link of a router that closes the menu", async () => {
+    const followed = [];
+    await start(null, null, h(m.NavigationMenuItem, { key: "x", value: "x" }, h(m.NavigationMenuTrigger, { id: "x", icon: h("b", null, "+") }, "More"), h(m.NavigationMenuContent, null, h(m.NavigationMenuLink, { closeOnClick: true, render: h("a", { href: "#own", "data-router": "", onClick: event => { followed.push("own"); event.preventDefault(); } }) }, "Own"))));
+    assert.deepEqual([$("a[href='#pricing']").getAttribute("aria-current"), $("a[href='#pricing']").className, $("#x .bui-navigation-menu-icon").innerHTML], ["page", "bui-navigation-menu-trigger", "<b>+</b>"]);
+    await on.click($("#x"));
+    const link = $("a[data-router]");
+    assert.equal(link.className, "bui-navigation-menu-link");
+    await on.click(link);
+    assert.deepEqual([followed, $(".bui-navigation-menu-popup")], [["own"], null]);
+  });
+  await t.test("vertical: said on the root for the CSS, up and down move, and the popup is where the app puts it", async () => {
+    await start({ orientation: "vertical" }, { side: "right", align: "start", sideOffset: 4, positioner: { className: "mine", id: "own" } });
+    assert.deepEqual([$("nav").dataset.orientation, $("nav").hasAttribute("orientation")], ["vertical", false]);
+    await on.focus($("#Product"));
+    await on.key("ArrowDown");
+    assert.equal(document.activeElement.id, "Company");
+    await on.click(document.activeElement);
+    const { dataset, className, id } = $(".bui-positioner");
+    assert.deepEqual([dataset.side, dataset.align, className, id], ["right", "start", "bui-positioner bui-navigation-menu-positioner mine", "own"]);
+    await start();
+    assert.equal($("nav").hasAttribute("data-orientation"), false);
+  });
+  await t.test("distance 8 or the app's, and offset along the trigger", async () => {
+    const at = async popup => { await start(null, { align: "start", ...popup }); await on.click($("#Product")); const style = $(".bui-positioner").style; return [parseFloat(style.top), parseFloat(style.left)]; };
+    const [top, left] = await at();
+    assert.deepEqual([await at({ sideOffset: 3 }), await at({ alignOffset: 9 })], [[top - 5, left], [top, left + 9]]);
+    assert.equal(top, 438);
+  });
+  await t.test("controlled, refused, a container, and other children of the popup", async () => {
+    await start({ value: "Product", onValueChange: () => {} });
+    await on.key("Escape");
+    assert.equal(content(), "All of ProductRead more.");
+    await start({ onValueChange: (_, details) => details.cancel() });
+    await on.click($("#Product"));
+    assert.equal($(".bui-navigation-menu-popup"), null);
+    const dark = document.createElement("div");
+    await start(null, { portal: { container: dark }, children: h("div", { id: "around" }, h(on.Base.NavigationMenu.Viewport, { className: "own" })) });
+    document.body.append(dark);
+    await on.click($("#Product"));
+    assert.ok(dark.contains($(".bui-navigation-menu-popup > #around > .own .bui-navigation-menu-content") ?? $("#around .own")) && !$(".bui-navigation-menu-viewport"));
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("toast: drawn by default or by the app, its action and close, where focus goes, a promise, and a manager outside of React", async t => {
+  const on = page(), { h, $, $$, window } = on, m = on.components.toast, document = window.document;
+  const texts = () => $$(".bui-toast").map(toast => toast.textContent);
+  let manager;
+  const Give = () => { manager = m.useToastManager(); return h("button", { id: "app" }, "Save"); };
+  const start = async (viewport, provider) => { await on.clear(); await on.show(h(m.ToastProvider, { timeout: 0, ...provider }, h(Give), h(m.ToastViewport, viewport))); };
+  const add = async options => { const id = manager.add(options); await on.settled(); return id; };
+  await t.test("by default: title, description, action and close, and only what the toast has", async () => {
+    await start();
+    const pressed = [];
+    await add({ title: "Archived", description: "Just now.", type: "success", actionProps: { children: "Undo", onClick: () => pressed.push("undo") } });
+    const toast = $(".bui-toast");
+    assert.deepEqual([toast.getAttribute("role"), toast.dataset.type, ...["aria-labelledby", "aria-describedby"].map(name => document.getElementById(toast.getAttribute(name))?.textContent), $("[role=region]").getAttribute("aria-label")], ["dialog", "success", "Archived", "Just now.", "Notifications"]);
+    assert.deepEqual([$(".bui-toast > .bui-toast-content > .bui-toast-text > .bui-toast-title").textContent, $(".bui-toast-close").getAttribute("aria-label"), $(".bui-toast-close").textContent], ["Archived", "Dismiss", "×"]);
+    await on.click($(".bui-toast-action"));
+    assert.deepEqual(pressed, ["undo"]);
+    await on.click($(".bui-toast-close"));
+    assert.deepEqual(texts(), []);
+    await add({ title: "Saved" });
+    assert.deepEqual([$(".bui-toast-action"), $(".bui-toast-description"), texts()], [null, null, ["Saved×"]]);
+  });
+  await t.test("a function draws it another way, with its data, own texts and names", async () => {
+    await start({ children: toast => h(m.Toast, { toast, className: "mine", swipeDirection: "left" }, h(m.ToastTitle, null, `New: ${toast.title}`), h("em", null, toast.data.by), h(m.ToastAction, null, "Open"), h(m.ToastClose, { "aria-label": "Close it" }, "Close")), id: "own", portal: { id: "around" } });
+    await add({ title: "Note", data: { by: "Ada" } });
+    assert.deepEqual([texts(), $(".bui-toast.mine > .bui-toast-content > em").textContent, $(".bui-toast-close").getAttribute("aria-label")], [["New: NoteAdaOpenClose"], "Ada", "Close it"]);
+    assert.ok($("#around > #own.bui-toast-viewport"));
+  });
+  await t.test("focus goes back to where it was when the toast that had it closes, and not when it went elsewhere", async () => {
+    const seen = [];
+    await start({ onFocus: () => seen.push("focus"), onBlur: () => seen.push("blur") });
+    await on.focus($("#app"));
+    for (const title of ["One", "Two"]) await add({ title });
+    for (const left of [1, 0]) {
+      await on.focus($(".bui-toast-close"));
+      await on.click($(".bui-toast-close"));
+      assert.deepEqual([texts().length, document.activeElement === (left ? $(".bui-toast") : $("#app"))], [left, true], "to the next toast, which Base UI does, and after the last one back");
+    }
+    assert.ok(seen.includes("focus") && seen.includes("blur"), "the app's handlers run as well");
+    const other = document.body.appendChild(document.createElement("input"));
+    await add({ title: "Note" });
+    await on.focus($(".bui-toast-close"));
+    await on.focus(other);
+    other.blur();
+    await on.click($(".bui-toast-close"));
+    assert.ok(document.activeElement === document.body, "it is not taken back to a place that was left");
+    other.remove();
+  });
+  await t.test("F6 goes to the toasts, and Shift+Tab from there back", async () => {
+    await start();
+    await on.focus($("#app"));
+    await add({ title: "Saved" });
+    await on.key("F6");
+    assert.ok(document.activeElement === $(".bui-toast-viewport") && $(".bui-toast").hasAttribute("data-expanded"));
+    document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
+    await on.settled();
+    assert.ok(document.activeElement === $("#app"));
+  });
+  await t.test("a swipe takes it away, in its direction only", async () => {
+    await start();
+    await add({ title: "Saved" });
+    const swipe = async x => {
+      const fire = (type, clientX) => $(".bui-toast").dispatchEvent(new window.PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerId: 1, pointerType: "mouse", clientX, clientY: 100, movementX: clientX - 100 }));
+      fire("pointerdown", 100);
+      for (const part of [0.2, 0.6, 1]) fire("pointermove", 100 + x * part);
+      await on.settled();
+      fire("pointerup", 100 + x);
+      await on.settled();
+    };
+    await swipe(-120);
+    assert.equal(texts().length, 1);
+    await swipe(120);
+    assert.equal(texts().length, 0);
+  });
+  await t.test("a promise goes through its states, update changes one, and an urgent one is announced at once", async () => {
+    await start();
+    for (const [how, last] of [["done", "Uploaded: a.png"], ["stop", "Failed"]]) {
+      let settle;
+      const work = manager.promise(new Promise((done, stop) => { settle = { done, stop }; }), { loading: "Uploading", success: name => ({ title: `Uploaded: ${name}` }), error: { title: "Failed" } }).catch(() => {});
+      await on.settled();
+      assert.deepEqual([$(".bui-toast").dataset.type, $(".bui-toast-text").textContent], ["loading", "Uploading"]);
+      settle[how]("a.png");
+      await work;
+      await on.settled();
+      assert.deepEqual([$(".bui-toast").dataset.type, $(".bui-toast-text").textContent.includes(last)], [how === "done" ? "success" : "error", true]);
+      manager.close();
+      await on.settled();
+    }
+    const id = await add({ title: "One", priority: "high" });
+    assert.deepEqual([$(".bui-toast").getAttribute("role"), $("[role=alert]").textContent], ["alertdialog", "One"]);
+    manager.update(id, { title: "Two" });
+    await on.settled();
+    assert.equal($(".bui-toast-title").textContent, "Two");
+  });
+  await t.test("a manager outside of React, the limit, and a container with its own mode", async () => {
+    const outside = m.createToastManager(), dark = document.createElement("div");
+    await start({ portal: { container: dark } }, { toastManager: outside, limit: 1 });
+    document.body.append(dark);
+    for (const title of ["One", "Two"]) outside.add({ title });
+    await on.settled();
+    assert.deepEqual([$$(".bui-toast").map(toast => [toast.querySelector("h2").textContent, toast.hasAttribute("data-limited")]), dark.contains($(".bui-toast"))], [[["Two", false], ["One", true]], true]);
+  });
+  await t.test("the showcase of a promise looks as the stored one when it is kept", async () => {
+    await same("toast", "Promise", async (on, take) => {
+      await on.click(on.$("button"));
+      take();
+      await on.until(() => on.$(".bui-toast[data-type=success]"), "the upload is finished");
+      take();
+    });
   });
   assert.deepEqual(on.errors, []);
 });

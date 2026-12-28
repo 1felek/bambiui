@@ -1,7 +1,10 @@
 "use client";
 import type * as React from "react";
-import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Field as FormField } from "@base-ui/react/field";
+import {
+  Autocomplete, AutocompleteCollection, AutocompleteEmpty, AutocompleteGroup, AutocompleteGroupLabel, AutocompleteInput, AutocompleteItem, AutocompleteList, AutocompletePopup,
+  type AutocompleteInputProps,
+} from "../autocomplete";
 
 const tags = ["accessibility", "animation", "bug", "design", "docs", "feature"];
 const groups = [
@@ -9,102 +12,88 @@ const groups = [
   { label: "Look", items: ["animation", "design"] },
 ];
 
-const Item = (tag: string) => (
-  <Autocomplete.Item key={tag} value={tag} className="bui-autocomplete-item">
-    {tag}
-  </Autocomplete.Item>
-);
+const Item = (tag: string) => <AutocompleteItem key={tag} value={tag}>{tag}</AutocompleteItem>;
 
-const Field = (props: Autocomplete.Input.Props) => (
-  <Autocomplete.Input className="bui-autocomplete-input" placeholder="Search tags" aria-label="Search tags" {...props} />
-);
+const Field = (props: AutocompleteInputProps) => <AutocompleteInput placeholder="Search tags" aria-label="Search tags" {...props} />;
 
-function Popup({ children }: { children?: React.ReactNode }) {
-  return (
-    <Autocomplete.Portal>
-      <Autocomplete.Positioner className="bui-positioner" sideOffset={6}>
-        <Autocomplete.Popup className="bui-autocomplete-popup">
-          <Autocomplete.Empty>
-            <div className="bui-autocomplete-empty">No tags found.</div>
-          </Autocomplete.Empty>
-          {children ?? <Autocomplete.List aria-label="Tags">{Item}</Autocomplete.List>}
-        </Autocomplete.Popup>
-      </Autocomplete.Positioner>
-    </Autocomplete.Portal>
-  );
-}
+const Popup = ({ children }: { children?: React.ReactNode }) => (
+  <AutocompletePopup>
+    <AutocompleteEmpty>No tags found.</AutocompleteEmpty>
+    {children ?? <AutocompleteList aria-label="Tags">{Item}</AutocompleteList>}
+  </AutocompletePopup>
+);
 
 export const Default = () => (
-  <Autocomplete.Root items={tags}>
+  <Autocomplete items={tags}>
     <Field />
     <Popup />
-  </Autocomplete.Root>
+  </Autocomplete>
 );
 
 export const OpenOnClick = () => (
-  <Autocomplete.Root items={tags} openOnInputClick>
+  <Autocomplete items={tags} openOnInputClick>
     <Field />
     <Popup />
-  </Autocomplete.Root>
+  </Autocomplete>
 );
 
 export const AutoHighlight = () => (
-  <Autocomplete.Root items={tags} autoHighlight>
+  <Autocomplete items={tags} autoHighlight>
     <Field />
     <Popup />
-  </Autocomplete.Root>
+  </Autocomplete>
 );
 
 // Fills in the highlighted tag while you move through the list.
 export const InlineCompletion = () => (
-  <Autocomplete.Root items={tags} mode="both">
+  <Autocomplete items={tags} mode="both">
     <Field />
     <Popup />
-  </Autocomplete.Root>
+  </Autocomplete>
 );
 
 export const LimitedResults = () => (
-  <Autocomplete.Root items={tags} limit={3} openOnInputClick>
+  <Autocomplete items={tags} limit={3} openOnInputClick>
     <Field />
     <Popup />
-  </Autocomplete.Root>
+  </Autocomplete>
 );
 
 export const Grouped = () => (
-  <Autocomplete.Root items={groups} openOnInputClick>
+  <Autocomplete items={groups} openOnInputClick>
     <Field />
     <Popup>
-      <Autocomplete.List aria-label="Tags">
+      <AutocompleteList aria-label="Tags">
         {(group: (typeof groups)[number]) => (
-          <Autocomplete.Group key={group.label} items={group.items}>
-            <Autocomplete.GroupLabel className="bui-autocomplete-group-label">{group.label}</Autocomplete.GroupLabel>
-            <Autocomplete.Collection>{Item}</Autocomplete.Collection>
-          </Autocomplete.Group>
+          <AutocompleteGroup key={group.label} items={group.items}>
+            <AutocompleteGroupLabel>{group.label}</AutocompleteGroupLabel>
+            <AutocompleteCollection>{Item}</AutocompleteCollection>
+          </AutocompleteGroup>
         )}
-      </Autocomplete.List>
+      </AutocompleteList>
     </Popup>
-  </Autocomplete.Root>
+  </Autocomplete>
 );
 
 export const ReadOnly = () => (
-  <Autocomplete.Root items={tags} defaultValue="design" readOnly>
+  <Autocomplete items={tags} defaultValue="design" readOnly>
     <Field />
     <Popup />
-  </Autocomplete.Root>
+  </Autocomplete>
 );
 
 export const Disabled = () => (
-  <Autocomplete.Root items={tags} disabled>
+  <Autocomplete items={tags} disabled>
     <Field />
     <Popup />
-  </Autocomplete.Root>
+  </Autocomplete>
 );
 
 export const Invalid = () => (
   <FormField.Root invalid>
-    <Autocomplete.Root items={tags}>
+    <Autocomplete items={tags}>
       <Field />
       <Popup />
-    </Autocomplete.Root>
+    </Autocomplete>
   </FormField.Root>
 );
