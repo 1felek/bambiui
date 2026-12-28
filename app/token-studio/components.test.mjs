@@ -1033,6 +1033,15 @@ test("autocomplete: typing, keys, modes, groups, the empty text, a Field and a f
     assert.deepEqual([input().value, options()], ["docs", []]);
     assert.deepEqual([changes, opened], [[["do", "input-change"], ["docs", "item-press"]], [true, false, true, false]]);
   });
+  await t.test("a disabled item says so and cannot be chosen", async () => {
+    await start(null, null, null, h(m.AutocompleteList, { key: 1 }, tag => h(m.AutocompleteItem, { key: tag, value: tag, disabled: tag === "docs" }, tag)));
+    await on.type(input(), "do");
+    assert.deepEqual($$("[role=option]").map(option => [option.textContent, option.getAttribute("aria-disabled") === "true", option.hasAttribute("data-disabled")]), [["docs", true, true], ["donate", false, false]]);
+    await on.click($("[role=option]"));
+    assert.equal(input().value, "do");
+    await on.click($$("[role=option]")[1]);
+    assert.equal(input().value, "donate");
+  });
   await t.test("nothing found: the class is inside the part that stays in the page", async () => {
     await start();
     await on.type(input(), "bu");
@@ -1211,6 +1220,20 @@ test("menubar: arrows between the menus, open or not, vertical, one tab stop, an
     await on.key("ArrowDown");
     assert.equal(at(), "Undo");
     assert.deepEqual([distance($(".bui-positioner")), $(".bui-positioner").dataset.side, $(".bui-positioner").dataset.align], [6, "bottom", "start"]);
+  });
+  await t.test("the arrows go round, unless the app says not to; the pointer moves an open menu and opens none", async () => {
+    for (const [bar, last] of [[null, "File"], [{ loopFocus: false }, "Edit"]]) {
+      await start(bar);
+      for (const label of ["Edit", last]) { await on.key("ArrowRight"); assert.equal(at(), label); }
+    }
+    // Base UI decides about hover in a bar, whatever `openOnHover` says: closed it opens nothing, and an open menu moves.
+    for (const [open, props, shown] of [[false, { openOnHover: true }, []], [true, null, ["Undo"]]]) {
+      await start(null, ...[["File", "New"], ["Edit", "Undo"]].map(([label, item]) => h(m.MenubarMenu, { key: label }, h(m.MenubarTrigger, { delay: 0, ...props }, label), h(m.MenubarPopup, null, h(m.MenubarItem, null, item)))));
+      if (open) await on.click($(".bui-menubar-trigger"));
+      for (const type of ["pointerenter", "mouseenter", "mousemove"]) $$(".bui-menubar-trigger")[1].dispatchEvent(new on.window.MouseEvent(type, { bubbles: type === "mousemove" }));
+      await on.settled();
+      assert.deepEqual($$("[role=menu]").map(menu => menu.textContent), shown);
+    }
   });
   await t.test("with a menu open, the arrows open the next one; Escape goes back to its trigger", async () => {
     await start();
@@ -1395,7 +1418,7 @@ test("popover: names, focus, sides and distance, a backdrop only when asked for,
     assert.equal(popup(), null);
   });
   await t.test("distance 8, with an arrow 12, or what the app says, on every side", async () => {
-    for (const [props, expected] of [[null, [8, "bottom", "center"]], ...["bottom", "top", "left", "right"].map(side => [{ side, arrow: true }, [12, side, "center"]]), [{ side: "top", align: "end", sideOffset: 3 }, [3, "top", "end"]], [{ arrow: true, sideOffset: 0 }, [0, "bottom", "center"]], [{ positioner: { className: "mine", side: "left" } }, [8, "left", "center"]]]) {
+    for (const [props, expected] of [[null, [8, "bottom", "center"]], ...["bottom", "top", "left", "right"].map(side => [{ side, arrow: true }, [12, side, "center"]]), [{ side: "top", align: "end", sideOffset: 3 }, [3, "top", "end"]], [{ arrow: true, sideOffset: 0 }, [0, "bottom", "center"]], [{ positioner: { className: "mine", side: "left" } }, [8, "left", "center"]], [{ positioner: { className: "mine", collisionPadding: 380 } }, [8, "top", "center"]]]) {
       await start(props);
       const positioner = $(".bui-positioner");
       assert.deepEqual([distance(positioner), positioner.dataset.side, positioner.dataset.align], expected, JSON.stringify(props));
@@ -1461,6 +1484,15 @@ test("preview-card: a link that shows a card by focus and pointer, sides and dis
     await on.until(card, "the pointer opens it");
     await on.click(link());
     assert.deepEqual(pressed, [false]);
+  });
+  await t.test("it opens at once only when the app says so", async () => {
+    const opened = [], one = (id, delay) => h(m.PreviewCard, { key: id, onOpenChange: open => open && opened.push(id) }, h(m.PreviewCardTrigger, { id, href: "#docs", ...delay }, id), h(m.PreviewCardPopup, null, id));
+    await on.clear();
+    await on.show(h("div", null, one("later"), one("now", { delay: 0 })));
+    // Both get the pointer at once, the slow one first.
+    for (const id of ["later", "now"]) for (const type of ["pointerenter", "mouseenter", "mousemove"]) $(`#${id}`).dispatchEvent(new on.window.MouseEvent(type, { bubbles: type === "mousemove" }));
+    await on.until(() => opened.length, "the pointer opens it");
+    assert.equal(opened[0], "now");
   });
   await t.test("distance 8, with an arrow 12, or what the app says; a container; refused; and a handle", async () => {
     for (const [props, expected] of [[null, [8, "bottom", "center"]], [{ arrow: true, side: "top" }, [12, "top", "center"]], [{ side: "right", align: "start", sideOffset: 3 }, [3, "right", "start"]], [{ positioner: { className: "mine", sideOffset: 5 } }, [5, "bottom", "center"]]]) {
@@ -1533,6 +1565,9 @@ test("navigation-menu: opens by click and key, moves between items, links, verti
     assert.equal(link.className, "bui-navigation-menu-link");
     await on.click(link);
     assert.deepEqual([followed, $(".bui-navigation-menu-popup")], [["own"], null]);
+    await on.click($("#Product"));
+    await on.click($("#Product-link"));
+    assert.ok($(".bui-navigation-menu-popup"), "a link closes it only when the app says so");
   });
   await t.test("vertical: said on the root for the CSS, up and down move, and the popup is where the app puts it", async () => {
     await start({ orientation: "vertical" }, { side: "right", align: "start", sideOffset: 4, positioner: { className: "mine", id: "own" } });
