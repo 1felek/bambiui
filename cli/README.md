@@ -39,6 +39,7 @@ import { Button } from "@/components/bui/button";
 - They are thin: Base UI's own parts and props with the design's classes. There is no bambiui package to import from.
 - `--examples` also writes `examples/<component>.tsx`, which shows the variants with sample text, and the components that example uses. The Table example needs `@tanstack/react-table`; the Table component does not.
 - "Goes well with" names other components that are often used with it. They are not installed until you ask.
+- Forms have two open limits, a reset and `<NativeSelect multiple>`: see [what your app does](#forms-reset-and-multiple-native-selects).
 - A component this version does not have yet is refused by name, and nothing is written.
 
 What happens to a file that is there already:
@@ -61,11 +62,12 @@ Two limits of forms with Base UI 1.8.0 are open. The components of bambiui do no
 
 | Control | After a reset |
 | --- | --- |
-| Checkbox, Switch, Radio group, Checkbox group | Shows the last choice, but the form sends the first value |
+| Input, Textarea, Native select, when your app does not hold the value | Back at the first value |
+| Checkbox, Switch, Radio group, Checkbox group | Shows the last choice, but the form sends the first value. After the next render it sends the last choice again |
 | Number field, OTP field, Slider, Select, Combobox, Autocomplete | Keeps the last value, shown and sent |
-| Any control whose value your app holds, Input, Textarea and Native select too | Your value does not change until you set it back |
+| Any control whose value your app holds | As above, but Input and Textarea keep your value, and a Native select can show another option until the next render. Your value changes only when you set it |
 
-If a form can be reset, take over in `onReset`: set the values you hold back, and give a new `key` to a `Fragment` around the fields.
+To start a form again, set back the values you hold and give a new `key` to a `Fragment` around the fields. Do it in `onReset`, and after a save that worked:
 
 ```tsx
 import { Fragment, useState, type FormEvent } from "react";
@@ -75,18 +77,32 @@ import { Field } from "@/components/bui/field";
 import { Form } from "@/components/bui/form";
 import { Switch, SwitchLabel } from "@/components/bui/switch";
 
-export function Settings() {
+export function Settings({ save }: { save: (data: FormData) => Promise<void> }) {
   const [round, setRound] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [mail, setMail] = useState(true); // a value your app holds
 
-  function reset(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); // the browser's own reset changes only some controls
+  function startAgain() {
     setMail(true); // set back every value you hold
     setRound((n) => n + 1); // the other controls start again
+    setFailed(false);
+  }
+  function reset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); // the browser's own reset changes only some controls
+    startAgain();
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await save(new FormData(event.currentTarget));
+      startAgain();
+    } catch {
+      setFailed(true); // every entry stays
+    }
   }
 
   return (
-    <Form onReset={reset}>
+    <Form onSubmit={submit} onReset={reset}>
       <Fragment key={round}>
         <Field name="terms">
           <CheckboxLabel><Checkbox /> I agree</CheckboxLabel>
@@ -95,15 +111,19 @@ export function Settings() {
           <SwitchLabel><Switch checked={mail} onCheckedChange={setMail} /> News by mail</SwitchLabel>
         </Field>
       </Fragment>
+      {failed && <p role="alert">Not saved. Try again.</p>}
+      <Button type="submit">Save</Button>
       <Button type="reset">Reset</Button>
     </Form>
   );
 }
 ```
 
-Put every field inside the `Fragment` and the button outside, so that the button keeps the focus. Keep all three steps: without `preventDefault()`, a Native select whose value you hold can still show the wrong option. With `<form action>`, set the values and the `key` inside the action, before any `await`, since `onReset` may not run.
+Put every field inside the `Fragment` and the buttons outside, so that they keep the focus. Keep `preventDefault()` in `reset`: without it, a Native select whose value you hold can show the wrong option.
 
-**`<NativeSelect multiple>` in a `Field` loses choices.** ([#132](https://github.com/1felek/bambiui/issues/132)) `onFormSubmit` gets only the first one, and `validate` gets no list. Use `<Select multiple>`, or read the form and the element yourself:
+**With `<form action>`, React resets the form after every action, also when saving failed.** Then Input, Textarea and Native select lose the entry, and Checkbox, Switch, Radio group and Checkbox group show one value and send another. If saving can fail, save in `onSubmit` as above. If not, start again inside the action; after an `await`, do it in `startTransition`.
+
+**`<NativeSelect multiple>` in a `Field` loses choices.** ([#132](https://github.com/1felek/bambiui/issues/132)) `onFormSubmit` gets only the first one, and `validate` gets no list. Use `<Select multiple>`, or read the form and the element yourself. `getAll` gives every choice; `Object.fromEntries(new FormData(form))` keeps only the last:
 
 ```tsx
 import { useRef } from "react";
