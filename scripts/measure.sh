@@ -5,10 +5,8 @@ one() { # label, script, flags, parts
   to=$(date +%s.%N); read -r _ u n s i w q sq st _ < /proc/stat; b1=$((u+n+s+q+sq+st)); t1=$((b1+i+w))
   echo "TOTAL $1 $(echo "$to - $from" | bc) cpu $(( (b1-b0)*100/(t1-t0) ))% steal $st"
 }
-for round in 1 2 3; do
+for round in 1 2 3 4; do
   one v0 v0.mjs ""
-  one v1 v1.mjs ""
-  one v1gpu v1.mjs "--disable-gpu"
+  one v2 v2.mjs ""
+  one v2poll15 v2.mjs "15"
 done
-one pages-alone v1.mjs "" pages
-one components-alone v1.mjs "" components
