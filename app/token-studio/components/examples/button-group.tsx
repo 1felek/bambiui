@@ -1,7 +1,7 @@
 "use client";
-import { Button } from "@base-ui/react/button";
-import { Input } from "@base-ui/react/input";
-import { Menu } from "@base-ui/react/menu";
+import { ButtonGroup, ButtonGroupButton, ButtonGroupDivider, ButtonGroupText } from "../button-group";
+import { Input } from "../input";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../menu";
 
 const Icon = ({ path }: { path: string }) => (
   <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
@@ -14,100 +14,96 @@ const down = "m4 6 4 4 4-4";
 
 // For actions. When one of the buttons stays pressed, use a toggle group.
 export const Default = () => (
-  <div className="bui-button-group" role="group" aria-label="Message">
-    <Button className="bui-button" data-variant="outline">Reply</Button>
-    <Button className="bui-button" data-variant="outline">Forward</Button>
-    <Button className="bui-button" data-variant="outline">Archive</Button>
-  </div>
+  <ButtonGroup aria-label="Message">
+    <ButtonGroupButton variant="outline">Reply</ButtonGroupButton>
+    <ButtonGroupButton variant="outline">Forward</ButtonGroupButton>
+    <ButtonGroupButton variant="outline">Archive</ButtonGroupButton>
+  </ButtonGroup>
 );
 
 export const Solid = () => (
-  <div className="bui-button-group" role="group" aria-label="Publish">
-    <Button className="bui-button">Publish</Button>
-    <span className="bui-button-group-divider" aria-hidden="true" />
-    <Button className="bui-button">Schedule</Button>
-  </div>
+  <ButtonGroup aria-label="Publish">
+    <ButtonGroupButton>Publish</ButtonGroupButton>
+    <ButtonGroupDivider />
+    <ButtonGroupButton>Schedule</ButtonGroupButton>
+  </ButtonGroup>
 );
 
 export const Small = () => (
-  <div className="bui-button-group" role="group" aria-label="Message" data-size="small">
-    <Button className="bui-button" data-variant="outline">Reply</Button>
-    <Button className="bui-button" data-variant="outline">Forward</Button>
-  </div>
+  <ButtonGroup aria-label="Message" size="small">
+    <ButtonGroupButton variant="outline">Reply</ButtonGroupButton>
+    <ButtonGroupButton variant="outline">Forward</ButtonGroupButton>
+  </ButtonGroup>
 );
 
 export const Large = () => (
-  <div className="bui-button-group" role="group" aria-label="Message" data-size="large">
-    <Button className="bui-button" data-variant="outline">Reply</Button>
-    <Button className="bui-button" data-variant="outline">Forward</Button>
-  </div>
+  <ButtonGroup aria-label="Message" size="large">
+    <ButtonGroupButton variant="outline">Reply</ButtonGroupButton>
+    <ButtonGroupButton variant="outline">Forward</ButtonGroupButton>
+  </ButtonGroup>
 );
 
 export const Icons = () => (
-  <div className="bui-button-group" role="group" aria-label="Zoom">
-    <Button className="bui-button" data-variant="outline" data-icon="" aria-label="Zoom out"><Icon path={minus} /></Button>
-    <Button className="bui-button" data-variant="outline" data-icon="" aria-label="Zoom in"><Icon path={plus} /></Button>
-  </div>
+  <ButtonGroup aria-label="Zoom">
+    <ButtonGroupButton variant="outline" iconOnly aria-label="Zoom out"><Icon path={minus} /></ButtonGroupButton>
+    <ButtonGroupButton variant="outline" iconOnly aria-label="Zoom in"><Icon path={plus} /></ButtonGroupButton>
+  </ButtonGroup>
 );
 
 export const Vertical = () => (
-  <div className="bui-button-group" role="group" aria-label="Order" data-orientation="vertical">
-    <Button className="bui-button" data-variant="outline">Move up</Button>
-    <Button className="bui-button" data-variant="outline">Move down</Button>
-  </div>
+  <ButtonGroup aria-label="Order" orientation="vertical">
+    <ButtonGroupButton variant="outline">Move up</ButtonGroupButton>
+    <ButtonGroupButton variant="outline">Move down</ButtonGroupButton>
+  </ButtonGroup>
 );
 
 export const SplitButton = () => (
-  <div className="bui-button-group" role="group" aria-label="Save">
-    <Button className="bui-button">Save</Button>
-    <span className="bui-button-group-divider" aria-hidden="true" />
-    <Menu.Root>
-      <Menu.Trigger className="bui-button" data-icon="" aria-label="More ways to save"><Icon path={down} /></Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner className="bui-positioner" sideOffset={6} align="end">
-          <Menu.Popup className="bui-menu-popup">
-            <Menu.Item className="bui-menu-item">Save a copy</Menu.Item>
-            <Menu.Item className="bui-menu-item">Save as template</Menu.Item>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
-  </div>
+  <ButtonGroup aria-label="Save">
+    <ButtonGroupButton>Save</ButtonGroupButton>
+    <ButtonGroupDivider />
+    <Menu>
+      <MenuTrigger render={<ButtonGroupButton iconOnly />} aria-label="More ways to save"><Icon path={down} /></MenuTrigger>
+      <MenuPopup align="end">
+        <MenuItem>Save a copy</MenuItem>
+        <MenuItem>Save as template</MenuItem>
+      </MenuPopup>
+    </Menu>
+  </ButtonGroup>
 );
 
 export const WithInput = () => (
-  <div className="bui-button-group" role="group" aria-label="Invite">
-    <Input className="bui-input" type="email" placeholder="deniz@example.com" aria-label="Email" />
-    <Button className="bui-button" data-variant="outline">Invite</Button>
-  </div>
+  <ButtonGroup aria-label="Invite">
+    <Input type="email" placeholder="deniz@example.com" aria-label="Email" />
+    <ButtonGroupButton variant="outline">Invite</ButtonGroupButton>
+  </ButtonGroup>
 );
 
 export const WithText = () => (
-  <div className="bui-button-group" role="group" aria-label="Copies">
-    <Button className="bui-button" data-variant="outline" data-icon="" aria-label="Fewer copies"><Icon path={minus} /></Button>
-    <span className="bui-button-group-text">2 copies</span>
-    <Button className="bui-button" data-variant="outline" data-icon="" aria-label="More copies"><Icon path={plus} /></Button>
-  </div>
+  <ButtonGroup aria-label="Copies">
+    <ButtonGroupButton variant="outline" iconOnly aria-label="Fewer copies"><Icon path={minus} /></ButtonGroupButton>
+    <ButtonGroupText>2 copies</ButtonGroupText>
+    <ButtonGroupButton variant="outline" iconOnly aria-label="More copies"><Icon path={plus} /></ButtonGroupButton>
+  </ButtonGroup>
 );
 
 export const Nested = () => (
-  <div className="bui-button-group" role="group" aria-label="Pages">
-    <div className="bui-button-group" role="group" aria-label="Go to page">
-      <Button className="bui-button" data-variant="outline">1</Button>
-      <Button className="bui-button" data-variant="outline">2</Button>
-      <Button className="bui-button" data-variant="outline">3</Button>
-    </div>
-    <div className="bui-button-group" role="group" aria-label="Step">
-      <Button className="bui-button" data-variant="outline">Back</Button>
-      <Button className="bui-button" data-variant="outline">Next</Button>
-    </div>
-  </div>
+  <ButtonGroup aria-label="Pages">
+    <ButtonGroup aria-label="Go to page">
+      <ButtonGroupButton variant="outline">1</ButtonGroupButton>
+      <ButtonGroupButton variant="outline">2</ButtonGroupButton>
+      <ButtonGroupButton variant="outline">3</ButtonGroupButton>
+    </ButtonGroup>
+    <ButtonGroup aria-label="Step">
+      <ButtonGroupButton variant="outline">Back</ButtonGroupButton>
+      <ButtonGroupButton variant="outline">Next</ButtonGroupButton>
+    </ButtonGroup>
+  </ButtonGroup>
 );
 
 export const Disabled = () => (
-  <div className="bui-button-group" role="group" aria-label="Message">
-    <Button className="bui-button" data-variant="outline">Reply</Button>
-    <Button className="bui-button" data-variant="outline" disabled>Forward</Button>
-    <Button className="bui-button" data-variant="outline">Archive</Button>
-  </div>
+  <ButtonGroup aria-label="Message">
+    <ButtonGroupButton variant="outline">Reply</ButtonGroupButton>
+    <ButtonGroupButton variant="outline" disabled>Forward</ButtonGroupButton>
+    <ButtonGroupButton variant="outline">Archive</ButtonGroupButton>
+  </ButtonGroup>
 );

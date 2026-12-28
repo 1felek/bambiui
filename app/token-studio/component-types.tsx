@@ -27,6 +27,24 @@ import {
   type TableBarProps, type TableDetailProps, type TableEmptyProps, type TableHiddenProps, type TableIconButtonProps, type TableLayoutProps, type TableProps, type TableSkeletonProps, type TableSortProps, type TableStatusProps,
 } from "./components/table";
 import { Tabs, TabsList, TabsPanel, TabsTab, type TabsListProps, type TabsPanelProps, type TabsProps, type TabsTabProps } from "./components/tabs";
+// Package d
+import { ButtonGroup, ButtonGroupButton, ButtonGroupDivider, ButtonGroupText, type ButtonGroupButtonProps, type ButtonGroupDividerProps, type ButtonGroupProps, type ButtonGroupTextProps } from "./components/button-group";
+import { CheckboxGroup, CheckboxGroupItem, type CheckboxGroupItemProps, type CheckboxGroupProps } from "./components/checkbox-group";
+import { Fieldset, FieldsetLegend, type FieldsetLegendProps, type FieldsetProps } from "./components/fieldset";
+import { Form, type FormProps } from "./components/form";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, type InputGroupAddonProps, type InputGroupButtonProps, type InputGroupProps } from "./components/input-group";
+import { NumberField, NumberFieldDecrement, NumberFieldGroup, NumberFieldIncrement, NumberFieldInput, NumberFieldScrubArea, type NumberFieldDecrementProps, type NumberFieldGroupProps, type NumberFieldIncrementProps, type NumberFieldInputProps, type NumberFieldScrubAreaProps } from "./components/number-field";
+import { OTPField, OTPFieldInput, OTPFieldSeparator, type OTPFieldInputProps, type OTPFieldProps, type OTPFieldSeparatorProps } from "./components/otp-field";
+import { Radio, RadioGroup, RadioLabel, type RadioGroupProps, type RadioLabelProps, type RadioProps } from "./components/radio-group";
+import { Slider, SliderControl, SliderHeader, SliderLabel, SliderThumb, SliderValue, type SliderControlProps, type SliderHeaderProps, type SliderProps, type SliderThumbProps } from "./components/slider";
+import { Switch, SwitchLabel, type SwitchLabelProps, type SwitchProps } from "./components/switch";
+import { Textarea, TextareaCount, TextareaFooter, type TextareaCountProps, type TextareaFooterProps, type TextareaProps } from "./components/textarea";
+import { Toggle, type ToggleProps } from "./components/toggle";
+import { ToggleGroup, ToggleGroupItem, type ToggleGroupItemProps, type ToggleGroupProps } from "./components/toggle-group";
+import {
+  Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator, ToolbarToggle, ToolbarToggleGroup,
+  type ToolbarButtonProps, type ToolbarGroupProps, type ToolbarInputProps, type ToolbarLinkProps, type ToolbarProps, type ToolbarSeparatorProps, type ToolbarToggleGroupProps, type ToolbarToggleProps,
+} from "./components/toolbar";
 
 export const text: string = cx("bui-button", undefined);
 
@@ -427,4 +445,152 @@ export const wrappedC2 = {
   TableDetail: (props: TableDetailProps) => <TableDetail {...props} />,
   TableSort: (props: TableSortProps) => <TableSort {...props} />,
   TableIconButton: (props: TableIconButtonProps) => <TableIconButton {...props} />,
+};
+
+/* ---------- package d: forms and actions ---------- */
+
+export function Groups() {
+  const div = React.useRef<HTMLDivElement>(null), button = React.useRef<HTMLButtonElement>(null), span = React.useRef<HTMLSpanElement>(null), input = React.useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <ButtonGroup ref={div} size="small" orientation="vertical" className="mine" aria-label="Copies"><ButtonGroupButton ref={button} variant="soft" iconOnly aria-label="Fewer" className={(state) => (state.disabled ? "off" : undefined)} onClick={(event) => event.preventBaseUIHandler()} /><ButtonGroupText ref={span}>2</ButtonGroupText><ButtonGroupDivider ref={span} /></ButtonGroup>
+      <MenuTrigger render={<ButtonGroupButton iconOnly variant="outline" />} />
+      <InputGroup ref={div} className="mine"><InputGroupInput ref={input} type="search" onValueChange={(value) => value.trim()} /><InputGroupAddon ref={span} variant="filled" aria-hidden>$</InputGroupAddon><InputGroupAddon ref={div} align="block"><InputGroupButton ref={button} end iconOnly variant="ghost" className={(state) => (state.disabled ? "off" : undefined)} /></InputGroupAddon></InputGroup>
+      {/* @ts-expect-error the default size has no name */}
+      <ButtonGroup size="medium" />
+      {/* @ts-expect-error beside each other has no name */}
+      <ButtonGroup orientation="horizontal" />
+      {/* @ts-expect-error the size is that of the group */}
+      <ButtonGroupButton size="small" />
+      {/* @ts-expect-error a value that the CSS does not have */}
+      <ButtonGroupButton variant="solid" />
+      {/* @ts-expect-error native, so it has no state */}
+      <ButtonGroupText className={() => "x"} />
+      {/* @ts-expect-error the frame takes its state from the control */}
+      <InputGroup disabled />
+      {/* @ts-expect-error a value that the CSS does not have */}
+      <InputGroupAddon align="end" />
+      {/* @ts-expect-error a value that the CSS does not have */}
+      <InputGroupAddon variant="outline" />
+    </>
+  );
+}
+
+type View = "list" | "map";
+export function Toggles() {
+  const [view, setView] = React.useState<readonly View[]>(["list"]);
+  const button = React.useRef<HTMLButtonElement>(null), div = React.useRef<HTMLDivElement>(null), link = React.useRef<HTMLAnchorElement>(null), input = React.useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Toggle ref={button} pressed onPressedChange={(pressed, details) => (pressed ? details.cancel() : undefined)} className={(state) => (state.pressed ? "on" : undefined)} render={<span />} nativeButton={false}>Pin</Toggle>
+      <Toggle<View> defaultPressed value="map" />
+      <ToggleGroup ref={div} value={view} onValueChange={(next, details) => { const kept: View[] = next; if (kept.length) setView(kept); else details.cancel(); }} multiple orientation="vertical" loopFocus={false} className={(state) => (state.multiple ? "many" : undefined)}><ToggleGroupItem<View> ref={button} value="list">List</ToggleGroupItem></ToggleGroup>
+      <Toolbar ref={div} orientation="vertical" loopFocus aria-label="Text" className={(state) => state.orientation}>
+        <ToolbarGroup ref={div} disabled><ToolbarButton ref={button} focusableWhenDisabled={false} render={<Button />} onClick={(event) => event.preventBaseUIHandler()} /></ToolbarGroup>
+        <ToolbarSeparator ref={div} orientation="horizontal" />
+        <ToolbarToggleGroup<View> ref={div} value={view} onValueChange={(next) => setView(next)}><ToolbarToggle<View> ref={button} value="map" className={(state) => (state.pressed ? "on" : undefined)} /></ToolbarToggleGroup>
+        <ToolbarToggle pressed={false} onPressedChange={(pressed, details) => (pressed ? details.cancel() : undefined)} disabled render={<span />} nativeButton={false} />
+        <ToolbarInput ref={input} defaultValue={12} readOnly aria-label="Page" /><ToolbarLink ref={link} href="/help" render={<a />}>Help</ToolbarLink>
+        <MenuTrigger render={<ToolbarButton />}>More</MenuTrigger>
+      </Toolbar>
+      {/* @ts-expect-error not one of its values */}
+      <Toggle<View> value="grid" />
+      {/* @ts-expect-error the value is an array, also of one */}
+      <ToggleGroup value="list" />
+      {/* @ts-expect-error the type of the values is that of `value` */}
+      <ToggleGroup value={view} onValueChange={(next: number[]) => next} />
+      {/* @ts-expect-error a link has no such state */}
+      <ToolbarLink disabled />
+      {/* @ts-expect-error a toggle has `pressed` */}
+      <ToolbarToggle checked />
+      {/* @ts-expect-error only a ToolbarToggle can stay pressed */}
+      <ToolbarButton pressed />
+    </>
+  );
+}
+
+export function Forms() {
+  const form = React.useRef<HTMLFormElement>(null), element = React.useRef<HTMLElement>(null), native = React.useRef<HTMLFieldSetElement>(null), div = React.useRef<HTMLDivElement>(null), area = React.useRef<HTMLTextAreaElement>(null), text = React.useRef<HTMLParagraphElement>(null);
+  const actions = React.useRef<import("@base-ui/react/form").Form.Actions>(null);
+  return (
+    <Form ref={form} errors={{ city: ["Too short.", "Unknown."] }} validationMode="onBlur" actionsRef={actions} onFormSubmit={(values: { city: string; seats: number }, details) => { values.seats.toFixed(); details.event.preventDefault(); }}>
+      <Fieldset ref={native} disabled className={(state) => (state.disabled ? "off" : undefined)}><FieldsetLegend ref={div} render={<legend />}>Address</FieldsetLegend></Fieldset>
+      <Fieldset ref={element} />
+      <Textarea ref={area} rows={3} maxLength={80} autosize resize="none" value="a" onValueChange={(value, details) => (value ? undefined : details.cancel())} onChange={(event) => event.target.rows} className={(state) => (state.valid === false ? "wrong" : undefined)} style={{ width: 80 }} />
+      <TextareaFooter ref={div}><TextareaCount ref={text} over className={(state) => (state.dirty ? "on" : undefined)} render={<div />}>1 of 80</TextareaCount></TextareaFooter>
+      {/* @ts-expect-error a value has the type that the handler says */}
+      <Form<{ city: string }> onFormSubmit={(values) => values.seats} />
+      {/* @ts-expect-error not one of the modes */}
+      <Form validationMode="always" />
+      {/* @ts-expect-error invalid belongs to a Field */}
+      <Fieldset invalid />
+      {/* @ts-expect-error resizing is on without a prop */}
+      <Textarea resize="vertical" />
+      {/* @ts-expect-error it is always a textarea */}
+      <Textarea render={<input />} />
+      {/* @ts-expect-error the look of a count is a flag */}
+      <TextareaCount over="yes" />
+    </Form>
+  );
+}
+
+type Plan = { id: string };
+export function Values({ plans }: { plans: Plan[] }) {
+  const [plan, setPlan] = React.useState<Plan | null>(null), [range, setRange] = React.useState<readonly number[]>([20, 80]), [seats, setSeats] = React.useState<number | null>(1), [rights, setRights] = React.useState<string[]>([]);
+  const div = React.useRef<HTMLDivElement>(null), span = React.useRef<HTMLSpanElement>(null), input = React.useRef<HTMLInputElement>(null), button = React.useRef<HTMLButtonElement>(null), label = React.useRef<HTMLLabelElement>(null);
+  return (
+    <>
+      <NumberField ref={div} value={seats} onValueChange={(value, details) => (details.reason === "wheel" ? details.cancel() : setSeats(value))} onValueCommitted={(value) => value?.toFixed()} min={0} step="any" format={{ style: "percent" }} inputRef={input}>
+        <NumberFieldScrubArea ref={span} cursor={<b />} direction="vertical" pixelSensitivity={4}>Seats</NumberFieldScrubArea>
+        <NumberFieldGroup ref={div} className={(state) => (state.scrubbing ? "on" : undefined)}><NumberFieldDecrement ref={button}>less</NumberFieldDecrement><NumberFieldInput ref={input} aria-label="Seats" /><NumberFieldIncrement ref={button} aria-label="More" /></NumberFieldGroup>
+      </NumberField>
+      <OTPField ref={div} length={6} mask validationType="alphanumeric" onValueComplete={(code, details) => (details.reason === "input-paste" ? code.trim() : undefined)} onValueInvalid={(code) => code.length} className={(state) => (state.complete ? "done" : undefined)}><OTPFieldInput ref={input} aria-label="Character 2 of 6" /><OTPFieldSeparator ref={div} /></OTPField>
+      <CheckboxGroup ref={div} value={rights} onValueChange={(value, details) => (value.length ? setRights(value) : details.cancel())} allValues={["read"]} disabled><CheckboxGroupItem ref={label} className="mine"><Checkbox value="read" /></CheckboxGroupItem></CheckboxGroup>
+      <RadioGroup<Plan | null> ref={div} value={plan} onValueChange={setPlan} orientation="horizontal" name="plan" required className={(state) => (state.readOnly ? "off" : undefined)}>{plans.map((one) => <RadioLabel ref={label} key={one.id}><Radio<Plan> ref={span} value={one} indicator={<b />} disabled className={(state) => (state.checked ? "on" : undefined)} />{one.id}</RadioLabel>)}</RadioGroup>
+      <SwitchLabel ref={label}><Switch ref={span} checked onCheckedChange={(checked, details) => (checked ? details.cancel() : undefined)} name="mail" value="yes" uncheckedValue="no" required readOnly className={(state) => (state.checked ? "on" : undefined)}>on</Switch></SwitchLabel>
+      <Slider ref={div} value={range} onValueChange={(value, details) => (details.activeThumbIndex ? details.cancel() : setRange(value))} orientation="vertical" minStepsBetweenValues={1}><SliderHeader ref={div}><SliderLabel>Price</SliderLabel><SliderValue>{(texts) => texts.join(" to ")}</SliderValue></SliderHeader><SliderControl ref={div}><SliderThumb ref={div} index={0} inputRef={input} getAriaLabel={(index) => `${index}`} className={(state) => (state.dragging ? "on" : undefined)} /></SliderControl></Slider>
+      <Slider defaultValue={5} onValueChange={(value) => value.toFixed()} onValueCommitted={(value) => value.toFixed()} />
+      {/* @ts-expect-error the root has the parts, not the glyph */}
+      <NumberField cursor="x" />
+      {/* @ts-expect-error a number or null */}
+      <NumberField value="1" />
+      {/* @ts-expect-error how many characters there are */}
+      <OTPField />
+      {/* @ts-expect-error an array, also of one */}
+      <CheckboxGroup value="read" />
+      {/* @ts-expect-error native, and always a label */}
+      <CheckboxGroupItem render={<div />} />
+      {/* @ts-expect-error below each other has no name */}
+      <RadioGroup orientation="vertical" />
+      {/* @ts-expect-error the values are plans */}
+      <RadioGroup<Plan> onValueChange={(value: string) => value} />
+      {/* @ts-expect-error a radio button needs its value */}
+      <Radio />
+      {/* @ts-expect-error the dot is `indicator` */}
+      <Radio value="a">x</Radio>
+      {/* @ts-expect-error there is one size */}
+      <Switch size="small" />
+      {/* @ts-expect-error one number in, one number out */}
+      <Slider defaultValue={5} onValueChange={(value: number[]) => value} />
+      {/* @ts-expect-error a thumb belongs to a value by its index */}
+      <SliderThumb value={5} />
+    </>
+  );
+}
+
+export const wrappedForms = {
+  ButtonGroup: (props: ButtonGroupProps) => <ButtonGroup {...props} />, ButtonGroupButton: (props: ButtonGroupButtonProps) => <ButtonGroupButton {...props} />, ButtonGroupDivider: (props: ButtonGroupDividerProps) => <ButtonGroupDivider {...props} />, ButtonGroupText: (props: ButtonGroupTextProps) => <ButtonGroupText {...props} />,
+  InputGroup: (props: InputGroupProps) => <InputGroup {...props} />, InputGroupAddon: (props: InputGroupAddonProps) => <InputGroupAddon {...props} />, InputGroupButton: (props: InputGroupButtonProps) => <InputGroupButton {...props} />,
+  Toggle: (props: ToggleProps) => <Toggle {...props} />, ToggleGroup: (props: ToggleGroupProps<View>) => <ToggleGroup {...props} />, ToggleGroupItem: (props: ToggleGroupItemProps<View>) => <ToggleGroupItem {...props} />,
+  Toolbar: (props: ToolbarProps) => <Toolbar {...props} />, ToolbarGroup: (props: ToolbarGroupProps) => <ToolbarGroup {...props} />, ToolbarButton: (props: ToolbarButtonProps) => <ToolbarButton {...props} />, ToolbarLink: (props: ToolbarLinkProps) => <ToolbarLink {...props} />,
+  ToolbarInput: (props: ToolbarInputProps) => <ToolbarInput {...props} />, ToolbarSeparator: (props: ToolbarSeparatorProps) => <ToolbarSeparator {...props} />, ToolbarToggleGroup: (props: ToolbarToggleGroupProps<View>) => <ToolbarToggleGroup {...props} />, ToolbarToggle: (props: ToolbarToggleProps<View>) => <ToolbarToggle {...props} />,
+  Fieldset: (props: FieldsetProps) => <Fieldset {...props} />, FieldsetLegend: (props: FieldsetLegendProps) => <FieldsetLegend {...props} />, Form: (props: FormProps<{ city: string }>) => <Form {...props} />,
+  Textarea: (props: TextareaProps) => <Textarea {...props} />, TextareaFooter: (props: TextareaFooterProps) => <TextareaFooter {...props} />, TextareaCount: (props: TextareaCountProps) => <TextareaCount {...props} />,
+  NumberFieldGroup: (props: NumberFieldGroupProps) => <NumberFieldGroup {...props} />, NumberFieldDecrement: (props: NumberFieldDecrementProps) => <NumberFieldDecrement {...props} />, NumberFieldIncrement: (props: NumberFieldIncrementProps) => <NumberFieldIncrement {...props} />,
+  NumberFieldInput: (props: NumberFieldInputProps) => <NumberFieldInput {...props} />, NumberFieldScrubArea: (props: NumberFieldScrubAreaProps) => <NumberFieldScrubArea {...props} />,
+  OTPField: (props: OTPFieldProps) => <OTPField {...props} />, OTPFieldInput: (props: OTPFieldInputProps) => <OTPFieldInput {...props} />, OTPFieldSeparator: (props: OTPFieldSeparatorProps) => <OTPFieldSeparator {...props} />,
+  CheckboxGroup: (props: CheckboxGroupProps) => <CheckboxGroup {...props} />, CheckboxGroupItem: (props: CheckboxGroupItemProps) => <CheckboxGroupItem {...props} />,
+  RadioGroup: (props: RadioGroupProps<Plan>) => <RadioGroup {...props} />, Radio: (props: RadioProps<Plan>) => <Radio {...props} />, RadioLabel: (props: RadioLabelProps) => <RadioLabel {...props} />,
+  Switch: (props: SwitchProps) => <Switch {...props} />, SwitchLabel: (props: SwitchLabelProps) => <SwitchLabel {...props} />,
+  Slider: (props: SliderProps<readonly number[]>) => <Slider {...props} />, SliderHeader: (props: SliderHeaderProps) => <SliderHeader {...props} />, SliderControl: (props: SliderControlProps) => <SliderControl {...props} />, SliderThumb: (props: SliderThumbProps) => <SliderThumb {...props} />,
 };

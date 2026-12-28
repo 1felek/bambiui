@@ -101,4 +101,74 @@ export const families = {
     },
     alone: `import { Table, TableBar, TableDetail, TableEmpty, TableHidden, TableIconButton, TableLayout, TableSkeleton, TableSort, TableStatus } from "./components/bui/table";\nexport const use = <TableLayout><TableBar><TableStatus role="status">2 orders</TableStatus></TableBar><Table caption="Orders" striped density="compact" box={{ style: { maxHeight: 200 } }} sticky="header"><thead><tr><th scope="col" aria-sort="ascending"><TableSort sorted="asc" onClick={() => {}}>Order</TableSort></th><th scope="col" data-fit=""><TableHidden>Details</TableHidden></th></tr></thead><tbody><tr data-selected=""><th scope="row">1</th><td data-align="end"><TableIconButton aria-label="Details of 1" aria-expanded={false}>›</TableIconButton></td></tr><tr><TableDetail colSpan={2}>Paid</TableDetail></tr><tr><td><TableSkeleton /></td></tr><tr><TableEmpty colSpan={2}>None</TableEmpty></tr></tbody></Table></TableLayout>;`,
   },
+  /* Package d: forms and actions. */
+  "button-group": {
+    client: false, parts: {
+      ButtonGroup: ["bui-button-group", "div", { native: true, looks: { size: "small", orientation: "vertical" } }], ButtonGroupButton: ["bui-button", "button", { via: "button#Button", looks: { iconOnly: [true, "data-icon", ""] } }],
+      ButtonGroupDivider: ["bui-button-group-divider", "span", { native: true }], ButtonGroupText: ["bui-button-group-text", "span", { native: true }],
+    },
+    alone: `import { ButtonGroup, ButtonGroupButton, ButtonGroupDivider, ButtonGroupText } from "./components/bui/button-group";\nexport const use = <ButtonGroup size="small" aria-label="Copies"><ButtonGroupButton variant="outline" iconOnly aria-label="Fewer" onClick={() => {}}>−</ButtonGroupButton><ButtonGroupText>2</ButtonGroupText><ButtonGroupDivider /></ButtonGroup>;`,
+  },
+  toggle: { parts: { Toggle: ["bui-toggle", "button", { state: "pressed" }] }, alone: `import { Toggle } from "./components/bui/toggle";\nexport const use = <Toggle defaultPressed onPressedChange={(pressed) => !pressed}>Pin</Toggle>;` },
+  "toggle-group": {
+    parts: { ToggleGroup: ["bui-toggle-group", "div", { state: "multiple" }], ToggleGroupItem: ["bui-toggle-group-item", "button", { inside: ["ToggleGroup"], props: { value: "a" }, state: "pressed" }] },
+    alone: `import { ToggleGroup, ToggleGroupItem } from "./components/bui/toggle-group";\nexport const use = <ToggleGroup defaultValue={["list"]} aria-label="View"><ToggleGroupItem value="list">List</ToggleGroupItem><ToggleGroupItem value="map">Map</ToggleGroupItem></ToggleGroup>;`,
+  },
+  toolbar: {
+    parts: {
+      Toolbar: ["bui-toolbar", "div"], ToolbarGroup: ["bui-toolbar-group", "div", { inside: ["Toolbar"] }], ToolbarButton: ["bui-toolbar-button", "button", { inside: ["Toolbar"], state: "focusable" }],
+      ToolbarLink: ["bui-toolbar-link", "a", { inside: ["Toolbar"], state: null }], ToolbarInput: ["bui-toolbar-input", "input", { inside: ["Toolbar"], state: "focusable" }], ToolbarSeparator: ["bui-toolbar-separator", "div", { inside: ["Toolbar"], state: null }],
+      ToolbarToggleGroup: ["bui-toolbar-group", "div", { inside: ["Toolbar"], state: "multiple" }], ToolbarToggle: ["bui-toolbar-button", "button", { inside: ["Toolbar"], state: "pressed" }],
+    },
+    alone: `import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator, ToolbarToggle, ToolbarToggleGroup } from "./components/bui/toolbar";\nexport const use = <Toolbar aria-label="Text"><ToolbarGroup><ToolbarButton>Undo</ToolbarButton></ToolbarGroup><ToolbarSeparator /><ToolbarToggleGroup defaultValue={["left"]}><ToolbarToggle value="left">Left</ToolbarToggle></ToolbarToggleGroup><ToolbarInput aria-label="Page" /><ToolbarLink href="/help">Help</ToolbarLink></Toolbar>;`,
+  },
+  fieldset: {
+    parts: { Fieldset: ["bui-fieldset", "fieldset"], FieldsetLegend: ["bui-fieldset-legend", "div", { inside: ["Fieldset"] }] },
+    alone: `import { Fieldset, FieldsetLegend } from "./components/bui/fieldset";\nexport const use = <Fieldset disabled><FieldsetLegend>Address</FieldsetLegend><label>City <input /></label></Fieldset>;`,
+  },
+  form: { parts: { Form: ["bui-form", "form", { state: null }] }, alone: `import { Form } from "./components/bui/form";\nexport const use = <Form onFormSubmit={(values: { city: string }) => values.city.trim()}><label>City <input name="city" /></label><button>Save</button></Form>;` },
+  "number-field": {
+    parts: {
+      NumberFieldGroup: ["bui-number-field-group", "div", { inside: ["NumberField"], state: "scrubbing" }], NumberFieldDecrement: ["bui-number-field-button", "button", { inside: ["NumberField"], state: "readOnly" }], NumberFieldIncrement: ["bui-number-field-button", "button", { inside: ["NumberField"], state: "readOnly" }],
+      NumberFieldInput: ["bui-number-field-input", "input", { inside: ["NumberField"], state: "readOnly" }], NumberFieldScrubArea: ["bui-number-field-scrub", "span", { inside: ["NumberField"], state: "scrubbing" }],
+    },
+    same: { NumberField: page => page.Base.NumberField.Root },
+    alone: `import { NumberField, NumberFieldDecrement, NumberFieldGroup, NumberFieldIncrement, NumberFieldInput, NumberFieldScrubArea } from "./components/bui/number-field";\nexport const use = <NumberField defaultValue={1} min={0}><NumberFieldScrubArea cursor="↕">Seats</NumberFieldScrubArea><NumberFieldGroup><NumberFieldDecrement /><NumberFieldInput aria-label="Seats" /><NumberFieldIncrement>more</NumberFieldIncrement></NumberFieldGroup></NumberField>;`,
+  },
+  "otp-field": {
+    parts: { OTPField: ["bui-otp-field", "div", { props: { length: 1 }, state: "complete" }], OTPFieldInput: ["bui-otp-field-input", "input", { inside: [["OTPField", { length: 1 }]], state: "filled" }], OTPFieldSeparator: ["bui-otp-field-separator", "div", { inside: [["OTPField", { length: 1 }]], state: null }] },
+    alone: `import { OTPField, OTPFieldInput, OTPFieldSeparator } from "./components/bui/otp-field";\nexport const use = <OTPField length={2} onValueComplete={(code) => code.trim()}><OTPFieldInput aria-label="Code" /><OTPFieldSeparator /><OTPFieldInput aria-label="Character 2 of 2" /></OTPField>;`,
+  },
+  "checkbox-group": {
+    parts: { CheckboxGroup: ["bui-checkbox-group", "div"], CheckboxGroupItem: ["bui-checkbox-label bui-checkbox-group-item", "label", { native: true }] },
+    alone: `import { Checkbox, CheckboxLabel } from "./components/bui/checkbox";\nimport { CheckboxGroup, CheckboxGroupItem } from "./components/bui/checkbox-group";\nexport const use = <CheckboxGroup defaultValue={["read"]} allValues={["read", "write"]} aria-label="Rights"><CheckboxLabel><Checkbox parent /> All</CheckboxLabel><CheckboxGroupItem><Checkbox value="read" /> Read</CheckboxGroupItem></CheckboxGroup>;`,
+  },
+  "radio-group": {
+    parts: { RadioGroup: ["bui-radio-group", "div", { state: "readOnly", looks: { orientation: "horizontal" } }], Radio: ["bui-radio", "span", { props: { value: "a" }, state: "checked" }], RadioLabel: ["bui-radio-label", "label", { native: true }] },
+    alone: `import { Radio, RadioGroup, RadioLabel } from "./components/bui/radio-group";\nexport const use = <RadioGroup defaultValue="free" orientation="horizontal" aria-label="Plan"><RadioLabel><Radio value="free" /> Free</RadioLabel><RadioLabel><Radio value="team" /> Team</RadioLabel></RadioGroup>;`,
+  },
+  switch: { parts: { Switch: ["bui-switch", "span", { state: "checked" }], SwitchLabel: ["bui-switch-label", "label", { native: true }] }, alone: `import { Switch, SwitchLabel } from "./components/bui/switch";\nexport const use = <SwitchLabel><Switch name="mail" defaultChecked /> Mail me</SwitchLabel>;` },
+  slider: {
+    parts: {
+      Slider: ["bui-slider", "div", { state: "dragging" }], SliderHeader: ["bui-slider-header", "div", { native: true }], SliderControl: ["bui-slider-control", "div", { inside: ["Slider"], state: "dragging" }],
+      SliderThumb: ["bui-slider-thumb", "div", { inside: ["Slider", "SliderControl"], state: "dragging" }],
+    },
+    same: { SliderLabel: page => page.Base.Slider.Label, SliderValue: page => page.Base.Slider.Value },
+    alone: `import { Slider, SliderControl, SliderHeader, SliderLabel, SliderThumb, SliderValue } from "./components/bui/slider";\nexport const use = <Slider defaultValue={[20, 80]}><SliderHeader><SliderLabel>Price</SliderLabel><SliderValue /></SliderHeader><SliderControl><SliderThumb index={0} aria-label="Lowest" /><SliderThumb index={1} aria-label="Highest" /></SliderControl></Slider>;`,
+  },
+  textarea: {
+    parts: {
+      Textarea: ["bui-input bui-textarea", "textarea", { render: false, looks: { autosize: [true, "data-autosize", ""], resize: "none" } }], TextareaFooter: ["bui-textarea-footer", "div", { native: true }],
+      TextareaCount: ["bui-textarea-count", "p", { inside: ["Field"], looks: { over: [true, "data-over", ""] } }],
+    },
+    alone: `import { Textarea, TextareaFooter } from "./components/bui/textarea";\nexport const use = <label>Note <Textarea autosize resize="none" maxLength={80} /><TextareaFooter>80 letters</TextareaFooter></label>;`,
+  },
+  "input-group": {
+    client: false, parts: {
+      InputGroup: ["bui-input-group", "div", { native: true }], InputGroupAddon: ["bui-input-group-addon", "span", { native: true, looks: { align: "block", variant: "filled" } }],
+      InputGroupButton: ["bui-button bui-input-group-button", "button", { via: "button#Button", looks: { iconOnly: [true, "data-icon", ""], end: [true, "class", "bui-button bui-input-group-button bui-input-group-end"] } }],
+    },
+    same: { InputGroupInput: page => page.components.input.Input },
+    alone: `import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./components/bui/input-group";\nexport const use = <InputGroup><InputGroupInput aria-label="Search" /><InputGroupAddon align="block"><InputGroupButton end iconOnly variant="ghost" aria-label="Clear">×</InputGroupButton></InputGroupAddon></InputGroup>;`,
+  },
 };

@@ -1,6 +1,6 @@
 # Component API: architecture
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a, b, c1 and c2**, the source layout, the delivery by the CLI and the MCP server, and 14 families. The other 38 families are not built, and `add` refuses them; no such CLI is published. The audit below describes the repository before package a.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a, b, c1, c2 and d**, the source layout, the delivery by the CLI and the MCP server, and 28 families. The other 24 families are not built, and `add` refuses them; no such CLI is published. The audit below describes the repository before package a.
 
 Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven families in code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md), whose 303 exports are the approved specification.
 
@@ -369,5 +369,11 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **Look:** 278 pictures of the four studio pages before and after, light and dark, with focus, hover, press and open popups. No difference beyond what two runs of the same build have.
 - **`add table`** does not ask for TanStack Table, `add table --examples` does.
 - **Differences to the stored markup** are in the matrix, under table.
+
+**Package d**, 2026-12-28: Button group, Toggle, Toggle group, Toolbar, Fieldset, Form, Number field, OTP field, Checkbox group, Radio group, Switch, Slider, Textarea and Input group pass lines 1 to 4 with React 19.2.8, and with 18.3.1.
+
+- **Next.js 16.5.3, production build**, strict TypeScript: a server page with Button group, Input group, Fieldset, Switch, Textarea and Slider, and a client part with one form of eight fields. In Chromium by real keys and pointer: the toolbar's one Tab stop, its toggles and menu, the first wrong field gets focus, the values arrive with their types, a server's error stands at its field until it changes, and the switch's thumb turns with `dir`. No console or hydration error.
+- **`reset()` in that build**, by `form.reset()`, `type="reset"` and `<form action>`, with the app holding the value and not: Switch, Radio group and Checkbox group show the last choice and send the first; Number field, OTP field and Slider keep both; Textarea resets, unless the app holds its value. Base UI's own parts did the same in jsdom, and a test keeps the comparison: [#126](https://github.com/1felek/bambiui/issues/126).
+- **Differences to the stored markup** are in the matrix, under checkbox-group and textarea.
 
 Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.
