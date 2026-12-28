@@ -10,6 +10,8 @@ export const sources = Object.fromEntries(readdirSync(join(here, "components"), 
 export const ids = Object.keys(stored), converted = ids.filter(id => `${id}.tsx` in sources);
 
 const open = { defaultOpen: true };
+/** A toast as the manager keeps one, with all that its parts show. */
+const toast = { id: "a", title: "Saved", description: "Just now.", actionProps: { children: "Undo" } };
 /**
  * The exports of docs/mvp/component-api-matrix.md. `parts` are wrapped: the class, the element, and where needed the part it has to be `inside`, or several, outermost first, each a name, of an element too, or [name, props],
  * the `props` it needs to show, and `native: true` for native markup, whose `className` is text and which has `render` only with `render: true`.
@@ -170,5 +172,160 @@ export const families = {
     },
     same: { InputGroupInput: page => page.components.input.Input },
     alone: `import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "./components/bui/input-group";\nexport const use = <InputGroup><InputGroupInput aria-label="Search" /><InputGroupAddon align="block"><InputGroupButton end iconOnly variant="ghost" aria-label="Clear">×</InputGroupButton></InputGroupAddon></InputGroup>;`,
+  },
+  autocomplete: {
+    parts: {
+      AutocompleteInput: ["bui-autocomplete-input", "input", { inside: ["Autocomplete"] }], AutocompletePopup: ["bui-autocomplete-popup", "div", { inside: [["Autocomplete", open]], state: "open", popup: "positioner" }],
+      AutocompleteEmpty: ["", "div", { at: ".bui-autocomplete-popup > [role=status]", inside: [["Autocomplete", { open: true, items: [] }], "AutocompletePopup"], state: null }],
+      AutocompleteItem: ["bui-autocomplete-item", "div", { inside: [["Autocomplete", { open: true }], "AutocompletePopup", "AutocompleteList"], props: { value: "a" }, state: "highlighted" }],
+      AutocompleteGroupLabel: ["bui-autocomplete-group-label", "div", { inside: [["Autocomplete", { open: true }], "AutocompletePopup", "AutocompleteList", "AutocompleteGroup"], state: null }],
+      AutocompleteSeparator: ["bui-autocomplete-separator", "div", { inside: [["Autocomplete", { open: true }], "AutocompletePopup", "AutocompleteList"], state: null }],
+    },
+    same: { Autocomplete: page => page.Base.Autocomplete.Root, AutocompleteList: page => page.Base.Autocomplete.List, AutocompleteGroup: page => page.Base.Autocomplete.Group, AutocompleteCollection: page => page.Base.Autocomplete.Collection, useAutocompleteFilter: page => page.Base.Autocomplete.useFilter },
+    alone: `import { Autocomplete, AutocompleteCollection, AutocompleteEmpty, AutocompleteGroup, AutocompleteGroupLabel, AutocompleteInput, AutocompleteItem, AutocompleteList, AutocompletePopup, AutocompleteSeparator, useAutocompleteFilter } from "./components/bui/autocomplete";\nexport const filter = useAutocompleteFilter;\nexport const use = <Autocomplete items={[{ label: "Work", items: ["bug", "docs"] }]}><AutocompleteInput aria-label="Tag" /><AutocompletePopup><AutocompleteEmpty>None.</AutocompleteEmpty><AutocompleteList>{(group: { label: string; items: string[] }) => <AutocompleteGroup key={group.label} items={group.items}><AutocompleteGroupLabel>{group.label}</AutocompleteGroupLabel><AutocompleteCollection>{(tag: string) => <AutocompleteItem key={tag} value={tag}>{tag}</AutocompleteItem>}</AutocompleteCollection><AutocompleteSeparator /></AutocompleteGroup>}</AutocompleteList></AutocompletePopup></Autocomplete>;`,
+  },
+  "context-menu": {
+    parts: { ContextMenuArea: ["bui-context-menu-area", "div", { inside: ["ContextMenu"], state: "open" }], ContextMenuPopup: ["bui-menu-popup", "div", { inside: [["ContextMenu", open]], state: "open", popup: "positioner" }] },
+    same: { ContextMenu: page => page.Base.ContextMenu.Root, ContextMenuTrigger: page => page.Base.ContextMenu.Trigger, ContextMenuCheckboxItem: page => page.components.menu.MenuCheckboxItem, ContextMenuGroup: page => page.components.menu.MenuGroup, ContextMenuGroupLabel: page => page.components.menu.MenuGroupLabel, ContextMenuItem: page => page.components.menu.MenuItem, ContextMenuLinkItem: page => page.components.menu.MenuLinkItem, ContextMenuRadioGroup: page => page.components.menu.MenuRadioGroup, ContextMenuRadioItem: page => page.components.menu.MenuRadioItem, ContextMenuSeparator: page => page.components.menu.MenuSeparator, ContextMenuSubmenu: page => page.components.menu.MenuSubmenu, ContextMenuSubmenuPopup: page => page.components.menu.MenuSubmenuPopup, ContextMenuSubmenuTrigger: page => page.components.menu.MenuSubmenuTrigger },
+    alone: `import { ContextMenu, ContextMenuArea, ContextMenuCheckboxItem, ContextMenuGroup, ContextMenuGroupLabel, ContextMenuItem, ContextMenuLinkItem, ContextMenuPopup, ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSeparator, ContextMenuSubmenu, ContextMenuSubmenuPopup, ContextMenuSubmenuTrigger, ContextMenuTrigger } from "./components/bui/context-menu";\nexport const use = <><ContextMenu><ContextMenuTrigger>Photo</ContextMenuTrigger><ContextMenuPopup aria-label="Photo"><ContextMenuGroup><ContextMenuGroupLabel>Edit</ContextMenuGroupLabel><ContextMenuItem tone="danger">Delete</ContextMenuItem><ContextMenuLinkItem href="/">Home</ContextMenuLinkItem></ContextMenuGroup><ContextMenuSeparator /><ContextMenuCheckboxItem>Grid</ContextMenuCheckboxItem><ContextMenuRadioGroup><ContextMenuRadioItem value={1}>One</ContextMenuRadioItem></ContextMenuRadioGroup><ContextMenuSubmenu><ContextMenuSubmenuTrigger>More</ContextMenuSubmenuTrigger><ContextMenuSubmenuPopup /></ContextMenuSubmenu></ContextMenuPopup></ContextMenu><ContextMenu><ContextMenuArea>Here</ContextMenuArea></ContextMenu></>;`,
+  },
+  menubar: {
+    parts: { Menubar: ["bui-menubar", "div", { state: "modal" }], MenubarTrigger: ["bui-menubar-trigger", "button", { inside: ["Menubar", "MenubarMenu"], state: "open" }] },
+    same: { MenubarMenu: page => page.components.menu.Menu, MenubarPopup: page => page.components.menu.MenuPopup, MenubarCheckboxItem: page => page.components.menu.MenuCheckboxItem, MenubarGroup: page => page.components.menu.MenuGroup, MenubarGroupLabel: page => page.components.menu.MenuGroupLabel, MenubarItem: page => page.components.menu.MenuItem, MenubarLinkItem: page => page.components.menu.MenuLinkItem, MenubarRadioGroup: page => page.components.menu.MenuRadioGroup, MenubarRadioItem: page => page.components.menu.MenuRadioItem, MenubarSeparator: page => page.components.menu.MenuSeparator, MenubarSubmenu: page => page.components.menu.MenuSubmenu, MenubarSubmenuPopup: page => page.components.menu.MenuSubmenuPopup, MenubarSubmenuTrigger: page => page.components.menu.MenuSubmenuTrigger },
+    alone: `import { Menubar, MenubarCheckboxItem, MenubarGroup, MenubarGroupLabel, MenubarItem, MenubarLinkItem, MenubarMenu, MenubarPopup, MenubarRadioGroup, MenubarRadioItem, MenubarSeparator, MenubarSubmenu, MenubarSubmenuPopup, MenubarSubmenuTrigger, MenubarTrigger } from "./components/bui/menubar";\nexport const use = <Menubar aria-label="Editor"><MenubarMenu><MenubarTrigger>File</MenubarTrigger><MenubarPopup align="start"><MenubarGroup><MenubarGroupLabel>Page</MenubarGroupLabel><MenubarItem tone="danger">Delete</MenubarItem><MenubarLinkItem href="/">Home</MenubarLinkItem></MenubarGroup><MenubarSeparator /><MenubarCheckboxItem>Grid</MenubarCheckboxItem><MenubarRadioGroup><MenubarRadioItem value={1}>One</MenubarRadioItem></MenubarRadioGroup><MenubarSubmenu><MenubarSubmenuTrigger>More</MenubarSubmenuTrigger><MenubarSubmenuPopup /></MenubarSubmenu></MenubarPopup></MenubarMenu></Menubar>;`,
+  },
+  "alert-dialog": {
+    parts: {
+      AlertDialogPopup: ["bui-alert-dialog-popup", "div", { inside: [["AlertDialog", open]], state: "open", popup: "portal" }], AlertDialogTitle: ["bui-alert-dialog-title", "h2", { inside: [["AlertDialog", open], "AlertDialogPopup"], state: null }],
+      AlertDialogDescription: ["bui-alert-dialog-description", "p", { inside: [["AlertDialog", open], "AlertDialogPopup"], state: null }], AlertDialogActions: ["bui-alert-dialog-actions", "div", { inside: [["AlertDialog", open], "AlertDialogPopup"], native: true }],
+      AlertDialogConfirm: ["bui-button bui-alert-dialog-confirm", "button", { inside: [["AlertDialog", { open: true }], "AlertDialogPopup"] }],
+    },
+    same: { AlertDialog: page => page.Base.AlertDialog.Root, AlertDialogTrigger: page => page.Base.AlertDialog.Trigger, AlertDialogClose: page => page.Base.AlertDialog.Close, createAlertDialogHandle: page => page.Base.AlertDialog.createHandle },
+    alone: `import { AlertDialog, AlertDialogActions, AlertDialogClose, AlertDialogConfirm, AlertDialogDescription, AlertDialogPopup, AlertDialogTitle, AlertDialogTrigger, createAlertDialogHandle } from "./components/bui/alert-dialog";\nconst handle = createAlertDialogHandle();\nexport const use = <AlertDialog handle={handle}><AlertDialogTrigger>Delete</AlertDialogTrigger><AlertDialogPopup><AlertDialogTitle>Delete it?</AlertDialogTitle><AlertDialogDescription>For everyone.</AlertDialogDescription><AlertDialogActions><AlertDialogClose>Keep it</AlertDialogClose><AlertDialogConfirm onClick={() => {}}>Delete</AlertDialogConfirm></AlertDialogActions></AlertDialogPopup></AlertDialog>;`,
+  },
+  drawer: {
+    bare: ["Drawer"],
+    parts: {
+      DrawerPopup: ["bui-drawer-popup", "div", { inside: [["Drawer", open]], state: "open", popup: "portal" }], DrawerTitle: ["bui-drawer-title", "h2", { inside: [["Drawer", open], "DrawerPopup"], state: null }],
+      DrawerDescription: ["bui-drawer-description", "p", { inside: [["Drawer", open], "DrawerPopup"], state: null }], DrawerActions: ["bui-drawer-actions", "div", { inside: [["Drawer", open], "DrawerPopup"], native: true }],
+    },
+    same: { DrawerTrigger: page => page.Base.Drawer.Trigger, DrawerClose: page => page.Base.Drawer.Close, createDrawerHandle: page => page.Base.Drawer.createHandle },
+    alone: `import { Drawer, DrawerActions, DrawerClose, DrawerDescription, DrawerPopup, DrawerTitle, DrawerTrigger, createDrawerHandle } from "./components/bui/drawer";\nconst handle = createDrawerHandle<number>();\nexport const use = <Drawer handle={handle} swipeDirection="left">{({ payload }) => <DrawerPopup><DrawerTitle>{payload?.toFixed()}</DrawerTitle><DrawerDescription>Newest first.</DrawerDescription><DrawerActions><DrawerClose>Done</DrawerClose></DrawerActions></DrawerPopup>}</Drawer>;\nexport const trigger = <DrawerTrigger handle={handle} payload={1}>Filters</DrawerTrigger>;`,
+  },
+  popover: {
+    parts: {
+      PopoverPopup: ["bui-popover-popup", "div", { inside: [["Popover", open]], state: "open", popup: "positioner" }], PopoverTitle: ["bui-popover-title", "h2", { inside: [["Popover", open], "PopoverPopup"], state: null }],
+      PopoverDescription: ["bui-popover-description", "p", { inside: [["Popover", open], "PopoverPopup"], state: null }], PopoverClose: ["bui-popover-close", "button", { inside: [["Popover", { open: true }], "PopoverPopup"], state: null }],
+    },
+    same: { Popover: page => page.Base.Popover.Root, PopoverTrigger: page => page.Base.Popover.Trigger, createPopoverHandle: page => page.Base.Popover.createHandle },
+    alone: `import { Popover, PopoverClose, PopoverDescription, PopoverPopup, PopoverTitle, PopoverTrigger, createPopoverHandle } from "./components/bui/popover";\nconst handle = createPopoverHandle();\nexport const use = <Popover handle={handle}><PopoverTrigger>Details</PopoverTrigger><PopoverPopup arrow side="top"><PopoverTitle>Last release</PopoverTitle><PopoverDescription>Yesterday.</PopoverDescription><PopoverClose>Got it</PopoverClose></PopoverPopup></Popover>;`,
+  },
+  "preview-card": {
+    parts: {
+      PreviewCardTrigger: ["bui-preview-card-trigger", "a", { inside: ["PreviewCard"], state: "open" }], PreviewCardPopup: ["bui-preview-card-popup", "div", { inside: [["PreviewCard", open]], state: "open", popup: "positioner" }],
+      PreviewCardTitle: ["bui-preview-card-title", "strong", { inside: [["PreviewCard", open], "PreviewCardPopup"], native: true }], PreviewCardDescription: ["bui-preview-card-description", "span", { inside: [["PreviewCard", open], "PreviewCardPopup"], native: true }],
+    },
+    same: { PreviewCard: page => page.Base.PreviewCard.Root, createPreviewCardHandle: page => page.Base.PreviewCard.createHandle },
+    alone: `import { PreviewCard, PreviewCardDescription, PreviewCardPopup, PreviewCardTitle, PreviewCardTrigger, createPreviewCardHandle } from "./components/bui/preview-card";\nconst handle = createPreviewCardHandle<string>();\nexport const use = <PreviewCard handle={handle}>{({ payload }) => <PreviewCardPopup arrow><PreviewCardTitle>{payload?.trim()}</PreviewCardTitle><PreviewCardDescription>Our docs.</PreviewCardDescription></PreviewCardPopup>}</PreviewCard>;\nexport const trigger = <PreviewCardTrigger handle={handle} payload="Docs" href="/docs">Docs</PreviewCardTrigger>;`,
+  },
+  "navigation-menu": {
+    parts: {
+      NavigationMenu: ["bui-navigation-menu", "nav", { state: "open", looks: { orientation: "vertical" } }], NavigationMenuList: ["bui-navigation-menu-list", "ul", { inside: ["NavigationMenu"], state: "open" }],
+      NavigationMenuTrigger: ["bui-navigation-menu-trigger", "button", { inside: ["NavigationMenu", "NavigationMenuList", "NavigationMenuItem"], state: "open" }], NavigationMenuTriggerLink: ["bui-navigation-menu-trigger", "a", { inside: ["NavigationMenu", "NavigationMenuList", "NavigationMenuItem"], state: "active" }],
+      NavigationMenuContent: ["bui-navigation-menu-content", "div", { inside: ["NavigationMenu", "NavigationMenuList", "NavigationMenuItem"], props: { keepMounted: true }, state: "open" }], NavigationMenuLink: ["bui-navigation-menu-link", "a", { inside: ["NavigationMenu", "NavigationMenuList", "NavigationMenuItem"], state: "active" }],
+      NavigationMenuLinkTitle: ["bui-navigation-menu-link-title", "span", { inside: ["NavigationMenu", "NavigationMenuList", "NavigationMenuItem", "NavigationMenuLink"], native: true }], NavigationMenuLinkDescription: ["bui-navigation-menu-link-description", "span", { inside: ["NavigationMenu", "NavigationMenuList", "NavigationMenuItem", "NavigationMenuLink"], native: true }],
+      NavigationMenuPopup: ["bui-navigation-menu-popup", "nav", { inside: [["NavigationMenu", { value: "a" }]], state: "open", popup: "positioner" }],
+    },
+    same: { NavigationMenuItem: page => page.Base.NavigationMenu.Item },
+    alone: `import { NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuLinkDescription, NavigationMenuLinkTitle, NavigationMenuList, NavigationMenuPopup, NavigationMenuTrigger, NavigationMenuTriggerLink } from "./components/bui/navigation-menu";\nexport const use = <NavigationMenu><NavigationMenuList><NavigationMenuItem><NavigationMenuTrigger>Product</NavigationMenuTrigger><NavigationMenuContent><NavigationMenuLink href="/tokens"><NavigationMenuLinkTitle>Tokens</NavigationMenuLinkTitle><NavigationMenuLinkDescription>Color and type.</NavigationMenuLinkDescription></NavigationMenuLink></NavigationMenuContent></NavigationMenuItem><NavigationMenuItem><NavigationMenuTriggerLink href="/pricing" active>Pricing</NavigationMenuTriggerLink></NavigationMenuItem></NavigationMenuList><NavigationMenuPopup align="start" /></NavigationMenu>;`,
+  },
+  toast: {
+    parts: {
+      ToastViewport: ["bui-toast-viewport", "div", { inside: ["ToastProvider"], state: "expanded" }], Toast: ["bui-toast", "div", { inside: ["ToastProvider"], props: { toast }, state: "expanded" }], ToastText: ["bui-toast-text", "div", { inside: ["ToastProvider", ["Toast", { toast }]], native: true }],
+      ToastTitle: ["bui-toast-title", "h2", { inside: ["ToastProvider", ["Toast", { toast }]], state: null }], ToastDescription: ["bui-toast-description", "p", { inside: ["ToastProvider", ["Toast", { toast }]], state: null }],
+      ToastAction: ["bui-toast-action", "button", { inside: ["ToastProvider", ["Toast", { toast }]], state: null }], ToastClose: ["bui-toast-close", "button", { inside: ["ToastProvider", ["Toast", { toast }]], state: null }],
+    },
+    same: { ToastProvider: page => page.Base.Toast.Provider, useToastManager: page => page.Base.Toast.useToastManager, createToastManager: page => page.Base.Toast.createToastManager },
+    alone: `import { Toast, ToastAction, ToastClose, ToastDescription, ToastProvider, ToastText, ToastTitle, ToastViewport, createToastManager, useToastManager } from "./components/bui/toast";\nconst manager = createToastManager();\nexport const Save = () => { const { add } = useToastManager(); return <button onClick={() => add({ title: "Saved" })}>Save</button>; };\nexport const use = <ToastProvider toastManager={manager}><Save /><ToastViewport>{(toast) => <Toast toast={toast}><ToastText><ToastTitle /><ToastDescription /></ToastText><ToastAction /><ToastClose /></Toast>}</ToastViewport></ToastProvider>;`,
+  },
+  accordion: {
+    parts: {
+      Accordion: ["bui-accordion", "div"], AccordionItem: ["bui-accordion-item", "div", { inside: ["Accordion"], state: "open" }],
+      AccordionTrigger: ["bui-accordion-trigger", "button", { inside: ["Accordion", "AccordionItem"], state: "open" }], AccordionPanel: ["bui-accordion-panel", "div", { inside: [["Accordion", { defaultValue: ["a"] }], ["AccordionItem", { value: "a" }]], state: "open" }],
+    },
+    alone: `import { Accordion, AccordionItem, AccordionPanel, AccordionTrigger } from "./components/bui/accordion";\nexport const use = <Accordion defaultValue={["a"]} onValueChange={(open) => open.length}><AccordionItem value="a"><AccordionTrigger header={{ render: <h2 /> }}>Billing</AccordionTrigger><AccordionPanel>Once a month.</AccordionPanel></AccordionItem></Accordion>;`,
+  },
+  collapsible: {
+    parts: { Collapsible: ["bui-collapsible", "div", { state: "open" }], CollapsibleTrigger: ["bui-collapsible-trigger", "button", { inside: ["Collapsible"], state: "open" }], CollapsiblePanel: ["bui-collapsible-panel", "div", { inside: [["Collapsible", open]], state: "open" }] },
+    alone: `import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./components/bui/collapsible";\nexport const use = <Collapsible defaultOpen><CollapsibleTrigger>Details</CollapsibleTrigger><CollapsiblePanel>All of them.</CollapsiblePanel></Collapsible>;`,
+  },
+  avatar: {
+    parts: { Avatar: ["bui-avatar", "span", { state: null }], AvatarImage: ["bui-avatar-image", "img", { inside: ["Avatar"], props: { keepMounted: true }, state: null }], AvatarFallback: ["bui-avatar-fallback", "span", { inside: ["Avatar"], state: null }] },
+    alone: `import { Avatar, AvatarFallback, AvatarImage } from "./components/bui/avatar";\nexport const use = <Avatar><AvatarImage src="/deniz.jpg" alt="Deniz" /><AvatarFallback>DA</AvatarFallback></Avatar>;`,
+  },
+  progress: {
+    parts: { Progress: ["bui-progress", "div", { props: { value: 40 }, state: null }], ProgressLabel: ["bui-progress-label", "span", { inside: [["Progress", { value: 40 }]], state: null }], ProgressValue: ["bui-progress-value", "span", { inside: [["Progress", { value: 40 }]], state: null }], ProgressTrack: ["bui-progress-track", "div", { inside: [["Progress", { value: 40 }]], state: null }] },
+    alone: `import { Progress, ProgressLabel, ProgressTrack, ProgressValue } from "./components/bui/progress";\nexport const use = <Progress value={null}><ProgressLabel>Uploading</ProgressLabel><ProgressValue /><ProgressTrack /></Progress>;`,
+  },
+  meter: {
+    parts: { Meter: ["bui-meter", "div", { props: { value: 40 }, state: null }], MeterLabel: ["bui-meter-label", "span", { inside: [["Meter", { value: 40 }]], state: null }], MeterValue: ["bui-meter-value", "span", { inside: [["Meter", { value: 40 }]], state: null }], MeterTrack: ["bui-meter-track", "div", { inside: [["Meter", { value: 40 }]], state: null }] },
+    alone: `import { Meter, MeterLabel, MeterTrack, MeterValue } from "./components/bui/meter";\nexport const use = <Meter value={6} max={8}><MeterLabel>Seats</MeterLabel><MeterValue>{(_, value) => value}</MeterValue><MeterTrack /></Meter>;`,
+  },
+  "scroll-area": { parts: { ScrollArea: ["bui-scroll-area", "div", { state: "scrolling" }] }, alone: `import { ScrollArea } from "./components/bui/scroll-area";\nexport const use = <ScrollArea scrollbars="vertical" fade viewport={{ role: "region", "aria-label": "Releases" }}><p>Version 8</p></ScrollArea>;` },
+  separator: { parts: { Separator: ["bui-separator", "div", { state: null }] }, alone: `import { Separator } from "./components/bui/separator";\nexport const use = <Separator orientation="vertical" aria-hidden />;` },
+  card: {
+    client: false, parts: {
+      Card: ["bui-card", "article", { native: true, render: true, looks: { size: "small", orientation: "horizontal", variant: "elevated", divided: true } }], CardHeader: ["bui-card-header", "header", { native: true }], CardTitle: ["bui-card-title", "h3", { native: true, render: true }],
+      CardDescription: ["bui-card-description", "p", { native: true }], CardAction: ["bui-card-action", "div", { native: true, render: true }], CardContent: ["bui-card-content", "div", { native: true }], CardFooter: ["bui-card-footer", "footer", { native: true }],
+      CardMedia: ["bui-card-media", "img", { native: true, render: true }], CardBody: ["bui-card-body", "div", { native: true }], CardLink: ["bui-card-link", "a", { native: true, render: true }],
+    },
+    alone: `import { Card, CardAction, CardBody, CardContent, CardDescription, CardFooter, CardHeader, CardLink, CardMedia, CardTitle } from "./components/bui/card";\nexport const use = <Card orientation="horizontal"><CardMedia src="/hills.jpg" alt="" /><CardBody><CardHeader><CardTitle render={<h2 />}><CardLink href="/walk">Walk</CardLink></CardTitle><CardDescription>14 km</CardDescription><CardAction>New</CardAction></CardHeader><CardContent>At the station.</CardContent><CardFooter>Free</CardFooter></CardBody></Card>;`,
+  },
+  item: {
+    client: false, parts: {
+      Item: ["bui-item", "div", { native: true, render: true, looks: { size: "small", variant: "outline" } }], ItemMedia: ["bui-item-media", "span", { native: true, looks: { variant: "icon" } }], ItemImage: ["bui-item-image", "img", { native: true, render: true }],
+      ItemContent: ["bui-item-content", "div", { native: true, render: true }], ItemTitle: ["bui-item-title", "span", { native: true, render: true }], ItemDescription: ["bui-item-description", "span", { native: true }], ItemActions: ["bui-item-actions", "div", { native: true, render: true }],
+      ItemHeader: ["bui-item-header", "div", { native: true, render: true }], ItemFooter: ["bui-item-footer", "div", { native: true, render: true }], ItemGroup: ["bui-item-group", "ul", { native: true, looks: { divided: true } }], ItemChevron: ["bui-item-chevron", "svg", { native: true }],
+    },
+    alone: `import { Item, ItemActions, ItemChevron, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemImage, ItemMedia, ItemTitle } from "./components/bui/item";\nexport const use = <ItemGroup divided><li><Item size="small"><ItemHeader>Trip</ItemHeader><ItemMedia><ItemImage src="/hills.jpg" alt="" /></ItemMedia><ItemContent><ItemTitle>Walk</ItemTitle><ItemDescription>14 km</ItemDescription></ItemContent><ItemActions><ItemChevron /></ItemActions><ItemFooter>Free</ItemFooter></Item></li></ItemGroup>;`,
+  },
+  badge: {
+    client: false, parts: {
+      Badge: ["bui-badge", "span", { native: true, render: true, looks: { size: "small", variant: "soft", tone: "info" } }], BadgeDot: ["bui-badge-dot", "span", { native: true }], BadgeText: ["bui-badge-text", "span", { native: true }],
+      BadgeHidden: ["bui-badge-hidden", "span", { native: true }], BadgeRemove: ["bui-badge-remove", "button", { native: true, props: { "aria-label": "Remove Design" } }],
+    },
+    alone: `import { Badge, BadgeDot, BadgeHidden, BadgeRemove, BadgeText } from "./components/bui/badge";\nexport const use = <Badge variant="soft" tone="success"><BadgeDot /><BadgeText>Paid</BadgeText><BadgeHidden>today</BadgeHidden><BadgeRemove aria-label="Remove Paid" /></Badge>;`,
+  },
+  alert: {
+    client: false, parts: {
+      Alert: ["bui-alert", "div", { native: true, props: { icon: "!" }, looks: { shape: "banner", variant: "soft", tone: "danger" } }], AlertContent: ["bui-alert-content", "div", { native: true }], AlertTitle: ["bui-alert-title", "p", { native: true, render: true }], AlertDescription: ["bui-alert-description", "p", { native: true, render: true }],
+      AlertActions: ["bui-alert-actions", "div", { native: true }], AlertAction: ["bui-alert-action", "button", { native: true, render: true }], AlertClose: ["bui-alert-close", "button", { native: true }],
+    },
+    alone: `import { Alert, AlertAction, AlertActions, AlertClose, AlertContent, AlertDescription, AlertTitle } from "./components/bui/alert";\nexport const use = <Alert tone="warning"><AlertContent><AlertTitle>Trial ends soon</AlertTitle><AlertDescription>In 3 days.</AlertDescription><AlertActions><AlertAction render={<a href="/plans" />}>Plans</AlertAction></AlertActions></AlertContent><AlertClose /></Alert>;`,
+  },
+  empty: {
+    client: false, parts: {
+      Empty: ["bui-empty", "div", { native: true, looks: { size: "small", variant: "outline" } }], EmptyMedia: ["bui-empty-media", "div", { native: true, looks: { variant: "icon" } }], EmptyHeader: ["bui-empty-header", "div", { native: true }],
+      EmptyTitle: ["bui-empty-title", "h3", { native: true, render: true }], EmptyDescription: ["bui-empty-description", "p", { native: true }], EmptyActions: ["bui-empty-actions", "div", { native: true }],
+    },
+    alone: `import { Empty, EmptyActions, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "./components/bui/empty";\nexport const use = <Empty variant="outline"><EmptyMedia variant="icon"><svg aria-hidden /></EmptyMedia><EmptyHeader><EmptyTitle>No files</EmptyTitle><EmptyDescription>Add one.</EmptyDescription></EmptyHeader><EmptyActions><a href="/new">New</a></EmptyActions></Empty>;`,
+  },
+  skeleton: {
+    client: false, parts: { Skeleton: ["bui-skeleton", "span", { native: true, looks: { shape: "text", animation: "wave" } }], SkeletonStack: ["bui-skeleton-stack", "div", { native: true }], SkeletonRow: ["bui-skeleton-row", "div", { native: true }], SkeletonHidden: ["bui-skeleton-hidden", "span", { native: true }] },
+    alone: `import { Skeleton, SkeletonHidden, SkeletonRow, SkeletonStack } from "./components/bui/skeleton";\nexport const use = <div aria-busy><SkeletonHidden role="status">Loading</SkeletonHidden><SkeletonStack><SkeletonRow><Skeleton shape="circle" /><Skeleton shape="text" /></SkeletonRow></SkeletonStack></div>;`,
+  },
+  breadcrumb: {
+    client: false, parts: {
+      Breadcrumb: ["bui-breadcrumb", "nav", { native: true }], BreadcrumbList: ["bui-breadcrumb-list", "ol", { native: true }], BreadcrumbItem: ["bui-breadcrumb-item", "li", { native: true }], BreadcrumbLink: ["bui-breadcrumb-link", "a", { native: true, render: true }],
+      BreadcrumbPage: ["bui-breadcrumb-page", "span", { native: true }], BreadcrumbText: ["bui-breadcrumb-text", "span", { native: true }], BreadcrumbSeparator: ["bui-breadcrumb-separator", "li", { native: true }], BreadcrumbMenuButton: ["bui-breadcrumb-menu", "button", { native: true }],
+    },
+    alone: `import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbMenuButton, BreadcrumbPage, BreadcrumbSeparator, BreadcrumbText } from "./components/bui/breadcrumb";\nexport const use = <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/"><BreadcrumbText>Home</BreadcrumbText></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbMenuButton aria-label="More" /></BreadcrumbItem><BreadcrumbSeparator>/</BreadcrumbSeparator><BreadcrumbItem><BreadcrumbPage>Bills</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;`,
+  },
+  pagination: {
+    client: false, parts: {
+      Pagination: ["bui-pagination", "nav", { native: true, looks: { size: "small", variant: "outline" } }], PaginationList: ["bui-pagination-list", "ul", { native: true }], PaginationLink: ["bui-pagination-link", "a", { native: true, render: true, props: { current: true, disabled: false, iconOnly: true } }],
+      PaginationGap: ["bui-pagination-gap", "span", { native: true }], PaginationText: ["bui-pagination-text", "span", { native: true }], PaginationStatus: ["bui-pagination-status", "span", { native: true }], PaginationSize: ["bui-pagination-size", "label", { native: true }],
+    },
+    alone: `import { Pagination, PaginationGap, PaginationLink, PaginationList, PaginationSize, PaginationStatus, PaginationText } from "./components/bui/pagination";\nexport const use = <Pagination size="small"><PaginationSize>Rows <select /></PaginationSize><PaginationStatus>Page 1 of 9</PaginationStatus><PaginationList><li><PaginationLink disabled aria-label="Previous page"><PaginationText>Back</PaginationText></PaginationLink></li><li><PaginationLink href="?page=1" current>1</PaginationLink></li><li><PaginationGap /></li></PaginationList></Pagination>;`,
   },
 };

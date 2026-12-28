@@ -1,15 +1,13 @@
 "use client";
-import { Progress } from "@base-ui/react/progress";
+import { Progress, ProgressLabel, ProgressTrack, ProgressValue, type ProgressProps } from "../progress";
 
-function Bar({ label = "Uploading", ...props }: Progress.Root.Props & { label?: string }) {
+function Bar({ label = "Uploading", ...props }: ProgressProps & { label?: string }) {
   return (
-    <Progress.Root className="bui-progress" {...props}>
-      <Progress.Label className="bui-progress-label">{label}</Progress.Label>
-      <Progress.Value className="bui-progress-value" />
-      <Progress.Track className="bui-progress-track">
-        <Progress.Indicator className="bui-progress-indicator" />
-      </Progress.Track>
-    </Progress.Root>
+    <Progress {...props}>
+      <ProgressLabel>{label}</ProgressLabel>
+      <ProgressValue />
+      <ProgressTrack />
+    </Progress>
   );
 }
 
