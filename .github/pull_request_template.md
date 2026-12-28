@@ -1,6 +1,6 @@
 ## Issue and scope
 
-<!-- Link the authorized issue. What changed and what is deliberately out of scope? -->
+<!-- Link a related issue if any. What changed and what is deliberately out of scope? -->
 
 ## Validation
 
