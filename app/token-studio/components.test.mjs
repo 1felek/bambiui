@@ -70,6 +70,7 @@ function page() {
   // React does its work in tasks, which jsdom has only as timers of 0 ms, and a frame could come before the rest of that work. In a browser such a task is usually over well before the next frame.
   // With React 18 a Menubar then took the focus that a closed menu gives back while it still counted that menu as open, and opened it again: sometimes, the stored showcase as well.
   // So a frame waits for these timers: it goes to the next one while there are any. No step or picture is left out for it.
+  // A real browser with React 18 can still open the menu again when the press comes within about 30 ms of Enter, in plain Base UI too. The tests here do not show it: see issue #144.
   const [setTimer, clearTimer, ask, cancelFrame] = ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"].map(name => window[name]), tasks = new Set(), frames = new Map();
   window.setTimeout = (run, delay = 0, ...args) => {
     const id = setTimer((...given) => { tasks.delete(id); run(...given); }, delay, ...args);
