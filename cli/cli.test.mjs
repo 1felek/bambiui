@@ -374,12 +374,13 @@ test("the CLI holds the tested versions and nothing else of the repository's pac
 
 test("Tailwind: a version from a catalog is raised in the catalog, not by the install command", () => {
   const p = workspace({ "pnpm-workspace.yaml": pnpmCatalogs }, { [base]: "catalog:" }), out = p.run("init");
-  assert.match(out, /@base-ui\/react: found 1\.2\.0, older than tested[^\n]+\nRaise a version from a catalog in the catalog itself, then install again\.\n/);
-  assert.doesNotMatch(out, /pnpm add/);
-  // pnpm writes "catalog:" for a package of the default catalog, so the command alone would bring the old version back.
-  const own = tree => workspace(tree, { [base]: "1.2.0" }).run("init"), raise = /pnpm add "@base-ui\/react@\^1\.8\.0"\nRaise a version from a catalog/;
+  assert.match(out, /@base-ui\/react: found 1\.2\.0, older than tested[^\n]+\nRaise @base-ui\/react in the catalog itself, then install again\.\n/);
+  assert.doesNotMatch(out, /pnpm add|catalogMode/);
+  // Here the command alone is enough, unless `catalogMode` makes pnpm keep to its default catalog.
+  const own = tree => workspace(tree, { [base]: "1.2.0" }).run("init"), raise = /pnpm add "@base-ui\/react@\^1\.8\.0"\nOnly if your workspace sets catalogMode: raise @base-ui\/react in pnpm's default catalog first, which has an older version\.\n/;
   assert.match(own({ "pnpm-workspace.yaml": pnpmCatalogs }), raise);
-  for (const tree of [{ "pnpm-workspace.yaml": pnpmCatalogs.replace("1.2.0", "^1.8.0") }, { "pnpm-workspace.yaml": "" }, { "package.json": { workspaces: ["packages/*"], catalog: { [base]: "1.2.0" } }, "bun.lock": "" }]) assert.doesNotMatch(own(tree), /Raise/);
+  assert.match(workspace({ "pnpm-workspace.yaml": pnpmCatalogs }, {}).run("init"), raise);
+  for (const tree of [{ "pnpm-workspace.yaml": pnpmCatalogs.replace("1.2.0", "^1.8.0") }, { "pnpm-workspace.yaml": "" }, { "package.json": { workspaces: ["packages/*"], catalog: { [base]: "1.2.0" } }, "bun.lock": "" }]) assert.doesNotMatch(own(tree), /raise/i);
 });
 
 test("Tailwind: the printed lines are for the folder of the CSS, and plain projects get the plain step", () => {
@@ -1163,13 +1164,13 @@ test("add: names the packages of the files it writes, and not of one it keeps", 
   assert.match(add(), /npm install .*"@tanstack\/react-table@/);
   k.write(`${ui}/input.tsx`, 'import "left-pad";\nexport const Input = 2;\n');
   assert.match(add(), /^kept {2}src\/components\/bui\/input\.tsx[^]*\n {2}npm install "@base-ui\/react@\^1\.8\.0"\n/m);
-  // pnpm writes "catalog:" for a package of its default catalog, so an old version there comes back whatever the command asks for.
+  // With `catalogMode`, pnpm keeps to its default catalog, so an old version there has to be raised first.
   for (const [version, raised] of [["^8.21.3", true], ["^9.3.7", false]]) for (const listed of [{}, { [tanstack]: "^8.0.0" }]) {
     const w = workspace({ "pnpm-workspace.yaml": `packages:\n  - packages/*\ncatalog:\n  "${tanstack}": ${version}\n` }, { [base]: "1.8.0", ...listed });
     w.run("init");
     const out = w.run("add", "table", "--examples");
     assert.match(out, /pnpm add "@tanstack\/react-table@\^9\.3\.7"/);
-    assert.equal(out.includes("Raise a version from a catalog in the catalog itself, then install again."), raised, out);
+    assert.equal(out.includes("\nOnly if your workspace sets catalogMode: raise @tanstack/react-table in pnpm's default catalog first, which has an older version."), raised, out);
   }
 });
 
@@ -1345,6 +1346,19 @@ async function strict(p) {
   const { warnings } = await build({ absWorkingDir: p.dir, entryPoints: ["src/main.tsx"], bundle: true, write: false, outdir: "out", jsx: "automatic", logLevel: "silent" });
   assert.deepEqual(warnings.map(({ text }) => text), []);
 }
+
+test("init: the hint for dark popups typechecks as printed, with the installed Dialog and with Base UI by itself", async () => {
+  const p = project(), hints = p.run("init").out.match(/<\w*Dialog[^\n]*\}>/g);
+  assert.deepEqual(hints?.map(hint => hint.split(" ")[0]), ["<DialogPopup", "<Dialog.Portal"]);
+  p.run("add", "dialog");
+  linkFolder(join(root, "node_modules"), join(p.dir, "node_modules"));
+  hints.forEach((hint, i) => {
+    const name = /^<(\w+)/.exec(hint)[1], tag = /^<([\w.]+)/.exec(hint)[1];
+    p.write(`src/hint${i}.tsx`, `import { ${name} } from "${tag === name ? "./components/bui/dialog" : `${base}/dialog`}";\nexport const use = (element: HTMLElement | null) => ${hint}Saved</${tag}>;\n`);
+  });
+  p.write("src/main.tsx", 'import { use as a } from "./hint0";\nimport { use as b } from "./hint1";\nconsole.log(a, b);\n');
+  await strict(p);
+});
 
 test("every example typechecks and bundles in a project of its own", async () => {
   const p = project();
