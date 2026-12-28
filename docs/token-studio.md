@@ -206,7 +206,7 @@ Earlier studios saved their data in the browser. Their code is gone, but `/examp
 - Every selector of the exported CSS matches something, forced colors included. The few that no example uses are in `unreached` with a reason, and one that starts to match fails too.
 - The highlighted page in the menu of a Breadcrumb has a contrast of 4.5:1 in the starters' six modes, and each popup has an edge in forced colors.
 
-The file uses three browsers at the same time, each with its own profile, port and storage: `pages`, `components` and `frozen`, which waits 15 seconds for a server's time limit. If one fails, the others still finish. `pnpm test:browser components` runs one of them. In CI the step may take 60 seconds.
+The file uses four browsers at the same time, each with its own profile, port and storage: `pages`, `states`, `components` and `studio`. `pages` ends with a wait of 15 seconds for a server's time limit, in which the others work. Most of the time goes to waiting for frames and pictures, so the slowest browser sets the time: put a new check where the least is. If one fails, the others still finish. `pnpm test:browser components` runs one of them. In CI the step may take 60 seconds.
 
 The `Windows CLI` job in CI runs both files in `cli/` on Windows, where the folder links are junctions. A test that cannot make a link fails; none is skipped. CI keeps the browser's screenshots as the `browser-review` artifact; a person still has to look at them.
 
