@@ -1,13 +1,12 @@
 "use client";
-import { Toggle } from "@base-ui/react/toggle";
-import { ToggleGroup } from "@base-ui/react/toggle-group";
+import { ToggleGroup, ToggleGroupItem, type ToggleGroupProps } from "../toggle-group";
 
-function Views(props: ToggleGroup.Props<string>) {
+function Views(props: ToggleGroupProps) {
   return (
-    <ToggleGroup className="bui-toggle-group" defaultValue={["list"]} aria-label="View" {...props}>
-      <Toggle className="bui-toggle-group-item" value="list">List</Toggle>
-      <Toggle className="bui-toggle-group-item" value="grid">Grid</Toggle>
-      <Toggle className="bui-toggle-group-item" value="map">Map</Toggle>
+    <ToggleGroup defaultValue={["list"]} aria-label="View" {...props}>
+      <ToggleGroupItem value="list">List</ToggleGroupItem>
+      <ToggleGroupItem value="grid">Grid</ToggleGroupItem>
+      <ToggleGroupItem value="map">Map</ToggleGroupItem>
     </ToggleGroup>
   );
 }
@@ -21,8 +20,8 @@ export const Vertical = () => <Views orientation="vertical" />;
 export const Disabled = () => <Views disabled />;
 
 export const DisabledItem = () => (
-  <ToggleGroup className="bui-toggle-group" defaultValue={["day"]} aria-label="Range">
-    <Toggle className="bui-toggle-group-item" value="day">Day</Toggle>
-    <Toggle className="bui-toggle-group-item" value="week" disabled>Week</Toggle>
+  <ToggleGroup defaultValue={["day"]} aria-label="Range">
+    <ToggleGroupItem value="day">Day</ToggleGroupItem>
+    <ToggleGroupItem value="week" disabled>Week</ToggleGroupItem>
   </ToggleGroup>
 );

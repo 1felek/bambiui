@@ -1,6 +1,5 @@
 "use client";
-import { Menu } from "@base-ui/react/menu";
-import { Menubar } from "@base-ui/react/menubar";
+import { Menubar, MenubarItem, MenubarMenu, MenubarPopup, MenubarTrigger, type MenubarProps } from "../menubar";
 
 const menus = [
   { label: "File", items: ["New", "Open", "Export"] },
@@ -8,26 +7,18 @@ const menus = [
   { label: "View", items: ["Zoom in", "Zoom out"] },
 ];
 
-function Editor(props: Menubar.Props) {
-  return (
-    <Menubar className="bui-menubar" aria-label="Editor" {...props}>
-      {menus.map((menu) => (
-        <Menu.Root key={menu.label}>
-          <Menu.Trigger className="bui-menubar-trigger">{menu.label}</Menu.Trigger>
-          <Menu.Portal>
-            <Menu.Positioner className="bui-positioner" sideOffset={6} align="start">
-              <Menu.Popup className="bui-menu-popup">
-                {menu.items.map((item) => (
-                  <Menu.Item key={item} className="bui-menu-item">{item}</Menu.Item>
-                ))}
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
-        </Menu.Root>
-      ))}
-    </Menubar>
-  );
-}
+const Editor = (props: MenubarProps) => (
+  <Menubar aria-label="Editor" {...props}>
+    {menus.map((menu) => (
+      <MenubarMenu key={menu.label}>
+        <MenubarTrigger>{menu.label}</MenubarTrigger>
+        <MenubarPopup align="start">
+          {menu.items.map((item) => <MenubarItem key={item}>{item}</MenubarItem>)}
+        </MenubarPopup>
+      </MenubarMenu>
+    ))}
+  </Menubar>
+);
 
 export const Default = () => <Editor />;
 
