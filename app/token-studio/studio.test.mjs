@@ -325,12 +325,15 @@ test("examples: focus stays near when the control in use goes away or is disable
 test("studio: token edits reach the CSS, and undo, redo and reset work", async () => {
   await open("studio");
   assert.match(css(), /--bui-button-height: 40px/);
-  for (const value of ["44", "45", "46"]) await type($("#t-height"), value);
+  const heights = (...values) => values.map(value => () => type($("#t-height"), value));
+  await edits(799, ...heights("44", "45", "46"));
   assert.match(css(), /--bui-button-height: 46px/);
   await click(button("Undo"));
   assert.match(css(), /--bui-button-height: 40px/, "a run of changes to one token is one undo step");
   await click(button("Redo"));
   assert.match(css(), /--bui-button-height: 46px/);
+  await edits(800, ...heights("47", "48"));
+  for (const height of [47, 46]) { await click(button("Undo")); assert.match(css(), new RegExp(`--bui-button-height: ${height}px`), "after a pause, a change is an undo step of its own"); }
   await type($("#t-height"), "999");
   assert.match(css(), /--bui-button-height: 46px/, "out-of-range values wait");
   await type($("#t-shadow"), "custom");
@@ -555,6 +558,11 @@ async function atBrand(run) {
   return result;
 }
 const source = () => atBrand(input => input.value);
+/** Edits one after the other, `gap` ms apart by the page's own clock: how fast the machine is must not decide what is one undo step. */
+const edits = async (gap, ...steps) => {
+  const { now } = window.Date, start = now();
+  try { for (const [i, step] of steps.entries()) { window.Date.now = () => start + i * gap; await step(); } } finally { window.Date.now = now; }
+};
 const brand = color => atBrand(input => type(input, color));
 async function choose(name) { await openPanel(); await click(button(name, "header ul")); }
 async function make(name, from = "New") { await openPanel(); await click(button(from, "header")); await type($("#system-name"), name, true); }
@@ -1248,7 +1256,7 @@ test("starters: the first real change makes a copy, and the starter stays", asyn
   const color = await source();
   await brand(color);
   assert.deepEqual(stored(), {}, "setting the same value is no change");
-  for (const value of ["33", "34", "35"]) await type($("#t-height"), value);
+  await edits(799, ...["33", "34", "35"].map(value => () => type($("#t-height"), value)));
   assert.equal(trigger().textContent, "Flint copy");
   assert.match($$('[role="status"]').at(-1).textContent, /Created “Flint copy”\. Flint stays as it was\./);
   assert.deepEqual(Object.keys(stored()), ["Flint copy"], "one drag makes one copy");
