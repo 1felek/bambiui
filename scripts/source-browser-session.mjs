@@ -182,7 +182,7 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
     if (chrome?.pid && chrome.exitCode === null && chrome.signalCode === null) {
       const exited = new Promise(done => chrome.once("exit", done));
       chrome.kill("SIGKILL");
-      await Promise.race([exited, delay(3000)]);
+      await Promise.race([exited, delay(3000, undefined, { ref: false })]); // the rest of the 3 s does not keep this process
     }
     chrome?.stderr.destroy(); // Chrome's updater can outlive it and would keep this process waiting
     server?.closeAllConnections(); if (server) await new Promise((done) => server.close(done));
