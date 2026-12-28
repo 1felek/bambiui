@@ -610,7 +610,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: the landmark is "Pagination". `current` sets `aria-current="page"`; `disabled` sets `aria-disabled` and removes the `href`. The app's: names such as "Page 3" and "Next page"; `role="status"` on the text if it changes in place.
 - **Also test:** first and last page; a disabled step is no link and no Tab stop; `render` as router link and as `button`.
 - **Note:** No list of pages is computed: `[1, …, 5, 6]` is app logic and stays in the example. With `render`, `disabled` cannot remove a router's `to`: leave the `render` out for a disabled step.
-- **Built in f:** `disabled` also removes `onClick`: a click on a disabled step would otherwise go on past the last page. It adds `role="link"`, which a link without an address does not have, but not with `render`, since a `button` has a role of its own and stays a Tab stop, so that focus is not lost on the last page. **Difference to the showcases:** the select in `RowsPerPage` is a `NativeSelect` and has the id that Base UI generates, as described under [native-select](#native-select).
+- **Built in f:** `disabled` also removes `onClick`: a click on a disabled step would otherwise go on past the last page. Handlers on the `render` element itself stay, like a router's address. It adds `role="link"`, which a link without an address does not have, but not with `render`, since a `button` has a role of its own and stays a Tab stop, so that focus is not lost on the last page. **Difference to the showcases:** the select in `RowsPerPage` is a `NativeSelect` and has the id that Base UI generates, as described under [native-select](#native-select).
 
 ## Extra library
 

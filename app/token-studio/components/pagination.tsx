@@ -20,7 +20,7 @@ export const PaginationList = React.forwardRef<HTMLUListElement, PaginationListP
 export type PaginationLinkProps = useRender.ComponentProps<"a"> & {
   /** The page that is open. */
   current?: boolean | undefined;
-  /** For a step that leads nowhere, such as back from the first page. It has no `href` and no `onClick` then. Leave out a router's link in `render`, whose address stays. */
+  /** For a step that leads nowhere, such as back from the first page. It has no `href` and no `onClick` then. Leave out a router's link in `render`: its address stays, and so do handlers written on that element. */
   disabled?: boolean | undefined;
   /** As wide as it is high. */
   iconOnly?: boolean | undefined;

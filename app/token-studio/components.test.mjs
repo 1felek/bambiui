@@ -248,7 +248,7 @@ function picture({ window: { document } }, known = [], met = new Set()) {
     if (node.nodeType === 3) return node.data ? [indent + JSON.stringify(node.data)] : [];
     if (node.nodeType !== 1) return [];
     // What a select has chosen is its value below. A server also writes it on the option.
-    const attributes = [...[...node.attributes].filter(({ name }) => name !== "selected" && !undone(node, name)), ...gone(node)].map(({ name, value }) => `${name}="${references.includes(name) ? value.split(/\s+/).filter(Boolean).map(id => `${stable(id)} → ${places.get(id) ?? "nothing"}`).join(", ") : stable(value)}"`).sort();
+    const attributes = [...[...node.attributes].filter(({ name }) => !(name === "selected" && node.localName === "option") && !undone(node, name)), ...gone(node)].map(({ name, value }) => `${name}="${references.includes(name) ? value.split(/\s+/).filter(Boolean).map(id => `${stable(id)} → ${places.get(id) ?? "nothing"}`).join(", ") : stable(value)}"`).sort();
     const now = [typeof node.value === "string" && node.localName !== "li" && `value ${JSON.stringify(node.value)}`, node.checked && "checked", node === document.activeElement && "focused"].filter(Boolean);
     // Text that React wrote in two pieces is one text. A server puts a comment between them.
     const children = [...node.childNodes].filter(child => child.nodeType !== 8).reduce((all, child) => { const last = all.at(-1); return child.nodeType === 3 && last?.nodeType === 3 ? [...all.slice(0, -1), { nodeType: 3, data: last.data + child.data }] : [...all, child]; }, []);
@@ -376,7 +376,7 @@ test("rendered to HTML without a browser, and taken over by React there: each sh
     await on.clear();
     await on.hydrate(html, all(window.React, window.current[id]));
     // A page has the style that Base UI hides a scrollbar with in its head. Here it comes with the HTML.
-    window.document.head.append(...on.$$("style[data-precedence]"));
+    window.document.head.append(...on.$$("style[data-href='base-ui-disable-scrollbar']"));
     // A server writes styles without spaces.
     for (const element of on.$$("[style]")) if (element.style.cssText) element.setAttribute("style", element.style.cssText); else element.removeAttribute("style"); // only properties jsdom does not know
     assert.equal(picture(on), rendered, id);
@@ -1166,6 +1166,7 @@ test("scroll-area: a Tab stop only while it scrolls, which bars, the props and t
     for (const [size, scrollbars, bars, tab] of [[{}, undefined, [], -1], [{ height: 300 }, undefined, ["vertical"], 0], [{ width: 300 }, undefined, ["horizontal"], 0], [{ width: 300, height: 300 }, undefined, ["vertical", "horizontal"], 0], [{ width: 300, height: 300 }, "vertical", ["vertical"], 0], [{ width: 300, height: 300 }, "horizontal", ["horizontal"], 0]]) {
       assert.deepEqual([await show(size, { scrollbars }), viewport().tabIndex], [bars, tab], JSON.stringify([size, scrollbars]));
       assert.equal($$(".bui-scroll-area-scrollbar > .bui-scroll-area-thumb").length, bars.length);
+      if (bars.length === 2) assert.ok($(".bui-scroll-area > [aria-hidden=true]:last-child:not(.bui-scroll-area-scrollbar)"), "and the corner between them");
     }
   });
   await t.test("the ref and the look are of the box, `viewport` is of what scrolls", async () => {
@@ -1312,6 +1313,8 @@ test("breadcrumb: the landmark, this page, separators, a router's link and a men
   assert.deepEqual([$("[role=menu] a").getAttribute("href"), trigger.getAttribute("aria-expanded"), trigger.hasAttribute("data-popup-open")], ["#docs", "true", true]);
   await on.key("Escape");
   assert.ok(!$("[role=menu]") && on.window.document.activeElement === trigger);
+  await on.show(h("form", null, h(m.BreadcrumbMenuButton, null, "…")));
+  assert.equal($("form button").type, "button", "by itself it does not submit");
   await on.show(h(m.Breadcrumb, { "aria-label": "Sayfa yolu" }));
   assert.equal($("nav").getAttribute("aria-label"), "Sayfa yolu");
   assert.deepEqual(on.errors, []);
