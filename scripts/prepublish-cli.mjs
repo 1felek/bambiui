@@ -1,6 +1,6 @@
 // Runs before `npm publish` in cli/, also with --dry-run: a clean tree, a package that installs only itself, a component for each family, passing tests, then the bundle and the files npm would pack. Any failure stops npm.
 import { execFileSync, execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url)), cli = fileURLToPath(new URL("../cli/", import.meta.url));
@@ -17,11 +17,17 @@ const requireClean = () => {
   if (changes) stop(`the working tree has changes that are not committed.\n${changes}`);
 };
 
+/** What cli/package.json has to say, word for word. A longer `prepublishOnly` could change the package after this check. */
+const fixed = { name: "bambiui", bin: { bambiui: "dist/bambiui.mjs" }, "scripts.prepublishOnly": "node ../scripts/prepublish-cli.mjs" };
 /** The published CLI is one file without dependencies: npm must install nothing with it and run nothing of it, neither at an install nor after this check. */
 const requireAlone = () => {
   const manifest = JSON.parse(readFileSync(`${cli}package.json`, "utf8")), scripts = Object.keys(manifest.scripts ?? {});
   const fields = [...Object.keys(manifest).filter(field => /dependencies/i.test(field) && field !== "devDependencies"), ...scripts.filter(name => name !== "prepublishOnly").map(name => `scripts.${name}`)];
   if (fields.length) stop(`cli/package.json must not have: ${fields.join(", ")}`);
+  const has = { ...manifest, "scripts.prepublishOnly": manifest.scripts?.prepublishOnly }, other = Object.entries(fixed).filter(([field, value]) => JSON.stringify(has[field]) !== JSON.stringify(value));
+  if (other.length) stop(`cli/package.json must have: ${other.map(([field, value]) => `${field} ${JSON.stringify(value)}`).join(", ")}`);
+  // With this file and no install script, npm publishes the package with "install": "node-gyp rebuild".
+  if (existsSync(`${cli}binding.gyp`)) stop("cli/ must not have: binding.gyp");
 };
 /** What the package holds: docs/mvp/acceptance.md. */
 const files = ["LICENSE", "README.md", "dist/bambiui.mjs", "package.json"];

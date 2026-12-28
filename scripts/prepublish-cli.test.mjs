@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import test from "node:test";
 
 // Run from a Git hook or `git rebase --exec`, these name the real repository, and the commits below would land there.
@@ -72,19 +72,21 @@ writeFileSync(new URL("../cli/dist/bambiui.mjs", import.meta.url), process.cwd()
   }
   const manifest = await readFile(join(cli, "package.json"), "utf8"), license = await readFile(join(cli, "LICENSE"), "utf8");
   const having = extra => () => writeFile(join(cli, "package.json"), JSON.stringify({ ...JSON.parse(manifest), ...extra })), whole = () => writeFile(join(cli, "package.json"), manifest);
-  const refused = field => new RegExp(`Not published: cli/package\\.json must not have: ${field.replaceAll(".", "\\.")}\n$`);
+  // The message names every one of them, so one candidate shows that each is refused. `prepare` and `prepack` run after this check, before npm packs.
+  const fields = ["dependencies", "optionalDependencies", "peerDependencies", "bundledDependencies", "bundleDependencies"], scripts = ["preinstall", "install", "postinstall", "prepare", "prepack"];
+  const unwanted = having({ ...Object.fromEntries(fields.map(field => [field, field.startsWith("bundle") ? ["left-pad"] : { "left-pad": "1.3.0" }])), scripts: { prepublishOnly, ...Object.fromEntries(scripts.map(script => [script, "node x.mjs"])) } });
+  const changed = having({ name: "bambi", bin: { bambiui: "README.md" }, scripts: { prepublishOnly: `${prepublishOnly} && echo x > dist/late.txt` } });
   for (const [name, change, undo, message] of [
-    ...["dependencies", "optionalDependencies", "peerDependencies"].map(field => [field, having({ [field]: { "left-pad": "1.3.0" } }), whole, refused(field)]),
-    ...["bundledDependencies", "bundleDependencies"].map(field => [field, having({ [field]: ["left-pad"] }), whole, refused(field)]),
-    // The last two run after this check, before npm packs.
-    ...["preinstall", "install", "postinstall", "prepare", "prepack"].map(script => [script, having({ scripts: { prepublishOnly, [script]: "node x.mjs" } }), whole, refused(`scripts.${script}`)]),
-    ["a file that npm adds by itself", () => writeFile(join(cli, "README.txt"), ""), () => rm(join(cli, "README.txt")), /Not published: the package would also hold, from cli\/: README\.txt\n$/],
-    ["more files by name", async () => { await having({ files: ["dist", "notes.md"] })(); await writeFile(join(cli, "notes.md"), ""); }, async () => { await whole(); await rm(join(cli, "notes.md")); }, /Not published: the package would also hold, from cli\/: notes\.md\n$/],
-    ["no license", () => rm(join(cli, "LICENSE")), () => writeFile(join(cli, "LICENSE"), license), /Not published: the package would lack, from cli\/: LICENSE\n$/],
+    ["dependencies and scripts", unwanted, whole, `Not published: cli/package.json must not have: ${[...fields, ...scripts.map(script => `scripts.${script}`)].join(", ")}\n`],
+    ["another name, program and check", changed, whole, 'Not published: cli/package.json must have: name "bambiui", bin {"bambiui":"dist/bambiui.mjs"}, scripts.prepublishOnly "node ../scripts/prepublish-cli.mjs"\n'],
+    ["a file for which npm adds an install script", () => writeFile(join(cli, "binding.gyp"), "{}"), () => rm(join(cli, "binding.gyp")), "Not published: cli/ must not have: binding.gyp\n"],
+    ["a file that npm adds by itself", () => writeFile(join(cli, "README.txt"), ""), () => rm(join(cli, "README.txt")), "Not published: the package would also hold, from cli/: README.txt\n"],
+    ["more files by name", async () => { await having({ files: ["dist", "notes.md"] })(); await writeFile(join(cli, "notes.md"), ""); }, async () => { await whole(); await rm(join(cli, "notes.md")); }, "Not published: the package would also hold, from cli/: notes.md\n"],
+    ["no license", () => rm(join(cli, "LICENSE")), () => writeFile(join(cli, "LICENSE"), license), "Not published: the package would lack, from cli/: LICENSE\n"],
   ]) {
     await change(); commit();
     const { status, stderr } = await publish();
-    assert.equal(status, 1, name); assert.match(stderr, message, name);
+    assert.equal(status, 1, name); assert.ok(stderr.endsWith(message), `${name}: ${stderr}`);
     await undo(); commit();
   }
   for (const [mark, unmark] of [["--assume-unchanged", "--no-assume-unchanged"], ["--skip-worktree", "--no-skip-worktree"]]) {
@@ -92,6 +94,14 @@ writeFileSync(new URL("../cli/dist/bambiui.mjs", import.meta.url), process.cwd()
     const { status, stderr } = await publish();
     assert.equal(status, 1, mark); assert.match(stderr, /Not published: Git was told not to look at changes in: cli\/README\.md\n$/);
     git("update-index", unmark, "cli/README.md"); git("checkout", "--", "cli/README.md");
+  }
+  // An npm that fails, and one that says nothing of use, stand in for the real one.
+  const bin = await mkdtemp(join(tmpdir(), "bambiui-npm-"));
+  t.after(() => rm(bin, { recursive: true, force: true }));
+  for (const [says, code, message] of [["npm is broken", 1, /npm did not say what it would pack: npm is broken/], ["", 0, /npm did not say what it would pack: /]]) {
+    await writeFile(join(bin, "npm"), `#!/bin/sh\necho "${says}" >&2\nexit ${code}\n`, { mode: 0o755 });
+    const { status, stderr } = await publish({ PATH: `${bin}${delimiter}${process.env.PATH}` });
+    assert.equal(status, 1, `npm exits ${code} without a list`); assert.match(stderr, message);
   }
   // As npm runs it, with its own settings in the environment.
   assert.equal((await publish({ npm_config_dry_run: "true", npm_config_local_prefix: dir, npm_command: "publish" })).status, 0, "everything is back");
