@@ -575,6 +575,7 @@ const Image = ({ src, alt, ...props }: Omit<React.ComponentPropsWithoutRef<"img"
 export function Disclosures() {
   const [open, setOpen] = React.useState<("billing" | "team")[]>(["billing"]);
   const box = React.useRef<HTMLDivElement>(null), trigger = React.useRef<HTMLElement>(null), button = React.useRef<HTMLButtonElement>(null), heading = React.useRef<HTMLHeadingElement>(null);
+  const anyValues: AccordionProps = { defaultValue: [1, "two"] };
   return (
     <>
       <Accordion ref={box} value={open} onValueChange={(value, details) => { if (details.reason === "trigger-press") setOpen(value); details.cancel(); }} multiple keepMounted hiddenUntilFound className={(state) => (state.value.includes("team") ? "wide" : undefined)}>
@@ -584,6 +585,7 @@ export function Disclosures() {
         </AccordionItem>
       </Accordion>
       <Accordion defaultValue={[1, 2]} onValueChange={(value) => value.map((one) => one.toFixed())} />
+      <Accordion {...anyValues} />
       <Collapsible ref={box} defaultOpen onOpenChange={(next, details) => (next ? details.cancel() : undefined)}><CollapsibleTrigger ref={button} icon={null}>More</CollapsibleTrigger><CollapsiblePanel ref={box} hiddenUntilFound>Text</CollapsiblePanel></Collapsible>
       {/* @ts-expect-error the values are a list, for one open item too */}
       <Accordion value="billing" />
