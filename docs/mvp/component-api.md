@@ -363,4 +363,11 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **Next.js 16.5.3, production build**, strict TypeScript: a server page with all ten families, and a client part with a controlled Dialog that has a Menu in it. In Chromium by real keys: focus in and back, a close that the app refuses, `event.preventBaseUIHandler()`, a submenu, a long dialog that scrolls, a menu in a container with its own mode. No console or hydration error. On a page with only Kbd and Spinner no script has a class of theirs.
 - **Differences to the stored markup** are in the matrix, under tooltip, native-select and spinner.
 
+**Package f**, 2026-12-28: Accordion, Collapsible, Avatar, Progress, Meter, Scroll area, Separator, Card, Item, Badge, Alert, Empty, Skeleton, Breadcrumb and Pagination pass the same lines, with React 19.2.8 and 18.3.1.
+
+- **Server and client:** the first seven need `"use client"`. The other eight do not, and a server page is sent their markup and no code, also with a router's link in `render`.
+- **Next.js 16.5.3, production build**, strict TypeScript, installed with the built CLI: a server page with all fifteen, `next/link` and `next/image` in `render`, and a client part with a controlled Accordion, Scroll areas and a Pagination of buttons. In Chromium by real keys and pointer: headings by Tab, Enter and Space, a change that the app refuses, a scroll area that is a Tab stop only when it scrolls, links that go to the next page without loading the document anew, a disabled step that Tab passes, and the breadcrumb's menu. Collapsible, Skeleton and Progress do not move with reduced motion. No console or hydration error.
+- **Installed alone** with and without `--examples`, in the default and in another folder: each of the fifteen brings only `cx.ts`; the examples of six bring other families.
+- **Differences to the stored markup** are in the matrix, under badge, skeleton and pagination.
+
 Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.

@@ -429,6 +429,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: the arrow is hidden. The app's: the heading level: `header={{ render: <h2 /> }}`; left out, it is `h3`.
 - **Also test:** one and several open; `keepMounted` and `hiddenUntilFound`; the ref is the button, `header.ref` the heading.
 - **Note:** `className` of `AccordionPanel` goes to the panel that animates its height. Padding belongs on the box inside; the token does that.
+- **Built in f:** `AccordionProps<Value>` keeps the type of the values, as Base UI's does: `value={["a"]}` gives `onValueChange` text, a list of numbers gives numbers. An `icon` of the app is drawn as it is, so the app hides it from screen readers.
 
 ### collapsible
 
@@ -437,6 +438,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** The trigger includes its arrow, the panel its padding box.
 - **Accessibility:** ours: the arrow is hidden. The app's: text of the trigger that is right open and closed.
 - **Also test:** controlled `open`; `keepMounted`; height animation; no motion when reduced.
+- **Built in f:** an `icon` of the app is drawn as it is, so the app hides it from screen readers.
 
 ### avatar
 
@@ -446,6 +448,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: `alt`: the person's name, or empty beside the name. Initials alone are read as letters; hide them there too.
 - **Also test:** the fallback shows until the image is loaded and when it fails; `render` with a framework's image.
 - **Note:** BF-49: the token `avatar.lineHeight` has no effect. No API depends on it.
+- **Built in f:** a framework's image given with `render` needs `keepMounted`: it loads in its place, hidden from screen readers until it is there. Without it Base UI loads `src` a second time, by itself, before it shows the element.
 
 ### progress
 
@@ -524,6 +527,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: `alt` is required on `ItemImage`. The chevron is hidden. The app's: for a row that is a link or button, `render` on `Item`, and no other control inside it.
 - **Also test:** `render` as `a` and `button`; phrasing content inside both; focus ring; divided group.
 - **Note:** Inside a link or button only `span`-like elements are valid HTML. So `ItemTitle` and `ItemDescription` are `span`s, and the `div` parts take `render={<span />}`.
+- **Built in f:** an `ItemTitle` that is a heading has the browser's size for headings in a page without a CSS reset; the CSS sets only its weight. The app sets the size there.
 
 ### badge
 
@@ -534,6 +538,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: the dot is hidden. `aria-label` is required on `BadgeRemove`. The app's: what a bare number counts, in `BadgeHidden`. **Where focus goes after a badge is removed** (BF-51).
 - **Also test:** All 4 looks with all 7 tones, the unnamed ones included; `render` as link.
 - **Note:** No variant or tone is the solid primary look. It has no name in the CSS, so none in the type.
+- **Built in f. Difference to the showcases:** `BadgeDot` has `aria-hidden="true"`, as listed above; the stored dot has none. It holds nothing to read, so nothing changes for the user.
 
 ### kbd
 
@@ -553,6 +558,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** The icon follows the tone; `icon` replaces it, `false` removes it. Title, text and actions are the app's.
 - **Accessibility:** ours: the icon is hidden. Close is "Dismiss". The app's: `role="alert"` or `"status"` when it appears later: not a default, since most alerts are there from the start. Focus after closing (BF-51). `render` on `AlertTitle` for a heading.
 - **Also test:** icon per tone; `icon={false}`; the app's role; a list inside `AlertDescription render={<div />}`.
+- **Built in f:** `icon={null}` removes the icon too. An `AlertTitle` that is a heading has the browser's size for headings in a page without a CSS reset; the CSS sets only its weight. The app sets the size there.
 
 ### empty
 
@@ -572,6 +578,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** Size through `style` or `className`; the app builds the shape of its content.
 - **Accessibility:** ours: `aria-hidden` on every `Skeleton`. The app's: `aria-busy` on the region and a text in `SkeletonHidden`. The same size as the real content.
 - **Also test:** nothing but the hidden text is read; no motion when reduced.
+- **Built in f. Difference to the showcases:** each `Skeleton` has `aria-hidden="true"`, as listed above. The stored ones inside a hidden stack or row have it only through that. What is read is the same.
 
 ### spinner
 
@@ -603,6 +610,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: the landmark is "Pagination". `current` sets `aria-current="page"`; `disabled` sets `aria-disabled` and removes the `href`. The app's: names such as "Page 3" and "Next page"; `role="status"` on the text if it changes in place.
 - **Also test:** first and last page; a disabled step is no link and no Tab stop; `render` as router link and as `button`.
 - **Note:** No list of pages is computed: `[1, …, 5, 6]` is app logic and stays in the example. With `render`, `disabled` cannot remove a router's `to`: leave the `render` out for a disabled step.
+- **Built in f:** `disabled` also removes `onClick`: a click on a disabled step would otherwise go on past the last page. It adds `role="link"`, which a link without an address does not have, but not with `render`, since a `button` has a role of its own and stays a Tab stop, so that focus is not lost on the last page. **Difference to the showcases:** the select in `RowsPerPage` is a `NativeSelect` and has the id that Base UI generates, as described under [native-select](#native-select).
 
 ## Extra library
 
