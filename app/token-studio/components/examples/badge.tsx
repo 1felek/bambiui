@@ -101,7 +101,7 @@ export function Removable() {
   };
   React.useEffect(() => {
     if (next.current === undefined) return;
-    const buttons = list.current?.querySelectorAll("button") ?? [];
+    const buttons: ArrayLike<HTMLButtonElement> = list.current?.querySelectorAll("button") ?? [];
     buttons[Math.min(next.current, buttons.length - 1)]?.focus();
     next.current = undefined;
   }, [tags]);

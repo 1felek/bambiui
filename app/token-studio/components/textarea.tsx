@@ -9,14 +9,14 @@ export type TextareaProps = Omit<React.ComponentPropsWithoutRef<"textarea">, "cl
   /** `none` takes away the corner to drag. */
   resize?: "none" | undefined;
 };
-/** Base UI types them for an `input`. Without `strict`, TypeScript refuses to compare those with ours. */
+/** Base UI types them for an `input`, so they are left out when TypeScript compares the other props with its own. */
 type Handlers = keyof React.DOMAttributes<Element>;
 /** In a `Field` it gets the label, the description, the error and the states. */
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ className, autosize, resize, ...props }, ref) {
   return (
     <Base.Control
       className={cx("bui-input bui-textarea", className)} data-autosize={autosize ? "" : undefined} data-resize={resize}
-      {...(props as Omit<typeof props, Handlers> as Base.Control.Props)} render={<textarea ref={ref} />}
+      {...(props as Omit<typeof props, Handlers>)} render={<textarea ref={ref} />}
     />
   );
 });

@@ -229,9 +229,9 @@ function options() {
 }
 const problems = program => ts.getPreEmitDiagnostics(program).map(d => `${d.file?.fileName.replace(/^.*\/(?=.*\/)/, "")}:${d.file?.getLineAndCharacterOfPosition(d.start).line + 1} ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`);
 
-// Next.js writes `"strict": false` into a project that starts without a tsconfig.json.
-for (const strict of [true, false]) test(`types: every file of the components folder compiles with strict: ${strict}`, () => {
-  assert.deepEqual(problems(ts.createProgram(Object.keys(sources).map(path => join(here, "components", path)), { ...options(), strict })), []);
+// Next.js writes `"strict": false` into a project that starts without a tsconfig.json. The third is a project that turned one check off.
+for (const mode of [{ strict: true }, { strict: false }, { strict: true, strictNullChecks: false }]) test(`types: every file of the components folder compiles with ${JSON.stringify(mode)}`, () => {
+  assert.deepEqual(problems(ts.createProgram(Object.keys(sources).map(path => join(here, "components", path)), { ...options(), ...mode })), []);
 });
 
 test("types: every use in component-types.tsx, and each family alone with only the files it brings along", () => {
