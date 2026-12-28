@@ -87,6 +87,35 @@ export const families = {
     alone: `import { Fieldset, FieldsetLegend } from "./components/bui/fieldset";\nexport const use = <Fieldset disabled><FieldsetLegend>Address</FieldsetLegend><label>City <input /></label></Fieldset>;`,
   },
   form: { parts: { Form: ["bui-form", "form", { state: null }] }, alone: `import { Form } from "./components/bui/form";\nexport const use = <Form onFormSubmit={(values: { city: string }) => values.city.trim()}><label>City <input name="city" /></label><button>Save</button></Form>;` },
+  "number-field": {
+    parts: {
+      NumberFieldGroup: ["bui-number-field-group", "div", { inside: ["NumberField"], state: "scrubbing" }], NumberFieldDecrement: ["bui-number-field-button", "button", { inside: ["NumberField"], state: "readOnly" }], NumberFieldIncrement: ["bui-number-field-button", "button", { inside: ["NumberField"], state: "readOnly" }],
+      NumberFieldInput: ["bui-number-field-input", "input", { inside: ["NumberField"], state: "readOnly" }], NumberFieldScrubArea: ["bui-number-field-scrub", "span", { inside: ["NumberField"], state: "scrubbing" }],
+    },
+    same: { NumberField: page => page.Base.NumberField.Root },
+    alone: `import { NumberField, NumberFieldDecrement, NumberFieldGroup, NumberFieldIncrement, NumberFieldInput, NumberFieldScrubArea } from "./components/bui/number-field";\nexport const use = <NumberField defaultValue={1} min={0}><NumberFieldScrubArea cursor="↕">Seats</NumberFieldScrubArea><NumberFieldGroup><NumberFieldDecrement /><NumberFieldInput aria-label="Seats" /><NumberFieldIncrement>more</NumberFieldIncrement></NumberFieldGroup></NumberField>;`,
+  },
+  "otp-field": {
+    parts: { OTPField: ["bui-otp-field", "div", { props: { length: 1 }, state: "complete" }], OTPFieldInput: ["bui-otp-field-input", "input", { inside: [["OTPField", { length: 1 }]], state: "filled" }], OTPFieldSeparator: ["bui-otp-field-separator", "div", { inside: [["OTPField", { length: 1 }]], state: null }] },
+    alone: `import { OTPField, OTPFieldInput, OTPFieldSeparator } from "./components/bui/otp-field";\nexport const use = <OTPField length={2} onValueComplete={(code) => code.trim()}><OTPFieldInput aria-label="Code" /><OTPFieldSeparator /><OTPFieldInput aria-label="Character 2 of 2" /></OTPField>;`,
+  },
+  "checkbox-group": {
+    parts: { CheckboxGroup: ["bui-checkbox-group", "div"], CheckboxGroupItem: ["bui-checkbox-label bui-checkbox-group-item", "label", { native: true }] },
+    alone: `import { Checkbox, CheckboxLabel } from "./components/bui/checkbox";\nimport { CheckboxGroup, CheckboxGroupItem } from "./components/bui/checkbox-group";\nexport const use = <CheckboxGroup defaultValue={["read"]} allValues={["read", "write"]} aria-label="Rights"><CheckboxLabel><Checkbox parent /> All</CheckboxLabel><CheckboxGroupItem><Checkbox value="read" /> Read</CheckboxGroupItem></CheckboxGroup>;`,
+  },
+  "radio-group": {
+    parts: { RadioGroup: ["bui-radio-group", "div", { state: "readOnly", looks: { orientation: "horizontal" } }], Radio: ["bui-radio", "span", { props: { value: "a" }, state: "checked" }], RadioLabel: ["bui-radio-label", "label", { native: true }] },
+    alone: `import { Radio, RadioGroup, RadioLabel } from "./components/bui/radio-group";\nexport const use = <RadioGroup defaultValue="free" orientation="horizontal" aria-label="Plan"><RadioLabel><Radio value="free" /> Free</RadioLabel><RadioLabel><Radio value="team" /> Team</RadioLabel></RadioGroup>;`,
+  },
+  switch: { parts: { Switch: ["bui-switch", "span", { state: "checked" }], SwitchLabel: ["bui-switch-label", "label", { native: true }] }, alone: `import { Switch, SwitchLabel } from "./components/bui/switch";\nexport const use = <SwitchLabel><Switch name="mail" defaultChecked /> Mail me</SwitchLabel>;` },
+  slider: {
+    parts: {
+      Slider: ["bui-slider", "div", { state: "dragging" }], SliderHeader: ["bui-slider-header", "div", { native: true }], SliderControl: ["bui-slider-control", "div", { inside: ["Slider"], state: "dragging" }],
+      SliderThumb: ["bui-slider-thumb", "div", { inside: ["Slider", "SliderControl"], state: "dragging" }],
+    },
+    same: { SliderLabel: page => page.Base.Slider.Label, SliderValue: page => page.Base.Slider.Value },
+    alone: `import { Slider, SliderControl, SliderHeader, SliderLabel, SliderThumb, SliderValue } from "./components/bui/slider";\nexport const use = <Slider defaultValue={[20, 80]}><SliderHeader><SliderLabel>Price</SliderLabel><SliderValue /></SliderHeader><SliderControl><SliderThumb index={0} aria-label="Lowest" /><SliderThumb index={1} aria-label="Highest" /></SliderControl></Slider>;`,
+  },
   textarea: {
     parts: {
       Textarea: ["bui-input bui-textarea", "textarea", { render: false, looks: { autosize: [true, "data-autosize", ""], resize: "none" } }], TextareaFooter: ["bui-textarea-footer", "div", { native: true }],

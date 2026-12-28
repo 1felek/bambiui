@@ -265,6 +265,8 @@ const differences = {
   "native-select": [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"], ['.bui-native-select > select:disabled[data-disabled=""]', "data-disabled"]],
   // `SpinnerStatus` is always a `span`. One of eight variants was a `div`; the CSS makes both `display: flex`.
   spinner: [['span.bui-spinner-status[data-orientation="vertical"][role="status"]', "<div>"]],
+  // The mark is that of `Checkbox`, which leaves its size to the CSS. The stored one had both.
+  "checkbox-group": [[".bui-checkbox-indicator > svg", "width", "16"], [".bui-checkbox-indicator > svg", "height", "16"]],
   // As with "native-select": the plain `textarea` of the stored ones is Base UI's control now.
   textarea: [['textarea.bui-textarea[id^="base-ui-"]:not([aria-labelledby])', "id"], ['textarea.bui-textarea:disabled[data-disabled=""]', "data-disabled"]],
 };

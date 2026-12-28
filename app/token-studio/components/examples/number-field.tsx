@@ -1,16 +1,17 @@
 "use client";
+import type { ComponentProps } from "react";
 import { Field } from "@base-ui/react/field";
-import { NumberField } from "@base-ui/react/number-field";
+import { NumberField, NumberFieldDecrement, NumberFieldGroup, NumberFieldIncrement, NumberFieldInput, NumberFieldScrubArea } from "../number-field";
 
-function Quantity(props: NumberField.Root.Props) {
+function Quantity(props: ComponentProps<typeof NumberField>) {
   return (
-    <NumberField.Root defaultValue={4} {...props}>
-      <NumberField.Group className="bui-number-field-group">
-        <NumberField.Decrement className="bui-number-field-button">−</NumberField.Decrement>
-        <NumberField.Input className="bui-number-field-input" aria-label="Quantity" />
-        <NumberField.Increment className="bui-number-field-button">+</NumberField.Increment>
-      </NumberField.Group>
-    </NumberField.Root>
+    <NumberField defaultValue={4} {...props}>
+      <NumberFieldGroup>
+        <NumberFieldDecrement />
+        <NumberFieldInput aria-label="Quantity" />
+        <NumberFieldIncrement />
+      </NumberFieldGroup>
+    </NumberField>
   );
 }
 
@@ -25,15 +26,12 @@ export const Percent = () => <Quantity defaultValue={0.25} step={0.05} format={{
 export const Currency = () => <Quantity defaultValue={40} format={{ style: "currency", currency: "EUR", maximumFractionDigits: 0 }} />;
 
 export const ScrubArea = () => (
-  <NumberField.Root defaultValue={100}>
-    <NumberField.ScrubArea className="bui-number-field-scrub">
-      Drag to change width
-      <NumberField.ScrubAreaCursor>↔</NumberField.ScrubAreaCursor>
-    </NumberField.ScrubArea>
-    <NumberField.Group className="bui-number-field-group">
-      <NumberField.Input className="bui-number-field-input" aria-label="Width" />
-    </NumberField.Group>
-  </NumberField.Root>
+  <NumberField defaultValue={100}>
+    <NumberFieldScrubArea>Drag to change width</NumberFieldScrubArea>
+    <NumberFieldGroup>
+      <NumberFieldInput aria-label="Width" />
+    </NumberFieldGroup>
+  </NumberField>
 );
 
 export const ReadOnly = () => <Quantity readOnly />;
