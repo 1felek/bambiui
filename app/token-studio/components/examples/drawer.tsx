@@ -1,30 +1,22 @@
 "use client";
-import { Drawer } from "@base-ui/react/drawer";
+import { Button } from "../button";
+import { Drawer, DrawerActions, DrawerClose, DrawerDescription, DrawerPopup, DrawerTitle, DrawerTrigger, type DrawerProps } from "../drawer";
 
-type ShellProps = Omit<Drawer.Root.Props, "children"> & { label: string };
+type ShellProps = Omit<DrawerProps, "children"> & { label: string };
 
 // The swipe direction is also the edge the drawer comes from.
-function Shell({ label, ...root }: ShellProps) {
-  return (
-    <Drawer.Root {...root}>
-      <Drawer.Trigger className="bui-button" data-variant="soft">{label}</Drawer.Trigger>
-      <Drawer.Portal>
-        {root.modal !== false && <Drawer.Backdrop className="bui-drawer-backdrop" />}
-        <Drawer.Viewport className="bui-drawer-viewport" data-side={root.swipeDirection ?? "down"}>
-          <Drawer.Popup className="bui-drawer-popup">
-            <Drawer.Content className="bui-drawer-content">
-              <Drawer.Title className="bui-drawer-title">Filters</Drawer.Title>
-              <Drawer.Description className="bui-drawer-description">Swipe it away or press Escape to close.</Drawer.Description>
-              <div className="bui-drawer-actions">
-                <Drawer.Close className="bui-button">Done</Drawer.Close>
-              </div>
-            </Drawer.Content>
-          </Drawer.Popup>
-        </Drawer.Viewport>
-      </Drawer.Portal>
-    </Drawer.Root>
-  );
-}
+const Shell = ({ label, ...root }: ShellProps) => (
+  <Drawer {...root}>
+    <DrawerTrigger render={<Button variant="soft" />}>{label}</DrawerTrigger>
+    <DrawerPopup backdrop={root.modal === false ? false : undefined}>
+      <DrawerTitle>Filters</DrawerTitle>
+      <DrawerDescription>Swipe it away or press Escape to close.</DrawerDescription>
+      <DrawerActions>
+        <DrawerClose render={<Button />}>Done</DrawerClose>
+      </DrawerActions>
+    </DrawerPopup>
+  </Drawer>
+);
 
 export const Default = () => <Shell label="From the right" swipeDirection="right" />;
 
