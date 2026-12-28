@@ -1202,6 +1202,30 @@ test("add: a file whose name differs in upper and lower case is named as it is, 
   assert.ok(!p.run("add", "input").out.includes("upper and lower case"));
 });
 
+/** Runs `work` while the names in a folder cannot be listed, though its files can be opened by name. chmod does not close a folder on Windows, so there everyone loses the right to list it. */
+function unlisted(folder, work) {
+  const windows = process.platform === "win32", rights = (...change) => execFileSync("icacls", [folder, ...change], { stdio: "pipe" });
+  if (windows) rights("/deny", "*S-1-1-0:(RD)"); else chmodSync(folder, 0o311);
+  try {
+    assert.throws(() => readdirSync(folder), /EACCES|EPERM/, "the folder of this test can still be listed");
+    return work();
+  } finally { if (windows) rights("/remove:d", "*S-1-1-0"); else chmodSync(folder, 0o755); }
+}
+
+test("add: a folder whose names cannot be listed stops the run with its path and the reason, and nothing is written", () => {
+  const mine = { "button.tsx": edited("button.tsx"), "cx.ts": sources["cx.ts"] };
+  for (const [files, folder, ...args] of [
+    [mine, ui, "button"], [{ ...mine, "button.tsx": sources["button.tsx"] }, ui, "button"], [mine, ui, "cx"], [mine, ui, "input"],
+    // Without the list, nobody could say that Button.tsx is the file that a disk without upper and lower case replaces.
+    [{ "Button.tsx": mine["button.tsx"], "cx.ts": mine["cx.ts"] }, ui, "button"],
+    [{ ...mine, "button.tsx": sources["button.tsx"], "examples/button.tsx": edited("examples/button.tsx") }, `${ui}/examples`, "button", "--examples"],
+  ]) for (const flags of flagSets) {
+    const p = ready(files), before = tree(p.dir), { code, out, err } = unlisted(join(p.dir, folder), () => p.run("add", ...args, ...flags));
+    assert.match(err, new RegExp(`^The components path ${folder} cannot be listed: (permission denied \\(EACCES\\)|operation not permitted \\(EPERM\\))\\. Nothing was written\\.\n$`));
+    assert.deepEqual([code, out, tree(p.dir)], [1, "", before], [...args, ...flags].join(" "));
+  }
+});
+
 /* ---------- the shared helper ---------- */
 test("add cx: writes that one file when it is missing, and changes nothing when it is the same", () => {
   for (const folder of [ui, "lib/own"]) {
