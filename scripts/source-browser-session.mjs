@@ -134,7 +134,7 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
     await new Promise((done, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", done); });
     const origin = `http://127.0.0.1:${server.address().port}`;
     profile = await mkdtemp(resolve(tmpdir(), "bambiui-test-browser-"));
-    chrome = spawn(process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+    chrome = spawn(process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--no-first-run", ...(process.env.FLAGS ?? "").split(" ").filter(Boolean), "--no-default-browser-check", "--disable-background-networking", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     const browserFailure = (message, cause) => new Error(stderr.trim() ? `${message}\nChromium stderr:\n${stderr.trim()}` : message, { cause });
     function browserEnded(error) {
