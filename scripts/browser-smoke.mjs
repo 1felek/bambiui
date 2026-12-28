@@ -38,16 +38,16 @@ const tools = ({ send, evaluate, wait, click, origin }) => {
   /** One frame is enough here: a picture waits for the next one itself. */
   const soon = () => evaluate("new Promise(done => requestAnimationFrame(() => done(true)))");
   const codes = { Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Backspace: 8, Shift: 16, F6: 117, F10: 121, " ": 32 };
-  /** A real key press. "Shift+Tab" holds Shift down. */
-  const tap = async name => {
+  /** A real key press. "Shift+Tab" holds Shift down. `tap` also waits for the frame that shows what it did. */
+  const strike = async name => {
     const shift = name.startsWith("Shift+"), key = shift ? name.slice(6) : name, text = key === "Enter" ? "\r" : key.length === 1 ? key : undefined;
     for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, code: key === " " ? "Space" : /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: codes[key] ?? key.toUpperCase().charCodeAt(0), modifiers: shift ? 8 : 0, ...(type === "keyDown" && text && { text }) });
-    await soon();
   };
+  const tap = async name => { await strike(name); await soon(); };
   const media = async features => { await send("Emulation.setEmulatedMedia", { features: Object.entries(features).map(([name, value]) => ({ name, value })) }); await soon(); };
   const show = async name => { await evaluate(`[...document.querySelectorAll("nav button")].find(e => e.textContent.trim() === ${JSON.stringify(name)}).click()`); await wait(`[...document.querySelectorAll("h2")].some(e => e.textContent === ${JSON.stringify(name)})`); };
   const system = async name => { await click("header button[aria-expanded]"); await click(`header ul button[title="${name}"]`); await wait(`${q("header button[aria-expanded]")}.title === "${name}"`); };
-  return { frame, size, open, shot, press, noSideScroll, soon, tap, media, show, system };
+  return { frame, size, open, shot, press, noSideScroll, soon, strike, tap, media, show, system };
 };
 const check = async (name, task) => { try { await task(); console.log(`PASS ${name}`); } catch (error) { console.log(`FAIL ${name}`); throw error; } };
 
@@ -1086,12 +1086,12 @@ try {
 
   /** What the checks of the components share: popups opened and closed with real keys, and the studio with the probe in its page. */
   const examples = session => {
-    const { send, evaluate } = session, { open, press, tap, media, system } = tools(session);
+    const { send, evaluate } = session, { open, press, strike, tap, media, system } = tools(session);
     const until = (test, ms) => evaluate(`until(() => ${test}, ${ms})`);
     const mouse = (type, { x, y }, more) => send("Input.dispatchMouseEvent", { type, x, y, ...more });
     /** Opens popup number i of the page, or of the popup that is open: with a real key or click, or only the focus for hints. */
     const enter = async (i, root = "document") => {
-      await tap("Shift"); // after a click, the browser shows a focus from a script as one of the mouse, and hints stay closed
+      await strike("Shift"); // after a click, the browser shows a focus from a script as one of the mouse, and hints stay closed
       const kind = await evaluate(`(() => { window.before = shown("[class*='-popup']").length; const e = openers(${root})[${i}]; e.scrollIntoView({ block: "center", behavior: "instant" });
         const r = e.getBoundingClientRect(); if (e.matches(".bui-context-menu-area")) return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; e.focus(); return e.matches("input") ? "ArrowDown" : e.matches(".bui-preview-card-trigger, [data-base-ui-tooltip-trigger]") ? "" : "Enter"; })()`);
       if (kind.x) for (const [type, buttons] of [["mousePressed", 2], ["mouseReleased", 0]]) await mouse(type, kind, { button: "right", buttons, clickCount: 1 });
