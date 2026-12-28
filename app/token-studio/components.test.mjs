@@ -443,6 +443,11 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
       if (!keeps) assert.ok(found().closest(".portal"), "`portal` gets all its props");
       if (keepMounted && popup === "positioner") assert.equal(found().parentElement.id, "own", "and so does `positioner`");
     }
+    if (popup && !keeps) {
+      await on.clear();
+      await on.show(h(on.components[id][around[0][0]], null, h(Part, { portal: { keepMounted: true } })));
+      assert.ok(!found(), "`keeps: false` is for a portal that cannot stay while it is closed");
+    }
     await on.clear();
     assert.equal(box.current, null);
     assert.deepEqual(on.errors, []);
@@ -1348,6 +1353,8 @@ test("table: the name of the box, looks, sorting, rows and what goes where", asy
     await on.show(h(m.Table, { ref, caption: "Orders", id: "orders", style: { minWidth: 760 }, box: { className: "mine", style: { maxHeight: 190 }, "aria-busy": true, id: "box" } }, body));
     assert.ok(ref.current === table());
     assert.deepEqual([table().id, table().style.minWidth, box().id, box().className, box().style.maxHeight, box().getAttribute("aria-busy"), box().tabIndex, box().getAttribute("role")], ["orders", "760px", "box", "bui-table-box mine", "190px", "true", 0, "region"]);
+    await on.show(h(m.Table, { caption: "Orders", box: { role: "group", "aria-labelledby": "title", tabIndex: -1 } }, body));
+    assert.deepEqual(["role", "aria-labelledby", "tabindex"].map(name => box().getAttribute(name)), ["group", "title", "-1"], "what the app says about the box wins");
   });
   await t.test("each look, and none", async () => {
     const looks = async props => { await on.clear(); await on.show(h(m.Table, { caption: "Orders", ...props }, body)); return { ...table().dataset }; };
