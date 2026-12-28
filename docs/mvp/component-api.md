@@ -363,4 +363,11 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **Next.js 16.5.3, production build**, strict TypeScript: a server page with all ten families, and a client part with a controlled Dialog that has a Menu in it. In Chromium by real keys: focus in and back, a close that the app refuses, `event.preventBaseUIHandler()`, a submenu, a long dialog that scrolls, a menu in a container with its own mode. No console or hydration error. On a page with only Kbd and Spinner no script has a class of theirs.
 - **Differences to the stored markup** are in the matrix, under tooltip, native-select and spinner.
 
+**Package c2**, 2026-12-28: Select, Combobox, Tabs and Table pass the same lines with React 19.2.8, and with 18.3.1 by hand.
+
+- **Next.js 16.5.3, production build**, strict TypeScript, files from the built CLI: a server page with a Table, and a client part with all four. In Chromium by real keys and pointer: choosing, typing and a refused change in a Select, a list on top of its trigger; objects as values, filter, chips and a search inside a popup, in a container with its own mode; tabs with a disabled one and a canceled change; sorting, details, a row menu and scrolling by key in a Table. No console or hydration error.
+- **Look:** 278 pictures of the four studio pages before and after, light and dark, with focus, hover, press and open popups. No difference beyond what two runs of the same build have.
+- **`add table`** does not ask for TanStack Table, `add table --examples` does.
+- **Differences to the stored markup** are in the matrix, under table.
+
 Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.
