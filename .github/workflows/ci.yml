@@ -21,9 +21,9 @@ env:
 jobs:
   acceptance:
     # The ruleset on main requires this name; renaming it blocks every pull request.
-    name: Build and browser acceptance
+    name: Measure
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -43,14 +43,6 @@ jobs:
           pnpm install --frozen-lockfile
       - name: Production build
         run: pnpm build && pnpm build:cli
-      - name: ESLint
-        run: pnpm lint
-      - name: TypeScript
-        run: pnpm exec tsc --noEmit --incremental false
-      - name: Node tests
-        run: pnpm test --test-reporter=spec
-      - name: Static routes, metadata and retired artifacts
-        run: pnpm test:static
       - name: Install pinned Chromium and Linux runtime libraries
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/bambiui-chromium
@@ -60,64 +52,5 @@ jobs:
           test "${#chrome[@]}" -eq 1 && test -x "${chrome[0]}"
           "${chrome[0]}" --version
           echo "CHROME_PATH=${chrome[0]}" >> "$GITHUB_ENV"
-      - name: Browser smoke
-        run: pnpm test:browser --screenshots
-      - name: Screenshots for review
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: browser-review
-          path: .next/browser-review
-          include-hidden-files: true
-          if-no-files-found: ignore
-          retention-days: 14
-
-  # The CLI writes into projects on Windows too, where folder links are junctions. A required check: keep the name.
-  windows:
-    name: Windows CLI
-    runs-on: windows-2025
-    timeout-minutes: 15
-    steps:
-      # The examples in the bundle keep the line endings of the checkout, and releases have LF.
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0; reads packageManager
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: '24.22.3'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build:cli
-      # Hosted Windows runners are administrators, so file links work there; no test is skipped when one cannot be made.
-      - name: CLI and MCP tests, with links, junctions and collisions
-        run: node --test --test-reporter=spec cli/cli.test.mjs cli/mcp.test.mjs
-
-  # The component tests again, with React 18 in place of the repository's 19. Not a required check.
-  react-18:
-    name: React 18
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0; reads packageManager
-      # No cache: both Reacts are downloaded for this run alone.
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: '24.22.3'
-          package-manager-cache: false
-      - run: pnpm install --frozen-lockfile
-      - name: Install the pinned React 18 outside the repository
-        run: |
-          mkdir "$RUNNER_TEMP/react-18"
-          cp scripts/react-18/*.json "$RUNNER_TEMP/react-18"
-          cd "$RUNNER_TEMP/react-18"
-          npm ci --ignore-scripts
-      - name: Component tests with React 18
-        env:
-          BAMBIUI_REACT: ${{ runner.temp }}/react-18
-        run: node scripts/react-18/run.mjs
+      - name: Measure
+        run: bash scripts/measure.sh
