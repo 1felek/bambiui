@@ -1,6 +1,6 @@
 # Component API: architecture
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a, b and c1**, the source layout, the delivery by the CLI and the MCP server, and ten families: Button, Input, Field, Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip. The other 42 families are not built, and `add` refuses them; no such CLI is published. The audit below describes the repository before package a.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a to f**, the source layout, the delivery by the CLI and the MCP server, and all 52 families. Package g, which accepts them together, is not done; no such CLI is published. The audit below describes the repository before package a.
 
 Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven families in code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md), whose 303 exports are the approved specification.
 
@@ -198,7 +198,7 @@ An old example that was not edited is still **not** replaced without being asked
 ### Studio and MCP
 
 - **TSX tab**, changed last, in [package h](#work-packages): "Component" shows the reusable source, "Usage" the examples. Under the first, the other files it needs, each with copy and download. The saved choice `tsx` keeps working and means the component.
-- **`get_component`:** always lists the exports. `source: true` adds the component's text and the names of its dependencies, `example: true` the usage, as before. Both are optional, so old calls work.
+- **`get_component`:** always lists the exports. `source: true` adds the component's text and the names of its dependencies, `example: true` the usage and the names of its own: the files that each imports, then those that only these need, and for the example also which of them the component does without. The packages are those of all these files. Together they are what `add_components` installs. Both are optional, so old calls work.
 - **`add_components`:** the same function as `add`, with `examples: true` as an option. It still never overwrites. The studio's own protocol does not change.
 - A test compares all of them with the folder: the same bytes in the packed CLI, an installed project, the MCP answer and, from package h on, the TSX tab.
 
@@ -362,5 +362,33 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **Server and client:** each file was rendered with the React for server components of Next.js 16.5.3. Eight need `"use client"`, Kbd and Spinner do not, and a server page is sent their markup and no code. `useRender` works there.
 - **Next.js 16.5.3, production build**, strict TypeScript: a server page with all ten families, and a client part with a controlled Dialog that has a Menu in it. In Chromium by real keys: focus in and back, a close that the app refuses, `event.preventBaseUIHandler()`, a submenu, a long dialog that scrolls, a menu in a container with its own mode. No console or hydration error. On a page with only Kbd and Spinner no script has a class of theirs.
 - **Differences to the stored markup** are in the matrix, under tooltip, native-select and spinner.
+
+**Package c2**, 2026-12-28: Select, Combobox, Tabs and Table pass the same lines with React 19.2.8, and with 18.3.1 by hand.
+
+- **Next.js 16.5.3, production build**, strict TypeScript, files from the built CLI: a server page with a Table, and a client part with all four. In Chromium by real keys and pointer: choosing, typing and a refused change in a Select, a list on top of its trigger; objects as values, filter, chips and a search inside a popup, in a container with its own mode; tabs with a disabled one and a canceled change; sorting, details, a row menu and scrolling by key in a Table. No console or hydration error.
+- **Look:** 278 pictures of the four studio pages before and after, light and dark, with focus, hover, press and open popups. No difference beyond what two runs of the same build have.
+- **`add table`** does not ask for TanStack Table, `add table --examples` does.
+- **Differences to the stored markup** are in the matrix, under table.
+
+**Package d**, 2026-12-28: Button group, Toggle, Toggle group, Toolbar, Fieldset, Form, Number field, OTP field, Checkbox group, Radio group, Switch, Slider, Textarea and Input group pass lines 1 to 4 with React 19.2.8, and with 18.3.1.
+
+- **Next.js 16.5.3, production build**, strict TypeScript: a server page with Button group, Input group, Fieldset, Switch, Textarea and Slider, and a client part with one form of eight fields. In Chromium by real keys and pointer: the toolbar's one Tab stop, its toggles and menu, the first wrong field gets focus, the values arrive with their types, a server's error stands at its field until it changes, and the switch's thumb turns with `dir`. No console or hydration error.
+- **`reset()` in that build**, by `form.reset()`, `type="reset"` and `<form action>`, with the app holding the value and not: Switch, Radio group and Checkbox group show the last choice and send the first; Number field, OTP field and Slider keep both; Textarea resets, unless the app holds its value. Base UI's own parts did the same in jsdom, and a test keeps the comparison: [#126](https://github.com/1felek/bambiui/issues/126).
+- **Differences to the stored markup** are in the matrix, under checkbox-group and textarea.
+
+**Package e**, 2026-12-28: Autocomplete, Context menu, Menubar, Alert dialog, Drawer, Popover, Preview card, Navigation menu and Toast pass the same lines, with React 19.2.8 and 18.3.1.
+
+- **Server and client:** all nine need `"use client"`. A server page can use each of them, also with parts such as `ContextMenuItem` that come from `./menu`.
+- **Next.js 16.5.3, production build**, strict TypeScript: a server page with all nine, and a client part. In Chromium by real keys, mouse and touch: a form with an Autocomplete, right click and long press, arrows between open menus, an Alert dialog whose request fails and then succeeds, a Drawer on each edge closed by a swipe, one Popover for three buttons, a Preview card by hover and by focus, Tab through an open Navigation menu, a Toast by F6, by its action and by a swipe. Focus returns to the trigger of each popup, and to the app after the last toast. No console or hydration error.
+- **Installed alone**, each brings only what it imports: Context menu and Menubar bring `menu.tsx`, Alert dialog `button.tsx`, the others only `cx.ts`.
+- **Looks:** in the studio, at rest and open, and hovered and pressed where the look has that, light and dark, the pictures have the same bytes as before.
+- **Difference to the stored markup** is in the matrix, under toast.
+
+**Package f**, 2026-12-28: Accordion, Collapsible, Avatar, Progress, Meter, Scroll area, Separator, Card, Item, Badge, Alert, Empty, Skeleton, Breadcrumb and Pagination pass the same lines, with React 19.2.8 and 18.3.1.
+
+- **Server and client:** the first seven need `"use client"`. The other eight do not, and a server page is sent their markup and no code, also with a router's link in `render`.
+- **Next.js 16.5.3, production build**, strict TypeScript, installed with the built CLI: a server page with all fifteen, `next/link` and `next/image` in `render`, and a client part with a controlled Accordion, Scroll areas and a Pagination of buttons. In Chromium by real keys and pointer: headings by Tab, Enter and Space, a change that the app refuses, a scroll area that is a Tab stop only when it scrolls, links that go to the next page without loading the document anew, a disabled step that Tab passes, and the breadcrumb's menu. Collapsible, Skeleton and Progress do not move with reduced motion. No console or hydration error.
+- **Installed alone** with and without `--examples`, in the default and in another folder: each of the fifteen brings only `cx.ts`; the examples of six bring other families.
+- **Differences to the stored markup** are in the matrix, under badge, skeleton and pagination.
 
 Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.

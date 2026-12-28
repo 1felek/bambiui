@@ -1,19 +1,18 @@
 "use client";
-import { Tabs } from "@base-ui/react/tabs";
+import { Tabs, TabsList, TabsPanel, TabsTab, type TabsProps } from "../tabs";
 
-function Settings({ disabled, activateOnFocus, ...root }: Tabs.Root.Props & { disabled?: string; activateOnFocus?: boolean }) {
+function Settings({ disabled, activateOnFocus, ...root }: TabsProps & { disabled?: string; activateOnFocus?: boolean }) {
   return (
-    <Tabs.Root className="bui-tabs" defaultValue="general" {...root}>
-      <Tabs.List className="bui-tabs-list" aria-label="Project settings" activateOnFocus={activateOnFocus}>
-        <Tabs.Tab className="bui-tabs-tab" value="general">General</Tabs.Tab>
-        <Tabs.Tab className="bui-tabs-tab" value="team" disabled={disabled === "team"}>Team</Tabs.Tab>
-        <Tabs.Tab className="bui-tabs-tab" value="billing">Billing</Tabs.Tab>
-        <Tabs.Indicator className="bui-tabs-indicator" />
-      </Tabs.List>
-      <Tabs.Panel className="bui-tabs-panel" value="general">Project name and region.</Tabs.Panel>
-      <Tabs.Panel className="bui-tabs-panel" value="team">Members and their roles.</Tabs.Panel>
-      <Tabs.Panel className="bui-tabs-panel" value="billing">Plan and payment history.</Tabs.Panel>
-    </Tabs.Root>
+    <Tabs defaultValue="general" {...root}>
+      <TabsList aria-label="Project settings" activateOnFocus={activateOnFocus}>
+        <TabsTab value="general">General</TabsTab>
+        <TabsTab value="team" disabled={disabled === "team"}>Team</TabsTab>
+        <TabsTab value="billing">Billing</TabsTab>
+      </TabsList>
+      <TabsPanel value="general">Project name and region.</TabsPanel>
+      <TabsPanel value="team">Members and their roles.</TabsPanel>
+      <TabsPanel value="billing">Plan and payment history.</TabsPanel>
+    </Tabs>
   );
 }
 

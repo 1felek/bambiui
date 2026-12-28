@@ -5,7 +5,7 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 ## Parts
 
 - `catalog.ts`: every component with its tokens and the CSS that reads them. `core.ts`: the design document, validation and output. Neither uses the DOM or React, so the CLI can run the same files.
-- `components/`: the reusable sources of ten families so far, with their helper `cx.ts`; see [reusable components](#reusable-components). `sources.ts` reads their import and export lines.
+- `components/`: the reusable sources of all 52 families, with their helper `cx.ts`; see [reusable components](#reusable-components). `sources.ts` reads their import and export lines.
 - `components/examples/*.tsx`: the variants of each component, which the studio's previews render. `examples.ts` registers them.
 - `showcases.json`: the same variants as text, one per component, from before there were components. The TSX output and the list of variants take them from here. The CLI does not.
 - `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the records of earlier versions.
@@ -20,15 +20,16 @@ To add a component: one entry with its `pairs`, its `icons` if it has any, and i
 
 ### Reusable components
 
-Approved by the owner on 2026-12-27; [#110](https://github.com/1felek/bambiui/issues/110). The plan, with the exports of all 52 families, is in [component-api.md](mvp/component-api.md), and each of its work packages changes this document with the code. Today ten families have a component: Button, Input, Field, Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip.
+Approved by the owner on 2026-12-27; [#110](https://github.com/1felek/bambiui/issues/110). The plan, with the exports of all 52 families, is in [component-api.md](mvp/component-api.md), and each of its work packages changes this document with the code. All 52 families have a component.
 
 - **`add` and the MCP tools give them**, as this folder has them; [the CLI](#cli) says how. The TSX tab still gives the showcases, from `showcases.json`, and the site does not say that components can be installed, until the CLI that installs them is published.
 - A component file has the class of each part, Base UI's own props and types, and nothing else to learn. It imports only React, Base UI, `./cx` and its siblings. A showcase of such a family uses it, for example `<Button variant="soft">`.
 - **A change to a showcase is made twice**, in `components/examples/` and in `showcases.json`. For a family without a component both are the same text. For one with a component the markup has to be the same, except for the few entries of `differences` in `components.test.mjs`, each with its reason. That test fails when only one side changed.
 - A new component also gets its row in `component-families.mjs`, with its exports from the matrix, a test of its own whose name begins with its id, and its uses in `component-types.tsx`, right ones and wrong ones.
+- Two limits of forms stay open, a reset ([#126](https://github.com/1felek/bambiui/issues/126)) and `NativeSelect multiple` ([#132](https://github.com/1felek/bambiui/issues/132)). No component works around them; [the CLI's README](../cli/README.md#forms-reset-and-multiple-native-selects) says what an app does.
 - `server-components.test.mjs` renders each file as a server page of Next.js does. A file has `"use client"` exactly when it has a hook, context, a handler or a part of Base UI in it. React 18 has no server components, so this test is a file of its own and runs only with the React inside the installed Next.js.
 
-`components.test.mjs` checks the files, the types, the markup beside the showcases, at rest, opened and after each control was used, each part in jsdom, and the HTML of a server with React taking it over, with the repository's React 19. The same test runs with React 18, which is pinned in `scripts/react-18/` and installed outside the repository:
+`components.test.mjs` checks the files, the types, with and without `strict`, the markup beside the showcases, at rest, opened and after each control was used, each part in jsdom, and the HTML of a server with React taking it over, with the repository's React 19. The same test runs with React 18, which is pinned in `scripts/react-18/` and installed outside the repository:
 
 ```sh
 dir=$(mktemp -d) && cp scripts/react-18/*.json "$dir" && (cd "$dir" && npm ci --ignore-scripts)

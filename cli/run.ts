@@ -238,6 +238,11 @@ function configText(json: string, output: Output, before: Record<string, unknown
   return JSON.stringify({ ...kept, ...design, output: { ...output, ...Object.fromEntries(unknown) } }, null, 2) + "\n";
 }
 
+/** The names in a folder of components. Without them the run stops: a file that differs only in upper and lower case could be replaced unnoticed. */
+function namesIn(root: string, folder: string) {
+  try { return readdirSync(join(root, folder)); } catch (error) { throw new CliError(`${label({ what: "components", path: folder })} cannot be listed: ${reason(error)}. Nothing was written.`); }
+}
+
 /** Compares a write with the file that is there. */
 function look(root: string, write: Write): Found {
   const { what, path, real, text } = write, name = label(write);
@@ -245,7 +250,7 @@ function look(root: string, write: Write): Found {
   const check = () => { if (locate(root, what, path).real !== real) throw new CliError(`${name} changed during the run. Run the command again.`); };
   const old = existsSync(real) ? readText(real, name) : null;
   // Where upper and lower case do not count, the file that is there can have another name than the one asked for.
-  const listed = old === null || write.kind !== "source" ? [] : readdirSync(dirname(join(root, path))), own = basename(path), found = listed.includes(own) ? undefined : listed.find(one => one.toLowerCase() === own.toLowerCase());
+  const listed = old === null || write.kind !== "source" ? [] : namesIn(root, dirname(path)), own = basename(path), found = listed.includes(own) ? undefined : listed.find(one => one.toLowerCase() === own.toLowerCase());
   if (found) return { ...write, name: label({ what, path: `${dirname(path)}/${found}` }), path: `${dirname(path)}/${found}`, asked: own, check, old, state: sameText(old!, text) ? "same" : "changed" };
   return { ...write, name, check, old, state: old === null ? "new" : sameText(old, text) ? "same" : "changed" };
 }
