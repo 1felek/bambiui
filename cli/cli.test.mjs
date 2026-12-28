@@ -1328,37 +1328,39 @@ test("migration: old and new side by side, other families, and an example that n
 });
 
 // The bambiui.json that each release wrote, with the examples it had, in one project.
-for (const release of ["0.3.0", "0.4.0", "0.5.0", "0.5.1"]) test(`migration: a whole project of ${release} keeps its design and its files, until they are named with --overwrite`, () => {
-  const config = readFileSync(join(root, `app/token-studio/fixtures/${release}.json`), "utf8"), was = JSON.parse(config), ids = Object.keys(was.components), texts = Object.fromEntries(ids.map(id => [`${id}.tsx`, published[id]]));
-  const p = project({ dependencies: { [base]: "1.8.0", [tanstack]: "9.3.7" } }, []), folder = was.output.components, installed = () => contents(join(p.dir, folder)), design = () => { const { foundation, components } = JSON.parse(p.read("bambiui.json")); return { foundation, components }; };
-  assert.equal(ids.length, release === "0.3.0" ? 38 : 52);
-  p.write("bambiui.json", config);
-  put(join(p.dir, folder), texts);
-  assert.equal(p.run("update").code, 0);
-  assert.deepEqual([installed(), design()], [texts, { foundation: was.foundation, components: was.components }], "update changes neither");
-  const before = tree(p.dir);
-  for (const flags of [[], ["--examples"], ["--dry-run"]]) {
-    const { code, err } = p.run("add", ...ids, ...flags);
-    assert.deepEqual([code, tree(p.dir)], [1, before]);
-    for (const id of ids) assert.ok(err.includes(`\n  ${folder}/${id}.tsx  ${unedited}\n`), id);
-  }
-  // A family that this release did not have comes beside them.
-  if (release === "0.3.0") assert.equal(p.run("add", "card").code, 0);
-  const { code, out, err } = p.run("add", ...ids, "--examples", "--overwrite");
-  assert.equal(code, 0, err);
-  for (const id of ids) assert.ok(out.includes(`\n${folder}/${id}.tsx no longer exports: ${exportsOf(published[id]).join(", ")}\n`), id);
-  assert.deepEqual(installed(), pick(closure(sources, [...ids.flatMap(id => [`${id}.tsx`, `examples/${id}.tsx`]), ...(release === "0.3.0" ? ["card.tsx"] : [])])));
-  assert.deepEqual(design(), { foundation: was.foundation, components: was.components });
-  // The same command again.
-  const after = tree(p.dir), again = p.run("add", ...ids, "--examples");
-  assert.equal(again.code, 0);
-  assert.doesNotMatch(again.out, /^(created|updated|kept) /m);
-  assert.deepEqual(tree(p.dir), after);
-  // 0.5.1 by mistake writes a family that is not there yet as an example. Its name with --overwrite makes it a component, and the others stay.
-  p.write(`${folder}/dialog.tsx`, published.dialog);
-  assert.ok(p.run("add", "dialog").err.includes(`dialog.tsx  ${unedited}`));
-  assert.equal(p.run("add", "dialog", "--overwrite").code, 0);
-  assert.deepEqual(tree(p.dir), after);
+test("migration: a whole project of each release keeps its design and its files, until they are named with --overwrite", { concurrency: 4 }, async t => {
+  await Promise.all(["0.3.0", "0.4.0", "0.5.0", "0.5.1"].map(release => t.test(release, async () => {
+    const config = readFileSync(join(root, `app/token-studio/fixtures/${release}.json`), "utf8"), was = JSON.parse(config), ids = Object.keys(was.components), texts = Object.fromEntries(ids.map(id => [`${id}.tsx`, published[id]]));
+    const p = project({ dependencies: { [base]: "1.8.0", [tanstack]: "9.3.7" } }, []), folder = was.output.components, run = (...args) => start(p.dir, args), installed = () => contents(join(p.dir, folder)), design = () => { const { foundation, components } = JSON.parse(p.read("bambiui.json")); return { foundation, components }; };
+    assert.equal(ids.length, release === "0.3.0" ? 38 : 52);
+    p.write("bambiui.json", config);
+    put(join(p.dir, folder), texts);
+    assert.equal((await run("update")).code, 0);
+    assert.deepEqual([installed(), design()], [texts, { foundation: was.foundation, components: was.components }], "update changes neither");
+    const before = tree(p.dir);
+    for (const flags of [[], ["--examples"], ["--dry-run"]]) {
+      const { code, err } = await run("add", ...ids, ...flags);
+      assert.deepEqual([code, tree(p.dir)], [1, before]);
+      for (const id of ids) assert.ok(err.includes(`\n  ${folder}/${id}.tsx  ${unedited}\n`), id);
+    }
+    // A family that this release did not have comes beside them.
+    if (release === "0.3.0") assert.equal((await run("add", "card")).code, 0);
+    const { code, out, err } = await run("add", ...ids, "--examples", "--overwrite");
+    assert.equal(code, 0, err);
+    for (const id of ids) assert.ok(out.includes(`\n${folder}/${id}.tsx no longer exports: ${exportsOf(published[id]).join(", ")}\n`), id);
+    assert.deepEqual(installed(), pick(closure(sources, [...ids.flatMap(id => [`${id}.tsx`, `examples/${id}.tsx`]), ...(release === "0.3.0" ? ["card.tsx"] : [])])));
+    assert.deepEqual(design(), { foundation: was.foundation, components: was.components });
+    // The same command again.
+    const after = tree(p.dir), again = await run("add", ...ids, "--examples");
+    assert.equal(again.code, 0);
+    assert.doesNotMatch(again.out, /^(created|updated|kept) /m);
+    assert.deepEqual(tree(p.dir), after);
+    // 0.5.1 by mistake writes a family that is not there yet as an example. Its name with --overwrite makes it a component, and the others stay.
+    p.write(`${folder}/dialog.tsx`, published.dialog);
+    assert.ok((await run("add", "dialog")).err.includes(`dialog.tsx  ${unedited}`));
+    assert.equal((await run("add", "dialog", "--overwrite")).code, 0);
+    assert.deepEqual(tree(p.dir), after);
+  })));
 });
 
 test("the package has no dependencies, holds the bundle alone, and the bundle has only the files that docs/licensing.md puts under MIT", () => {
