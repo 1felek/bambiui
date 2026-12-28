@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# optional per-worktree agent handoff (never commit)
+/.agent/HANDOFF.md
