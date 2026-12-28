@@ -22,7 +22,7 @@ Everything stays inside the project folder. An output that a symlink or Windows 
 npx bambiui init --cwd packages/ui
 ```
 
-Two outputs cannot be the same file, and none can be `bambiui.json` or `package.json`. Names that differ only in upper and lower case count as the same on every system.
+Two outputs cannot be the same file, and none can be `bambiui.json` or `package.json`. Names that differ only in upper and lower case count as the same on every system. `add` looks for such a name beside each component that is there already, so it stops, and writes nothing, when that folder cannot be listed.
 
 Each file is replaced whole, so a run that fails leaves it old or new, never cut. If a run stops part way, the message says how to finish it. One run at a time writes to a project: others wait a few seconds for `bambiui.json.lock`. If a killed run left that file behind, the next one says so; delete it when no bambiui is running. Fields you add to `bambiui.json` yourself are kept.
 
@@ -192,7 +192,7 @@ claude mcp add bambiui -- npx -y bambiui@latest mcp
 Other agents take the same command in their MCP settings: `npx` with the arguments `-y`, `bambiui@latest`, `mcp`.
 
 - In the studio: the agent opens [the studio](https://bambiui.com/studio) in your browser and you press Connect. It then works on the design system you have open, and you see and can undo each change. A system it creates stays until you delete it in the studio. If you open another system, the agent has to read that one before it can change it or copy it to the project. The connection is a server on `127.0.0.1` with a key that changes on every start; it answers only the studio.
-- In the project: the agent changes `bambiui.json` and writes the CSS again. It can also copy a design from the studio to the project, or back, read the source of a component, and add components with their examples. It never replaces a file that is different; only you can, with the CLI.
+- In the project: the agent changes `bambiui.json` and writes the CSS again. It can also copy a design from the studio to the project, or back, read the source and the example of a component, each with the names of the files and packages it imports, and add components with their examples. It never replaces a file that is different; only you can, with the CLI.
 - `--cwd <path>` sets the project folder, `--no-open` prints the link instead of opening a browser, and `--studio <url>` connects to another copy of the studio.
 
 Version 0.5.1 changes a design in the studio only when it is the one the agent read. Agents that still run 0.5.0 change whichever is open, so start a new session after updating. If the agent asks you to reload the studio, that tab is from before 0.5.1.
