@@ -1101,9 +1101,9 @@ test("toolbar: one Tab stop, arrow keys over every kind of item, toggles and a m
     await on.clear();
     const changes = [], state = ({ pressed }) => (pressed ? "on" : "off");
     function Controlled() { const [pressed, set] = on.window.React.useState(false); return h(m.ToolbarToggle, { pressed, onPressedChange: (next, details) => { changes.push([next, details.reason]); set(next); }, className: state }); }
-    await on.show(h(m.Toolbar, null, h(Controlled), h(m.ToolbarToggle, { onPressedChange: (_, details) => details.cancel(), className: state }), h(m.ToolbarToggle, { nativeButton: false, render: h("div"), defaultPressed: true, className: state, style: ({ pressed }) => ({ order: pressed ? 1 : 2 }) })));
+    await on.show(h(m.Toolbar, null, h(Controlled), h(m.ToolbarToggle, { onPressedChange: (_, details) => details.cancel(), className: state }), h(m.ToolbarToggle, { nativeButton: false, render: h("div"), defaultPressed: true, className: state, style: ({ pressed }) => ({ order: pressed ? 1 : 2 }) }), h(m.ToolbarToggle, { pressed: false, className: state })));
     for (const toggle of $$("[aria-pressed]")) await on.click(toggle);
-    assert.deepEqual([$$("[aria-pressed]").map(toggle => toggle.className), changes], [["bui-toolbar-button on", "bui-toolbar-button off", "bui-toolbar-button off"], [[true, "none"]]]);
+    assert.deepEqual([$$("[aria-pressed]").map(toggle => toggle.className), changes], [["bui-toolbar-button on", "bui-toolbar-button off", "bui-toolbar-button off", "bui-toolbar-button off"], [[true, "none"]]]);
     const div = $("div[aria-pressed]");
     assert.deepEqual([div.getAttribute("role"), div.style.order], ["button", "2"]);
     await on.focus(div);
