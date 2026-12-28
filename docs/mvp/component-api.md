@@ -1,6 +1,6 @@
 # Component API: architecture
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a to e**, the source layout, the delivery by the CLI and the MCP server, and 37 families. The other 15 families are not built, and `add` refuses them; no such CLI is published. The audit below describes the repository before package a.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a to f**, the source layout, the delivery by the CLI and the MCP server, and all 52 families. Package g, which accepts them together, is not done; no such CLI is published. The audit below describes the repository before package a.
 
 Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven families in code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md), whose 303 exports are the approved specification.
 
@@ -383,5 +383,12 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **Installed alone**, each brings only what it imports: Context menu and Menubar bring `menu.tsx`, Alert dialog `button.tsx`, the others only `cx.ts`.
 - **Looks:** in the studio, at rest and open, and hovered and pressed where the look has that, light and dark, the pictures have the same bytes as before.
 - **Difference to the stored markup** is in the matrix, under toast.
+
+**Package f**, 2026-12-28: Accordion, Collapsible, Avatar, Progress, Meter, Scroll area, Separator, Card, Item, Badge, Alert, Empty, Skeleton, Breadcrumb and Pagination pass the same lines, with React 19.2.8 and 18.3.1.
+
+- **Server and client:** the first seven need `"use client"`. The other eight do not, and a server page is sent their markup and no code, also with a router's link in `render`.
+- **Next.js 16.5.3, production build**, strict TypeScript, installed with the built CLI: a server page with all fifteen, `next/link` and `next/image` in `render`, and a client part with a controlled Accordion, Scroll areas and a Pagination of buttons. In Chromium by real keys and pointer: headings by Tab, Enter and Space, a change that the app refuses, a scroll area that is a Tab stop only when it scrolls, links that go to the next page without loading the document anew, a disabled step that Tab passes, and the breadcrumb's menu. Collapsible, Skeleton and Progress do not move with reduced motion. No console or hydration error.
+- **Installed alone** with and without `--examples`, in the default and in another folder: each of the fifteen brings only `cx.ts`; the examples of six bring other families.
+- **Differences to the stored markup** are in the matrix, under badge, skeleton and pagination.
 
 Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.

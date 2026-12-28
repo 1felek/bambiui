@@ -1,10 +1,10 @@
 "use client";
-import { Separator } from "@base-ui/react/separator";
+import { Separator } from "../separator";
 
 export const Default = () => (
   <div>
     <span>Docs</span>
-    <Separator className="bui-separator" />
+    <Separator />
     <span>Releases</span>
   </div>
 );
@@ -12,7 +12,7 @@ export const Default = () => (
 export const Vertical = () => (
   <div style={{ display: "flex", alignItems: "center" }}>
     <span>Docs</span>
-    <Separator className="bui-separator" orientation="vertical" />
+    <Separator orientation="vertical" />
     <span>Releases</span>
   </div>
 );
