@@ -1003,8 +1003,8 @@ test("tooltip: focus and pointer open it, Escape closes it, one provider shares 
 /** What a framework brings: a link with an address of its own, and a picture that sets more than the app writes. */
 function framework({ window: { React } }) {
   return {
-    Link: React.forwardRef(({ to, ...props }, ref) => React.createElement("a", { ref, href: to, "data-router": "", ...props })),
-    Image: React.forwardRef(({ priority, ...props }, ref) => React.createElement("img", { ref, "data-framework": "", loading: priority ? "eager" : "lazy", ...props })),
+    Link: React.forwardRef(function Link({ to, ...props }, ref) { return React.createElement("a", { ref, href: to, "data-router": "", ...props }); }),
+    Image: React.forwardRef(function Image({ priority, ...props }, ref) { return React.createElement("img", { ref, "data-framework": "", loading: priority ? "eager" : "lazy", ...props }); }),
   };
 }
 /** The elements that Tab reaches, in order. */
