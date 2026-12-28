@@ -998,3 +998,362 @@ test("tooltip: focus and pointer open it, Escape closes it, one provider shares 
   });
   assert.deepEqual(on.errors, []);
 });
+
+/* Package f: display and navigation. */
+/** What a framework brings: a link with an address of its own, and a picture that sets more than the app writes. */
+function framework({ window: { React } }) {
+  return {
+    Link: React.forwardRef(({ to, ...props }, ref) => React.createElement("a", { ref, href: to, "data-router": "", ...props })),
+    Image: React.forwardRef(({ priority, ...props }, ref) => React.createElement("img", { ref, "data-framework": "", loading: priority ? "eager" : "lazy", ...props })),
+  };
+}
+/** The elements that Tab reaches, in order. */
+const stops = ({ $$ }) => $$("a[href], button, input, select, textarea, [tabindex]").filter(element => !element.disabled && element.tabIndex >= 0);
+/** What a screen reader has to read: the text outside `aria-hidden`. */
+const read = element => [...element.childNodes].map(node => (node.nodeType === 3 ? node.data : node.nodeType !== 1 || node.getAttribute("aria-hidden") === "true" ? "" : read(node))).join("");
+const attributesOf = (element, ...names) => names.map(name => element.getAttribute(name));
+
+test("accordion: one and several open, headings, panels that stay, controlled, refused and disabled", async t => {
+  const on = page(), { h, $, $$ } = on, { Accordion, AccordionItem, AccordionPanel, AccordionTrigger } = on.components.accordion, { createRef, useState } = on.window.React;
+  const item = (value, { trigger, panel, ...props } = {}) => h(AccordionItem, { key: value, value, ...props }, h(AccordionTrigger, { id: value, ...trigger }, `About ${value}`), h(AccordionPanel, panel, `All of ${value}`));
+  const shown = () => $$(".bui-accordion-panel:not([hidden])").map(panel => panel.textContent), expanded = () => $$("button").map(button => button.getAttribute("aria-expanded"));
+  await t.test("one at a time, or several; by click and by a handler that hears it once", async () => {
+    for (const [multiple, both] of [[false, ["All of b"]], [true, ["All of a", "All of b"]]]) {
+      await on.clear();
+      const changes = [];
+      await on.show(h(Accordion, { multiple, defaultValue: ["a"], onValueChange: (value, details) => changes.push([value.join(), details.reason]) }, item("a"), item("b")));
+      assert.deepEqual([shown(), expanded()], [["All of a"], ["true", "false"]]);
+      await on.click($("#b"));
+      assert.deepEqual(shown(), both);
+      assert.deepEqual(changes, [[multiple ? "a,b" : "b", "trigger-press"]]);
+      await on.click($("#b"));
+      assert.deepEqual(shown(), multiple ? ["All of a"] : [], "all can be closed");
+    }
+  });
+  await t.test("the button is in a heading and controls its panel, which has its name; the arrow is hidden", async () => {
+    await on.clear();
+    const heading = createRef(), button = createRef();
+    await on.show(h(Accordion, { defaultValue: ["a"] }, item("a", { trigger: { ref: button, header: { ref: heading, render: h("h2"), className: "mine", title: "Heading" } } }), item("b")));
+    assert.ok(button.current === $("#a") && heading.current === $("h2") && heading.current.firstChild === button.current);
+    assert.deepEqual([heading.current.className, heading.current.title, button.current.title, $$("h3").length], ["bui-accordion-header mine", "Heading", "", 1]);
+    const panel = $(".bui-accordion-panel");
+    assert.deepEqual([attributesOf(button.current, "aria-controls"), attributesOf(panel, "role", "aria-labelledby")], [[panel.id], ["region", "a"]]);
+    assert.deepEqual([$(".bui-accordion-icon svg").getAttribute("aria-hidden"), read(button.current)], ["true", "About a"]);
+    assert.ok(panel.firstChild.matches(".bui-accordion-content") && panel.children.length === 1, "the padding is on a box inside");
+    await on.clear();
+    await on.show(h(Accordion, null, item("a", { trigger: { icon: h("i", { "aria-hidden": true }, "+") } }), item("b", { trigger: { icon: null } })));
+    assert.deepEqual($$(".bui-accordion-icon").map(icon => icon.innerHTML), ['<i aria-hidden="true">+</i>', ""]);
+  });
+  await t.test("a closed panel is gone, or stays hidden, or can be found by the browser", async () => {
+    for (const [props, hidden] of [[{}, undefined], [{ keepMounted: true }, ""], [{ hiddenUntilFound: true }, "until-found"]]) for (const place of ["root", "panel"]) {
+      await on.clear();
+      await on.show(h(Accordion, place === "root" ? props : null, item("a", { panel: place === "panel" ? props : undefined })));
+      assert.equal($(".bui-accordion-panel")?.getAttribute("hidden"), hidden, `${Object.keys(props)} on the ${place}`);
+    }
+    $(".bui-accordion-panel").dispatchEvent(new on.window.Event("beforematch", { bubbles: true }));
+    await on.settled();
+    assert.deepEqual([shown(), expanded()], [["All of a"], ["true"]], "found");
+  });
+  await t.test("controlled with values that are not text, refused by the item and by the app, stopped, disabled", async () => {
+    await on.clear();
+    function Controlled() { const [value, set] = useState([2]); return h(Accordion, { value, onValueChange: set }, [1, 2].map(n => h(AccordionItem, { key: n, value: n }, h(AccordionTrigger, null, n), h(AccordionPanel, null, `Number ${n}`)))); }
+    await on.show(h(Controlled));
+    assert.deepEqual(shown(), ["Number 2"]);
+    await on.click($("button"));
+    assert.deepEqual(shown(), ["Number 1"]);
+    const heard = [];
+    for (const [name, root, props] of [["value", { value: [] }], ["cancel", { onValueChange: (_, details) => details.cancel() }], ["the item", {}, { onOpenChange: (open, details) => { heard.push(open); details.cancel(); } }], ["the event", {}, { trigger: { onClick: event => event.preventBaseUIHandler() } }], ["disabled", { disabled: true }], ["disabled item", {}, { disabled: true }]]) {
+      await on.clear();
+      await on.show(h(Accordion, root, item("a", props)));
+      await on.click($("#a"));
+      assert.deepEqual([shown(), expanded()], [[], ["false"]], name);
+    }
+    assert.deepEqual([heard, $("#a").getAttribute("aria-disabled")], [[true], "true"]);
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("collapsible: the button controls its panel, controlled and not, a panel that stays, its arrow", async () => {
+  const on = page(), { h, $ } = on, { Collapsible, CollapsiblePanel, CollapsibleTrigger } = on.components.collapsible, { createRef, useState } = on.window.React;
+  const parts = (trigger, panel) => [h(CollapsibleTrigger, { key: 1, ...trigger }, "Order details"), h(CollapsiblePanel, { key: 2, ...panel }, "Two books")], panel = () => $(".bui-collapsible-panel"), changes = [], button = createRef();
+  await on.show(h(Collapsible, { onOpenChange: (open, details) => changes.push([open, details.reason]) }, parts({ ref: button })));
+  assert.deepEqual([panel(), attributesOf($("button"), "aria-expanded", "type"), read($("button"))], [null, ["false", "button"], "Order details"]);
+  await on.click($("button"));
+  assert.ok(button.current === $("button") && panel().firstChild.matches(".bui-collapsible-content") && panel().textContent === "Two books");
+  assert.deepEqual(attributesOf($("button"), "aria-expanded", "aria-controls"), ["true", panel().id]);
+  await on.click($("button"));
+  assert.deepEqual([panel(), changes], [null, [[true, "trigger-press"], [false, "trigger-press"]]]);
+  for (const [props, hidden] of [[{ keepMounted: true }, ""], [{ hiddenUntilFound: true }, "until-found"]]) {
+    await on.clear();
+    await on.show(h(Collapsible, null, parts(null, props)));
+    assert.equal(panel().getAttribute("hidden"), hidden);
+    await on.click($("button"));
+    assert.equal(panel().hidden, false);
+  }
+  await on.clear();
+  function Controlled() { const [open, set] = useState(true); return h("div", null, h("b", null, String(open)), h(Collapsible, { open, onOpenChange: set }, parts())); }
+  await on.show(h(Controlled));
+  await on.click($("button"));
+  assert.deepEqual([$("b").textContent, panel()], ["false", null]);
+  for (const props of [{ open: false }, { onOpenChange: (_, details) => details.cancel() }, { disabled: true }]) {
+    await on.clear();
+    await on.show(h(Collapsible, props, parts()));
+    await on.click($("button"));
+    assert.equal(panel(), null, Object.keys(props)[0]);
+  }
+  for (const [icon, html] of [[h("i", { "aria-hidden": true }, "+"), '<i aria-hidden="true">+</i>'], [null, ""]]) {
+    await on.show(h(Collapsible, null, parts({ icon })));
+    assert.equal($(".bui-collapsible-icon").innerHTML, html);
+  }
+  assert.deepEqual(on.errors, []);
+});
+
+test("avatar: the fallback until the image has loaded and when it cannot, and a framework's image", async () => {
+  const on = page(), { h, $ } = on, { Avatar, AvatarFallback, AvatarImage } = on.components.avatar, { Image } = framework(on), loads = [], states = [];
+  // jsdom loads no pictures, so the test says when one has loaded.
+  on.window.Image = class { constructor() { loads.push(this); } };
+  const one = image => h(Avatar, null, h(AvatarImage, { src: "/deniz.jpg", alt: "Deniz Acar", onLoadingStatusChange: status => states.push(status), ...image }), h(AvatarFallback, null, "DA")), shown = () => [$("img")?.getAttribute("alt") ?? null, $(".bui-avatar-fallback")?.textContent ?? null];
+  await on.show(one());
+  assert.deepEqual([shown(), loads.at(-1).src], [[null, "DA"], "/deniz.jpg"]);
+  loads.at(-1).onload();
+  await on.settled();
+  assert.deepEqual([shown(), states], [["Deniz Acar", null], ["loading", "loaded"]]);
+  await on.clear();
+  await on.show(one());
+  loads.at(-1).onerror();
+  await on.settled();
+  assert.deepEqual([shown(), states.at(-1)], [[null, "DA"], "error"]);
+  await on.clear();
+  await on.show(one({ keepMounted: true, width: 40, render: h(Image, { priority: true }) }));
+  const image = $("img.bui-avatar-image[data-framework][loading=eager][width='40']");
+  Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 40 } });
+  assert.deepEqual([shown(), image.getAttribute("aria-hidden")], [["Deniz Acar", "DA"], "true"], "one of the two is read");
+  image.dispatchEvent(new on.window.Event("load"));
+  await on.settled();
+  assert.deepEqual([shown(), image.getAttribute("aria-hidden"), states.at(-1)], [["Deniz Acar", null], null, "loaded"]);
+  await on.show(h("p", null, h(Avatar, { "aria-hidden": true }, h(AvatarFallback, null, "DA")), "Deniz Acar"));
+  assert.equal(read($("p")), "Deniz Acar");
+  assert.deepEqual(on.errors, []);
+});
+
+for (const [id, name, role] of [["progress", "Progress", "progressbar"], ["meter", "Meter", "meter"]]) test(`${id}: the name, the range, the text of the value and the filled part`, async () => {
+  const on = page(), { h, $ } = on, m = on.components[id], [Root, Label, Value, Track] = ["", "Label", "Value", "Track"].map(part => m[name + part]);
+  const bar = () => $(`[role=${role}]`), text = () => $(`.bui-${id}-value`).textContent, filled = () => $(`.bui-${id}-track > .bui-${id}-indicator`).style.width;
+  const show = async (props, child) => { await on.clear(); await on.show(h(Root, { locale: "en-US", ...props }, h(Label, null, "Storage"), h(Value, null, child), h(Track))); return [attributesOf(bar(), "aria-valuemin", "aria-valuenow", "aria-valuemax", "aria-valuetext"), text(), filled()]; };
+  for (const [props, now, shown, width] of [[{ value: 0 }, ["0", "0", "100", "0%"], "0%", "0%"], [{ value: 100 }, ["0", "100", "100", "100%"], "100%", "100%"], [{ value: 6, max: 8 }, ["0", "6", "8", "75%"], "75%", "75%"], [{ value: 30, min: 20, max: 40 }, ["20", "30", "40", "50%"], "50%", "50%"]]) assert.deepEqual(await show(props), [now, shown, width], JSON.stringify(props));
+  assert.equal(on.window.document.getElementById(bar().getAttribute("aria-labelledby")).className, `bui-${id}-label`);
+  assert.equal(read(bar()).replace(/x$/, ""), "Storage", "the text is read as the value, not twice"); // Base UI ends it with a hidden letter
+  assert.deepEqual(await show({ value: 1234.5, max: 5000, format: { style: "currency", currency: "USD" } }), [["0", "1234.5", "5000", "$1,234.50"], "$1,234.50", "24.69%"]);
+  assert.equal((await show({ value: 6, max: 8 }, (formatted, value) => `${value} of 8 (${formatted})`))[1], "6 of 8 (75%)");
+  assert.equal((await show({ value: 6, max: 8, getAriaValueText: (_, value) => `${value} seats` }))[0][3], "6 seats");
+  await on.show(h(Root, { value: 5, "aria-label": "Disk" }, h(Track, null, h("i"))));
+  assert.deepEqual([bar().getAttribute("aria-label"), $(`.bui-${id}-track`).innerHTML], ["Disk", "<i></i>"]);
+  if (id === "progress") {
+    assert.deepEqual(await show({ value: null }), [["0", null, "100", "indeterminate progress"], "", ""]);
+    assert.ok([bar(), $(".bui-progress-track"), $(".bui-progress-indicator")].every(element => element.hasAttribute("data-indeterminate")), "for the CSS that moves it");
+    assert.equal((await show({ value: null }, formatted => (formatted === "indeterminate" ? "Starting…" : formatted)))[1], "Starting…");
+  }
+  assert.deepEqual(on.errors, []);
+});
+
+test("scroll-area: a Tab stop only while it scrolls, which bars, the props and the ref of what scrolls", async t => {
+  const on = page(), { h, $, $$ } = on, { ScrollArea } = on.components["scroll-area"], { createRef } = on.window.React, viewport = () => $(".bui-scroll-area-viewport");
+  // jsdom has no layout: the box is 100 by 100, its content as large as the test says.
+  const content = { width: 100, height: 100 };
+  for (const [name, size] of [["clientWidth", () => 100], ["clientHeight", () => 100], ["scrollWidth", () => content.width], ["scrollHeight", () => content.height]]) Object.defineProperty(on.window.HTMLElement.prototype, name, { configurable: true, get() { return this.matches(".bui-scroll-area-viewport") ? size() : 0; } });
+  const show = async (size, props) => { await on.clear(); Object.assign(content, { width: 100, height: 100 }, size); await on.show(h(ScrollArea, props, h("p", null, "Notes"))); return $$(".bui-scroll-area-scrollbar").map(bar => bar.dataset.orientation); };
+  await t.test("each direction that does not fit has a bar, unless `scrollbars` names one", async () => {
+    for (const [size, scrollbars, bars, tab] of [[{}, undefined, [], -1], [{ height: 300 }, undefined, ["vertical"], 0], [{ width: 300 }, undefined, ["horizontal"], 0], [{ width: 300, height: 300 }, undefined, ["vertical", "horizontal"], 0], [{ width: 300, height: 300 }, "vertical", ["vertical"], 0], [{ width: 300, height: 300 }, "horizontal", ["horizontal"], 0]]) {
+      assert.deepEqual([await show(size, { scrollbars }), viewport().tabIndex], [bars, tab], JSON.stringify([size, scrollbars]));
+      assert.equal($$(".bui-scroll-area-scrollbar > .bui-scroll-area-thumb").length, bars.length);
+    }
+  });
+  await t.test("the ref and the look are of the box, `viewport` is of what scrolls", async () => {
+    const box = createRef(), scrolls = createRef(), scrolled = [];
+    await show({ height: 300 }, { ref: box, className: "mine", style: { height: 100 }, viewport: { ref: scrolls, className: "inner", role: "region", "aria-label": "Notes", onScroll: event => scrolled.push(event.currentTarget) } });
+    assert.ok(box.current === $(".bui-scroll-area.mine") && scrolls.current === viewport() && box.current.style.height === "100px");
+    assert.deepEqual([viewport().className.replace(" base-ui-disable-scrollbar", ""), ...attributesOf(viewport(), "role", "aria-label"), $(".bui-scroll-area-viewport > .bui-scroll-area-content > p").textContent], ["bui-scroll-area-viewport inner", "region", "Notes", "Notes"]);
+    viewport().dispatchEvent(new on.window.Event("scroll"));
+    assert.ok(scrolled.length === 1 && scrolled[0] === viewport());
+  });
+  await t.test("`fade` is for the CSS of what scrolls", async () => {
+    for (const [props, fade] of [[{}, null], [{ fade: false }, null], [{ fade: true }, "true"], [{ fade: true, viewport: { "data-fade": "own" } }, "own"]]) {
+      await show({ height: 300 }, props);
+      assert.deepEqual([viewport().getAttribute("data-fade"), $(".bui-scroll-area").hasAttribute("fade")], [fade, false]);
+    }
+  });
+  assert.deepEqual(on.errors, []);
+});
+
+test("separator: a separator in both directions, or only a line", async () => {
+  const on = page(), { h, $ } = on, { Separator } = on.components.separator, names = ["role", "aria-orientation", "data-orientation", "aria-hidden"];
+  for (const [props, expected] of [[null, ["separator", "horizontal", "horizontal", null]], [{ orientation: "vertical" }, ["separator", "vertical", "vertical", null]], [{ "aria-hidden": true }, ["separator", "horizontal", "horizontal", "true"]], [{ render: h("li"), role: "presentation" }, ["presentation", "horizontal", "horizontal", null]]]) {
+    await on.show(h(Separator, props));
+    assert.deepEqual(attributesOf($(".bui-separator"), ...names), expected);
+  }
+  assert.deepEqual(on.errors, []);
+});
+
+test("card: a form, a heading of another level, a framework's image, and a link that is the only Tab stop", async () => {
+  const on = page(), { h, $, $$ } = on, { Button } = on.components.button, { Card, CardAction, CardBody, CardContent, CardDescription, CardFooter, CardHeader, CardLink, CardMedia, CardTitle } = on.components.card, { Link, Image } = framework(on), sent = [], opened = [];
+  await on.show(h(Card, { render: h("form", { "aria-label": "Plan" }), onSubmit: event => { event.preventDefault(); sent.push(new on.window.FormData(event.currentTarget).get("name")); } }, h(CardHeader, null, h(CardTitle, { render: h("h2") }, "Plan"), h(CardDescription, null, "Monthly"), h(CardAction, { render: h(Button, { variant: "ghost" }) }, "Help")), h(CardContent, null, h("input", { name: "name", defaultValue: "Team" })), h(CardFooter, null, h(Button, { type: "submit" }, "Save"))));
+  assert.ok($("form.bui-card[aria-label=Plan] > header.bui-card-header > h2.bui-card-title") && !$("article"));
+  assert.deepEqual([$(".bui-card-action").className.split(" ").sort(), $(".bui-card-action").dataset.variant, $(".bui-card-action").type], [["bui-button", "bui-card-action"], "ghost", "button"], "one element, both classes");
+  await on.click($("footer button"));
+  assert.deepEqual(sent, ["Team"]);
+  await on.clear();
+  await on.show(h(Card, { orientation: "horizontal" }, h(CardMedia, { alt: "Two hills", src: "/hills.jpg", render: h(Image, { priority: true }) }), h(CardBody, null, h(CardHeader, null, h(CardTitle, null, h(CardLink, { render: h(Link, { to: "#walk" }), onClick: event => opened.push(event.currentTarget.getAttribute("href")) }, "Walk"))))));
+  assert.ok($("article > img.bui-card-media[data-framework][loading=eager][alt='Two hills']") && $("article > .bui-card-body h3 > a.bui-card-link[data-router]"));
+  assert.deepEqual(stops(on), [$(".bui-card-link")], "one link in the tab order");
+  await on.click($("a"));
+  assert.deepEqual([opened, $$("a").length], [["#walk"], 1]);
+  assert.deepEqual(on.errors, []);
+});
+
+test("item: a row that is a link or a button with only phrasing content in it, and a list with lines", async () => {
+  const on = page(), { h, $, $$ } = on, { Item, ItemActions, ItemChevron, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemImage, ItemMedia, ItemTitle } = on.components.item, { Link, Image } = framework(on), clicks = [], span = h("span");
+  const inside = [h(ItemHeader, { key: 1, render: span }, "New"), h(ItemMedia, { key: 2, variant: "icon" }, h(ItemImage, { alt: "", src: "/hills.jpg", render: h(Image) })), h(ItemContent, { key: 3, render: span }, h(ItemTitle, null, "Walk"), h(ItemDescription, null, "14 km")), h(ItemActions, { key: 4, render: span }, h(ItemChevron)), h(ItemFooter, { key: 5, render: span }, "Today")];
+  for (const [name, render, selector] of [["a", h("a", { href: "#walk" }), "a[href='#walk']"], ["router", h(Link, { to: "#walk" }), "a[data-router][href='#walk']"], ["button", h("button", { type: "button" }), "button[type=button]"]]) {
+    await on.clear();
+    await on.show(h(Item, { render, onClick: () => clicks.push(name) }, inside));
+    const row = $(`${selector}.bui-item`);
+    assert.deepEqual([stops(on), $$(".bui-item *").filter(element => !["span", "img", "svg", "path"].includes(element.localName))], [[row], []], name);
+    assert.deepEqual([read(row), $(".bui-item-chevron").getAttribute("aria-hidden"), $("img").alt, $("img").hasAttribute("data-framework"), $(".bui-item-media").dataset.variant], ["NewWalk14 kmToday", "true", "", true, "icon"]);
+    await on.click($(".bui-item-title"));
+  }
+  assert.deepEqual(clicks, ["a", "router", "button"]);
+  await on.clear();
+  await on.show(h(ItemGroup, { divided: true, "aria-label": "Walks" }, ["Hills", "Lake"].map(name => h("li", { key: name }, h(Item, null, h(ItemTitle, { render: h("h3") }, name))))));
+  assert.deepEqual([$$("ul.bui-item-group[data-divided=''] > li > div.bui-item > h3.bui-item-title").length, $$(".bui-item-group > :not(li)").length], [2, 0]);
+  await on.show(h(ItemGroup));
+  assert.equal($("ul").hasAttribute("data-divided"), false);
+  await on.show(h(ItemChevron, { viewBox: "0 0 8 8" }, h("circle", { r: 2 })));
+  assert.deepEqual([$("svg").getAttribute("viewBox"), $("svg").innerHTML], ["0 0 8 8", '<circle r="2"></circle>']);
+  assert.deepEqual(on.errors, []);
+});
+
+test("badge: four looks in seven tones, a link, what is read, and one that can be removed", async () => {
+  const on = page(), { h, $, $$ } = on, { Badge, BadgeDot, BadgeHidden, BadgeRemove, BadgeText } = on.components.badge, { useState } = on.window.React;
+  for (const variant of [undefined, "soft", "outline", "ghost"]) for (const tone of [undefined, "info", "success", "warning", "danger", "neutral", "secondary"]) {
+    await on.show(h(Badge, { variant, tone }, "Paid"));
+    assert.deepEqual([...$(".bui-badge").attributes].map(({ name, value }) => [name, value]), [["class", "bui-badge"], ...(variant ? [["data-variant", variant]] : []), ...(tone ? [["data-tone", tone]] : [])]);
+  }
+  await on.show(h(Badge, { render: h("a", { href: "#paid" }), size: "large" }, h(BadgeDot), h(BadgeText, null, "3"), h(BadgeHidden, null, " unpaid")));
+  assert.deepEqual([$("a.bui-badge").getAttribute("href"), $("a").dataset.size, read($("a")), stops(on).length, $(".bui-badge-dot").getAttribute("aria-hidden")], ["#paid", "large", "3 unpaid", 1, "true"]);
+  await on.clear();
+  function Tags() { const [tags, set] = useState(["Design", "Code"]); return h("form", { onSubmit: () => assert.fail("it is not a submit button") }, tags.map(tag => h(Badge, { key: tag }, tag, h(BadgeRemove, { "aria-label": `Remove ${tag}`, onClick: () => set(tags.filter(other => other !== tag)) })))); }
+  await on.show(h(Tags));
+  assert.ok($$(".bui-badge-remove > svg[aria-hidden=true]").length === 2 && read($(".bui-badge")) === "Design");
+  await on.click($("[aria-label='Remove Design']"));
+  assert.deepEqual($$(".bui-badge").map(badge => badge.textContent), ["Code"]);
+  await on.show(h(BadgeRemove, { "aria-label": "Remove", disabled: true }, "x"));
+  assert.deepEqual([$("button").textContent, $("button").disabled], ["x", true]);
+  assert.deepEqual(on.errors, []);
+});
+
+test("alert: an icon for each tone, another one or none, the app's role, a list, a link and the close button", async () => {
+  const on = page(), { h, $ } = on, { Alert, AlertAction, AlertActions, AlertClose, AlertContent, AlertDescription, AlertTitle } = on.components.alert, icons = {};
+  for (const tone of ["info", "success", "warning", "danger", undefined]) {
+    await on.show(h(Alert, { tone }, "Saved"));
+    icons[tone] = $(".bui-alert > .bui-alert-icon > svg[aria-hidden=true]").innerHTML;
+    assert.deepEqual([$(".bui-alert").getAttribute("data-tone"), read($(".bui-alert"))], [tone ?? null, "Saved"]);
+  }
+  assert.deepEqual([new Set(Object.values(icons)).size, icons.undefined], [4, icons.info]);
+  await on.clear();
+  for (const [icon, html] of [[false, null], [null, null], [h("i", { "aria-hidden": true }), '<i aria-hidden="true"></i>']]) {
+    await on.show(h(Alert, { icon, tone: "danger" }, "Failed"));
+    assert.equal($(".bui-alert-icon")?.innerHTML ?? null, html);
+  }
+  assert.equal($(".bui-alert").getAttribute("role"), null, "it is there from the start");
+  const clicks = [];
+  await on.show(h("form", { onSubmit: () => assert.fail("none of them submits") }, h(Alert, { role: "alert", shape: "banner", variant: "solid" }, h(AlertContent, null, h(AlertTitle, { render: h("h2") }, "Not saved"), h(AlertDescription, { render: h("div") }, h("ul", null, h("li", null, "No name"))), h(AlertActions, null, h(AlertAction, { onClick: () => clicks.push("again") }, "Again"), h(AlertAction, { render: h("a", { href: "#help" }) }, "Help"))), h(AlertClose, { onClick: () => clicks.push("close") }))));
+  assert.ok($("[role=alert] h2.bui-alert-title") && $("div.bui-alert-description > ul > li") && $("a.bui-alert-action[href='#help']:not([type])"));
+  assert.equal($(".bui-alert-close").getAttribute("aria-label"), "Dismiss");
+  await on.click($(".bui-alert-action"));
+  await on.click($(".bui-alert-close"));
+  assert.deepEqual(clicks, ["again", "close"]);
+  await on.show(h(AlertClose, { "aria-label": "Kapat" }, "x"));
+  assert.deepEqual([$("button").getAttribute("aria-label"), $("button").textContent], ["Kapat", "x"]);
+  assert.deepEqual(on.errors, []);
+});
+
+test("empty: with an icon, with avatars, a heading of another level, announced", async () => {
+  const on = page(), { h, $, $$ } = on, { Empty, EmptyActions, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } = on.components.empty, { Avatar, AvatarFallback } = on.components.avatar, { Button } = on.components.button;
+  await on.show(h(Empty, { variant: "outline" }, h(EmptyMedia, { variant: "icon", "aria-hidden": true }, h("svg")), h(EmptyHeader, { role: "status" }, h(EmptyTitle, { render: h("h2") }, "No files"), h(EmptyDescription, null, "Add one.")), h(EmptyActions, null, h(Button, null, "Add"))));
+  assert.deepEqual([$("[role=status]").textContent, $("h2.bui-empty-title").textContent, read($(".bui-empty")), $(".bui-empty-media").dataset.variant, stops(on).length], ["No filesAdd one.", "No files", "No filesAdd one.Add", "icon", 1]);
+  await on.show(h(Empty, null, h(EmptyMedia, { "aria-hidden": true }, ["DA", "EK"].map(name => h(Avatar, { key: name }, h(AvatarFallback, null, name)))), h(EmptyHeader, null, h(EmptyTitle, null, "No members"))));
+  assert.deepEqual([$$(".bui-empty-media:not([data-variant]) > .bui-avatar").length, $("h3").textContent, read($(".bui-empty"))], [2, "No members", "No members"]);
+  assert.deepEqual(on.errors, []);
+});
+
+test("skeleton: nothing but the hidden text is read", async () => {
+  const on = page(), { h, $, $$ } = on, { Skeleton, SkeletonHidden, SkeletonRow, SkeletonStack } = on.components.skeleton;
+  await on.show(h("section", { "aria-busy": true }, h(SkeletonHidden, { role: "status" }, "Loading comments"), h(SkeletonStack, null, h(SkeletonRow, null, h(Skeleton, { shape: "circle", style: { width: 40, height: 40 } }), h(Skeleton, { shape: "text", animation: "none" }, "Deniz Acar")), h(Skeleton, { className: "wide", animation: "wave" }))));
+  assert.deepEqual([read($("section")), $$(".bui-skeleton").length, $$(".bui-skeleton:not([aria-hidden=true])").length, $(".bui-skeleton").style.width, stops(on).length], ["Loading comments", 3, 0, "40px", 0]);
+  assert.deepEqual(on.errors, []);
+});
+
+test("breadcrumb: the landmark, this page, separators, a router's link and a menu of hidden steps", async () => {
+  const on = page(), { h, $, $$ } = on, m = on.components.breadcrumb, menu = on.components.menu, { Link } = framework(on), clicks = [], button = on.window.React.createRef();
+  placed(on);
+  const step = (key, child) => h(m.BreadcrumbItem, { key }, child);
+  await on.show(h(m.Breadcrumb, null, h(m.BreadcrumbList, null,
+    step(1, h(m.BreadcrumbLink, { render: h(Link, { to: "#home" }), onClick: event => clicks.push(event.currentTarget.getAttribute("href")) }, h(m.BreadcrumbText, null, "Home"))), h(m.BreadcrumbSeparator, { key: 2 }),
+    step(3, h(menu.Menu, null, h(menu.MenuTrigger, { ref: button, render: h(m.BreadcrumbMenuButton, { "aria-label": "Hidden pages" }) }, "…"), h(menu.MenuPopup, null, h(menu.MenuLinkItem, { href: "#docs" }, "Docs")))), h(m.BreadcrumbSeparator, { key: 4 }, "/"),
+    step(5, h(m.BreadcrumbPage, null, "Tokens")))));
+  assert.deepEqual([...attributesOf($("nav"), "aria-label"), $("ol").children.length, $("[aria-current=page]").textContent, read($("nav"))], ["Breadcrumb", 5, "Tokens", "Home…Tokens"]);
+  assert.deepEqual($$(".bui-breadcrumb-separator").map(line => [...attributesOf(line, "role", "aria-hidden"), line.firstChild.nodeName, line.textContent]), [["presentation", "true", "svg", ""], ["presentation", "true", "#text", "/"]]);
+  const trigger = $("button.bui-breadcrumb-menu");
+  assert.deepEqual([stops(on), button.current === trigger, ...attributesOf(trigger, "aria-haspopup", "aria-expanded", "aria-label")], [[$("a"), trigger], true, "menu", "false", "Hidden pages"]);
+  await on.click($("a"));
+  assert.deepEqual(clicks, ["#home"]);
+  await on.focus(trigger);
+  await on.click(trigger);
+  assert.deepEqual([$("[role=menu] a").getAttribute("href"), trigger.getAttribute("aria-expanded"), trigger.hasAttribute("data-popup-open")], ["#docs", "true", true]);
+  await on.key("Escape");
+  assert.ok(!$("[role=menu]") && on.window.document.activeElement === trigger);
+  await on.show(h(m.Breadcrumb, { "aria-label": "Sayfa yolu" }));
+  assert.equal($("nav").getAttribute("aria-label"), "Sayfa yolu");
+  assert.deepEqual(on.errors, []);
+});
+
+test("pagination: the page that is open, a step that leads nowhere, a router's link, buttons and the rows per page", async () => {
+  const on = page(), { h, $, $$ } = on, { NativeSelect } = on.components["native-select"], { Pagination, PaginationGap, PaginationLink, PaginationList, PaginationSize, PaginationStatus, PaginationText } = on.components.pagination, { Link } = framework(on), { useState } = on.window.React, clicks = [];
+  const click = name => event => { event.preventDefault(); clicks.push(name); }, li = (key, child) => h("li", { key }, child);
+  function Pages({ now, last = 9 }) {
+    return h(Pagination, null, h(PaginationList, null,
+      li("back", h(PaginationLink, { href: `#${now - 1}`, disabled: now === 1, onClick: click("back"), "aria-label": "Previous page" }, h(PaginationText, null, "Back"))),
+      [1, 2].map(n => li(n, h(PaginationLink, { href: `#${n}`, current: n === now, "aria-label": `Page ${n}` }, n))), li("gap", h(PaginationGap)), li(last, h(PaginationLink, { href: `#${last}`, current: last === now, "aria-label": `Page ${last}` }, last)),
+      li("next", h(PaginationLink, { href: `#${now + 1}`, disabled: now === last, iconOnly: true, onClick: click("next"), "aria-label": "Next page" }, "›"))));
+  }
+  const names = () => stops(on).map(link => link.getAttribute("aria-label"));
+  for (const [now, off, reached] of [[1, "Previous page", ["Page 1", "Page 2", "Page 9", "Next page"]], [2, null, ["Previous page", "Page 1", "Page 2", "Page 9", "Next page"]], [9, "Next page", ["Previous page", "Page 1", "Page 2", "Page 9"]]]) {
+    await on.clear();
+    await on.show(h(Pages, { now }));
+    assert.deepEqual([names(), $$("[aria-current=page]").map(link => link.textContent)], [reached, [String(now)]]);
+    assert.deepEqual($$("[aria-disabled]").map(link => attributesOf(link, "aria-label", "role", "aria-disabled", "href")), off ? [[off, "link", "true", null]] : []);
+    clicks.length = 0;
+    for (const link of $$("li:first-child a, li:last-child a")) await on.click(link);
+    assert.deepEqual(clicks, ["back", "next"].filter((_, i) => (i ? now !== 9 : now !== 1)), "a disabled step does nothing");
+  }
+  assert.deepEqual([...attributesOf($("nav"), "aria-label"), ...attributesOf($(".bui-pagination-gap"), "aria-hidden"), $(".bui-pagination-gap").textContent, $$("[data-icon='']").length], ["Pagination", "true", "…", 1]);
+  await on.clear();
+  await on.show(h(PaginationLink, { render: h(Link, { to: "#3" }), current: true, onClick: click("router") }, "3"));
+  assert.deepEqual(attributesOf($("a.bui-pagination-link[data-router]"), "href", "aria-current", "role"), ["#3", "page", null]);
+  await on.click($("a"));
+  assert.equal(clicks.at(-1), "router");
+  await on.clear();
+  function Rows() {
+    const [size, resize] = useState(20), [at, go] = useState(1), last = Math.ceil(50 / size), step = (name, to, disabled) => li(name, h(PaginationLink, { render: h("button", { type: "button" }), disabled, onClick: () => go(to), "aria-label": name }, name));
+    return h(Pagination, { "aria-label": "Rows" }, h(PaginationSize, null, "Rows per page", h(NativeSelect, { value: size, onChange: event => { resize(Number(event.target.value)); go(1); } }, [10, 20].map(n => h("option", { key: n }, n)))), h(PaginationStatus, { role: "status" }, `Page ${at} of ${last}`), h(PaginationList, null, step("Back", at - 1, at === 1), step("On", at + 1, at === last)));
+  }
+  await on.show(h(Rows));
+  const [back, next] = $$("button.bui-pagination-link"), status = () => $("[role=status]").textContent;
+  await on.focus(next);
+  for (const expected of ["Page 2 of 3", "Page 3 of 3", "Page 3 of 3"]) { await on.click(next); assert.equal(status(), expected); }
+  assert.deepEqual([...attributesOf(next, "aria-disabled", "role"), next.disabled, on.window.document.activeElement === next, back.getAttribute("aria-disabled")], ["true", null, false, true, null], "the button keeps focus on the last page");
+  assert.ok($("select").labels[0] === $("label.bui-pagination-size"));
+  await on.choose($("select"), 0);
+  assert.equal(status(), "Page 1 of 5");
+  assert.deepEqual(on.errors, []);
+});
