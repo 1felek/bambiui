@@ -153,7 +153,7 @@ test("sources.ts: what a family brings along, dependencies first and once", () =
   assert.deepEqual(packages(sources, ["button.tsx"]), ["@base-ui/react", "react"]);
   assert.deepEqual(packages(sources, ["cx.ts"]), []);
   assert.deepEqual(packages(sources, ["examples/button.tsx"]), [], "exactly these files, not what they import");
-  assert.deepEqual(packages(sources, ["examples/table.tsx"]), ["@base-ui/react", "@tanstack/react-table", "react"]);
+  assert.deepEqual(packages(sources, ["examples/table.tsx"]), ["@tanstack/react-table", "react"]);
 });
 
 test("sources.ts: imports in every form, and what is not one", () => {
@@ -265,6 +265,10 @@ const differences = {
   "native-select": [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"], ['.bui-native-select > select:disabled[data-disabled=""]', "data-disabled"]],
   // `SpinnerStatus` is always a `span`. One of eight variants was a `div`; the CSS makes both `display: flex`.
   spinner: [['span.bui-spinner-status[data-orientation="vertical"][role="status"]', "<div>"]],
+  // Package c2. The box that scrolls has the name of its caption and is a tab stop while the table loads too, as in every other one.
+  table: [...["role", "aria-labelledby", "tabindex"].map(name => ['.bui-table-box[aria-busy="true"][role="region"][tabindex="0"][aria-labelledby]', name]), ['.bui-table-box[aria-busy="true"] > .bui-table > caption[id]', "id"],
+    // `Checkbox` draws its mark without a size of its own. The CSS makes every svg in it as large as the box.
+    ...["width", "height"].map(name => ['.bui-table .bui-checkbox-indicator > svg', name, "16"])],
 };
 /** What opens a popup or a part of a showcase, where it is not this: a button that says so. */
 const opens = { toast: "button", tooltip: "button", kbd: "button", "preview-card": "a", "context-menu": ".bui-context-menu-area, [aria-haspopup]" };
