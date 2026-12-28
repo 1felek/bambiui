@@ -119,6 +119,7 @@ function page() {
  * What the source says about each exported component of a family, so that a row cannot leave it out: whether it `forwards` a ref, and what it `writes` itself on the element with that ref:
  * its data and ARIA attributes, `role`, `type` and "className", each with the part's own props that decide it.
  * `base` is the name in Base UI of what the file calls Base.
+ * It fails for what it cannot follow there: a spread other than `props`, a value from a name that is not an own prop, and a ref that is on no element it finds.
  */
 function sourceOf(id) {
   const file = ts.createSourceFile(`${id}.tsx`, sources[`${id}.tsx`], ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX), components = {};
@@ -129,13 +130,28 @@ function sourceOf(id) {
     within(initializer, node => { if (ts.isCallExpression(node) && node.expression.getText() === "React.forwardRef") forwards = true; if (ts.isFunctionLike(node)) body ??= node; });
     if (!modifiers || !body) continue;
     const given = body.parameters[0]?.name, own = given && ts.isObjectBindingPattern(given) ? given.elements.filter(one => !one.dotDotDotToken).map(one => one.name.text).filter(one => !["className", "children", "render"].includes(one)) : [], writes = {};
-    const write = (attribute, ...nodes) => { if (/^(data-|aria-|(role|type|className)$)/.test(attribute)) writes[attribute] = [...new Set([...writes[attribute] ?? [], ...uses(nodes, own)])]; };
-    const members = (object, ...when) => { for (const one of object.properties) if (ts.isPropertyAssignment(one)) write(one.name.text, one.initializer, ...when); else if (ts.isSpreadAssignment(one)) within(one.expression, node => { if (ts.isBinaryExpression(node) && ts.isParenthesizedExpression(node.parent)) within(node.right, inner => { if (ts.isObjectLiteralExpression(inner)) members(inner, node.left, ...when); }); }); };
+    let found = false;
+    const known = (right, node) => assert.ok(right, `${name.text}: \`${node.getText()}\` hides from this test what the part writes. Write it on the element, from the part's own props.`);
+    const write = (attribute, ...nodes) => { if (!/^(data-|aria-|(role|type|className)$)/.test(attribute)) return; for (const node of nodes) within(node, one => { if (ts.isIdentifier(one) && !(ts.isPropertyAccessExpression(one.parent) && one.parent.name === one)) known([...own, "className", "children", "render", "props", "cx", "undefined"].includes(one.text), one); }); writes[attribute] = [...new Set([...writes[attribute] ?? [], ...uses(nodes, own)])]; };
+    const isProps = node => { while (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)) node = node.expression; return node.getText() === "props"; };
+    const members = (object, ...when) => {
+      known(ts.isObjectLiteralExpression(object), object);
+      for (const one of object.properties) {
+        if (ts.isPropertyAssignment(one)) { write(one.name.text, one.initializer, ...when); continue; }
+        const given = ts.isSpreadAssignment(one) && ts.isParenthesizedExpression(one.expression) ? one.expression.expression : one; // `...(disabled && { role: "link" })`
+        if (ts.isBinaryExpression(given) && given.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) members(given.right, given.left, ...when);
+        else known(ts.isSpreadAssignment(one) && isProps(one.expression), one);
+      }
+    };
     within(body, node => {
       // The ref can also be on what a part of Base UI renders: `render={<textarea ref={ref} />}`.
-      if (ts.isJsxAttributes(node) && node.properties.some(one => ts.isJsxAttribute(one) && (one.name.getText() === "ref" || one.name.getText() === "render" && /\bref=/.test(one.getText())))) for (const one of node.properties) if (ts.isJsxAttribute(one)) write(one.name.getText(), ...one.initializer ? [one.initializer] : []);
-      if (ts.isCallExpression(node) && node.expression.getText() === "useRender") members(node.arguments[0].properties.find(one => one.name?.getText() === "props").initializer);
+      if (ts.isJsxAttributes(node) && node.properties.some(one => ts.isJsxAttribute(one) && (one.name.getText() === "ref" || one.name.getText() === "render" && /\bref=/.test(one.getText())))) {
+        found = true;
+        for (const one of node.properties) if (ts.isJsxAttribute(one)) write(one.name.getText(), ...one.initializer ? [one.initializer] : []); else known(isProps(one.expression), one);
+      }
+      if (ts.isCallExpression(node) && node.expression.getText() === "useRender") { found = true; members(node.arguments[0].properties.find(one => one.name?.getText() === "props").initializer); }
     });
+    if (forwards) known(found, name);
     components[name.text] = { forwards, writes };
   }
   return { components, base: /import \{ (\w+) as Base \}/.exec(sources[`${id}.tsx`])?.[1] };
@@ -2283,7 +2299,7 @@ test("menubar: arrows between the menus, open or not, vertical, one tab stop, an
       await start(bar);
       for (const label of ["Edit", last]) { await on.key("ArrowRight"); assert.equal(at(), label); }
     }
-    // Base UI decides about hover in a bar, whatever `openOnHover` says: closed it opens nothing, and an open menu moves.
+    // Closed, a bar opens nothing on hover, whatever `openOnHover` says. An open menu moves, unless `openOnHover` is false, which jsdom does not show.
     for (const [open, props, shown] of [[false, { openOnHover: true }, []], [true, null, ["Undo"]]]) {
       await start(null, ...[["File", "New"], ["Edit", "Undo"]].map(([label, item]) => h(m.MenubarMenu, { key: label }, h(m.MenubarTrigger, { delay: 0, ...props }, label), h(m.MenubarPopup, null, h(m.MenubarItem, null, item)))));
       if (open) await on.click($(".bui-menubar-trigger"));
