@@ -11,9 +11,11 @@ export const ids = Object.keys(stored), converted = ids.filter(id => `${id}.tsx`
 
 const open = { defaultOpen: true };
 /**
- * The exports of docs/mvp/component-api-matrix.md. `parts` are wrapped: the class, the element, and where needed the part it has to be `inside`, or several, outermost first, each a name or [name, props],
+ * The exports of docs/mvp/component-api-matrix.md. `parts` are wrapped: the class, the element, and where needed the part it has to be `inside`, or several, outermost first, each a name, of an element too, or [name, props],
  * the `props` it needs to show, and `native: true` for native markup, whose `className` is text and which has `render` only with `render: true`.
- * `looks` are the props that the part writes as `data-` attributes, each with a value. A part with a portal says so with `popup`: "portal", or "positioner" when it has that as well.
+ * `looks` are the props that the part writes as `data-` attributes, each with a value, true for an empty one, or [value, attribute, what it writes] where the attribute has another name or text. A part with a portal says so with `popup`: "portal", or "positioner" when it has that as well, and with `keeps: false` that its portal cannot stay while it is closed.
+ * `via` says that a part of a file without the directive is a sibling's client component, as "file#Export". `inside` may name parts of other families too. `bare` are exports of ours without an element, which only the family's own test looks at.
+ * `at` finds a part whose element has no class of ours; its class is then "".
  * `state` is a field that a class function gets, "disabled" where it is not said, null for none. `client: false` is for a file that needs no "use client".
  * `same` are other modules' parts, unchanged: a sibling's file, or Base UI's. `alone` uses the family with only the files `add` will install.
  */

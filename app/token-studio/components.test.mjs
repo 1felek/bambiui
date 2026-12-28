@@ -81,14 +81,16 @@ function page() {
     hydrate: async (html, element) => { const div = document.body.appendChild(document.createElement("div")); div.innerHTML = html; at = window.hydrateRoot(div, element); await settled(); },
     clear: async () => { at?.unmount(); at = undefined; await settled(); document.body.replaceChildren(); },
     click: async (element, type = "click") => {
-      if (type === "click") { for (const name of ["pointerdown", "mousedown", "pointerup", "mouseup"]) element.dispatchEvent(new window.MouseEvent(name, { bubbles: true, cancelable: true, button: 0 })); element.click(); }
+      if (type === "click") { for (const name of ["pointerdown", "mousedown", "pointerup", "mouseup"]) element.dispatchEvent(new window[name.startsWith("pointer") ? "PointerEvent" : "MouseEvent"](name, { bubbles: true, cancelable: true, button: 0, pointerId: 1 })); if (element.click) element.click(); else element.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true })); }
       else element.dispatchEvent(new window.MouseEvent(type, { bubbles: true, cancelable: true, button: 2 }));
       await settled();
     },
     key: async (key, element = document.activeElement) => { for (const type of ["keydown", "keyup"]) element.dispatchEvent(new window.KeyboardEvent(type, { key, bubbles: true, cancelable: true })); await settled(); },
-    type: async (element, value) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value").set.call(element, value); element.dispatchEvent(new window.Event("input", { bubbles: true })); await settled(); },
+    type: async (element, value) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value").set.call(element, value); element.dispatchEvent(new window.InputEvent("input", { bubbles: true, inputType: "insertText" })); await settled(); },
     choose: async (select, index) => { select.selectedIndex = index; for (const type of ["input", "change"]) select.dispatchEvent(new window.Event(type, { bubbles: true })); await settled(); },
     focus: async element => { element.focus(); await settled(); },
+    /** Waits for what a longer timer of Base UI brings. */
+    until: async (done, what) => { for (const end = Date.now() + 20_000; !done(); await new Promise(next => setTimeout(next, 5))) assert.ok(Date.now() < end, what); await settled(); },
   };
   pages.push(self);
   return self;
@@ -114,12 +116,12 @@ test("files: each component has its row, the exports of the matrix, and imports 
   assert.deepEqual(Object.keys(families).sort(), [...converted].sort());
   assert.deepEqual(exportsOf(sources["cx.ts"]), ["cx"]);
   const { window } = page();
-  for (const [id, { parts, same = {}, client = true }] of Object.entries(families)) {
-    const path = `${id}.tsx`, text = sources[path], values = [...Object.keys(parts), ...Object.keys(same)];
-    assert.deepEqual(exportsOf(text).sort(), [...values, ...Object.keys(parts).map(name => `${name}Props`)].sort(), id);
+  for (const [id, { parts, bare = [], same = {}, client = true }] of Object.entries(families)) {
+    const path = `${id}.tsx`, text = sources[path], values = [...Object.keys(parts), ...bare, ...Object.keys(same)];
+    assert.deepEqual(exportsOf(text).sort(), [...values, ...[...Object.keys(parts), ...bare].map(name => `${name}Props`)].sort(), id);
     assert.deepEqual(Object.keys(window.components[id]).sort(), values.sort(), `${id}: what the module really has`);
     assert.equal(/^"use client";\n/.test(text), client, `${id}: "use client"`);
-    assert.deepEqual([...stored[id].matchAll(/>\s*([A-Z][^<>{}]+?)\s*</g)].map(([, words]) => words).filter(words => text.includes(words)), [], `${id}: text of a showcase`);
+    assert.deepEqual([...stored[id].matchAll(/>\s*([A-Z][^<>{}]+?)\s*</g)].map(([, words]) => words).filter(words => new RegExp(`(?<!\\w)${words.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(text)), [], `${id}: text of a showcase`);
     for (const [, specifier] of text.matchAll(/\bfrom\s*"([^"]+)"/g)) assert.match(specifier, /^(react|@base-ui\/react\/[a-z-]+|\.\/[a-z-]+)$/, id);
     const own = included({ ...create(), include: [id] }).map(family => `${family.id}.tsx`);
     assert.deepEqual(closure(sources, [path]).filter(file => file !== "cx.ts" && !own.includes(file)), [], `${id}: imports a family whose CSS it does not bring along`);
@@ -233,7 +235,8 @@ const references = ["for", "aria-labelledby", "aria-describedby", "aria-controls
  * `known` are entries of `differences` to undo; those that were there are added to `met`.
  */
 function picture({ window: { document } }, known = [], met = new Set()) {
-  const undone = (element, what) => known.some(one => one[1] === what && element.matches(one[0]) && met.add(one));
+  const undone = (element, what) => known.some(one => one.length === 2 && one[1] === what && element.matches(one[0]) && met.add(one));
+  const gone = element => known.filter(one => one.length === 3 && element.matches(one[0]) && met.add(one)).map(([, name, value]) => ({ name, value }));
   const generated = /_r_[0-9a-z]+_|:r[0-9a-z]+:|«r[0-9a-z]+»|_R_[0-9a-zA-Z]+_|:R[0-9a-zA-Z]+:/g, all = [...document.body.querySelectorAll("*")], numbers = new Map(), places = new Map();
   all.forEach((element, place) => {
     if (!element.id || undone(element, "id")) return;
@@ -244,17 +247,17 @@ function picture({ window: { document } }, known = [], met = new Set()) {
   const lines = (node, indent) => {
     if (node.nodeType === 3) return node.data ? [indent + JSON.stringify(node.data)] : [];
     if (node.nodeType !== 1) return [];
-    const attributes = [...node.attributes].filter(({ name }) => !undone(node, name)).map(({ name, value }) => `${name}="${references.includes(name) ? value.split(/\s+/).filter(Boolean).map(id => `${stable(id)} → ${places.get(id) ?? "nothing"}`).join(", ") : stable(value)}"`).sort();
+    const attributes = [...[...node.attributes].filter(({ name }) => !undone(node, name)), ...gone(node)].map(({ name, value }) => `${name}="${references.includes(name) ? value.split(/\s+/).filter(Boolean).map(id => `${stable(id)} → ${places.get(id) ?? "nothing"}`).join(", ") : stable(value)}"`).sort();
     const now = [typeof node.value === "string" && node.localName !== "li" && `value ${JSON.stringify(node.value)}`, node.checked && "checked", node === document.activeElement && "focused"].filter(Boolean);
-    // Text that React wrote in two pieces is one text.
-    const children = [...node.childNodes].reduce((all, child) => { const last = all.at(-1); return child.nodeType === 3 && last?.nodeType === 3 ? [...all.slice(0, -1), { nodeType: 3, data: last.data + child.data }] : [...all, child]; }, []);
+    // Text that React wrote in two pieces is one text. A server puts a comment between them.
+    const children = [...node.childNodes].filter(child => child.nodeType !== 8).reduce((all, child) => { const last = all.at(-1); return child.nodeType === 3 && last?.nodeType === 3 ? [...all.slice(0, -1), { nodeType: 3, data: last.data + child.data }] : [...all, child]; }, []);
     return [`${indent}<${[undone(node, "<div>") ? "div" : node.localName, ...attributes].join(" ")}>${now.map(word => ` [${word}]`).join("")}`, ...children.flatMap(child => lines(child, `${indent}  `))];
   };
   return lines(document.body, "").join("\n");
 }
 
 const trigger = ['button.bui-button[tabindex="0"]:is([data-base-ui-tooltip-trigger], [data-trigger-disabled])', "tabindex"];
-/** All that our markup may have different from the stored one, by family: a selector, and an attribute that is new there or the element it was. Each has to occur. */
+/** All that our markup may have different from the stored one, by family: a selector, and an attribute that is new there, with its value one that is gone, or the element it was. Each has to occur. */
 const differences = {
   // The trigger is a `Button`, which writes the tab index that a button has anyway, as every other popup's trigger does.
   tooltip: [[...trigger]], kbd: [[...trigger]],
@@ -279,7 +282,7 @@ async function pictures(which, families) {
       const what = `${id}, ${element.closest("section")?.dataset.variantName}`;
       const outside = $$(opener);
       await on.focus(element);
-      if (id === "tooltip") taken[`${what}, focused ${i}`] = picture(on, known[id], met);
+      if (["tooltip", "kbd"].includes(id)) taken[`${what}, focused ${i}`] = picture(on, known[id], met);
       await on.click(element, element.matches(".bui-context-menu-area") ? "contextmenu" : "click");
       if (element.tagName === "INPUT") await on.key("ArrowDown", element);
       taken[`${what}, opened by ${i}`] = picture(on, known[id], met);
@@ -293,7 +296,9 @@ async function pictures(which, families) {
       taken[`${what}, pressed outside ${i}`] = picture(on, known[id], met);
       await on.key("Escape");
     }
-    for (const [i, control] of $$(uses).entries()) {
+    // A tab stop that is new here has nothing to be compared with; the test of its family has it.
+    const added = control => !control.matches("button") && (known[id] ?? []).some(([selector, what]) => what === "tabindex" && control.matches(selector));
+    for (const [i, control] of $$(uses).filter(control => !added(control)).entries()) {
       if (!control.isConnected || control.disabled || control.closest(opener)) continue;
       const what = `${id}, ${control.closest("section")?.dataset.variantName}, used ${i}`, writes = control.matches("input:not([type=checkbox], [type=radio], [type=range]), textarea") && !control.readOnly;
       await on.focus(control);
@@ -317,7 +322,7 @@ test("markup: a family with a component renders each showcase as it was stored, 
   for (const id of converted) assert.deepEqual(exportsOf(sources[`examples/${id}.tsx`]), exportsOf(stored[id]), `${id}: the variants and their order`);
   const [before, now] = await Promise.all(["stored", "current"].map(which => pictures(which, converted)));
   assert.deepEqual(Object.keys(now.taken), Object.keys(before.taken));
-  for (const id of converted) if (/\.Popup\b/.test(stored[id])) assert.ok(Object.keys(before.taken).some(what => what.startsWith(`${id}, `) && before.taken[what] !== before.taken[`${id}, closed`]), `${id}: no popup opened, so none was compared`);
+  for (const id of converted) if (/\.Popup\b/.test(stored[id])) assert.ok(Object.keys(before.taken).some(what => what.startsWith(`${id}, `) && / class="bui-[a-z-]+-popup"/.test(before.taken[what])), `${id}: no popup opened, so none was compared`);
   for (const [what, role] of [["dialog, Nested", "dialog"], ["menu, Submenu", "menu"]]) assert.ok(Object.entries(before.taken).some(([name, text]) => name.startsWith(what) && text.split(` role="${role}"`).length === 3), `${what}: the one inside opened too`);
   for (const [what, text] of Object.entries(before.taken)) assert.equal(now.taken[what], text, `${what}: the markup is not that of showcases.json`);
   assert.deepEqual(Object.values(differences).flat().filter(one => !now.met.has(one)), [], "a difference that is not there any more");
@@ -367,7 +372,7 @@ test("rendered to HTML without a browser, and taken over by React there: each sh
     await on.clear();
     await on.hydrate(html, all(window.React, window.current[id]));
     // A server writes styles without spaces.
-    for (const element of on.$$("[style]")) element.setAttribute("style", element.style.cssText);
+    for (const element of on.$$("[style]")) if (element.style.cssText) element.setAttribute("style", element.style.cssText); else element.removeAttribute("style"); // only properties jsdom does not know
     assert.equal(picture(on), rendered, id);
     await on.clear();
     assert.deepEqual([said, on.errors], [[], []], id);
@@ -378,10 +383,10 @@ test("rendered to HTML without a browser, and taken over by React there: each sh
 
 for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: ref, className, style, attributes, handlers and render on every wrapped part`, async t => {
   const on = page(), { h, $ } = on;
-  for (const [name, [own, tag, { inside, props, native, looks = {}, popup, render: takesRender = !native, state: field = "disabled" } = {}]] of Object.entries(parts)) await t.test(name, async () => {
-    const Part = on.components[id][name], around = (inside ?? []).map(step => [step].flat());
-    const found = () => $(`.${own}`), show = more => on.show(around.reduceRight((child, [outer, given]) => h(on.components[id][outer], given, child), h(Part, { ...props, ...more })));
-    const box = on.window.React.createRef(), seen = [], got = [];
+  for (const [name, [own, tag, { inside, props, native, looks = {}, popup, keeps = true, at = `.${own.replaceAll(" ", ".")}`, render: takesRender = !native, state: field = "disabled" } = {}]] of Object.entries(parts)) await t.test(name, async () => {
+    const Part = on.components[id][name], around = (inside ?? []).map(step => [step].flat()), all = Object.assign({}, ...Object.values(on.components));
+    const found = () => $(at), mine = `${own} mine`.trim(), show = more => on.show(around.reduceRight((child, [outer, given]) => h(all[outer] ?? outer, given, child), h(Part, { ...props, ...more })));
+    const box = on.window.React.createRef(), seen = [], got = [], named = element => element.getAttribute("class") ?? ""; // an svg has another className
     await on.clear();
     const part = { ref: box, style: { marginTop: "3px" }, "data-own": "yes", title: "Mine", onClick: event => seen.push(event.currentTarget) };
     await show({ ...part, className: "mine" });
@@ -389,15 +394,18 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
     const element = found();
     assert.equal(element?.localName, tag);
     assert.ok(box.current === element, "the ref is the element");
-    assert.equal(element.className, `${own} mine`, "ours first, then the app's");
-    assert.deepEqual([element.style.marginTop, element.dataset.own, element.title], ["3px", "yes", "Mine"]);
+    assert.equal(named(element), mine, "ours first, then the app's");
+    assert.deepEqual([element.style.marginTop, element.dataset.own, element.getAttribute("title")], ["3px", "yes", "Mine"]);
     await on.click(element);
     assert.ok(seen.length === 1 && seen[0] === element, "the handler runs once, on the element");
     await show({});
-    assert.equal(found().className, own);
-    for (const [prop, value] of Object.entries(looks)) for (const [more, expected] of [[{}, value], [{ [`data-${prop}`]: "own" }, "own"]]) {
-      await show({ [prop]: value, ...more });
-      assert.equal(found().getAttribute(`data-${prop}`), expected, `${prop}, and one written by hand wins`);
+    assert.equal(named(found()), own);
+    for (const [prop, look] of Object.entries(looks)) {
+      const [value, attribute, written] = Array.isArray(look) ? look : [look, `data-${prop}`, look === true ? "" : look];
+      for (const [more, expected] of [[{}, written], ...(attribute === "class" ? [] : [[{ [attribute]: "own" }, "own"]])]) {
+        await show({ [prop]: value, ...more });
+        assert.equal(found().getAttribute(attribute), expected, `${prop}, and one written by hand wins`);
+      }
     }
     // React says each of these once in a page, so what counts is what became of the element.
     const refused = async (more, prop) => {
@@ -409,7 +417,7 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
     if (native) assert.equal((await refused({ className: () => "mine" }, "className")).getAttribute("class"), null, "a part that takes a function is not a native one");
     else {
       await show({ className: state => { got.push(state); return "mine"; } });
-      assert.equal(found().className, `${own} mine`);
+      assert.equal(found().className, mine);
       assert.equal(field ? typeof got[0][field] : typeof got[0], field ? "boolean" : "object", "a function gets the state of the part");
       await show({ className: () => undefined });
       assert.equal(found().className, own);
@@ -419,15 +427,16 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
       await on.clear();
       await show({ ...part, ref: element => { box.current = element; }, className: "mine", render });
       assert.ok(box.current?.matches(`${tag}[data-rendered][data-own=yes]`), "render gives the element, and the ref is that one");
-      assert.equal(box.current.className, `${own} mine`);
+      assert.equal(box.current.className, mine);
       await on.click(box.current);
       assert.ok(seen.pop() === box.current);
     }
     assert.equal(!!popup, name.endsWith("Popup"), "the row of a popup says what is around it");
-    if (popup) for (const keepMounted of [false, true]) {
+    if (popup) for (const keepMounted of keeps ? [false, true] : [true]) {
       await on.clear();
-      await on.show(h(on.components[id][around[0][0]], null, h(Part, { portal: { keepMounted }, ...(popup === "positioner" && { positioner: { id: "own" } }) })));
+      await on.show(h(on.components[id][around[0][0]], keeps ? null : around[0][1], h(Part, { portal: keeps ? { keepMounted } : { className: "portal" }, ...(popup === "positioner" && { positioner: { id: "own" } }) })));
       assert.equal(!!found(), keepMounted, "closed, `portal` gets all its props");
+      if (!keeps) assert.ok(found().closest(".portal"), "`portal` gets all its props");
       if (keepMounted && popup === "positioner") assert.equal(found().parentElement.id, "own", "and so does `positioner`");
     }
     await on.clear();
