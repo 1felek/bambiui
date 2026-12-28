@@ -344,7 +344,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** a click outside does not close; focus starts on an action; Confirm runs `onClick`, then closes; it stays open after `preventBaseUIHandler()`.
 - **Not exported:** `Viewport`, `Handle`.
 - **Note:** `AlertDialogConfirm` closes at once. **For a request that can fail**, control `open` on the root, call `event.preventBaseUIHandler()` in `onClick`, and set `open` to `false` when the request has succeeded; show the error in the dialog otherwise. The part itself has no waiting state. It imports `./button`.
-- **Built in e:** `AlertDialogConfirm` gives `render` and `nativeButton` to its `Button`, so a link can take its place. The `Button` writes `tabindex="0"`, as in the showcase today.
+- **Built in e:** `AlertDialogConfirm` gives `render` and `nativeButton` to its `Button`, so another element, such as a `div`, can take its place; not a link. The `Button` writes `tabindex="0"`, as in the showcase today.
 
 ### drawer
 
@@ -365,7 +365,7 @@ Native HTML as well, but its interactive examples need a package.
   ```
 
   `DrawerPopup` reads it: `<Base.Viewport data-side={React.useContext(Side)} …>`.
-- **Built in e:** the type `DrawerProps` is exported too, for apps that choose the direction. On opening, focus is on the popup itself.
+- **Built in e:** the type `DrawerProps` is exported too, for apps that choose the direction. On opening, focus is on the popup itself. A `DrawerPopup` under Base UI's own `Drawer.Root` that is nested in a `Drawer` of ours gets the outer one's `data-side`; no CSS of ours reads it.
 
 ### popover
 
