@@ -8,5 +8,4 @@ one() { # label, script, flags, parts
 for round in 1 2 3 4; do
   one v0 v0.mjs ""
   one v2 v2.mjs ""
-  one v2poll15 v2.mjs "15"
 done
