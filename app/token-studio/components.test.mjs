@@ -441,6 +441,7 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
       assert.equal(!!found(), keepMounted, "closed, `portal` gets all its props");
       if (!keeps) assert.ok(found().closest(".portal"), "`portal` gets all its props");
       if (keepMounted && popup === "positioner") assert.equal(found().parentElement.id, "own", "and so does `positioner`");
+      else if (keepMounted) assert.equal(found().closest(".bui-positioner"), null, "a popup with a positioner has a row that says so");
     }
     await on.clear();
     assert.equal(box.current, null);
@@ -1564,6 +1565,18 @@ test("navigation-menu: opens by click and key, moves between items, links, verti
     await on.click($("#Product"));
     assert.ok(dark.contains($(".bui-navigation-menu-popup > #around > .own .bui-navigation-menu-content") ?? $("#around .own")) && !$(".bui-navigation-menu-viewport"));
   });
+  await t.test("the showcase that opens slower does so, as the stored one", async () => {
+    for (const which of ["stored", "current"]) {
+      const own = page(), showcases = own.window[which]["navigation-menu"], opened = [];
+      await own.show(own.h("div", null, ["SlowerOpening", "Default"].map(name => own.h("section", { key: name, id: name }, own.h(showcases[name])))));
+      // Both get the pointer at once, the slow one first.
+      const first = ["SlowerOpening", "Default"].map(name => own.$(`#${name} .bui-navigation-menu-trigger`));
+      for (const trigger of first) for (const type of ["mouseover", "mouseenter", "mousemove"]) trigger.dispatchEvent(new own.window.MouseEvent(type, { bubbles: type !== "mouseenter" }));
+      for (const trigger of [first[1], first[0]]) await own.until(() => { for (const one of first) if (one.getAttribute("aria-expanded") === "true" && !opened.includes(one)) opened.push(one); return opened.includes(trigger); }, "it opens under the pointer");
+      assert.deepEqual(opened.map(trigger => trigger.closest("section").id), ["Default", "SlowerOpening"], which);
+      assert.deepEqual(own.errors, []);
+    }
+  });
   assert.deepEqual(on.errors, []);
 });
 
@@ -1595,15 +1608,17 @@ test("toast: drawn by default or by the app, its action and close, where focus g
     assert.ok($("#around > #own.bui-toast-viewport"));
   });
   await t.test("focus goes back to where it was when the toast that had it closes, and not when it went elsewhere", async () => {
-    const seen = [];
+    const seen = [], scrolls = [];
     await start({ onFocus: () => seen.push("focus"), onBlur: () => seen.push("blur") });
     await on.focus($("#app"));
+    $("#app").focus = function (options) { scrolls.push(options); on.window.HTMLElement.prototype.focus.call(this, options); };
     for (const title of ["One", "Two"]) await add({ title });
     for (const left of [1, 0]) {
       await on.focus($(".bui-toast-close"));
       await on.click($(".bui-toast-close"));
       assert.deepEqual([texts().length, document.activeElement === (left ? $(".bui-toast") : $("#app"))], [left, true], "to the next toast, which Base UI does, and after the last one back");
     }
+    assert.deepEqual(scrolls.map(options => options?.preventScroll), [true], "and the page does not jump there");
     assert.ok(seen.includes("focus") && seen.includes("blur"), "the app's handlers run as well");
     const other = document.body.appendChild(document.createElement("input"));
     await add({ title: "Note" });
