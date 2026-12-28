@@ -221,6 +221,19 @@ test("sources.ts: exported names of a component, a showcase and a user's file, o
 
 /* ---------- types ---------- */
 
+/** What every compilation here needs, with the types of the React under test. */
+function options() {
+  const paths = Object.fromEntries([["react", "@types/react"], ["react-dom", "@types/react-dom"]].flatMap(([name, types]) => [[name, [folder(types)]], [`${name}/*`, [`${folder(types)}/*`]]]));
+  paths["@base-ui/react/*"] = [`${realpathSync(join(root, "node_modules/@base-ui/react"))}/*`];
+  return { noEmit: true, skipLibCheck: true, types: [], paths, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022 };
+}
+const problems = program => ts.getPreEmitDiagnostics(program).map(d => `${d.file?.fileName.replace(/^.*\/(?=.*\/)/, "")}:${d.file?.getLineAndCharacterOfPosition(d.start).line + 1} ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`);
+
+// Next.js writes `"strict": false` into a project that starts without a tsconfig.json. The third is a project that turned one check off.
+for (const mode of [{ strict: true }, { strict: false }, { strict: true, strictNullChecks: false }]) test(`types: every file of the components folder compiles with ${JSON.stringify(mode)}`, () => {
+  assert.deepEqual(problems(ts.createProgram(Object.keys(sources).map(path => join(here, "components", path)), { ...options(), ...mode })), []);
+});
+
 test("types: every use in component-types.tsx, and each family alone with only the files it brings along", () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "bambiui-components-")));
   try {
@@ -229,13 +242,10 @@ test("types: every use in component-types.tsx, and each family alone with only t
       writeFileSync(join(dir, id, "use.tsx"), alone);
       return join(dir, id, "use.tsx");
     });
-    const paths = Object.fromEntries([["react", "@types/react"], ["react-dom", "@types/react-dom"]].flatMap(([name, types]) => [[name, [folder(types)]], [`${name}/*`, [`${folder(types)}/*`]]]));
-    paths["@base-ui/react/*"] = [`${realpathSync(join(root, "node_modules/@base-ui/react"))}/*`];
     const program = ts.createProgram([join(here, "component-types.tsx"), ...converted.map(id => join(here, `components/examples/${id}.tsx`)), ...alone], {
-      noEmit: true, strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, skipLibCheck: true, types: [], paths,
-      jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022,
+      ...options(), strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true,
     });
-    assert.deepEqual(ts.getPreEmitDiagnostics(program).map(d => `${d.file?.fileName.replace(/^.*\/(?=.*\/)/, "")}:${d.file?.getLineAndCharacterOfPosition(d.start).line + 1} ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`), []);
+    assert.deepEqual(problems(program), []);
     const files = program.getSourceFiles().map(({ fileName }) => fileName);
     assert.deepEqual(used(files, "@types/react"), [folder("@types/react")], "one version of React's types");
     assert.deepEqual(used(files, "react"), [], "and none of its own");
