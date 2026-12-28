@@ -190,7 +190,7 @@ test("project: get_component gives exports, source, imports and example apart, a
   const { p, a, installed } = await readyWith(), ask = async (ids, extra) => (await a.call("get_component", { target: "project", ids, ...extra })).text;
   const plain = await ask(["field"]), source = await ask(["field"], { source: true }), example = await ask(["field"], { example: true }), both = await ask(["field", "table"], { source: true, example: true });
   const head = `\nExports of field.tsx: ${exportsOf(sources["field.tsx"]).join(", ")}\n`;
-  const text = `\n\nSource, field.tsx:\n${sources["field.tsx"]}\nFiles it imports, which add_components installs too: cx.ts, input.tsx\nPackages it imports: ${packages(sources, ["field.tsx"]).join(", ")}`, shown = `\n\nExample, examples/field.tsx:\n${sources["examples/field.tsx"]}`;
+  const text = `\n\nSource, field.tsx:\n${sources["field.tsx"]}\nFiles it imports, which add_components installs too: cx.ts, input.tsx\nPackages it imports: ${packages(sources, ["field.tsx"]).join(", ")}`, shown = `\n\nExample, examples/field.tsx:\n${sources["examples/field.tsx"]}\nFiles the example imports, `;
   assert.deepEqual([plain, source, example].map(answer => [answer.includes(head), answer.includes(text), answer.includes(shown), answer.includes("\nSource, "), answer.includes("\nExample, ")]), [[true, false, false, false, false], [true, true, false, true, false], [true, false, true, false, true]], source);
   assert.ok(both.includes(`${text}${shown}`) && both.includes(`\n\nExample, examples/table.tsx:\n${sources["examples/table.tsx"]}`));
   for (const examples of [undefined, false, "true"]) assert.ok(!(await a.call("add_components", { ids: ["field"], examples })).failed);
@@ -199,6 +199,38 @@ test("project: get_component gives exports, source, imports and example apart, a
   assert.deepEqual(installed(), Object.fromEntries(wanted.map(path => [path, sources[path]])));
   assert.match(added, /@tanstack\/react-table@\^9/);
   assert.deepEqual(JSON.parse(p.read("bambiui.json")).include.toSorted(), list.map(({ id }) => id).toSorted(), "a new design has every family, and nothing left the list");
+});
+
+test("project: get_component names the files of a component and those of its example apart, for each family exactly those that add_components installs", async () => {
+  const names = text => text.split(/, (?:and through them )?|^none$/).filter(Boolean);
+  /** What the answer says of the component and of its example. */
+  const ask = async (a, id, extra) => {
+    const { text, failed } = await a.call("get_component", { target: "project", ids: [id], ...extra }), line = start => text.split("\n").filter(one => one.startsWith(start)).map(one => one.slice(start.length));
+    assert.ok(!failed, text);
+    return { source: line("Files it imports, which add_components installs too: "), example: line("Files the example imports, which add_components installs with examples: true: "), more: line("Of these, the component itself does not need: "), packages: [line("Packages it imports: "), line("Packages the example imports: ")] };
+  };
+  // Four projects at the same time, each with every fourth family.
+  await Promise.all([0, 1, 2, 3].map(async lane => {
+    const { p, a, ui, installed } = await readyWith(), told = (id, extra) => ask(a, id, extra);
+    if (!lane) assert.deepEqual(await told("dialog", { source: true, example: true }), { source: ["cx.ts"], example: ["button.tsx, dialog.tsx, and through them cx.ts"], more: ["button.tsx"], packages: [["@base-ui/react, react"], ["react"]] });
+    for (const { id } of list.filter((_, i) => i % 4 === lane)) {
+      const file = `${id}.tsx`, both = await told(id, { source: true, example: true });
+      assert.deepEqual(await told(id), { source: [], example: [], more: [], packages: [[], []] }, id);
+      assert.deepEqual(await told(id, { source: true }), { ...both, example: [], more: [], packages: [both.packages[0], []] }, `${id}: the source alone`);
+      assert.deepEqual(await told(id, { example: true }), { ...both, source: [], packages: [[], both.packages[1]] }, `${id}: the example alone`);
+      const own = names(both.source[0]), used = names(both.example[0]), write = async examples => {
+        rmSync(join(p.dir, ui), { recursive: true, force: true });
+        assert.ok(!(await a.call("add_components", { ids: [id], examples })).failed, id);
+        return Object.keys(installed()).toSorted();
+      };
+      const alone = await write(false), all = await write(true);
+      assert.deepEqual([file, ...own].toSorted(), alone, `${id}: the files of the component`);
+      assert.deepEqual([...new Set([file, `examples/${file}`, ...own, ...used])].toSorted(), all, `${id}: the files of both`);
+      assert.deepEqual(names(both.more[0]).toSorted(), all.filter(path => !alone.includes(path) && path !== `examples/${file}`), `${id}: only for the example`);
+      if (used.includes(file)) assert.deepEqual([`examples/${file}`, ...used].toSorted(), all, `${id}: the example names all that it needs`);
+      assert.deepEqual(both.packages.map(([line]) => names(line)), [file, `examples/${file}`].map(path => packages(sources, [path])), id);
+    }
+  }));
 });
 
 test("project: add_components never replaces a file that is different, and its refusals write nothing", async () => {
@@ -229,6 +261,7 @@ test("project: a family without a component is told by get_component and refused
   writeFileSync(partial.path("button.tsx"), `export * from "./cx";\n/* ${"-".repeat(200)} */\n`);
   partial.build(out);
   const { a, all } = await readyWith({}, out), before = all(), told = (await a.call("get_component", { target: "project", ids: ["avatar"], source: true, example: true })).text;
+  assert.ok(told.includes("\nFiles the example imports: none\n") && !told.includes("which add_components installs") && !told.includes("\nOf these, "), told);
   assert.ok(told.includes("\nThis version of bambiui has no component to install for it yet.") && !told.includes("\nSource, ") && !told.includes("Exports of"), told);
   const refused = await a.call("add_components", { ids: ["button", "avatar", "tabs"] });
   assert.deepEqual([refused.failed, refused.text.trim(), all()], [true, "Nothing was written. This version of bambiui has no component yet for: avatar, tabs.", before]);

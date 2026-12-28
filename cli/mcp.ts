@@ -10,7 +10,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { byId, contrastGoals, create, decode, derived, encode, groups, list, lowContrasts, patch, ratioText, refs, resolve, semantic, shadowLimits, stops, value, type Design, type Token, type TokenValue } from "../app/token-studio/core.ts";
 import { baseFontSizeField, radiusField, spacingField, typographyNumericFields } from "../app/token-studio/foundation/units.ts";
-import { exportsOf, importsOf, packages, type Sources } from "../app/token-studio/sources.ts";
+import { closure, exportsOf, importsOf, packages, type Sources } from "../app/token-studio/sources.ts";
 import { Bridge, type Command, type Reply } from "./bridge.ts";
 import { CliError, hold, systemError, visible } from "./files.ts";
 import { parseProblem, projectFolder, readConfig, run, type Context } from "./run.ts";
@@ -50,7 +50,7 @@ const tools = [
   {
     name: "get_component", title: "Read a component",
     description: "The tokens of one or more components: current value, type, allowed range or references, and the resolved color in light and dark. In the studio it also names the open system. It also lists what the component's file exports. Call it before changing a component, since token names differ between components.",
-    inputSchema: object({ target, ids, example: { type: "boolean", description: "Also return the React example, which shows every variant in use. The classes and data attributes are in the source." }, source: { type: "boolean", description: "Also return the source of the component as add_components installs it, and the names of the files and packages it imports." } }, ["target", "ids"]),
+    inputSchema: object({ target, ids, example: { type: "boolean", description: "Also return the React example, which shows every variant in use, and the names of the files and packages it imports, with those that the component itself does not need. The classes and data attributes are in the source." }, source: { type: "boolean", description: "Also return the source of the component as add_components installs it, and the names of the files and packages it imports." } }, ["target", "ids"]),
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
@@ -105,12 +105,19 @@ const allowed: Record<Token["type"], string> = {
 };
 const paint = (colors: Record<string, string>, v: TokenValue) => (v === "transparent" ? null : colors[String(v)] ?? String(v));
 
-/** What a component's file exports, and on request its text with what it imports, and its example. The texts are those that `add` writes. */
+/** The files that one imports, and after them those that only these need. */
+function imported(sources: Sources, path: string) {
+  const direct = importsOf(sources, path).map(one => one.path), further = closure(sources, [path]).filter(one => one !== path && !direct.includes(one));
+  return `${direct.join(", ") || "none"}${further.length ? `, and through them ${further.join(", ")}` : ""}`;
+}
+
+/** What a component's file exports, and on request its text and its example, each with what it imports. The texts are those that `add` writes. */
 function code(sources: Sources, id: string, { source, example }: Arguments) {
-  const file = `${id}.tsx`, ready = Object.hasOwn(sources, file), imported = ready ? importsOf(sources, file).map(({ path }) => path) : [];
+  const file = `${id}.tsx`, shown = `examples/${file}`, ready = Object.hasOwn(sources, file), own = ready ? closure(sources, [file]) : [];
   return `${ready ? `\nExports of ${file}: ${exportsOf(sources[file])?.join(", ") ?? "unknown"}` : "\nThis version of bambiui has no component to install for it yet."}${
-    source === true && ready ? `\n\nSource, ${file}:\n${sources[file]}\nFiles it imports, which add_components installs too: ${imported.join(", ") || "none"}\nPackages it imports: ${packages(sources, [file]).join(", ") || "none"}` : ""}${
-    example === true ? `\n\nExample, examples/${file}:\n${sources[`examples/${file}`]}` : ""}`;
+    source === true && ready ? `\n\nSource, ${file}:\n${sources[file]}\nFiles it imports, which add_components installs too: ${imported(sources, file)}\nPackages it imports: ${packages(sources, [file]).join(", ") || "none"}` : ""}${
+    example === true ? `\n\nExample, ${shown}:\n${sources[shown]}\nFiles the example imports${ready ? ", which add_components installs with examples: true" : ""}: ${imported(sources, shown)}${
+      ready ? `\nOf these, the component itself does not need: ${closure(sources, [shown]).filter(one => one !== shown && !own.includes(one)).join(", ") || "none"}` : ""}\nPackages the example imports: ${packages(sources, [shown]).join(", ") || "none"}` : ""}`;
 }
 
 function describe(design: Design, wanted: string[], sources: Sources, args: Arguments) {
