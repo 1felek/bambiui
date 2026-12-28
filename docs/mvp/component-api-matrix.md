@@ -283,7 +283,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** one, several and object values; filter; search inside the popup; Backspace removes a chip.
 - **Not exported:** `Label`, `Status`, `Backdrop`, `Arrow`, `Icon`, `Row`, `useFilteredItems`, `createItems`.
 - **Note:** **Two classes share one part and one part has two looks**: the input alone or inside the popup (`ComboboxInput`, `ComboboxSearch`), the trigger as an icon or as a field (`ComboboxTrigger`, `ComboboxValueTrigger`). `bui-combobox-separator` has CSS that no showcase uses; `ComboboxSeparator` exports it.
-- **Built in c2:** `ComboboxValueTrigger` and `ComboboxSearch` have types of their own, `ComboboxValueTriggerProps` and `ComboboxSearchProps`. The type of the value comes from `value` or `defaultValue`; with `items` alone Base UI leaves it open. Pass the filter as `(item, query) => contains(item, query)`: with `filter={contains}` the type is lost. `reset()` leaves the choice, as in Select, and Escape on a closed combobox clears it: both are Base UI's.
+- **Built in c2:** `ComboboxValueTrigger` and `ComboboxSearch` have types of their own, `ComboboxValueTriggerProps` and `ComboboxSearchProps`. The type of the value comes from `value` or `defaultValue`; with `items` alone Base UI leaves it open, whatever the `filter`. `reset()` leaves the choice, as in Select, and Escape on a closed combobox clears it: both are Base UI's.
 
 ### autocomplete
 
