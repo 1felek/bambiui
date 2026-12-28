@@ -198,7 +198,7 @@ An old example that was not edited is still **not** replaced without being asked
 ### Studio and MCP
 
 - **TSX tab**, changed last, in [package h](#work-packages): "Component" shows the reusable source, "Usage" the examples. Under the first, the other files it needs, each with copy and download. The saved choice `tsx` keeps working and means the component.
-- **`get_component`:** always lists the exports. `source: true` adds the component's text and the names of its dependencies, `example: true` the usage, as before. Both are optional, so old calls work.
+- **`get_component`:** always lists the exports. `source: true` adds the component's text and the names of its dependencies, `example: true` the usage and the names of its own: the files that each imports, then those that only these need, and for the example also which of them the component does without. The packages are those of all these files. Together they are what `add_components` installs. Both are optional, so old calls work.
 - **`add_components`:** the same function as `add`, with `examples: true` as an option. It still never overwrites. The studio's own protocol does not change.
 - A test compares all of them with the folder: the same bytes in the packed CLI, an installed project, the MCP answer and, from package h on, the TSX tab.
 

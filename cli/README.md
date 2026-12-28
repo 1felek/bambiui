@@ -22,7 +22,7 @@ Everything stays inside the project folder. An output that a symlink or Windows 
 npx bambiui init --cwd packages/ui
 ```
 
-Two outputs cannot be the same file, and none can be `bambiui.json` or `package.json`. Names that differ only in upper and lower case count as the same on every system.
+Two outputs cannot be the same file, and none can be `bambiui.json` or `package.json`. Names that differ only in upper and lower case count as the same on every system. `add` looks for such a name beside each component that is there already, so it stops, and writes nothing, when that folder cannot be listed.
 
 Each file is replaced whole, so a run that fails leaves it old or new, never cut. If a run stops part way, the message says how to finish it. One run at a time writes to a project: others wait a few seconds for `bambiui.json.lock`. If a killed run left that file behind, the next one says so; delete it when no bambiui is running. Fields you add to `bambiui.json` yourself are kept.
 
@@ -39,6 +39,7 @@ import { Button } from "@/components/bui/button";
 - They are thin: Base UI's own parts and props with the design's classes. There is no bambiui package to import from.
 - `--examples` also writes `examples/<component>.tsx`, which shows the variants with sample text, and the components that example uses. The Table example needs `@tanstack/react-table`; the Table component does not.
 - "Goes well with" names other components that are often used with it. They are not installed until you ask.
+- Forms have two open limits, a reset and `<NativeSelect multiple>`: see [what your app does](#forms-reset-and-multiple-native-selects).
 - A component this version does not have yet is refused by name, and nothing is written.
 
 What happens to a file that is there already:
@@ -52,6 +53,108 @@ What happens to a file that is there already:
 Only the exports of a kept file are compared, by name, so test your app after you add to it. If they cannot be told from its text, as with `export *`, the file is kept and the message says that nothing was checked. `--overwrite` prints the exports a file loses. Look first with `--dry-run`.
 
 The components share `cx.ts`. `npx bambiui add cx --overwrite` updates that one file and nothing else, and it can affect every component that imports it. With `add cx` alone, `--components` holds for that run only and is not saved, and options for other files are refused.
+
+### Forms: reset and multiple native selects
+
+Two limits of forms with Base UI 1.8.0 are open. The components of bambiui do not fix them, so handle them in your app. This is about the components that `add` writes now; 0.5.1 and earlier [copied examples](#from-03-04-or-05).
+
+**A reset does not bring every control back.** ([#126](https://github.com/1felek/bambiui/issues/126)) It is the same for `<button type="reset">`, `form.reset()` and React 19's `<form action>`:
+
+| Control | After a reset |
+| --- | --- |
+| Input, Textarea, Native select, when your app does not hold the value | Back at the first value |
+| Checkbox, Switch, Radio group, Checkbox group | Shows the last choice, but the form sends the first value. After the next render it sends the last choice again |
+| Number field, OTP field, Slider, Select, Combobox, Autocomplete | Keeps the last value, shown and sent |
+| Any control whose value your app holds | As above, but Input and Textarea keep your value, and a Native select can show another option until the next render. Your value changes only when you set it |
+
+To start a form again, set back the values you hold and give a new `key` to a `Fragment` around the fields. Do it in `onReset`, and after a save that worked:
+
+```tsx
+import { Fragment, useState, type FormEvent } from "react";
+import { Button } from "@/components/bui/button";
+import { Checkbox, CheckboxLabel } from "@/components/bui/checkbox";
+import { Field } from "@/components/bui/field";
+import { Form } from "@/components/bui/form";
+import { Switch, SwitchLabel } from "@/components/bui/switch";
+
+export function Settings({ save }: { save: (data: FormData) => Promise<void> }) {
+  const [round, setRound] = useState(0);
+  const [status, setStatus] = useState<"saving" | "failed" | null>(null);
+  const [mail, setMail] = useState(true); // a value your app holds
+
+  function startAgain() {
+    setMail(true); // set back every value you hold
+    setRound((n) => n + 1); // the other controls start again
+    setStatus(null);
+  }
+  function reset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); // the browser's own reset changes only some controls
+    if (status !== "saving") startAgain();
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (status === "saving") return;
+    setStatus("saving"); // blocks the fields: a change made now would be lost
+    try {
+      await save(new FormData(event.currentTarget));
+      startAgain();
+    } catch {
+      setStatus("failed"); // every entry stays
+    }
+  }
+
+  return (
+    <Form onSubmit={submit} onReset={reset}>
+      <Fragment key={round}>
+        <Field name="terms" disabled={status === "saving"}>
+          <CheckboxLabel><Checkbox /> I agree</CheckboxLabel>
+        </Field>
+        <Field name="mail" disabled={status === "saving"}>
+          <SwitchLabel><Switch checked={mail} onCheckedChange={setMail} /> News by mail</SwitchLabel>
+        </Field>
+      </Fragment>
+      {status === "failed" && <p role="alert">Not saved. Try again.</p>}
+      <Button type="submit">Save</Button>
+      <Button type="reset">Reset</Button>
+    </Form>
+  );
+}
+```
+
+Put every field inside the `Fragment` and the buttons outside, so that they keep the focus. Keep `preventDefault()` in `reset`: without it, a Native select whose value you hold can show the wrong option.
+
+**With `<form action>`, React resets the form after every action, also when saving failed.** Then the entries are in the state of the table above. An action that throws without a `catch` loses all of them: the nearest error page replaces the form. If saving can fail, save in `onSubmit` as above. If not, start again inside the action; after an `await`, do it in `startTransition`.
+
+**`<NativeSelect multiple>` in a `Field` loses choices.** ([#132](https://github.com/1felek/bambiui/issues/132)) `onFormSubmit` gets only the first one, and `validate` gets no list. Use `<Select multiple>`, or read the form and the element yourself. `getAll` gives every choice; `Object.fromEntries(new FormData(form))` keeps only the last:
+
+```tsx
+import { useRef } from "react";
+import { Button } from "@/components/bui/button";
+import { Field, FieldError, FieldLabel } from "@/components/bui/field";
+import { Form } from "@/components/bui/form";
+import { NativeSelect } from "@/components/bui/native-select";
+
+export function Kinds({ save }: { save: (kinds: FormDataEntryValue[]) => void }) {
+  const select = useRef<HTMLSelectElement>(null);
+  return (
+    <Form onSubmit={(event) => {
+      event.preventDefault();
+      save(new FormData(event.currentTarget).getAll("kinds")); // in place of onFormSubmit
+    }}>
+      <Field name="kinds" validate={() => (select.current!.selectedOptions.length < 2 ? "Choose at least two." : null)}>
+        <FieldLabel>Kinds</FieldLabel>
+        <NativeSelect multiple ref={select}>
+          <option value="a">A</option>
+          <option value="b">B</option>
+          <option value="c">C</option>
+        </NativeSelect>
+        <FieldError />
+      </Field>
+      <Button type="submit">Save</Button>
+    </Form>
+  );
+}
+```
 
 ### From 0.3, 0.4 or 0.5
 
@@ -89,7 +192,7 @@ claude mcp add bambiui -- npx -y bambiui@latest mcp
 Other agents take the same command in their MCP settings: `npx` with the arguments `-y`, `bambiui@latest`, `mcp`.
 
 - In the studio: the agent opens [the studio](https://bambiui.com/studio) in your browser and you press Connect. It then works on the design system you have open, and you see and can undo each change. A system it creates stays until you delete it in the studio. If you open another system, the agent has to read that one before it can change it or copy it to the project. The connection is a server on `127.0.0.1` with a key that changes on every start; it answers only the studio.
-- In the project: the agent changes `bambiui.json` and writes the CSS again. It can also copy a design from the studio to the project, or back, read the source of a component, and add components with their examples. It never replaces a file that is different; only you can, with the CLI.
+- In the project: the agent changes `bambiui.json` and writes the CSS again. It can also copy a design from the studio to the project, or back, read the source and the example of a component, each with the names of the files and packages it imports, and add components with their examples. It never replaces a file that is different; only you can, with the CLI.
 - `--cwd <path>` sets the project folder, `--no-open` prints the link instead of opening a browser, and `--studio <url>` connects to another copy of the studio.
 
 Version 0.5.1 changes a design in the studio only when it is the one the agent read. Agents that still run 0.5.0 change whichever is open, so start a new session after updating. If the agent asks you to reload the studio, that tab is from before 0.5.1.
