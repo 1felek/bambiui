@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Drives the production build in Chromium: pnpm build and pnpm build:cli, then CHROME_PATH=… pnpm test:browser [--screenshots] [pages] [components] [frozen]
+// Drives the production build in Chromium: pnpm build and pnpm build:cli, then CHROME_PATH=… pnpm test:browser [--screenshots] [pages] [components] [studio] [frozen]
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
@@ -430,84 +430,6 @@ try {
         assert.equal(await evaluate(q('[aria-label="Text to copy"]')), null);
       }
       await evaluate("delete navigator.clipboard; 0");
-    });
-
-    await check("studio: the first edit on a starter works like one on a copy, and a real switch drops drafts", async () => {
-      const trigger = q("header button[aria-expanded]"), keys = { ArrowRight: 39, Enter: 13, Escape: 27, "#": 51 };
-      const key = async (key, text = key.length === 1 ? key : undefined) => {
-        const event = { key, code: key.length > 1 ? key : "", windowsVirtualKeyCode: keys[key] ?? key.toUpperCase().charCodeAt(0) };
-        await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", text, ...event });
-        await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
-      };
-      const type = async text => { for (const letter of text) await key(letter); };
-      const named = name => wait(`${trigger}.title === ${JSON.stringify(name)}`);
-      const choose = async name => { await click("header button[aria-expanded]"); await click(`header ul button[title=${JSON.stringify(name)}]`); await named(name); };
-      /** Opens Fawn, or a new copy of it, on this page of the panel, and keeps the control so a replaced one is noticed. */
-      const begin = async (kind, page, selector) => {
-        await choose("Fawn");
-        if (kind === "copy") { await click("header button[aria-expanded]"); await press("Duplicate", "header"); await key("Escape"); await wait(`${trigger}.title !== "Fawn" && !${q("#system-name")}`); }
-        await press(page, "nav");
-        await evaluate(`(() => { window.control = ${q(selector)}; control.focus(); if (control.select) control.select(); })()`);
-      };
-      /** What was stored, what the control shows, and if it is still the same one with focus. */
-      const result = async path => {
-        await frame();
-        return evaluate(`(() => { const { active } = JSON.parse(sessionStorage.getItem("bambiui.token-studio.view.v1")), saved = JSON.parse(localStorage.getItem("bambiui.token-studio.system.v1." + active));
-          return { stored: saved?.design.foundation.${path}, shown: control.value, focus: document.activeElement === control ? "kept" : "on " + document.activeElement.tagName }; })()`);
-      };
-      const edits = {
-        typing: async kind => { await begin(kind, "Spacing", "#f-md"); await type("16"); return result("spacing.md"); },
-        arrows: async kind => { await begin(kind, "Spacing", '[aria-label="sm slider"]'); for (let i = 0; i < 5; i++) await key("ArrowRight"); return result("spacing.sm"); },
-        drag: async kind => {
-          await begin(kind, "Spacing", '[aria-label="lg slider"]');
-          const { x, y } = await evaluate("(() => { const r = control.getBoundingClientRect(); return { x: r.x + 8 + (control.value - control.min) / (control.max - control.min) * (r.width - 16), y: r.y + r.height / 2 }; })()");
-          const mouse = (type, by, buttons) => send("Input.dispatchMouseEvent", { type, x: x + by, y, button: "left", buttons, clickCount: 1 });
-          await mouse("mousePressed", 0, 1);
-          for (let by = 10; by <= 140; by += 10) await mouse("mouseMoved", by, 1);
-          await mouse("mouseReleased", 140, 0);
-          return result("spacing.lg");
-        },
-        enter: async kind => { await begin(kind, "Color", "#brand-hex"); await type("#2563eb"); await key("Enter", "\r"); return result("color.source"); },
-        // The browser's color dialog sends its events to the input it was opened from.
-        color: async kind => {
-          await begin(kind, "Color", "#brand");
-          for (const color of ["#112233", "#223344", "#334455"]) {
-            await evaluate(`Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(control, "${color}"); control.dispatchEvent(new Event("input", { bubbles: true })); 0`);
-            await frame();
-          }
-          return result("color.source");
-        },
-      };
-      await open("/studio", q("nav"));
-      const starter = {}, copy = {};
-      for (const [name, run] of Object.entries(edits)) { starter[name] = await run("starter"); copy[name] = await run("copy"); }
-      const done = (stored, shown = String(stored)) => ({ stored, shown, focus: "kept" });
-      assert.ok(copy.drag.stored > 30, `the drag moves far: ${copy.drag.stored}`);
-      const expected = { typing: done(16), arrows: done(9), drag: done(copy.drag.stored), enter: done("#2563eb"), color: done("#334455") };
-      assert.deepEqual(copy, expected, "on a copy");
-      assert.deepEqual(starter, expected, "on a starter");
-
-      // Undo takes back the edit, not the copy it made.
-      await edits.enter("starter");
-      const made = await evaluate(`${trigger}.title`), draft = `${q("#brand-hex")}.value`;
-      await press("Undo");
-      assert.notEqual(await evaluate(draft), "#2563eb");
-      assert.deepEqual(await evaluate(`[${trigger}.title, ${q('[aria-label="Undo"]')}.disabled]`), [made, true]);
-
-      const source = await evaluate(draft), unfinished = async () => {
-        await evaluate(`(() => { const e = ${q("#brand-hex")}; e.focus(); e.select(); })()`);
-        await type("#12");
-        assert.equal(await evaluate(draft), "#12");
-      };
-      await unfinished();
-      await choose("Fawn");
-      assert.equal(await evaluate(draft), source, "a switch in the menu, back to the starter it came from");
-      await choose(made);
-      await unfinished();
-      // Another tab deletes the open system. Focus stays in the field, so only a new field drops the draft.
-      await evaluate(`(() => { const other = document.body.appendChild(document.createElement("iframe")); other.contentWindow.localStorage.removeItem("bambiui.token-studio.system.v1." + JSON.parse(sessionStorage.getItem("bambiui.token-studio.view.v1")).active); other.remove(); })()`);
-      await wait(`${trigger}.title !== ${JSON.stringify(made)}`);
-      assert.match(await evaluate(draft), /^#[0-9a-f]{6}$/, "a switch because of another tab");
     });
 
     // States you can see: marks, forced colors, invalid, read-only and reduced motion. Keys and clicks set a state where a control can take it.
@@ -1068,14 +990,44 @@ try {
     } finally { stop(); }
   };
 
+  /** What the checks of the components share: popups opened and closed with real keys, and the studio with the probe in its page. */
+  const examples = session => {
+    const { send, evaluate } = session, { open, press, tap, media, system } = tools(session);
+    const until = (test, ms) => evaluate(`until(() => ${test}, ${ms})`);
+    const mouse = (type, { x, y }, more) => send("Input.dispatchMouseEvent", { type, x, y, ...more });
+    /** Opens popup number i of the page, or of the popup that is open: with a real key or click, or only the focus for hints. */
+    const enter = async (i, root = "document") => {
+      await tap("Shift"); // after a click, the browser shows a focus from a script as one of the mouse, and hints stay closed
+      const kind = await evaluate(`(() => { window.before = shown("[class*='-popup']").length; const e = openers(${root})[${i}]; e.scrollIntoView({ block: "center", behavior: "instant" });
+        const r = e.getBoundingClientRect(); if (e.matches(".bui-context-menu-area")) return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; e.focus(); return e.matches("input") ? "ArrowDown" : e.matches(".bui-preview-card-trigger, [data-base-ui-tooltip-trigger]") ? "" : "Enter"; })()`);
+      if (kind.x) for (const [type, buttons] of [["mousePressed", 2], ["mouseReleased", 0]]) await mouse(type, kind, { button: "right", buttons, clickCount: 1 });
+      else if (kind) await tap(kind);
+      return until(`shown("[class*='-popup']").length > before && !document.querySelector("[data-starting-style]")`);
+    };
+    const leave = async () => { for (let i = 0; i < 4 && await evaluate(`popup("*")`); i++) { await tap("Escape"); await until(`!popup("*")`, 300); } await evaluate("document.activeElement.blur()"); };
+    /** The first popup of a variant of this mode, open. */
+    const opened = async (mode, variant) => { await evaluate(`window.only = document.querySelector('div[data-bui-mode="${mode}"] [data-variant-name="${variant}"]'), 0`); assert.ok(await enter(0, "only"), `${await evaluate("document.activeElement.outerHTML.slice(0, 200)")}: its popup opens`); };
+    const start = async () => {
+      await open("/studio", q("nav"));
+      await system("Fawn");
+      await press("Light");
+      await media({ "prefers-reduced-motion": "reduce" });
+      await evaluate(`window.css = ${JSON.stringify(files(create()).css)}, 0`);
+      await evaluate(probe);
+    };
+    /** These checks do not build on each other, so the ones after a failure run too. */
+    const failed = [], collect = (name, task) => check(name, task).catch(error => failed.push(error));
+    const report = () => { if (failed.length) throw new AggregateError(failed, failed.map(error => error.message).join("\n\n")); };
+    return { until, mouse, enter, leave, opened, start, collect, report };
+  };
+
   /** Ids, names, selectors and keys of every component. Findings are collected, so one defect does not hide the next. */
   const components = async session => {
-    const { send, evaluate } = session, { open, press, tap, soon, media, show, system, shot } = tools(session);
+    const { send, evaluate } = session, { press, tap, soon, media, show, system, shot } = tools(session), { until, mouse, enter, leave, opened, start, collect, report } = examples(session);
     const named = new Set("button link textbox searchbox combobox listbox checkbox radio switch slider spinbutton tab tabpanel menu menubar menuitem menuitemcheckbox menuitemradio option dialog alertdialog radiogroup tablist toolbar table progressbar meter image region".split(" "));
     // Not navigation: a landmark needs a name only next to another one of its kind.
     /** In these, two entries with one name cannot be told apart. */
     const groups = new Set("radiogroup listbox menu menubar tablist toolbar group".split(" "));
-    const until = (test, ms) => evaluate(`until(() => ${test}, ${ms})`);
     /** Ids that occur twice and controls without a name, or with that of their neighbor, in the page as it is now. */
     const audit = async where => {
       const found = (await evaluate(`(() => { const ids = [...document.querySelectorAll("[id]")].map(e => e.id); return [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))]; })()`)).map(id => `${where}: the id ${id} is there twice`);
@@ -1096,7 +1048,6 @@ try {
       }
       return found;
     };
-    const mouse = (type, { x, y }, more) => send("Input.dispatchMouseEvent", { type, x, y, ...more });
     const away = () => mouse("mouseMoved", { x: 1, y: 1 });
     /** Points at, and where a rule asks for it presses, what the open rules for that need. Tells whether there was any. */
     const point = async () => {
@@ -1119,31 +1070,13 @@ try {
       await mouse("mouseReleased", { ...at, x: at.x + 200 }, { button: "left", buttons: 0, clickCount: 1 });
       await soon();
     };
-    /** Opens popup number i of the page, or of the popup that is open: with a real key or click, or only the focus for hints. */
-    const enter = async (i, root = "document") => {
-      await tap("Shift"); // after a click, the browser shows a focus from a script as one of the mouse, and hints stay closed
-      const kind = await evaluate(`(() => { window.before = shown("[class*='-popup']").length; const e = openers(${root})[${i}]; e.scrollIntoView({ block: "center", behavior: "instant" });
-        const r = e.getBoundingClientRect(); if (e.matches(".bui-context-menu-area")) return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; e.focus(); return e.matches("input") ? "ArrowDown" : e.matches(".bui-preview-card-trigger, [data-base-ui-tooltip-trigger]") ? "" : "Enter"; })()`);
-      if (kind.x) for (const [type, buttons] of [["mousePressed", 2], ["mouseReleased", 0]]) await mouse(type, kind, { button: "right", buttons, clickCount: 1 });
-      else if (kind) await tap(kind);
-      return until(`shown("[class*='-popup']").length > before && !document.querySelector("[data-starting-style]")`);
-    };
-    const leave = async () => { for (let i = 0; i < 4 && await evaluate(`popup("*")`); i++) { await tap("Escape"); await until(`!popup("*")`, 300); } await evaluate("document.activeElement.blur()"); };
-
-    await open("/studio", q("nav"));
-    await system("Fawn");
-    await press("Light");
-    await media({ "prefers-reduced-motion": "reduce" });
-    await evaluate(`window.css = ${JSON.stringify(files(create()).css)}, 0`);
-    await evaluate(probe);
+    await start();
     await press("Both");
     await evaluate("scan()");
     await press("Light");
     // The studio around the examples has selects with hundreds of options, which would be read out each time.
     await evaluate(`document.head.append(window.bare = Object.assign(document.createElement("style"), { textContent: "header:not([data-variant-name] *), nav[aria-label='Foundations and components'], main > section > :not(:has([data-bui-mode])) { display: none !important; } main > section { display: block !important; }" })), 0`);
-    const interactive = new Set(), failed = [];
-    /** The checks of this browser do not build on each other, so the ones after a failure run too. */
-    const collect = (name, task) => check(name, task).catch(error => failed.push(error));
+    const interactive = new Set();
 
     await collect("components: every id is there once and every control has a name, with each popup open", async () => {
       const found = [];
@@ -1220,9 +1153,6 @@ try {
 
     // The examples alone are no longer enough: these two change the system and the mode.
     await evaluate("bare.disabled = true, observer.disconnect(), 0");
-    /** The first popup of a variant of this mode, open. */
-    const opened = async (mode, variant) => { await evaluate(`window.only = document.querySelector('div[data-bui-mode="${mode}"] [data-variant-name="${variant}"]'), 0`); assert.ok(await enter(0, "only"), `${await evaluate("document.activeElement.outerHTML.slice(0, 200)")}: its popup opens`); };
-
     await collect("components: the highlighted page in the menu of a Breadcrumb has 4.5:1 in six modes", async () => {
       const weak = [], hex = color => `#${color.match(/\d+/g).slice(0, 3).map(part => Number(part).toString(16).padStart(2, "0")).join("")}`;
       await media({ "prefers-reduced-motion": "reduce" });
@@ -1265,13 +1195,22 @@ try {
       assert.deepEqual(close, []);
     });
 
+    report();
+  };
+
+  /** Components in forced colors, in the browser of the studio. */
+  const forced = async session => {
+    const { send, evaluate } = session, { press, tap, soon, media, show, system, shot } = tools(session), { until, leave, opened, start, collect, report } = examples(session);
+    await start();
+    await evaluate("observer.disconnect(), 0");
+
     await collect("components: every popup has an edge in forced colors, also where a starter gives it no border", async () => {
       const open = [], look = async (starter, { id, name }) => {
         await show(name);
         if (id === "toast") { await evaluate(`document.querySelector('[data-variant-name="Default"] button').focus()`); await tap("Enter"); await until(`shown(".bui-toast").length`); }
         else await opened("light", "Default");
         const box = await evaluate(`(() => { const r = shown(".bui-${id}${id === "toast" ? "" : "-popup"}").at(-1).getBoundingClientRect(), x = Math.round(r.x), y = Math.round(r.y); return { x, y, width: Math.round(r.right) - x, height: Math.round(r.bottom) - y, seen: [innerWidth, innerHeight] }; })()`);
-        const { data } = await send("Page.captureScreenshot", { format: "png" });
+        const { data } = await send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true });
         /** Seven pixels across the middle of each side that is not at the edge of the screen. */
         const sides = await evaluate(`(async ({ x, y, width, height, seen }) => {
           const image = Object.assign(new Image(), { src: "data:image/png;base64,${data}" });
@@ -1341,11 +1280,95 @@ try {
       await media({});
       assert.deepEqual(weak, []);
     });
-
-    if (failed.length) throw new AggregateError(failed, failed.map(error => error.message).join("\n\n"));
+    report();
+    // Where the next check starts.
+    await system("Fawn");
+    await press("Light");
+    await show("Button");
   };
 
-  /** In the browser of the frozen tab, which has the least to do. Storage is filled for real; Beta is open and the agent has read it. */
+  const firstEdit = async session => {
+    const { send, evaluate, wait, click } = session, { frame, open, press } = tools(session);
+    await check("studio: the first edit on a starter works like one on a copy, and a real switch drops drafts", async () => {
+      const trigger = q("header button[aria-expanded]"), keys = { ArrowRight: 39, Enter: 13, Escape: 27, "#": 51 };
+      const key = async (key, text = key.length === 1 ? key : undefined) => {
+        const event = { key, code: key.length > 1 ? key : "", windowsVirtualKeyCode: keys[key] ?? key.toUpperCase().charCodeAt(0) };
+        await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", text, ...event });
+        await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+      };
+      const type = async text => { for (const letter of text) await key(letter); };
+      const named = name => wait(`${trigger}.title === ${JSON.stringify(name)}`);
+      const choose = async name => { await click("header button[aria-expanded]"); await click(`header ul button[title=${JSON.stringify(name)}]`); await named(name); };
+      /** Opens Fawn, or a new copy of it, on this page of the panel, and keeps the control so a replaced one is noticed. */
+      const begin = async (kind, page, selector) => {
+        await choose("Fawn");
+        if (kind === "copy") { await click("header button[aria-expanded]"); await press("Duplicate", "header"); await key("Escape"); await wait(`${trigger}.title !== "Fawn" && !${q("#system-name")}`); }
+        await press(page, "nav");
+        await evaluate(`(() => { window.control = ${q(selector)}; control.focus(); if (control.select) control.select(); })()`);
+      };
+      /** What was stored, what the control shows, and if it is still the same one with focus. */
+      const result = async path => {
+        await frame();
+        return evaluate(`(() => { const { active } = JSON.parse(sessionStorage.getItem("bambiui.token-studio.view.v1")), saved = JSON.parse(localStorage.getItem("bambiui.token-studio.system.v1." + active));
+          return { stored: saved?.design.foundation.${path}, shown: control.value, focus: document.activeElement === control ? "kept" : "on " + document.activeElement.tagName }; })()`);
+      };
+      const edits = {
+        typing: async kind => { await begin(kind, "Spacing", "#f-md"); await type("16"); return result("spacing.md"); },
+        arrows: async kind => { await begin(kind, "Spacing", '[aria-label="sm slider"]'); for (let i = 0; i < 5; i++) await key("ArrowRight"); return result("spacing.sm"); },
+        drag: async kind => {
+          await begin(kind, "Spacing", '[aria-label="lg slider"]');
+          const { x, y } = await evaluate("(() => { const r = control.getBoundingClientRect(); return { x: r.x + 8 + (control.value - control.min) / (control.max - control.min) * (r.width - 16), y: r.y + r.height / 2 }; })()");
+          const mouse = (type, by, buttons) => send("Input.dispatchMouseEvent", { type, x: x + by, y, button: "left", buttons, clickCount: 1 });
+          await mouse("mousePressed", 0, 1);
+          for (let by = 10; by <= 140; by += 10) await mouse("mouseMoved", by, 1);
+          await mouse("mouseReleased", 140, 0);
+          return result("spacing.lg");
+        },
+        enter: async kind => { await begin(kind, "Color", "#brand-hex"); await type("#2563eb"); await key("Enter", "\r"); return result("color.source"); },
+        // The browser's color dialog sends its events to the input it was opened from.
+        color: async kind => {
+          await begin(kind, "Color", "#brand");
+          for (const color of ["#112233", "#223344", "#334455"]) {
+            await evaluate(`Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(control, "${color}"); control.dispatchEvent(new Event("input", { bubbles: true })); 0`);
+            await frame();
+          }
+          return result("color.source");
+        },
+      };
+      await open("/studio", q("nav"));
+      const starter = {}, copy = {};
+      for (const [name, run] of Object.entries(edits)) { starter[name] = await run("starter"); copy[name] = await run("copy"); }
+      const done = (stored, shown = String(stored)) => ({ stored, shown, focus: "kept" });
+      assert.ok(copy.drag.stored > 30, `the drag moves far: ${copy.drag.stored}`);
+      const expected = { typing: done(16), arrows: done(9), drag: done(copy.drag.stored), enter: done("#2563eb"), color: done("#334455") };
+      assert.deepEqual(copy, expected, "on a copy");
+      assert.deepEqual(starter, expected, "on a starter");
+
+      // Undo takes back the edit, not the copy it made.
+      await edits.enter("starter");
+      const made = await evaluate(`${trigger}.title`), draft = `${q("#brand-hex")}.value`;
+      await press("Undo");
+      assert.notEqual(await evaluate(draft), "#2563eb");
+      assert.deepEqual(await evaluate(`[${trigger}.title, ${q('[aria-label="Undo"]')}.disabled]`), [made, true]);
+
+      const source = await evaluate(draft), unfinished = async () => {
+        await evaluate(`(() => { const e = ${q("#brand-hex")}; e.focus(); e.select(); })()`);
+        await type("#12");
+        assert.equal(await evaluate(draft), "#12");
+      };
+      await unfinished();
+      await choose("Fawn");
+      assert.equal(await evaluate(draft), source, "a switch in the menu, back to the starter it came from");
+      await choose(made);
+      await unfinished();
+      // Another tab deletes the open system. Focus stays in the field, so only a new field drops the draft.
+      await evaluate(`(() => { const other = document.body.appendChild(document.createElement("iframe")); other.contentWindow.localStorage.removeItem("bambiui.token-studio.system.v1." + JSON.parse(sessionStorage.getItem("bambiui.token-studio.view.v1")).active); other.remove(); })()`);
+      await wait(`${trigger}.title !== ${JSON.stringify(made)}`);
+      assert.match(await evaluate(draft), /^#[0-9a-f]{6}$/, "a switch because of another tab");
+    });
+  };
+
+  /** Storage is filled for real; Beta is open and the agent has read it. */
   const saving = async (session, { call, set, systems, choose }) => {
     const { send, evaluate, wait } = session, { shot, size, show, tap, noSideScroll } = tools(session);
     const height = "#t-height", warning = `[...document.querySelectorAll("body [role=status]")].find(e => e.textContent.includes("not saved: this browser"))`, note = `[...document.querySelectorAll("body [role=status]")].at(-1).textContent`;
@@ -1538,7 +1561,7 @@ try {
   /** Requests that match wait until the returned function is called. */
   let held = null;
   const hold = matches => { let release; held = { matches, until: new Promise(done => { release = () => { held = null; done(); }; }) }; return release; };
-  /** An invalid control that is held down, in forced colors. It runs in the browser of the frozen tab, which has the most time left. */
+  /** An invalid control that is held down, in forced colors. */
   const heldInvalid = async session => {
     const { send, evaluate, wait } = session, { open, press, tap, soon, media, show, system } = tools(session);
     await open("/studio", q("nav"));
@@ -1605,11 +1628,12 @@ try {
     });
   };
 
-  /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
-  const frozen = async session => {
-    const { send, evaluate, open, wait, origin, click, press, tap, show, shot, frame } = { ...session, ...tools(session) }, agent = agentWith(session, join(downloads, "frozen")), { call, read, set, systems, ask, connect, connected, stop } = agent;
+  /** The studio with its agent, focus, small screens and storage. */
+  const studio = async session => {
+    const { send, evaluate, open, wait, origin, click, press, tap, show, shot, frame } = { ...session, ...tools(session) }, agent = agentWith(session, join(downloads, "studio")), { read, set, systems, ask, connect, connected, stop } = agent;
     try {
       await heldInvalid(session);
+      await forced(session);
       await check("agent: a link that arrives at any stage of loading asks, once, and leaves the address", async () => {
         const link = "#agent=5123.0123456789abcdefKEY", bar = q('[aria-label="AI agent"]');
         const arrive = `new Promise(done => { addEventListener("hashchange", () => done(true), { once: true }); window.kept = true; location.hash = "${link}"; })`;
@@ -1748,9 +1772,19 @@ try {
 
       await small(session, agent);
       await whole(session);
+      await firstEdit(session);
       await connect();
       await read();
       await saving(session, agent);
+    } finally { stop(); }
+  };
+
+  /** In a browser of its own: the server waits 15 s for the frozen tab, and a tab that was frozen stays hidden and draws no more frames. */
+  const frozen = async session => {
+    const { send, evaluate } = session, { open } = tools(session), { call, read, systems, connect, stop } = agentWith(session, join(downloads, "frozen"));
+    try {
+      await open("/studio", q("nav"));
+      await connect();
       await read();
       await check("agent: a command that timed out while the tab was frozen changes nothing when it wakes", async () => {
         const before = await systems();
@@ -1767,11 +1801,11 @@ try {
     } finally { stop(); }
   };
 
-  // Three browsers at the same time, each with its own profile, port and storage, and its own agent where it has one. One that fails does not stop the others.
-  const sessions = { pages, components, frozen }, wanted = process.argv.slice(2).filter(word => !word.startsWith("--")), failures = [];
+  // Four browsers at the same time, each with its own profile, port and storage, and its own agent where it has one. One that fails does not stop the others.
+  const sessions = { pages, components, studio, frozen }, wanted = process.argv.slice(2).filter(word => !word.startsWith("--")), failures = [];
   assert.ok(wanted.every(name => sessions[name]), `the parts are ${Object.keys(sessions).join(", ")}`);
   await Promise.all(Object.entries(sessions).filter(([name]) => !wanted.length || wanted.includes(name)).map(async ([name, task]) => {
-    try { await withSourceBrowser({ outDir: join(root, "out"), downloads: join(downloads, name), beforeRequest: name === "frozen" ? async path => { if (held?.matches(path)) await held.until; } : undefined }, task); }
+    try { await withSourceBrowser({ outDir: join(root, "out"), downloads: join(downloads, name), beforeRequest: name === "studio" ? async path => { if (held?.matches(path)) await held.until; } : undefined }, task); }
     catch (error) { failures.push([name, error]); }
   }));
   for (const [name, error] of failures) console.error(`\nIn the browser of "${name}": ${error.stack}`);
