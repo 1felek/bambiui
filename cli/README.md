@@ -79,39 +79,41 @@ import { Switch, SwitchLabel } from "@/components/bui/switch";
 
 export function Settings({ save }: { save: (data: FormData) => Promise<void> }) {
   const [round, setRound] = useState(0);
-  const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState<"saving" | "failed" | null>(null);
   const [mail, setMail] = useState(true); // a value your app holds
 
   function startAgain() {
     setMail(true); // set back every value you hold
     setRound((n) => n + 1); // the other controls start again
-    setFailed(false);
+    setStatus(null);
   }
   function reset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); // the browser's own reset changes only some controls
-    startAgain();
+    if (status !== "saving") startAgain();
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (status === "saving") return;
+    setStatus("saving"); // blocks the fields: a change made now would be lost
     try {
       await save(new FormData(event.currentTarget));
       startAgain();
     } catch {
-      setFailed(true); // every entry stays
+      setStatus("failed"); // every entry stays
     }
   }
 
   return (
     <Form onSubmit={submit} onReset={reset}>
       <Fragment key={round}>
-        <Field name="terms">
+        <Field name="terms" disabled={status === "saving"}>
           <CheckboxLabel><Checkbox /> I agree</CheckboxLabel>
         </Field>
-        <Field name="mail">
+        <Field name="mail" disabled={status === "saving"}>
           <SwitchLabel><Switch checked={mail} onCheckedChange={setMail} /> News by mail</SwitchLabel>
         </Field>
       </Fragment>
-      {failed && <p role="alert">Not saved. Try again.</p>}
+      {status === "failed" && <p role="alert">Not saved. Try again.</p>}
       <Button type="submit">Save</Button>
       <Button type="reset">Reset</Button>
     </Form>
@@ -121,7 +123,7 @@ export function Settings({ save }: { save: (data: FormData) => Promise<void> }) 
 
 Put every field inside the `Fragment` and the buttons outside, so that they keep the focus. Keep `preventDefault()` in `reset`: without it, a Native select whose value you hold can show the wrong option.
 
-**With `<form action>`, React resets the form after every action, also when saving failed.** Then Input, Textarea and Native select lose the entry, and Checkbox, Switch, Radio group and Checkbox group show one value and send another. If saving can fail, save in `onSubmit` as above. If not, start again inside the action; after an `await`, do it in `startTransition`.
+**With `<form action>`, React resets the form after every action, also when saving failed.** Then the entries are in the state of the table above. An action that throws without a `catch` loses all of them: the nearest error page replaces the form. If saving can fail, save in `onSubmit` as above. If not, start again inside the action; after an `await`, do it in `startTransition`.
 
 **`<NativeSelect multiple>` in a `Field` loses choices.** ([#132](https://github.com/1felek/bambiui/issues/132)) `onFormSubmit` gets only the first one, and `validate` gets no list. Use `<Select multiple>`, or read the form and the element yourself. `getAll` gives every choice; `Object.fromEntries(new FormData(form))` keeps only the last:
 
