@@ -1,8 +1,8 @@
 # Component API: matrix of the 52 families
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](component-api.md#decisions) included. Built so far: Button, Input, Field, Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip.** This matrix is the approved specification: a correction needs evidence and is recorded here, and no export is added for symmetry alone. Rules and reasons: [component-api.md](component-api.md). Code of seven families: [component-api-proposals.md](component-api-proposals.md). This is not [component-matrix.md](component-matrix.md), which records how the CSS and examples of today did in the audit.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](component-api.md#decisions) included. Built so far: 28 families, those of packages a, b, c1, c2 and d.** This matrix is the approved specification: a correction needs evidence and is recorded here, and no export is added for symmetry alone. Rules and reasons: [component-api.md](component-api.md). Code of seven families: [component-api-proposals.md](component-api-proposals.md). This is not [component-matrix.md](component-matrix.md), which records how the CSS and examples of today did in the audit.
 
-Written against main with the merges of Sprint 7 and `@base-ui/react` 1.8.0. 303 exports, 50 of them Base UI's own, unchanged. 12 families need no `"use client"`.
+Written against main with the merges of Sprint 7 and `@base-ui/react` 1.8.0. 303 exports, 50 of them Base UI's own, unchanged. 13 families need no `"use client"`; Input group turned out not to.
 
 ## What holds for all
 
@@ -85,7 +85,7 @@ No behavior of Base UI, or only its `Input` around a native control.
 | Family | WP | Exports | Imports | CSS `needs` | Look | Value and events | Root ref | Client |
 |---|---|---|---|---|---|---|---|---|
 | [button-group](#button-group) | d | 4 | `button` | button, input, menu | `size` small, large; `orientation` vertical; `variant` soft, outline, ghost (Button); `iconOnly` (Button) | – | `div` | no |
-| [input-group](#input-group) | d | 4 | `button`, `input` | input, button, kbd, spinner, menu | `align` block (Addon); `variant` filled (Addon); `variant` soft, outline, ghost (Button); `iconOnly` (Button); `end` (Button) | On `InputGroupInput`, as Input | `div` | yes |
+| [input-group](#input-group) | d | 4 | `button`, `input` | input, button, kbd, spinner, menu | `align` block (Addon); `variant` filled (Addon); `variant` soft, outline, ghost (Button); `iconOnly` (Button); `end` (Button) | On `InputGroupInput`, as Input | `div` | no |
 | [textarea](#textarea) | d | 3 | – | field | `resize` none; `autosize`; `over` (Count) | `value`, `defaultValue` → `onValueChange`, `onChange` | `textarea` | yes |
 | [native-select](#native-select) | c1 | 1 | – | field | `size` small | `value`, `defaultValue` → `onChange` | `select` | yes |
 | [card](#card) | f | 10 | – | button, field | `size` small; `orientation` horizontal; `variant` elevated, filled; `divided` | – | `element` | no |
@@ -153,6 +153,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** The thumb is included. `SwitchLabel` holds the switch and its text.
 - **Accessibility:** ours: nothing extra. The app's: a name, as for Checkbox.
 - **Also test:** click on the label toggles once; right to left moves the thumb the other way; form value.
+- **Built in d:** a form's `reset()` does not change what it shows. [Form](#form) says what an app does.
 
 ### scroll-area
 
@@ -179,6 +180,8 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra; Base UI moves focus to the first invalid field. The app's: field names, and `errors` keyed by them.
 - **Also test:** server `errors` appear in the right `FieldError`; generic form values keep their type; focus goes to the first invalid field.
 - **Note:** The showcases hold a fake request with a delay. It stays in the example.
+- **Built in d:** with a native `select multiple` in a `Field`, `onFormSubmit` gives only the first value: see [Native select](#native-select).
+- **A form's `reset()`**, in Base UI 1.8.0 as here, [#126](https://github.com/1felek/bambiui/issues/126): Switch, Radio group and Checkbox group go on showing the last choice while the form sends the first value, as Checkbox does. Number field, OTP field and Slider do not reset at all: they show and send the last value. This is so with a value that the app holds, too. An app with a reset button gives the `Field`, or the control if there is none, a new `key` in `onReset`, or holds the value and sets it back there. With React's `<form action>` it does so inside the action. For Number field the `key` is the safer way: while someone is still typing in it, a value that the app sets does not show, and the typed one comes back when it loses focus.
 
 ## Compound
 
@@ -199,6 +202,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: a name for the toolbar and for icon-only items.
 - **Also test:** arrow keys pass over every kind of item, toggles and the input included; one Tab stop.
 - **Note:** A pressed button needs two Base UI parts at once: `Toolbar.Button` rendering `Toggle`. `ToolbarToggle` does that. A menu in a toolbar is `<MenuTrigger render={<ToolbarButton />}>`. [#106](https://github.com/1felek/bambiui/issues/106) is about the input's look, not its API.
+- **Built in d:** `className`, `style` and `render` of `ToolbarToggle` go to Base UI's `Toggle`, so a function gets `pressed`. One that is `disabled`, by itself or by a `ToolbarGroup` or the toolbar, keeps its place for the arrow keys and has `aria-disabled`. In a `ToolbarToggleGroup` that is `disabled` as a whole the toggles are natively disabled and the arrow keys pass over them, as with Base UI's own. `ToolbarToggleGroup` does not learn the direction from the toolbar: in a vertical one it needs `orientation="vertical"` too. Home and End do nothing in a toolbar, which is Base UI's choice.
 
 ### field
 
@@ -226,6 +230,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: glyphs are hidden or named: Base UI names the buttons "Decrease" and "Increase". The app's: a name for the input. `aria-label` on the buttons in another language.
 - **Also test:** arrow keys, minimum and maximum, `format` as currency and percent, commit on blur.
 - **Note:** The root has no class of ours, so it is re-exported. The scrub area is for pointers only: its text has to be a label of the input as well.
+- **Built in d:** a form's `reset()` does nothing. [Form](#form) says what an app does.
 
 ### otp-field
 
@@ -235,6 +240,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: the label names the first box. **Every other box needs an `aria-label`**, such as "Character 2 of 6".
 - **Also test:** paste fills all boxes; Backspace goes back; all boxes have different names; `mask`.
 - **Note:** The inputs are not generated from `length`: with a separator only the app knows the groups, and the names are text. Base UI ignores `aria-label` on the first box.
+- **Built in d:** a form's `reset()` does nothing. [Form](#form) says what an app does.
 
 ### checkbox-group
 
@@ -244,6 +250,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: a name for the group.
 - **Also test:** the parent goes through all three states; a disabled child keeps its value.
 - **Note:** `CheckboxGroupItem` is `CheckboxLabel` with the class that indents it.
+- **Built in d:** a form's `reset()` does not change what the boxes show. [Form](#form) says what an app does. **Difference to the showcases:** the mark is Checkbox's own and has no `width` and `height` of 16. The CSS gives it its size, so the look is the same.
 
 ### radio-group
 
@@ -253,6 +260,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: a name for the group. In a `Field`, each option in a `FieldItem` with `FieldLabel` (BF-17).
 - **Also test:** arrow keys; inside a `Field` every option keeps its own name; generic `value`.
 - **Note:** Base UI's group has no `orientation`. The CSS reads `data-orientation="horizontal"`, so the prop is ours and changes the look only: arrow keys work in all four directions anyway. `Radio` keeps Base UI's name instead of `RadioGroupItem`.
+- **Built in d:** `RadioLabel` in a `FieldItem` names each option by itself, so no `FieldLabel` is needed. Without the `FieldItem` all options get one name. `children` is not a prop of `Radio`, as for Checkbox. A form's `reset()` does not change what it shows. [Form](#form) says what an app does.
 
 ### slider
 
@@ -262,6 +270,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: `SliderLabel` or `aria-label`; with two thumbs a name for each, through `getAriaLabel` or `aria-label` on the thumb.
 - **Also test:** one and two values keep their type; vertical; keys on each thumb; the thumbs have different names.
 - **Note:** The thumbs are not generated from the value, because each needs its own name and `index`.
+- **Built in d:** a form's `reset()` does nothing. [Form](#form) says what an app does.
 
 ### select
 
@@ -272,6 +281,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** objects as values with `isItemEqualToValue`; typing finds an item; form value; `alignItemWithTrigger`.
 - **Not exported:** `Label`, `Backdrop`, `Arrow`, `ScrollDownArrow`, `ScrollUpArrow`.
 - **Note:** The scroll arrows of Base UI have no CSS, so they are not in the popup.
+- **Built in c2:** Base UI's portal has no `keepMounted` here. Once the trigger had focus, Base UI keeps the closed list in the page, `hidden`. After a form's `reset()` the choice stays, shown and sent alike: Base UI 1.8.0 does that, and its own select is the same. To go back to the first value, an app gives the `Select` a new `key` in `onReset`, or controls the value.
 
 ### combobox
 
@@ -282,6 +292,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** one, several and object values; filter; search inside the popup; Backspace removes a chip.
 - **Not exported:** `Label`, `Status`, `Backdrop`, `Arrow`, `Icon`, `Row`, `useFilteredItems`, `createItems`.
 - **Note:** **Two classes share one part and one part has two looks**: the input alone or inside the popup (`ComboboxInput`, `ComboboxSearch`), the trigger as an icon or as a field (`ComboboxTrigger`, `ComboboxValueTrigger`). `bui-combobox-separator` has CSS that no showcase uses; `ComboboxSeparator` exports it.
+- **Built in c2:** `ComboboxValueTrigger` and `ComboboxSearch` have types of their own, `ComboboxValueTriggerProps` and `ComboboxSearchProps`. The type of the value comes from `value` or `defaultValue`; with `items` alone Base UI leaves it open, whatever the `filter`. `reset()` leaves the choice, as in Select, and Escape on a closed combobox clears it: both are Base UI's.
 
 ### autocomplete
 
@@ -427,6 +438,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** See the [code](component-api-proposals.md#tabs).
 - **Accessibility:** ours: nothing extra. The app's: a name for the list; the same `value` on tab and panel.
 - **Also test:** arrow keys; `activateOnFocus`; the line follows the active tab; vertical.
+- **Built in c2:** as planned, no difference to the showcases.
 
 ### accordion
 
@@ -492,6 +504,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: nothing extra. The app's: the name of the input; `aria-hidden` on decorative addons; names of icon-only buttons; focus after Clear (BF-51).
 - **Also test:** states of the inner control reach the frame: disabled, invalid, read-only; a click on text in the addon; Textarea.
 - **Note:** `InputGroupButton` is `Button` from `./button` with one or two more classes. The second, `bui-input-group-end`, is a **modifier written as a class**, not as an attribute; the flag `end` sets it. The frame reads its state from the control through CSS, so the group itself has no `disabled` or `invalid`.
+- **Built in d:** the file needs no `"use client"`, against the first version of this matrix: like Button group it imports only its siblings and native markup, and those have the directive. A server page can render it, and is sent the code of Button and Input only. Nothing changes for accessibility or for apps.
 
 ### textarea
 
@@ -501,6 +514,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: `TextareaCount` is a `Field.Description`, so it is linked to the control. The app's: a name; the text of the count; not only color when it is over.
 - **Also test:** `rows`, `maxLength` and the ref reach the `textarea`; `autosize` where the browser supports `field-sizing`; error and description links.
 - **Note:** Native element, Base UI's Input around it, so that `Field` works. `TextareaCount` throws outside a `Field`: that is Base UI's rule.
+- **Built in d:** it is Base UI's `Field.Control` with a `textarea` in it, so `className` and `style` also take a function of the state; there is no `render`. A form's `reset()` works. **Difference to the showcases:** outside a `Field` it now has the id that Base UI generates, and `data-disabled` when disabled, as Native select. Nothing refers to that id, and the look does not change.
 
 ### native-select
 
@@ -511,6 +525,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** `Field` links; `multiple`; the ref is the `select`; keys are the browser's.
 - **Note:** **`className` goes to the `select`, `wrapper` to the `span` around it**, which carries `bui-native-select` and the size. `size` is ours, the native number is `htmlSize`. There is no `onValueChange`: with `multiple`, Base UI would pass only the first value.
 - **Built in c1:** it is Base UI's `Field.Control` with a `select` in it, so `className` and `style` also take a function of the state; there is no `render`. `icon` has to be an `svg`, which the CSS places. **Difference to the showcases:** outside a `Field` six of eight variants were a plain `select`; now each has the id that Base UI generates, and `data-disabled` when disabled. Nothing refers to that id, and the rule for `data-disabled` says the same as the one for `:disabled`, so the look does not change.
+- **With `multiple` in a `Field`**, `onFormSubmit` of `Form` and `validate` of the `Field` get only the first value, since Base UI reads `value` of the element. `new FormData(form).getAll(name)` has them all.
 
 ### card
 
@@ -622,6 +637,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: the caption is required and names the table and its scrolling box, which is a Tab stop. The sort icon is hidden. `aria-label` is required on `TableIconButton`. The app's: `scope` on heads, `aria-sort` on the sorted one, `role="status"` on a changing count, `aria-busy` while loading, names of row checkboxes and menus.
 - **Also test:** the component compiles in a project without `@tanstack/react-table`; each example with it; sticky header and column; box named and scrollable by key.
 - **Note:** **Extra library in the examples only.** The component imports nothing but React; `add table` must not ask for TanStack Table, `add table --examples` must. The three attributes on native cells are the one place without type checking; three tiny cell components would add nothing else. `bui-table-search` is a class on the app's `Input`, in the example. The sort icon keeps its class and its `data-part`s, which the CSS for forced colors reads.
+- **Built in c2:** the only one of the four without `"use client"`. The example uses the sources of Button, Checkbox, Input and Menu, so `add table --examples` brings these along and `add table` names them. **Differences to the showcases:** the box while loading, [below](#markup-that-changes), and the marks of the row checkboxes, whose `svg` has no `width` and `height` in our `Checkbox`; the CSS sizes it, and the look is the same.
 
 ## Where the rules fit badly
 

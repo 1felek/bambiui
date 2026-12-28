@@ -1,15 +1,13 @@
 "use client";
 import { Field } from "@base-ui/react/field";
-import { Switch } from "@base-ui/react/switch";
+import { Switch, SwitchLabel, type SwitchProps } from "../switch";
 
-function Setting(props: Switch.Root.Props) {
+function Setting(props: SwitchProps) {
   return (
-    <label className="bui-switch-label">
-      <Switch.Root className="bui-switch" {...props}>
-        <Switch.Thumb className="bui-switch-thumb" />
-      </Switch.Root>
+    <SwitchLabel>
+      <Switch {...props} />
       Notifications
-    </label>
+    </SwitchLabel>
   );
 }
 

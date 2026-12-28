@@ -1,18 +1,16 @@
 "use client";
-import { Toggle } from "@base-ui/react/toggle";
-import { ToggleGroup } from "@base-ui/react/toggle-group";
-import { Toolbar } from "@base-ui/react/toolbar";
+import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator, ToolbarToggle, ToolbarToggleGroup, type ToolbarProps } from "../toolbar";
 
-function Formatting(props: Toolbar.Root.Props) {
+function Formatting(props: ToolbarProps) {
   return (
-    <Toolbar.Root className="bui-toolbar" aria-label="Text formatting" {...props}>
-      <Toolbar.Group className="bui-toolbar-group" aria-label="Style">
-        <Toolbar.Button className="bui-toolbar-button" aria-label="Bold"><b>B</b></Toolbar.Button>
-        <Toolbar.Button className="bui-toolbar-button" aria-label="Italic"><i>I</i></Toolbar.Button>
-      </Toolbar.Group>
-      <Toolbar.Separator className="bui-toolbar-separator" />
-      <Toolbar.Button className="bui-toolbar-button">Quote</Toolbar.Button>
-    </Toolbar.Root>
+    <Toolbar aria-label="Text formatting" {...props}>
+      <ToolbarGroup aria-label="Style">
+        <ToolbarButton aria-label="Bold"><b>B</b></ToolbarButton>
+        <ToolbarButton aria-label="Italic"><i>I</i></ToolbarButton>
+      </ToolbarGroup>
+      <ToolbarSeparator />
+      <ToolbarButton>Quote</ToolbarButton>
+    </Toolbar>
   );
 }
 
@@ -23,31 +21,31 @@ export const Vertical = () => <Formatting orientation="vertical" />;
 export const Disabled = () => <Formatting disabled />;
 
 export const WithLink = () => (
-  <Toolbar.Root className="bui-toolbar" aria-label="Document">
-    <Toolbar.Button className="bui-toolbar-button">Share</Toolbar.Button>
-    <Toolbar.Link className="bui-toolbar-link" href="#history">Edited today</Toolbar.Link>
-  </Toolbar.Root>
+  <Toolbar aria-label="Document">
+    <ToolbarButton>Share</ToolbarButton>
+    <ToolbarLink href="#history">Edited today</ToolbarLink>
+  </Toolbar>
 );
 
 export const WithInput = () => (
-  <Toolbar.Root className="bui-toolbar" aria-label="Page">
-    <Toolbar.Button className="bui-toolbar-button">Go to</Toolbar.Button>
-    <Toolbar.Input className="bui-toolbar-input" defaultValue="12" aria-label="Page number" />
-  </Toolbar.Root>
+  <Toolbar aria-label="Page">
+    <ToolbarButton>Go to</ToolbarButton>
+    <ToolbarInput defaultValue="12" aria-label="Page number" />
+  </Toolbar>
 );
 
 export const ReadOnlyInput = () => (
-  <Toolbar.Root className="bui-toolbar" aria-label="Page">
-    <Toolbar.Button className="bui-toolbar-button">Next</Toolbar.Button>
-    <Toolbar.Input className="bui-toolbar-input" defaultValue="12" readOnly aria-label="Current page" />
-  </Toolbar.Root>
+  <Toolbar aria-label="Page">
+    <ToolbarButton>Next</ToolbarButton>
+    <ToolbarInput defaultValue="12" readOnly aria-label="Current page" />
+  </Toolbar>
 );
 
 export const WithToggleGroup = () => (
-  <Toolbar.Root className="bui-toolbar" aria-label="Alignment">
-    <ToggleGroup className="bui-toolbar-group" defaultValue={["left"]} aria-label="Align">
-      <Toolbar.Button className="bui-toolbar-button" render={<Toggle />} value="left">Left</Toolbar.Button>
-      <Toolbar.Button className="bui-toolbar-button" render={<Toggle />} value="center">Center</Toolbar.Button>
-    </ToggleGroup>
-  </Toolbar.Root>
+  <Toolbar aria-label="Alignment">
+    <ToolbarToggleGroup defaultValue={["left"]} aria-label="Align">
+      <ToolbarToggle value="left">Left</ToolbarToggle>
+      <ToolbarToggle value="center">Center</ToolbarToggle>
+    </ToolbarToggleGroup>
+  </Toolbar>
 );

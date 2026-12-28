@@ -1,6 +1,6 @@
 # Component API: architecture
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a, b and c1**, the source layout, the delivery by the CLI and the MCP server, and ten families: Button, Input, Field, Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip. The other 42 families are not built, and `add` refuses them; no such CLI is published. The audit below describes the repository before package a.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a, b, c1, c2 and d**, the source layout, the delivery by the CLI and the MCP server, and 28 families. The other 24 families are not built, and `add` refuses them; no such CLI is published. The audit below describes the repository before package a.
 
 Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven families in code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md), whose 303 exports are the approved specification.
 
@@ -362,6 +362,19 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **Server and client:** each file was rendered with the React for server components of Next.js 16.5.3. Eight need `"use client"`, Kbd and Spinner do not, and a server page is sent their markup and no code. `useRender` works there.
 - **Next.js 16.5.3, production build**, strict TypeScript: a server page with all ten families, and a client part with a controlled Dialog that has a Menu in it. In Chromium by real keys: focus in and back, a close that the app refuses, `event.preventBaseUIHandler()`, a submenu, a long dialog that scrolls, a menu in a container with its own mode. No console or hydration error. On a page with only Kbd and Spinner no script has a class of theirs.
 - **Differences to the stored markup** are in the matrix, under tooltip, native-select and spinner.
+
+**Package c2**, 2026-12-28: Select, Combobox, Tabs and Table pass the same lines with React 19.2.8, and with 18.3.1 by hand.
+
+- **Next.js 16.5.3, production build**, strict TypeScript, files from the built CLI: a server page with a Table, and a client part with all four. In Chromium by real keys and pointer: choosing, typing and a refused change in a Select, a list on top of its trigger; objects as values, filter, chips and a search inside a popup, in a container with its own mode; tabs with a disabled one and a canceled change; sorting, details, a row menu and scrolling by key in a Table. No console or hydration error.
+- **Look:** 278 pictures of the four studio pages before and after, light and dark, with focus, hover, press and open popups. No difference beyond what two runs of the same build have.
+- **`add table`** does not ask for TanStack Table, `add table --examples` does.
+- **Differences to the stored markup** are in the matrix, under table.
+
+**Package d**, 2026-12-28: Button group, Toggle, Toggle group, Toolbar, Fieldset, Form, Number field, OTP field, Checkbox group, Radio group, Switch, Slider, Textarea and Input group pass lines 1 to 4 with React 19.2.8, and with 18.3.1.
+
+- **Next.js 16.5.3, production build**, strict TypeScript: a server page with Button group, Input group, Fieldset, Switch, Textarea and Slider, and a client part with one form of eight fields. In Chromium by real keys and pointer: the toolbar's one Tab stop, its toggles and menu, the first wrong field gets focus, the values arrive with their types, a server's error stands at its field until it changes, and the switch's thumb turns with `dir`. No console or hydration error.
+- **`reset()` in that build**, by `form.reset()`, `type="reset"` and `<form action>`, with the app holding the value and not: Switch, Radio group and Checkbox group show the last choice and send the first; Number field, OTP field and Slider keep both; Textarea resets, unless the app holds its value. Base UI's own parts did the same in jsdom, and a test keeps the comparison: [#126](https://github.com/1felek/bambiui/issues/126).
+- **Differences to the stored markup** are in the matrix, under checkbox-group and textarea.
 
 **Package e**, 2026-12-28: Autocomplete, Context menu, Menubar, Alert dialog, Drawer, Popover, Preview card, Navigation menu and Toast pass the same lines, with React 19.2.8 and 18.3.1.
 

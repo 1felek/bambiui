@@ -1,9 +1,10 @@
 "use client";
 import * as React from "react";
-import { Button } from "@base-ui/react/button";
 import { Field } from "@base-ui/react/field";
-import { Input } from "@base-ui/react/input";
-import { Menu } from "@base-ui/react/menu";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../input-group";
+import { Kbd } from "../kbd";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../menu";
+import { Spinner } from "../spinner";
 
 const Icon = ({ path }: { path: string }) => (
   <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -15,106 +16,102 @@ const mail = "M2 3.5h12v9H2zM2 4l6 5 6-5";
 const cross = "m4 4 8 8m0-8-8 8";
 
 export const Default = () => (
-  <div className="bui-input-group">
-    <span className="bui-input-group-addon"><Icon path={search} /></span>
-    <Input className="bui-input" type="search" placeholder="Search projects" aria-label="Search projects" />
-  </div>
+  <InputGroup>
+    <InputGroupAddon><Icon path={search} /></InputGroupAddon>
+    <InputGroupInput type="search" placeholder="Search projects" aria-label="Search projects" />
+  </InputGroup>
 );
 
 export const IconAtEnd = () => (
-  <div className="bui-input-group">
-    <Input className="bui-input" type="email" placeholder="deniz@example.com" aria-label="Email" />
-    <span className="bui-input-group-addon"><Icon path={mail} /></span>
-  </div>
+  <InputGroup>
+    <InputGroupInput type="email" placeholder="deniz@example.com" aria-label="Email" />
+    <InputGroupAddon><Icon path={mail} /></InputGroupAddon>
+  </InputGroup>
 );
 
 export const TextOnBothSides = () => (
-  <div className="bui-input-group">
-    <span className="bui-input-group-addon" aria-hidden="true">$</span>
-    <Input className="bui-input" inputMode="decimal" defaultValue="48.00" aria-label="Price in US dollars" />
-    <span className="bui-input-group-addon" aria-hidden="true">USD</span>
-  </div>
+  <InputGroup>
+    <InputGroupAddon aria-hidden="true">$</InputGroupAddon>
+    <InputGroupInput inputMode="decimal" defaultValue="48.00" aria-label="Price in US dollars" />
+    <InputGroupAddon aria-hidden="true">USD</InputGroupAddon>
+  </InputGroup>
 );
 
 export const FilledAddon = () => (
-  <div className="bui-input-group">
-    <span className="bui-input-group-addon" data-variant="filled" aria-hidden="true">https://</span>
-    <Input className="bui-input" defaultValue="forest.house" aria-label="Site address, without https://" />
-  </div>
+  <InputGroup>
+    <InputGroupAddon variant="filled" aria-hidden="true">https://</InputGroupAddon>
+    <InputGroupInput defaultValue="forest.house" aria-label="Site address, without https://" />
+  </InputGroup>
 );
 
 export const WithButton = () => (
-  <div className="bui-input-group">
-    <Input className="bui-input" type="email" placeholder="Add people" aria-label="Email to invite" />
-    <Button className="bui-button bui-input-group-button" data-variant="soft">Invite</Button>
-  </div>
+  <InputGroup>
+    <InputGroupInput type="email" placeholder="Add people" aria-label="Email to invite" />
+    <InputGroupButton variant="soft">Invite</InputGroupButton>
+  </InputGroup>
 );
 
 export function Clearable() {
   const [value, setValue] = React.useState("Forest");
   const input = React.useRef<HTMLInputElement>(null);
   return (
-    <div className="bui-input-group">
-      <span className="bui-input-group-addon"><Icon path={search} /></span>
-      <Input className="bui-input" ref={input} value={value} onValueChange={setValue} placeholder="Filter" aria-label="Filter projects" />
+    <InputGroup>
+      <InputGroupAddon><Icon path={search} /></InputGroupAddon>
+      <InputGroupInput ref={input} value={value} onValueChange={setValue} placeholder="Filter" aria-label="Filter projects" />
       {value && (
-        <Button className="bui-button bui-input-group-button" data-variant="ghost" data-icon="" aria-label="Clear" onClick={() => { setValue(""); input.current?.focus(); }}>
+        <InputGroupButton variant="ghost" iconOnly aria-label="Clear" onClick={() => { setValue(""); input.current?.focus(); }}>
           <Icon path={cross} />
-        </Button>
+        </InputGroupButton>
       )}
-    </div>
+    </InputGroup>
   );
 }
 
 export function ShowPassword() {
   const [shown, setShown] = React.useState(false);
   return (
-    <div className="bui-input-group">
-      <Input className="bui-input" type={shown ? "text" : "password"} defaultValue="forest-house" aria-label="Password" />
-      <Button className="bui-button bui-input-group-button" data-variant="ghost" onClick={() => setShown(!shown)}>
+    <InputGroup>
+      <InputGroupInput type={shown ? "text" : "password"} defaultValue="forest-house" aria-label="Password" />
+      <InputGroupButton variant="ghost" onClick={() => setShown(!shown)}>
         {shown ? "Hide" : "Show"}
-      </Button>
-    </div>
+      </InputGroupButton>
+    </InputGroup>
   );
 }
 
 export const WithShortcut = () => (
-  <div className="bui-input-group">
-    <span className="bui-input-group-addon"><Icon path={search} /></span>
-    <Input className="bui-input" placeholder="Go to page" aria-label="Go to page" aria-keyshortcuts="/" />
-    <span className="bui-input-group-addon" aria-hidden="true"><kbd className="bui-kbd">/</kbd></span>
-  </div>
+  <InputGroup>
+    <InputGroupAddon><Icon path={search} /></InputGroupAddon>
+    <InputGroupInput placeholder="Go to page" aria-label="Go to page" aria-keyshortcuts="/" />
+    <InputGroupAddon aria-hidden="true"><Kbd>/</Kbd></InputGroupAddon>
+  </InputGroup>
 );
 
 export const Loading = () => (
-  <div className="bui-input-group">
-    <Input className="bui-input" defaultValue="forest-house" aria-label="Workspace name" />
-    <span className="bui-input-group-addon" role="status">
-      <span className="bui-spinner" data-size="small" aria-hidden="true" />Checking
-    </span>
-  </div>
+  <InputGroup>
+    <InputGroupInput defaultValue="forest-house" aria-label="Workspace name" />
+    <InputGroupAddon role="status">
+      <Spinner size="small" />Checking
+    </InputGroupAddon>
+  </InputGroup>
 );
 
 export function WithMenu() {
   const [scope, setScope] = React.useState("All");
   return (
-    <div className="bui-input-group">
-      <Input className="bui-input" placeholder="Search" aria-label={`Search in ${scope.toLowerCase()}`} />
-      <Menu.Root>
-        <Menu.Trigger className="bui-button bui-input-group-button" data-variant="ghost" aria-label={`Search in: ${scope}`}>
+    <InputGroup>
+      <InputGroupInput placeholder="Search" aria-label={`Search in ${scope.toLowerCase()}`} />
+      <Menu>
+        <MenuTrigger render={<InputGroupButton variant="ghost" />} aria-label={`Search in: ${scope}`}>
           {scope}<Icon path="m4 6 4 4 4-4" />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner className="bui-positioner" sideOffset={8} align="end">
-            <Menu.Popup className="bui-menu-popup">
-              {["All", "Projects", "People"].map((name) => (
-                <Menu.Item className="bui-menu-item" key={name} onClick={() => setScope(name)}>{name}</Menu.Item>
-              ))}
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
-    </div>
+        </MenuTrigger>
+        <MenuPopup align="end" sideOffset={8}>
+          {["All", "Projects", "People"].map((name) => (
+            <MenuItem key={name} onClick={() => setScope(name)}>{name}</MenuItem>
+          ))}
+        </MenuPopup>
+      </Menu>
+    </InputGroup>
   );
 }
 
@@ -122,45 +119,45 @@ export function WithMenu() {
 export function WithTextarea() {
   const [text, setText] = React.useState("");
   return (
-    <div className="bui-input-group">
-      <Input className="bui-input" render={<textarea rows={3} />} value={text} onValueChange={setText} maxLength={200} placeholder="Write a comment" aria-label="Comment" />
-      <div className="bui-input-group-addon" data-align="block">
+    <InputGroup>
+      <InputGroupInput render={<textarea rows={3} />} value={text} onValueChange={setText} maxLength={200} placeholder="Write a comment" aria-label="Comment" />
+      <InputGroupAddon align="block">
         <span>{200 - text.length} left</span>
-        <Button className="bui-button bui-input-group-button bui-input-group-end" disabled={!text.trim()} focusableWhenDisabled onClick={() => setText("")}>Send</Button>
-      </div>
-    </div>
+        <InputGroupButton end disabled={!text.trim()} focusableWhenDisabled onClick={() => setText("")}>Send</InputGroupButton>
+      </InputGroupAddon>
+    </InputGroup>
   );
 }
 
 export const HeaderAbove = () => (
-  <div className="bui-input-group">
-    <div className="bui-input-group-addon" data-align="block">
+  <InputGroup>
+    <InputGroupAddon align="block">
       <span>notes.md</span>
-      <Button className="bui-button bui-input-group-button bui-input-group-end" data-variant="ghost">Copy</Button>
-    </div>
-    <Input className="bui-input" render={<textarea rows={3} />} defaultValue="Order oak for the stairs." aria-label="notes.md" />
-  </div>
+      <InputGroupButton end variant="ghost">Copy</InputGroupButton>
+    </InputGroupAddon>
+    <InputGroupInput render={<textarea rows={3} />} defaultValue="Order oak for the stairs." aria-label="notes.md" />
+  </InputGroup>
 );
 
 export const ReadOnly = () => (
-  <div className="bui-input-group">
-    <span className="bui-input-group-addon" data-variant="filled">https://</span>
-    <Input className="bui-input" defaultValue="forest.house" readOnly aria-label="Site address" />
-  </div>
+  <InputGroup>
+    <InputGroupAddon variant="filled">https://</InputGroupAddon>
+    <InputGroupInput defaultValue="forest.house" readOnly aria-label="Site address" />
+  </InputGroup>
 );
 
 export const Invalid = () => (
   <Field.Root invalid>
-    <div className="bui-input-group">
-      <span className="bui-input-group-addon"><Icon path={mail} /></span>
-      <Input className="bui-input" defaultValue="deniz@" aria-label="Email" />
-    </div>
+    <InputGroup>
+      <InputGroupAddon><Icon path={mail} /></InputGroupAddon>
+      <InputGroupInput defaultValue="deniz@" aria-label="Email" />
+    </InputGroup>
   </Field.Root>
 );
 
 export const Disabled = () => (
-  <div className="bui-input-group">
-    <span className="bui-input-group-addon" data-variant="filled">https://</span>
-    <Input className="bui-input" defaultValue="forest.house" disabled aria-label="Site address" />
-  </div>
+  <InputGroup>
+    <InputGroupAddon variant="filled">https://</InputGroupAddon>
+    <InputGroupInput defaultValue="forest.house" disabled aria-label="Site address" />
+  </InputGroup>
 );
