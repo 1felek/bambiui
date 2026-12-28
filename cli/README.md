@@ -28,6 +28,8 @@ Each file is replaced whole, so a run that fails leaves it old or new, never cut
 
 ## Components
 
+This is about 0.6.0 and later. Up to 0.5.1, `add` copies examples with sample text instead, and has no `--examples` and no `add cx`: see [from 0.3, 0.4 or 0.5](#from-03-04-or-05). While `npx bambiui@latest --version` says 0.5.1, that is what you get.
+
 `npx bambiui add field` writes `field.tsx` and what it imports: `input.tsx` and the small helper `cx.ts`. Import them and give them your own content:
 
 ```tsx
@@ -53,6 +55,168 @@ What happens to a file that is there already:
 Only the exports of a kept file are compared, by name, so test your app after you add to it. If they cannot be told from its text, as with `export *`, the file is kept and the message says that nothing was checked. `--overwrite` prints the exports a file loses. Look first with `--dry-run`.
 
 The components share `cx.ts`. `npx bambiui add cx --overwrite` updates that one file and nothing else, and it can affect every component that imports it. With `add cx` alone, `--components` holds for that run only and is not saved, and options for other files are refused.
+
+### Examples
+
+Each is a file of its own in your app. `@/` is the alias of your `src` folder; a relative path works as well. In Next.js, a file with state or handlers starts with `"use client"`.
+
+**Set up**, then add what you need. `init` prints the install and import steps for your project:
+
+```sh
+npx bambiui init bui1_…
+npm install @base-ui/react
+npx bambiui add button field dialog select form table
+```
+
+```tsx
+import "./bambiui.css"; // once, in your root layout or entry file
+```
+
+**Button and Input.** They take every prop, event and `ref` of Base UI's own:
+
+```tsx
+import { useState } from "react";
+import { Button } from "@/components/bui/button";
+import { Input } from "@/components/bui/input";
+
+export function Rename({ save }: { save: (name: string) => void }) {
+  const [name, setName] = useState("Forest house");
+  return (
+    <>
+      <Input aria-label="Project name" value={name} onValueChange={setName} />
+      <Button disabled={!name} onClick={() => save(name)}>Save</Button>
+      <Button variant="ghost" onClick={() => setName("")}>Clear</Button>
+    </>
+  );
+}
+```
+
+A link is not a `Button`: write `<a className="bui-button" data-variant="soft" href="/plans">`.
+
+**Dialog and Select.** You write the parts and their content; `DialogPopup` and `SelectPopup` bring the portal, backdrop and position with them. `render` makes a `Button` the trigger:
+
+```tsx
+import { useState } from "react";
+import { Button } from "@/components/bui/button";
+import { Dialog, DialogActions, DialogClose, DialogDescription, DialogPopup, DialogTitle, DialogTrigger } from "@/components/bui/dialog";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/bui/select";
+
+const roles = { viewer: "Can view", editor: "Can edit" };
+
+export function Invite({ save }: { save: (role: string | null) => void }) {
+  const [role, setRole] = useState<string | null>("viewer");
+  return (
+    <Dialog>
+      <DialogTrigger render={<Button variant="soft" />}>Invite</DialogTrigger>
+      <DialogPopup>
+        <DialogTitle>Invite Deniz</DialogTitle>
+        <DialogDescription>You can change the role later.</DialogDescription>
+        <Select items={roles} value={role} onValueChange={setRole}>
+          <SelectTrigger aria-label="Role"><SelectValue /></SelectTrigger>
+          <SelectPopup>
+            {Object.entries(roles).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+          </SelectPopup>
+        </Select>
+        <DialogActions>
+          <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
+          <DialogClose render={<Button />} onClick={() => save(role)}>Send</DialogClose>
+        </DialogActions>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+```
+
+Popups go to the end of `<body>`. For one that belongs in another place, such as a part of the page with its own `data-bui-mode`, write `<DialogPopup portal={{ container }}>`.
+
+**A form.** Each `Field` has a `name`, and links its label, description and error to the control in it. `errors` shows what your server answers, by the same names:
+
+```tsx
+import { useState } from "react";
+import { Button } from "@/components/bui/button";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/bui/field";
+import { Form } from "@/components/bui/form";
+import { Input } from "@/components/bui/input";
+
+export function SignUp({ save }: { save: (values: { email: string }) => Promise<string | undefined> }) {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  return (
+    <Form<{ email: string }>
+      errors={errors}
+      onFormSubmit={async (values) => {
+        const problem = await save(values);
+        setErrors(problem ? { email: problem } : {});
+      }}
+    >
+      <Field name="email">
+        <FieldLabel>Email</FieldLabel>
+        <Input type="email" required />
+        <FieldDescription>For your receipts only.</FieldDescription>
+        <FieldError />
+      </Field>
+      <Button type="submit">Sign up</Button>
+    </Form>
+  );
+}
+```
+
+To refuse a change, call `cancel()` on the second argument of its handler: `onCheckedChange={(checked, details) => { if (busy) details.cancel(); }}`. Autocomplete is an exception, since Base UI 1.8.0 takes the new text before it asks: hold its `value` in your app and do not set it.
+
+**Table.** The component is native markup with your rows, and `add table` needs no other package:
+
+```tsx
+import { Table } from "@/components/bui/table";
+
+export function Invoices({ rows }: { rows: { id: string; client: string; amount: number }[] }) {
+  return (
+    <Table caption="Latest invoices" striped>
+      <thead>
+        <tr><th scope="col">Invoice</th><th scope="col">Client</th><th scope="col" data-align="end">Amount</th></tr>
+      </thead>
+      <tbody>
+        {rows.map(({ id, client, amount }) => (
+          <tr key={id}><th scope="row">{id}</th><td>{client}</td><td data-align="end">{amount}</td></tr>
+        ))}
+      </tbody>
+    </Table>
+  );
+}
+```
+
+For sorting, filters, pages and selection, `npx bambiui add table --examples` also writes `examples/table.tsx`, with the Button, Checkbox, Input and Menu it uses. That file needs `@tanstack/react-table`, and `add` prints the command that installs it.
+
+**Your own look.** Your `className` comes after ours, and may be a function of the part's state. `variant` takes the values the design has:
+
+```tsx
+import { Button, type ButtonProps } from "@/components/bui/button";
+
+export const Look = () => (
+  <>
+    <Button variant="outline" className="wide">Export</Button>
+    <Button className={({ disabled }) => (disabled ? "waiting" : "wide")}>Import</Button>
+  </>
+);
+
+/** A variant of your own, for the whole app. */
+export const DangerButton = (props: Omit<ButtonProps, "className" | "variant">) => <Button className="danger" {...props} />;
+```
+
+```css
+/* Without Tailwind, load this after bambiui.css. */
+.bui-button.danger, .bui-button.danger:hover { background: var(--bui-color-danger); color: var(--bui-color-on-danger); }
+```
+
+Or edit `button.tsx`: it is your file. `update` never touches it, and `add button` refuses to replace it without `--overwrite`.
+
+**Getting a newer version of a file.** Look first, then replace what you name:
+
+```sh
+npx bambiui add button --overwrite --dry-run   # what would change, and which exports go away
+npx bambiui add button --overwrite             # that component; your edits to it are lost
+npx bambiui add cx --overwrite                 # the shared helper alone
+```
+
+**With your agent,** in the project: `get_component` with `target: "project"`, `ids: ["dialog"]` and `source: true` or `example: true` returns the file or its example, without writing. `add_components` with `ids: ["dialog"]`, and `examples: true` if you want them, writes the same files as `add`.
 
 ### Forms: reset and multiple native selects
 
@@ -121,7 +285,7 @@ export function Settings({ save }: { save: (data: FormData) => Promise<void> }) 
 }
 ```
 
-Put every field inside the `Fragment` and the buttons outside, so that they keep the focus. Keep `preventDefault()` in `reset`: without it, a Native select whose value you hold can show the wrong option.
+Put every field inside the `Fragment` and the buttons outside, so that they keep the focus. A text field that sent the form with Enter loses the focus while it is disabled: after a save that failed, your app puts it back, in an effect that runs when the field is enabled again. Keep `preventDefault()` in `reset`: without it, a Native select whose value you hold can show the wrong option.
 
 **With `<form action>`, React resets the form after every action, also when saving failed.** Then the entries are in the state of the table above. An action that throws without a `catch` loses all of them: the nearest error page replaces the form. If saving can fail, save in `onSubmit` as above. If not, start again inside the action; after an `await`, do it in `startTransition`.
 

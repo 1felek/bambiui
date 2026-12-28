@@ -144,6 +144,20 @@ test("files: each component has its row, the exports of the matrix, and imports 
   }
 });
 
+test("files: the exports, imports and `use client` of each family are those of the approved matrix", () => {
+  const text = readFileSync(join(root, "docs/mvp/component-api-matrix.md"), "utf8").replaceAll("\r\n", "\n"), names = cell => [...cell.matchAll(/`([\w-]+)`/g)].map(([, name]) => name).sort();
+  const rows = [...text.matchAll(/^\| \[([a-z-]+)\]\(#\1\) \| \w+ \| (\d+) \| ([^|]+) \|.*\| (yes|no) \|$/gm)].map(([, id, count, imports, client]) => ({ id, count: Number(count), imports: names(imports), client: client === "yes" }));
+  // After a name, ° is Base UI's own part and ² a sibling's. What stands in brackets are props.
+  const marked = Object.fromEntries(rows.map(({ id }) => [id, [...text.split(`\n### ${id}\n`)[1].match(/^- \*\*Exports:\*\* (.+)$/m)[1].replace(/\([^()]*\)/g, "").matchAll(/`(\w+)`([°²]?)/g)]]));
+  assert.deepEqual([rows.length, Object.values(marked).flat().length, Object.values(marked).flat().filter(([, , mark]) => mark === "°").length, rows.filter(({ client }) => !client).length], [52, 303, 50, 13]);
+  for (const { id, count, imports, client } of rows) {
+    const { parts, bare = [], same = {}, client: needs = true } = families[id];
+    assert.deepEqual(marked[id].map(([, name]) => name).sort(), [...Object.keys(parts), ...bare, ...Object.keys(same)].sort(), id);
+    assert.deepEqual(marked[id].filter(([, , mark]) => mark).map(([, name]) => name).sort(), Object.keys(same).sort(), `${id}: which are another module's, unchanged`);
+    assert.deepEqual([marked[id].length, importsOf(sources, `${id}.tsx`).map(({ path }) => path.replace(/\.tsx?$/, "")).filter(name => name !== "cx").sort(), needs], [count, imports, client], id);
+  }
+});
+
 test("files: sources.ts sees every import of every file, and nothing imports in a circle", () => {
   for (const [path, text] of Object.entries(sources)) {
     const relative = [...text.matchAll(/["'](\.\.?\/[^"']*)["']/g)].map(([, specifier]) => specifier.replace(/^.*\//, "")).sort();
@@ -493,6 +507,101 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
     assert.deepEqual(on.errors, []);
   });
   for (const [name, original] of Object.entries(same)) assert.ok(on.components[id][name] === original(on), `${name} is unchanged`);
+  assert.deepEqual(on.errors, []);
+});
+test("compound: each part works the same inside Base UI's own parts as inside ours", async t => {
+  const on = page(), { h, $ } = on, all = Object.assign({}, ...Object.values(on.components)), tried = [];
+  for (const [id, { parts }] of Object.entries(families)) {
+    const prefix = Object.keys(on.components[id]).sort((a, b) => a.length - b.length)[0], Own = on.Base[prefix];
+    /** Base UI's part in place of ours, with what is around a popup, or null where it has none by that name. */
+    const raw = name => {
+      const part = name === prefix ? Own?.Root ?? Own : Own?.[name.slice(prefix.length)];
+      if (!parts[name] || parts[name][2]?.native || !name.startsWith(prefix) || !part) return null;
+      return (props, child) => {
+        const element = h(part, { className: parts[name][0], ...props }, child), box = id === "drawer" ? Own.Viewport : Own.Positioner;
+        return name.endsWith("Popup") ? h(Own.Portal, null, box ? h(box, null, element) : element) : element;
+      };
+    };
+    for (const [name, [own, , { inside = [], props, at = `.${own.replaceAll(" ", ".")}` } = {}]] of Object.entries(parts)) {
+      const around = inside.map(step => [step].flat());
+      if (!around.some(([outer]) => raw(outer))) continue;
+      tried.push(id);
+      await t.test(name, async () => {
+        const drawn = [];
+        for (const mine of [true, false]) {
+          await on.clear();
+          await on.show(around.reduceRight((child, [outer, given]) => (!mine && raw(outer) ? raw(outer)(given, child) : h(all[outer] ?? outer, given, child)), h(on.components[id][name], props)));
+          assert.ok($(at), mine ? "inside ours" : "inside Base UI's");
+          drawn.push([...$(at).attributes].map(({ name, value }) => `${name}="${value.replace(/_r_\w+_|:r\w+:/g, "#")}"`).sort());
+        }
+        assert.deepEqual(drawn[1], drawn[0]);
+      });
+    }
+  }
+  assert.deepEqual(on.errors, []);
+  // Around the parts of these there is only native markup, Base UI's own root, which they export as it is, or a part of another family.
+  assert.deepEqual(Object.entries(families).filter(([id, { parts }]) => !tried.includes(id) && Object.values(parts).some(([, , row]) => row?.inside)).map(([id]) => id).sort(), ["context-menu", "number-field", "table", "textarea", "tooltip"]);
+});
+
+/* ---------- Base UI's events, through our parts ---------- */
+
+/** One change of each family that has them: its handler, the element with props for the root and for the part in use, the events that part gets, what a person does, what they see then, and what cancel() leaves where that is not what was there before. */
+const changes = {
+  toggle: ["onPressedChange", (h, m, root, part) => h(m.Toggle, { id: "act", ...root, ...part }, "Pin"), "onClick"],
+  input: ["onValueChange", (h, m, root, part) => h(m.Input, { id: "act", defaultValue: "", ...root, ...part }), "onChange", on => on.type(on.$("#act"), "x"), null],
+  textarea: ["onValueChange", (h, m, root, part) => h(m.Textarea, { id: "act", defaultValue: "", ...root, ...part }), "onChange", on => on.type(on.$("#act"), "x"), null],
+  checkbox: ["onCheckedChange", (h, m, root, part) => h(m.Checkbox, { "aria-label": "All", className: "act", ...root, ...part }), "onClick"],
+  switch: ["onCheckedChange", (h, m, root, part) => h(m.Switch, { "aria-label": "All", className: "act", ...root, ...part }), "onClick"],
+  "toggle-group": ["onValueChange", (h, m, root, part) => h(m.ToggleGroup, root, h(m.ToggleGroupItem, { id: "act", value: "a", ...part }, "A")), "onClick"],
+  toolbar: ["onPressedChange", (h, m, root, part) => h(m.Toolbar, null, h(m.ToolbarToggle, { id: "act", ...root, ...part }, "A")), "onClick"],
+  "checkbox-group": ["onValueChange", (h, m, root, part, on) => h(m.CheckboxGroup, root, h(on.components.checkbox.Checkbox, { "aria-label": "A", className: "act", value: "a", ...part })), "onClick"],
+  "radio-group": ["onValueChange", (h, m, root, part) => h(m.RadioGroup, root, h(m.Radio, { "aria-label": "A", className: "act", value: "a", ...part })), "onClick"],
+  "number-field": ["onValueChange", (h, m, root, part) => h(m.NumberField, { defaultValue: 1, ...root }, h(m.NumberFieldInput, { id: "act", "aria-label": "Seats", ...part })), "onKeyDown", on => on.key("ArrowUp", on.$("#act"))],
+  "otp-field": ["onValueChange", (h, m, root, part) => h(m.OTPField, { length: 1, defaultValue: "1", ...root }, h(m.OTPFieldInput, { id: "act", ...part })), "onKeyDown", on => on.key("Backspace", on.$("#act"))],
+  slider: ["onValueChange", (h, m, root, part) => h(m.Slider, { defaultValue: 5, ...root }, h(m.SliderControl, null, h(m.SliderThumb, { "aria-label": "Volume", ...part }))), "onKeyDown", on => on.key("ArrowRight", on.$("input")), on => on.$("input").value],
+  select: ["onValueChange", (h, m, root, part) => h(m.Select, { defaultOpen: true, items: { a: "A" }, ...root }, h(m.SelectTrigger, { "aria-label": "Plan" }, h(m.SelectValue)), h(m.SelectPopup, null, h(m.SelectItem, { className: "act", value: "a", ...part }, "A"))), "onClick", undefined, on => on.$(".bui-select-trigger").textContent],
+  combobox: ["onValueChange", (h, m, root, part) => h(m.Combobox, { defaultOpen: true, items: ["a"], ...root }, h(m.ComboboxInput, { "aria-label": "Tag" }), h(m.ComboboxPopup, null, h(m.ComboboxList, null, h(m.ComboboxItem, { className: "act", value: "a", ...part }, "A")))), "onClick", undefined, on => on.$("[role=combobox]").value],
+  // Base UI 1.8.0 takes the text before it asks, so cancel() does not hold it. An app that wants that holds the value.
+  autocomplete: ["onValueChange", (h, m, root, part) => h(m.Autocomplete, { defaultOpen: true, items: ["a"], ...root }, h(m.AutocompleteInput, { "aria-label": "Tag" }), h(m.AutocompletePopup, null, h(m.AutocompleteList, null, h(m.AutocompleteItem, { className: "act", value: "a", ...part }, "A")))), "onClick", undefined, on => on.$("[role=combobox]").value, "a"],
+  menu: ["onCheckedChange", (h, m, root, part) => h(m.Menu, { defaultOpen: true }, h(m.MenuPopup, { "aria-label": "View" }, h(m.MenuCheckboxItem, { className: "act", ...root, ...part }, "Grid"))), "onClick"],
+  "context-menu": ["onOpenChange", (h, m, root, part) => h(m.ContextMenu, root, h(m.ContextMenuArea, { id: "act", ...part }, "Photo"), h(m.ContextMenuPopup, { "aria-label": "Photo" })), "onContextMenu", on => on.click(on.$("#act"), "contextmenu")],
+  menubar: ["onOpenChange", (h, m, root, part) => h(m.Menubar, null, h(m.MenubarMenu, root, h(m.MenubarTrigger, { id: "act", ...part }, "File"), h(m.MenubarPopup))), "onMouseDown onClick"],
+  dialog: ["onOpenChange", (h, m, root, part) => h(m.Dialog, root, h(m.DialogTrigger, { id: "act", ...part }, "Open"), h(m.DialogPopup, { "aria-label": "A" })), "onClick"],
+  "alert-dialog": ["onOpenChange", (h, m, root, part) => h(m.AlertDialog, root, h(m.AlertDialogTrigger, { id: "act", ...part }, "Open"), h(m.AlertDialogPopup, { "aria-label": "A" })), "onClick"],
+  drawer: ["onOpenChange", (h, m, root, part) => h(m.Drawer, root, h(m.DrawerTrigger, { id: "act", ...part }, "Open"), h(m.DrawerPopup, { "aria-label": "A" })), "onClick"],
+  popover: ["onOpenChange", (h, m, root, part) => h(m.Popover, root, h(m.PopoverTrigger, { id: "act", ...part }, "Open"), h(m.PopoverPopup, { "aria-label": "A" })), "onClick"],
+  tooltip: ["onOpenChange", (h, m, root, part) => h(m.Tooltip, root, h(m.TooltipTrigger, { id: "act", ...part }, "Save"), h(m.TooltipPopup, null, "Ctrl S")), "onFocus", on => on.focus(on.$("#act"))],
+  "preview-card": ["onOpenChange", (h, m, root, part) => h(m.PreviewCard, root, h(m.PreviewCardTrigger, { id: "act", href: "#a", delay: 0, ...part }, "Docs"), h(m.PreviewCardPopup)), "onFocus", on => on.focus(on.$("#act"))],
+  "navigation-menu": ["onValueChange", (h, m, root, part) => h(m.NavigationMenu, root, h(m.NavigationMenuList, null, h(m.NavigationMenuItem, { value: "a" }, h(m.NavigationMenuTrigger, { id: "act", ...part }, "Product"), h(m.NavigationMenuContent, null, "Tokens"))), h(m.NavigationMenuPopup)), "onClick"],
+  tabs: ["onValueChange", (h, m, root, part) => h(m.Tabs, { defaultValue: "b", ...root }, h(m.TabsList, null, h(m.TabsTab, { id: "act", value: "a", ...part }, "A"), h(m.TabsTab, { value: "b" }, "B"))), "onClick"],
+  accordion: ["onValueChange", (h, m, root, part) => h(m.Accordion, root, h(m.AccordionItem, { value: "a" }, h(m.AccordionTrigger, { id: "act", ...part }, "Billing"), h(m.AccordionPanel, null, "Monthly"))), "onClick"],
+  collapsible: ["onOpenChange", (h, m, root, part) => h(m.Collapsible, root, h(m.CollapsibleTrigger, { id: "act", ...part }, "More"), h(m.CollapsiblePanel, null, "All")), "onClick"],
+};
+test("events: of each family with a change, the handler gets its details, and cancel() and preventBaseUIHandler() stop it", async t => {
+  const said = [...readFileSync(join(root, "docs/mvp/component-api-matrix.md"), "utf8").matchAll(/^\| \[([a-z-]+)\]\(#\1\) .*(?:→ `on(?!Change`)|As Menu)/gm)].map(([, id]) => id);
+  assert.deepEqual(Object.keys(changes).sort(), said.sort(), "those that the matrix gives a change of Base UI");
+  const on = page(), { h, $, $$ } = on, use = "#act, .act";
+  /** Of what is used, its state and whether it opened something, and the value of each control. */
+  const look = () => [...["aria-checked", "aria-pressed", "aria-selected", "aria-expanded"].map(name => $(use).getAttribute(name)), $$("[class$=-popup]:not([hidden])").length, ...$$("input").map(({ value }) => value)];
+  for (const [id, [change, element, events, act = () => on.click($(use)), shown = look, left]] of Object.entries(changes)) await t.test(id, async () => {
+    const after = async (root, part) => {
+      await on.clear();
+      await on.show(element(h, on.components[id], root, part, on));
+      const before = shown?.(on);
+      await act(on);
+      return [before, shown?.(on)];
+    };
+    const heard = [], during = [];
+    const [before, changed] = await after({ [change]: (value, details) => heard.push([typeof details.reason, details.event instanceof on.window.Event, details.isCanceled]) });
+    if (shown) assert.notDeepEqual(changed, before, "it changes");
+    assert.deepEqual(heard, [["string", true, false]], "once, with its details");
+    // What was typed stays in a control that the app does not hold. There cancel() is for the Field around it, as the test of Input shows.
+    assert.deepEqual((await after({ [change]: (value, details) => { details.cancel(); during.push(details.isCanceled); } }))[1], left ?? before, "cancel() keeps it as it was");
+    assert.deepEqual(during, [true]);
+    heard.length = 0;
+    assert.deepEqual((await after({ [change]: () => heard.push("changed") }, Object.fromEntries(events.split(" ").map(name => [name, event => event.preventBaseUIHandler()]))))[1], before, "preventBaseUIHandler() too");
+    assert.deepEqual(heard, [], "and the change is not told");
+  });
   assert.deepEqual(on.errors, []);
 });
 

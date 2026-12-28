@@ -1327,6 +1327,55 @@ test("migration: old and new side by side, other families, and an example that n
   assert.equal(q.read(`${ui}/button.tsx`), readFileSync(other.path("button.tsx"), "utf8"));
 });
 
+// The bambiui.json that each release wrote, with the examples it had, in one project.
+for (const release of ["0.3.0", "0.4.0", "0.5.0", "0.5.1"]) test(`migration: a whole project of ${release} keeps its design and its files, until they are named with --overwrite`, () => {
+  const config = readFileSync(join(root, `app/token-studio/fixtures/${release}.json`), "utf8"), was = JSON.parse(config), ids = Object.keys(was.components), texts = Object.fromEntries(ids.map(id => [`${id}.tsx`, published[id]]));
+  const p = project({ dependencies: { [base]: "1.8.0", [tanstack]: "9.3.7" } }, []), folder = was.output.components, installed = () => contents(join(p.dir, folder)), design = () => { const { foundation, components } = JSON.parse(p.read("bambiui.json")); return { foundation, components }; };
+  assert.equal(ids.length, release === "0.3.0" ? 38 : 52);
+  p.write("bambiui.json", config);
+  put(join(p.dir, folder), texts);
+  assert.equal(p.run("update").code, 0);
+  assert.deepEqual([installed(), design()], [texts, { foundation: was.foundation, components: was.components }], "update changes neither");
+  const before = tree(p.dir);
+  for (const flags of [[], ["--examples"], ["--dry-run"]]) {
+    const { code, err } = p.run("add", ...ids, ...flags);
+    assert.deepEqual([code, tree(p.dir)], [1, before]);
+    for (const id of ids) assert.ok(err.includes(`\n  ${folder}/${id}.tsx  ${unedited}\n`), id);
+  }
+  // A family that this release did not have comes beside them.
+  if (release === "0.3.0") assert.equal(p.run("add", "card").code, 0);
+  const { code, out, err } = p.run("add", ...ids, "--examples", "--overwrite");
+  assert.equal(code, 0, err);
+  for (const id of ids) assert.ok(out.includes(`\n${folder}/${id}.tsx no longer exports: ${exportsOf(published[id]).join(", ")}\n`), id);
+  assert.deepEqual(installed(), pick(closure(sources, [...ids.flatMap(id => [`${id}.tsx`, `examples/${id}.tsx`]), ...(release === "0.3.0" ? ["card.tsx"] : [])])));
+  assert.deepEqual(design(), { foundation: was.foundation, components: was.components });
+  // The same command again.
+  const after = tree(p.dir), again = p.run("add", ...ids, "--examples");
+  assert.equal(again.code, 0);
+  assert.doesNotMatch(again.out, /^(created|updated|kept) /m);
+  assert.deepEqual(tree(p.dir), after);
+  // 0.5.1 by mistake writes a family that is not there yet as an example. Its name with --overwrite makes it a component, and the others stay.
+  p.write(`${folder}/dialog.tsx`, published.dialog);
+  assert.ok(p.run("add", "dialog").err.includes(`dialog.tsx  ${unedited}`));
+  assert.equal(p.run("add", "dialog", "--overwrite").code, 0);
+  assert.deepEqual(tree(p.dir), after);
+});
+
+test("the package has no dependencies, holds the bundle alone, and the bundle has only the files that docs/licensing.md puts under MIT", () => {
+  const manifest = JSON.parse(readFileSync(join(root, "cli/package.json"), "utf8")), bundle = readFileSync(join(root, "cli/dist/bambiui.mjs"), "utf8"), license = readFileSync(join(root, "docs/licensing.md"), "utf8").split(/^## /m).find(text => text.startsWith("bambiui CLI 0.3"));
+  assert.deepEqual([Object.keys(manifest).filter(name => /dependencies/i.test(name)), manifest.files, manifest.license], [[], ["dist"], "MIT"]);
+  assert.deepEqual(readdirSync(join(root, "cli/dist")), ["bambiui.mjs"]);
+  // esbuild names each file before its code.
+  const files = [...new Set([...bundle.matchAll(/^\/\/ ((?!<)[^\s:]+\/[^\s:]+\.[a-z]+)$/gm)].map(([, path]) => path.replace(/^(\.\.\/)+/, "")))].filter(path => !path.startsWith("cli/")).sort();
+  assert.deepEqual(files, ["catalog.ts", "core.ts", ...["color-engine.ts", "color-math.ts", "schema.ts", "units.ts"].map(name => `foundation/${name}`), "sources.ts"].map(name => `app/token-studio/${name}`));
+  for (const path of files) assert.ok(license.includes(`${path.replace(/^.*\//, "")}\``), path);
+  for (const path of ["app/token-studio/components/", "cx.ts", "components/examples/", "cli/LICENSE", "scripts/build-cli.mjs"]) assert.ok(license.includes(path), path);
+  // With the bundled texts taken out, only modules of Node.js are left to import.
+  const code = bundle.slice(bundle.indexOf("\n// cli/index.ts") + 1 || bundle.indexOf("\n// index.ts") + 1), imports = [...code.matchAll(/^import .* from "([^"]+)";$/gm)].map(([, name]) => name);
+  assert.ok(imports.length > 3);
+  assert.deepEqual(imports.filter(name => !name.startsWith("node:")), []);
+});
+
 test("the packed CLI installs the repository's bytes, and holds the hashes of the 52 published examples", async () => {
   const packed = join(root, "cli/dist/bambiui.mjs"), text = readFileSync(packed, "utf8"), p = ready(), folder = join(root, "app/token-studio/components");
   const paths = readdirSync(folder, { recursive: true }).map(path => path.replaceAll("\\", "/")).filter(path => /\.tsx?$/.test(path)), built = list.map(({ id }) => id).filter(id => paths.includes(`${id}.tsx`));
@@ -1337,10 +1386,11 @@ test("the packed CLI installs the repository's bytes, and holds the hashes of th
   for (const [id, old] of Object.entries(published)) assert.ok(text.includes(createHash("sha256").update(old).digest("hex")), id);
 });
 
-/** The strictest types a project can ask for, and a bundle, from src/main.tsx. */
+/** The strictest types a project can ask for, and a bundle, from src/main.tsx. `@/` is its src folder. */
 async function strict(p) {
+  p.write("tsconfig.json", JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } }));
   p.write("src/css.d.ts", 'declare module "*.css";');
-  const program = ts.createProgram([join(p.dir, "src/main.tsx"), join(p.dir, "src/css.d.ts")], { noEmit: true, strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, skipLibCheck: true, types: [], jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022 });
+  const program = ts.createProgram([join(p.dir, "src/main.tsx"), join(p.dir, "src/css.d.ts")], { noEmit: true, strict: true, exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, skipLibCheck: true, types: [], paths: { "@/*": [join(p.dir, "src/*")] }, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022 });
   assert.deepEqual(ts.getPreEmitDiagnostics(program).map(d => ts.flattenDiagnosticMessageText(d.messageText, "\n")), []);
   const { warnings } = await build({ absWorkingDir: p.dir, entryPoints: ["src/main.tsx"], bundle: true, write: false, outdir: "out", jsx: "automatic", logLevel: "silent" });
   assert.deepEqual(warnings.map(({ text }) => text), []);
@@ -1363,4 +1413,23 @@ test("the installed components and examples typecheck and bundle with what add w
   const paths = closure(sources, built.flatMap(id => [`${id}.tsx`, `examples/${id}.tsx`]));
   p.write("src/main.tsx", `import "./bambiui.css";\n${paths.map((path, i) => `import * as c${i} from "./components/bui/${path.replace(/\.tsx?$/, "")}";`).join("\n")}\nconsole.log(${paths.map((_, i) => `c${i}`).join(", ")});\n`);
   await strict(p);
+});
+
+test("README: every example typechecks, bundles and renders with the files that add wrote for its imports alone", async () => {
+  const readme = readFileSync(join(root, "cli/README.md"), "utf8").replaceAll("\r\n", "\n"), blocks = [...readme.matchAll(/^```tsx\n([^]*?)^```$/gm)].map(([, text]) => text), examples = blocks.filter(text => /^export /m.test(text));
+  assert.ok(examples.length >= 5);
+  for (const text of blocks) assert.ok(examples.includes(text) || text.split("\n").length < 6, `an example is a whole file:\n${text}`);
+  const { renderToString } = await import("react-dom/server"), { createElement } = await import("react");
+  await sideBySide(examples.map(text => async () => {
+    const p = ready(), ids = [...new Set([...text.matchAll(/ from "@\/components\/bui\/([a-z-]+)";/g)].map(([, id]) => id))];
+    const { code, err } = await start(p.dir, ["add", ...ids]);
+    assert.equal(code, 0, err);
+    linkFolder(join(root, "node_modules"), join(p.dir, "node_modules"));
+    p.write("src/example.tsx", text);
+    p.write("src/main.tsx", 'import "./bambiui.css";\nimport * as example from "./example";\nconsole.log(example);\n');
+    await strict(p);
+    const out = join(p.dir, "example.mjs");
+    await build({ absWorkingDir: p.dir, entryPoints: ["src/example.tsx"], outfile: out, bundle: true, format: "esm", platform: "node", packages: "external", jsx: "automatic", logLevel: "silent" });
+    for (const [name, Example] of Object.entries(await import(pathToFileURL(out).href))) assert.match(renderToString(createElement(Example, { save() {}, rows: [{ id: "INV-104", client: "Forest Ltd", amount: 1200 }] })), / class="bui-/, name);
+  }));
 });

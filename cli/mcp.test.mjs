@@ -11,7 +11,7 @@ import { create, decode, encode, files, list, patch } from "../app/token-studio/
 import { starters } from "../app/token-studio/starters.ts";
 import { closure, exportsOf, packages } from "../app/token-studio/sources.ts";
 import { lowContrast } from "./mcp.ts";
-import { repository } from "./repository.mjs";
+import { repository, root } from "./repository.mjs";
 
 const work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-mcp-"))), bin = join(work, "bambiui.mjs"), copy = repository(join(work, "repository"));
 const studio = "https://studio.test", children = new Set();
@@ -236,6 +236,14 @@ test("project: get_component names the files of a component and those of its exa
       if (used.includes(file)) assert.deepEqual([`examples/${file}`, ...used].toSorted(), all, `${id}: the example names all that it needs`);
     }
   }));
+
+test("project: for all 52 families, the source, the example and the installed files are the bytes of the repository", async () => {
+  const { a, installed } = await readyWith(), ids = list.map(({ id }) => id), folder = join(root, "app/token-studio/components"), file = path => readFileSync(join(folder, path), "utf8");
+  const { text } = await a.call("get_component", { target: "project", ids, source: true, example: true });
+  for (const id of ids) for (const [what, path] of [["Source", `${id}.tsx`], ["Example", `examples/${id}.tsx`]]) assert.ok(text.includes(`\n${what}, ${path}:\n${file(path)}\n`), path);
+  assert.ok(!(await a.call("add_components", { ids, examples: true })).failed);
+  const all = readdirSync(folder, { recursive: true }).map(path => path.replaceAll("\\", "/")).filter(path => /\.tsx?$/.test(path));
+  assert.deepEqual(installed(), Object.fromEntries(all.map(path => [path, file(path)])));
 });
 
 test("project: add_components never replaces a file that is different, and its refusals write nothing", async () => {

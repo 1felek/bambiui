@@ -36,6 +36,12 @@ test("catalog: every eligible Base UI family once, plus the ones Base UI lacks",
   assert.deepEqual(Object.keys(sources).filter(path => path.startsWith("examples/")).map(path => path.slice(9, -4)).sort(), [...eligible, ...beyond].sort());
 });
 
+test("examples.ts: the previews of each family are the file of that name that the CLI installs", () => {
+  const text = readFileSync(new URL("./examples.ts", import.meta.url), "utf8"), from = Object.fromEntries([...text.matchAll(/^import \* as (\w+) from "([^"]+)";$/gm)].map(([, name, path]) => [name, path]));
+  const registered = [...text.matchAll(/^ {2}"?([a-z-]+)"?: (\w+),$/gm)].map(([, id, name]) => [id, from[name]]);
+  assert.deepEqual(registered.sort(), list.map(({ id }) => [id, `./components/examples/${id}`]).sort());
+});
+
 test("css: each component exports alone with every variable defined, and every token is read", () => {
   const all = files(create()).css, read = used(all);
   for (const { id, tokens } of list) {
@@ -147,7 +153,7 @@ const fixture = name => readFileSync(new URL(`./fixtures/${name}`, import.meta.u
 const policy = "Format version 1 keeps its token names, values and defaults: designs store only what differs, so people's designs would break or change their look. A change that cannot be avoided needs a migration strategy and the owner's approval, case by case. See Compatibility in docs/token-studio.md.";
 
 // The expected values are the ones the published CLI wrote, so they do not depend on today's code. See fixtures/README.md.
-for (const [release, count] of [["0.3.0", 687], ["0.4.0", 912], ["0.5.0", 912]]) test(`compatibility: a design code and a bambiui.json of ${release} load with equal values`, () => {
+for (const [release, count] of [["0.3.0", 687], ["0.4.0", 912], ["0.5.0", 912], ["0.5.1", 912]]) test(`compatibility: a design code and a bambiui.json of ${release} load with equal values`, () => {
   const file = fixture(`${release}.json`), old = JSON.parse(file);
   assert.equal(Object.values(old.components).flatMap(Object.keys).length, count, "every token of the release is set");
   for (const [form, text] of [["design code", fixture(`${release}.code.txt`)], ["bambiui.json", file]]) {

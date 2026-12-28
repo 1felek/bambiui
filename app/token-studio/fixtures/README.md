@@ -5,12 +5,12 @@ Designs and examples made by published releases, for `core.test.mjs` and the CLI
 | File | Made by |
 | --- | --- |
 | `<release>.json` | The published CLI, unmodified: `bambiui init <code>` with the code beside it, in an empty project. Kept as written, with its `output` |
-| `0.5.0.code.txt` | The `encode` function inside the published 0.5.0 bundle |
+| `0.5.0.code.txt`, `0.5.1.code.txt` | The `encode` function inside the published bundle of that release |
 | `0.3.0.code.txt`, `0.4.0.code.txt` | `encode` in `core.ts` at the commit the package was built from, `aafa9d41` and `998922a9`. These two packages read codes but cannot make them: only the studio did, and `encode` is not in their bundles. Each published CLI reads its code and gives the design that went in |
-| `defaults.txt` | The defaults inside the published 0.5.0 bundle. Those of 0.4.0 are the same, and those of 0.3.0 are a part of them |
+| `defaults.txt` | The defaults inside the published 0.5.0 bundle. Those of 0.4.0 and 0.5.1 are the same, and those of 0.3.0 are a part of them |
 | `showcases.json` | The published CLIs: the text of each file that `add` wrote. 0.3.0 has 38, and 0.4.0, 0.5.0 and 0.5.1 have 52. No text changed between these releases, so there is one per component |
 
-Each design sets every token of its release (687 in 0.3.0, 912 in 0.4.0 and 0.5.0) and every foundation value to something other than the default, and leaves out Button so that the code lists its components. The values take turns between the lowest and highest number, references, colors, fonts and shadows, in a different order per release.
+Each design sets every token of its release (687 in 0.3.0, 912 since 0.4.0) and every foundation value to something other than the default, and leaves out Button so that the code lists its components. The values take turns between the lowest and highest number, references, colors, fonts and shadows, in a different order per release.
 
 To make one again and compare it (network, and a clone with its Git history):
 
