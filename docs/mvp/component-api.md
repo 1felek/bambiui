@@ -363,4 +363,12 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **Next.js 16.5.3, production build**, strict TypeScript: a server page with all ten families, and a client part with a controlled Dialog that has a Menu in it. In Chromium by real keys: focus in and back, a close that the app refuses, `event.preventBaseUIHandler()`, a submenu, a long dialog that scrolls, a menu in a container with its own mode. No console or hydration error. On a page with only Kbd and Spinner no script has a class of theirs.
 - **Differences to the stored markup** are in the matrix, under tooltip, native-select and spinner.
 
+**Package e**, 2026-12-28: Autocomplete, Context menu, Menubar, Alert dialog, Drawer, Popover, Preview card, Navigation menu and Toast pass the same lines, with React 19.2.8 and 18.3.1.
+
+- **Server and client:** all nine need `"use client"`. A server page can use each of them, also with parts such as `ContextMenuItem` that come from `./menu`.
+- **Next.js 16.5.3, production build**, strict TypeScript: a server page with all nine, and a client part. In Chromium by real keys, mouse and touch: a form with an Autocomplete, right click and long press, arrows between open menus, an Alert dialog whose request fails and then succeeds, a Drawer on each edge closed by a swipe, one Popover for three buttons, a Preview card by hover and by focus, Tab through an open Navigation menu, a Toast by F6, by its action and by a swipe. Focus returns to the trigger of each popup, and to the app after the last toast. No console or hydration error.
+- **Installed alone**, each brings only what it imports: Context menu and Menubar bring `menu.tsx`, Alert dialog `button.tsx`, the others only `cx.ts`.
+- **Looks:** in the studio, at rest and open, and hovered and pressed where the look has that, light and dark, the pictures have the same bytes as before.
+- **Difference to the stored markup** is in the matrix, under toast.
+
 Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.

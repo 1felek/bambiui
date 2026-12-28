@@ -292,6 +292,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** `mode`, `autoHighlight`, `limit`, grouped items; Enter takes the highlighted text.
 - **Not exported:** `Value`, `Trigger`, `InputGroup`, `Icon`, `Clear`, `Status`, `Backdrop`, `Arrow`, `Row`, `useFilteredItems`.
 - **Note:** The value is always text, so there is no `onItemChange`; for a choice from a list, use Combobox. `bui-autocomplete-separator` has CSS that no showcase uses.
+- **Built in e:** distance 6; no default `align`, so Base UI's holds, centered, and the showcases ask for `start`. `AutocompleteEmpty` passes `ref`, `className` and the rest to the outer part, which stays in the page so that the text is announced; `bui-autocomplete-empty` is on a `div` in it.
 
 ### menu
 
@@ -313,6 +314,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** right click and long press open at the pointer; `ContextMenuItem` is the same function as `MenuItem`.
 - **Not exported:** `Backdrop`, `Arrow`.
 - **Note:** Eleven of its exports come from `./menu`. The popup is its own, because Base UI places it by the pointer: no default `side`, `align` or offset is set. `add context-menu` therefore also installs `menu.tsx`.
+- **Built in e:** without an offset of the app the popup is 2 beside and 5 above the pointer, which Base UI sets.
 
 ### menubar
 
@@ -321,7 +323,8 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** One `MenubarMenu` per menu, with a `MenubarTrigger` and a `MenubarPopup`.
 - **Accessibility:** ours: nothing extra. The app's: a name for the bar.
 - **Also test:** arrow keys move between open menus; vertical opens to the side; `modal={false}`; `MenubarItem` is the same function as `MenuItem`; a use that imports only `./menubar`.
-- **Note:** All but the bar and its trigger come from `./menu`, so `add menubar` also installs `menu.tsx`. `Menu`'s own names work in it as well. The vertical showcase sets `side` on each popup itself.
+- **Note:** All but the bar and its trigger come from `./menu`, so `add menubar` also installs `menu.tsx`. `Menu`'s own names work in it as well. In a vertical bar Base UI opens the popup to the side by itself; the showcase does not set it.
+- **Built in e:** with an arrow key from one open menu to the next, focus is on the new menu, not yet on an item; the next arrow lights the first. Base UI does that.
 
 ### dialog
 
@@ -341,6 +344,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** a click outside does not close; focus starts on an action; Confirm runs `onClick`, then closes; it stays open after `preventBaseUIHandler()`.
 - **Not exported:** `Viewport`, `Handle`.
 - **Note:** `AlertDialogConfirm` closes at once. **For a request that can fail**, control `open` on the root, call `event.preventBaseUIHandler()` in `onClick`, and set `open` to `false` when the request has succeeded; show the error in the dialog otherwise. The part itself has no waiting state. It imports `./button`.
+- **Built in e:** `AlertDialogConfirm` gives `render` and `nativeButton` to its `Button`, so a link can take its place. The `Button` writes `tabindex="0"`, as in the showcase today.
 
 ### drawer
 
@@ -361,6 +365,7 @@ Native HTML as well, but its interactive examples need a package.
   ```
 
   `DrawerPopup` reads it: `<Base.Viewport data-side={React.useContext(Side)} …>`.
+- **Built in e:** the type `DrawerProps` is exported too, for apps that choose the direction. On opening, focus is on the popup itself.
 
 ### popover
 
@@ -381,6 +386,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** hover and keyboard focus open it; the link still works; arrow.
 - **Not exported:** `Backdrop`, `Viewport`, `Handle`.
 - **Note:** Title and description are plain text of ours (`strong`, `span`); Base UI has no such parts and links nothing.
+- **Built in e:** distance 8, with an `arrow` 12, as in Popover; no default `side` or `align` in either.
 
 ### tooltip
 
@@ -412,6 +418,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** a default and a custom toast; focus returns to where it was; `promise` goes through its three states; F6; swipe.
 - **Not exported:** `Positioner`, `Arrow`.
 - **Note:** **The family that fits the rules least.** The app calls a hook and does not write the root. `ToastViewport` contains a loop and the 15 lines that return focus, which are in the showcase today; without them each app would have to copy them (BF-51 is the same kind of loss). Its `children` is a function, unlike Base UI's. `ToastAction` draws nothing without an action.
+- **Built in e. Difference to the showcases:** the buttons that show a toast are a `Button` now, which writes `tabindex="0"`, as the triggers of Dialog and Menu do. When one of several toasts is closed, focus goes to the next one, as Base UI does it; after the last it goes back to the app.
 
 ### tabs
 
