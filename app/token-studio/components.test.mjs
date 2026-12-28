@@ -265,6 +265,8 @@ const differences = {
   "native-select": [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"], ['.bui-native-select > select:disabled[data-disabled=""]', "data-disabled"]],
   // `SpinnerStatus` is always a `span`. One of eight variants was a `div`; the CSS makes both `display: flex`.
   spinner: [['span.bui-spinner-status[data-orientation="vertical"][role="status"]', "<div>"]],
+  // Each `Skeleton` is hidden itself, not only through the stack or row around it, and so is the dot, as the matrix asks: neither holds anything to read.
+  skeleton: [['[aria-hidden="true"] .bui-skeleton[aria-hidden="true"]', "aria-hidden"]], badge: [['.bui-badge-dot[aria-hidden="true"]', "aria-hidden"]],
 };
 /** What opens a popup or a part of a showcase, where it is not this: a button that says so. */
 const opens = { toast: "button", tooltip: "button", kbd: "button", "preview-card": "a", "context-menu": ".bui-context-menu-area, [aria-haspopup]" };

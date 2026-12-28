@@ -61,4 +61,84 @@ export const families = {
     same: { Tooltip: page => page.Base.Tooltip.Root, TooltipProvider: page => page.Base.Tooltip.Provider, TooltipTrigger: page => page.Base.Tooltip.Trigger, createTooltipHandle: page => page.Base.Tooltip.createHandle },
     alone: `import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger, createTooltipHandle } from "./components/bui/tooltip";\nconst handle = createTooltipHandle();\nexport const use = <TooltipProvider><Tooltip handle={handle}><TooltipTrigger aria-label="Save">S</TooltipTrigger><TooltipPopup arrow>Save</TooltipPopup></Tooltip></TooltipProvider>;`,
   },
+  accordion: {
+    parts: {
+      Accordion: ["bui-accordion", "div"], AccordionItem: ["bui-accordion-item", "div", { inside: ["Accordion"], state: "open" }],
+      AccordionTrigger: ["bui-accordion-trigger", "button", { inside: ["Accordion", "AccordionItem"], state: "open" }], AccordionPanel: ["bui-accordion-panel", "div", { inside: [["Accordion", { defaultValue: ["a"] }], ["AccordionItem", { value: "a" }]], state: "open" }],
+    },
+    alone: `import { Accordion, AccordionItem, AccordionPanel, AccordionTrigger } from "./components/bui/accordion";\nexport const use = <Accordion defaultValue={["a"]} onValueChange={(open) => open.length}><AccordionItem value="a"><AccordionTrigger header={{ render: <h2 /> }}>Billing</AccordionTrigger><AccordionPanel>Once a month.</AccordionPanel></AccordionItem></Accordion>;`,
+  },
+  collapsible: {
+    parts: { Collapsible: ["bui-collapsible", "div", { state: "open" }], CollapsibleTrigger: ["bui-collapsible-trigger", "button", { inside: ["Collapsible"], state: "open" }], CollapsiblePanel: ["bui-collapsible-panel", "div", { inside: [["Collapsible", open]], state: "open" }] },
+    alone: `import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./components/bui/collapsible";\nexport const use = <Collapsible defaultOpen><CollapsibleTrigger>Details</CollapsibleTrigger><CollapsiblePanel>All of them.</CollapsiblePanel></Collapsible>;`,
+  },
+  avatar: {
+    parts: { Avatar: ["bui-avatar", "span", { state: null }], AvatarImage: ["bui-avatar-image", "img", { inside: ["Avatar"], props: { keepMounted: true }, state: null }], AvatarFallback: ["bui-avatar-fallback", "span", { inside: ["Avatar"], state: null }] },
+    alone: `import { Avatar, AvatarFallback, AvatarImage } from "./components/bui/avatar";\nexport const use = <Avatar><AvatarImage src="/deniz.jpg" alt="Deniz" /><AvatarFallback>DA</AvatarFallback></Avatar>;`,
+  },
+  progress: {
+    parts: { Progress: ["bui-progress", "div", { props: { value: 40 }, state: null }], ProgressLabel: ["bui-progress-label", "span", { inside: [["Progress", { value: 40 }]], state: null }], ProgressValue: ["bui-progress-value", "span", { inside: [["Progress", { value: 40 }]], state: null }], ProgressTrack: ["bui-progress-track", "div", { inside: [["Progress", { value: 40 }]], state: null }] },
+    alone: `import { Progress, ProgressLabel, ProgressTrack, ProgressValue } from "./components/bui/progress";\nexport const use = <Progress value={null}><ProgressLabel>Uploading</ProgressLabel><ProgressValue /><ProgressTrack /></Progress>;`,
+  },
+  meter: {
+    parts: { Meter: ["bui-meter", "div", { props: { value: 40 }, state: null }], MeterLabel: ["bui-meter-label", "span", { inside: [["Meter", { value: 40 }]], state: null }], MeterValue: ["bui-meter-value", "span", { inside: [["Meter", { value: 40 }]], state: null }], MeterTrack: ["bui-meter-track", "div", { inside: [["Meter", { value: 40 }]], state: null }] },
+    alone: `import { Meter, MeterLabel, MeterTrack, MeterValue } from "./components/bui/meter";\nexport const use = <Meter value={6} max={8}><MeterLabel>Seats</MeterLabel><MeterValue>{(_, value) => value}</MeterValue><MeterTrack /></Meter>;`,
+  },
+  "scroll-area": { parts: { ScrollArea: ["bui-scroll-area", "div", { state: "scrolling" }] }, alone: `import { ScrollArea } from "./components/bui/scroll-area";\nexport const use = <ScrollArea scrollbars="vertical" fade viewport={{ role: "region", "aria-label": "Releases" }}><p>Version 8</p></ScrollArea>;` },
+  separator: { parts: { Separator: ["bui-separator", "div", { state: null }] }, alone: `import { Separator } from "./components/bui/separator";\nexport const use = <Separator orientation="vertical" aria-hidden />;` },
+  card: {
+    client: false, parts: {
+      Card: ["bui-card", "article", { native: true, render: true, looks: { size: "small", orientation: "horizontal", variant: "elevated", divided: true } }], CardHeader: ["bui-card-header", "header", { native: true }], CardTitle: ["bui-card-title", "h3", { native: true, render: true }],
+      CardDescription: ["bui-card-description", "p", { native: true }], CardAction: ["bui-card-action", "div", { native: true, render: true }], CardContent: ["bui-card-content", "div", { native: true }], CardFooter: ["bui-card-footer", "footer", { native: true }],
+      CardMedia: ["bui-card-media", "img", { native: true, render: true }], CardBody: ["bui-card-body", "div", { native: true }], CardLink: ["bui-card-link", "a", { native: true, render: true }],
+    },
+    alone: `import { Card, CardAction, CardBody, CardContent, CardDescription, CardFooter, CardHeader, CardLink, CardMedia, CardTitle } from "./components/bui/card";\nexport const use = <Card orientation="horizontal"><CardMedia src="/hills.jpg" alt="" /><CardBody><CardHeader><CardTitle render={<h2 />}><CardLink href="/walk">Walk</CardLink></CardTitle><CardDescription>14 km</CardDescription><CardAction>New</CardAction></CardHeader><CardContent>At the station.</CardContent><CardFooter>Free</CardFooter></CardBody></Card>;`,
+  },
+  item: {
+    client: false, parts: {
+      Item: ["bui-item", "div", { native: true, render: true, looks: { size: "small", variant: "outline" } }], ItemMedia: ["bui-item-media", "span", { native: true, looks: { variant: "icon" } }], ItemImage: ["bui-item-image", "img", { native: true, render: true }],
+      ItemContent: ["bui-item-content", "div", { native: true, render: true }], ItemTitle: ["bui-item-title", "span", { native: true, render: true }], ItemDescription: ["bui-item-description", "span", { native: true }], ItemActions: ["bui-item-actions", "div", { native: true, render: true }],
+      ItemHeader: ["bui-item-header", "div", { native: true, render: true }], ItemFooter: ["bui-item-footer", "div", { native: true, render: true }], ItemGroup: ["bui-item-group", "ul", { native: true, looks: { divided: true } }], ItemChevron: ["bui-item-chevron", "svg", { native: true }],
+    },
+    alone: `import { Item, ItemActions, ItemChevron, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemImage, ItemMedia, ItemTitle } from "./components/bui/item";\nexport const use = <ItemGroup divided><li><Item size="small"><ItemHeader>Trip</ItemHeader><ItemMedia><ItemImage src="/hills.jpg" alt="" /></ItemMedia><ItemContent><ItemTitle>Walk</ItemTitle><ItemDescription>14 km</ItemDescription></ItemContent><ItemActions><ItemChevron /></ItemActions><ItemFooter>Free</ItemFooter></Item></li></ItemGroup>;`,
+  },
+  badge: {
+    client: false, parts: {
+      Badge: ["bui-badge", "span", { native: true, render: true, looks: { size: "small", variant: "soft", tone: "info" } }], BadgeDot: ["bui-badge-dot", "span", { native: true }], BadgeText: ["bui-badge-text", "span", { native: true }],
+      BadgeHidden: ["bui-badge-hidden", "span", { native: true }], BadgeRemove: ["bui-badge-remove", "button", { native: true, props: { "aria-label": "Remove Design" } }],
+    },
+    alone: `import { Badge, BadgeDot, BadgeHidden, BadgeRemove, BadgeText } from "./components/bui/badge";\nexport const use = <Badge variant="soft" tone="success"><BadgeDot /><BadgeText>Paid</BadgeText><BadgeHidden>today</BadgeHidden><BadgeRemove aria-label="Remove Paid" /></Badge>;`,
+  },
+  alert: {
+    client: false, parts: {
+      Alert: ["bui-alert", "div", { native: true, props: { icon: "!" }, looks: { shape: "banner", variant: "soft", tone: "danger" } }], AlertContent: ["bui-alert-content", "div", { native: true }], AlertTitle: ["bui-alert-title", "p", { native: true, render: true }], AlertDescription: ["bui-alert-description", "p", { native: true, render: true }],
+      AlertActions: ["bui-alert-actions", "div", { native: true }], AlertAction: ["bui-alert-action", "button", { native: true, render: true }], AlertClose: ["bui-alert-close", "button", { native: true }],
+    },
+    alone: `import { Alert, AlertAction, AlertActions, AlertClose, AlertContent, AlertDescription, AlertTitle } from "./components/bui/alert";\nexport const use = <Alert tone="warning"><AlertContent><AlertTitle>Trial ends soon</AlertTitle><AlertDescription>In 3 days.</AlertDescription><AlertActions><AlertAction render={<a href="/plans" />}>Plans</AlertAction></AlertActions></AlertContent><AlertClose /></Alert>;`,
+  },
+  empty: {
+    client: false, parts: {
+      Empty: ["bui-empty", "div", { native: true, looks: { size: "small", variant: "outline" } }], EmptyMedia: ["bui-empty-media", "div", { native: true, looks: { variant: "icon" } }], EmptyHeader: ["bui-empty-header", "div", { native: true }],
+      EmptyTitle: ["bui-empty-title", "h3", { native: true, render: true }], EmptyDescription: ["bui-empty-description", "p", { native: true }], EmptyActions: ["bui-empty-actions", "div", { native: true }],
+    },
+    alone: `import { Empty, EmptyActions, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "./components/bui/empty";\nexport const use = <Empty variant="outline"><EmptyMedia variant="icon"><svg aria-hidden /></EmptyMedia><EmptyHeader><EmptyTitle>No files</EmptyTitle><EmptyDescription>Add one.</EmptyDescription></EmptyHeader><EmptyActions><a href="/new">New</a></EmptyActions></Empty>;`,
+  },
+  skeleton: {
+    client: false, parts: { Skeleton: ["bui-skeleton", "span", { native: true, looks: { shape: "text", animation: "wave" } }], SkeletonStack: ["bui-skeleton-stack", "div", { native: true }], SkeletonRow: ["bui-skeleton-row", "div", { native: true }], SkeletonHidden: ["bui-skeleton-hidden", "span", { native: true }] },
+    alone: `import { Skeleton, SkeletonHidden, SkeletonRow, SkeletonStack } from "./components/bui/skeleton";\nexport const use = <div aria-busy><SkeletonHidden role="status">Loading</SkeletonHidden><SkeletonStack><SkeletonRow><Skeleton shape="circle" /><Skeleton shape="text" /></SkeletonRow></SkeletonStack></div>;`,
+  },
+  breadcrumb: {
+    client: false, parts: {
+      Breadcrumb: ["bui-breadcrumb", "nav", { native: true }], BreadcrumbList: ["bui-breadcrumb-list", "ol", { native: true }], BreadcrumbItem: ["bui-breadcrumb-item", "li", { native: true }], BreadcrumbLink: ["bui-breadcrumb-link", "a", { native: true, render: true }],
+      BreadcrumbPage: ["bui-breadcrumb-page", "span", { native: true }], BreadcrumbText: ["bui-breadcrumb-text", "span", { native: true }], BreadcrumbSeparator: ["bui-breadcrumb-separator", "li", { native: true }], BreadcrumbMenuButton: ["bui-breadcrumb-menu", "button", { native: true }],
+    },
+    alone: `import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbMenuButton, BreadcrumbPage, BreadcrumbSeparator, BreadcrumbText } from "./components/bui/breadcrumb";\nexport const use = <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink href="/"><BreadcrumbText>Home</BreadcrumbText></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbMenuButton aria-label="More" /></BreadcrumbItem><BreadcrumbSeparator>/</BreadcrumbSeparator><BreadcrumbItem><BreadcrumbPage>Bills</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;`,
+  },
+  pagination: {
+    client: false, parts: {
+      Pagination: ["bui-pagination", "nav", { native: true, looks: { size: "small", variant: "outline" } }], PaginationList: ["bui-pagination-list", "ul", { native: true }], PaginationLink: ["bui-pagination-link", "a", { native: true, render: true, props: { current: true, disabled: false, iconOnly: true } }],
+      PaginationGap: ["bui-pagination-gap", "span", { native: true }], PaginationText: ["bui-pagination-text", "span", { native: true }], PaginationStatus: ["bui-pagination-status", "span", { native: true }], PaginationSize: ["bui-pagination-size", "label", { native: true }],
+    },
+    alone: `import { Pagination, PaginationGap, PaginationLink, PaginationList, PaginationSize, PaginationStatus, PaginationText } from "./components/bui/pagination";\nexport const use = <Pagination size="small"><PaginationSize>Rows <select /></PaginationSize><PaginationStatus>Page 1 of 9</PaginationStatus><PaginationList><li><PaginationLink disabled aria-label="Previous page"><PaginationText>Back</PaginationText></PaginationLink></li><li><PaginationLink href="?page=1" current>1</PaginationLink></li><li><PaginationGap /></li></PaginationList></Pagination>;`,
+  },
 };
