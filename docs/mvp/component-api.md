@@ -1,6 +1,6 @@
 # Component API: architecture
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a to f**, the source layout, the delivery by the CLI and the MCP server, and all 52 families. Package g, which accepts them together, is not done; no such CLI is published. The audit below describes the repository before package a.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a to f**, the source layout, the delivery by the CLI and the MCP server, and all 52 families. Package g has the missing tests and the docs of the CLI; the independent acceptance of all on one commit is open. No such CLI is published. The audit below describes the repository before package a.
 
 Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven families in code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md), whose 303 exports are the approved specification.
 
@@ -390,5 +390,11 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **Next.js 16.5.3, production build**, strict TypeScript, installed with the built CLI: a server page with all fifteen, `next/link` and `next/image` in `render`, and a client part with a controlled Accordion, Scroll areas and a Pagination of buttons. In Chromium by real keys and pointer: headings by Tab, Enter and Space, a change that the app refuses, a scroll area that is a Tab stop only when it scrolls, links that go to the next page without loading the document anew, a disabled step that Tab passes, and the breadcrumb's menu. Collapsible, Skeleton and Progress do not move with reduced motion. No console or hydration error.
 - **Installed alone** with and without `--examples`, in the default and in another folder: each of the fifteen brings only `cx.ts`; the examples of six bring other families.
 - **Differences to the stored markup** are in the matrix, under badge, skeleton and pagination.
+
+**Package g**, 2026-12-28: what lines 1 to 11 had no test for has one now.
+
+- **Tests:** the exports, imports and `"use client"` against the matrix itself; the details, `cancel()` and `preventBaseUIHandler()` for the 28 families with a change of Base UI; each part inside Base UI's own parts; the bytes that MCP gives for all 52; whole projects of 0.3.0, 0.4.0, 0.5.0 and 0.5.1; the files in the CLI's bundle.
+- **README:** its examples in a project made by the packed CLI, in Chromium by real keys and pointer: choosing in a Select in a Dialog, a required field and a server's error, a save that fails and then works, the focus after it, both choices of a multiple native select. No console error.
+- **A limit of Base UI 1.8.0:** `cancel()` does not hold the text of an Autocomplete whose value the app does not hold. It is in the README and the matrix.
 
 Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.

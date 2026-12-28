@@ -27,7 +27,7 @@ These bind every change from now on. Where the baseline does not meet one yet, t
 2. **Format stability.** `bui1_` codes and `bambiui.json` files from every published CLI since 0.3.0 keep loading with the same values. Within design format version 1, token defaults and compatibility are preserved.
    - A compatibility change that cannot be avoided, a changed default included, needs an explicit migration strategy and the owner's approval, case by case. Neither is enough alone, and none is approved so far.
    - CSS corrections that change no token default are allowed and listed in the release notes. The approved outline on the active list option (BF-21) is one.
-   - Not guarded by tests at the baseline (BF-14, BF-15). Since S5-02 one test loads the output of 0.3.0, 0.4.0 and 0.5.0, and another pins all defaults. 0.5.1 has no fixture of its own yet.
+   - Not guarded by tests at the baseline (BF-14, BF-15). Since S5-02 one test loads the output of 0.3.0, 0.4.0 and 0.5.0, since package g of #110 of 0.5.1 too, and another pins all defaults.
 3. **Version skew.** A published CLI keeps working with the deployed studio. For changes to the agent connection, the studio is deployed before a CLI that needs them. For new components or tokens, the CLI is published before the studio offers them.
 4. **Supported environments.** Base UI 1.8.0 or later 1.x, React 18 and 19, Node.js 20 or later, Tailwind v4. A system or browser is listed only once it was tested.
 5. **Limits stated to users.** One writer at a time per design system and per project; storage in one browser only.

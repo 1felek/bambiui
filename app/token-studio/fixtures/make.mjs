@@ -13,9 +13,10 @@ const releases = {
   "0.3.0": ["9fb6dec1820db0b3bbd768692a16f0211cd533fe", "aafa9d41"],
   "0.4.0": ["1720266c94a77a9f4273056963bf60159bb51d3b", "998922a9"],
   "0.5.0": ["4248dc9e5d91d334b5b45c6153d8cce7f25cc46d", "c9c62a5d"],
+  "0.5.1": ["bf46a3629e0ab27156e9f7b1e39d23017c0e27ab", "e99e7473"],
 };
 const [release, target] = process.argv.slice(2), turn = Object.keys(releases).indexOf(release);
-if (turn < 0 || !target) throw new Error("Usage: node make.mjs 0.3.0|0.4.0|0.5.0 <new folder>");
+if (turn < 0 || !target) throw new Error("Usage: node make.mjs 0.3.0|0.4.0|0.5.0|0.5.1 <new folder>");
 const [sha1, commit] = releases[release], out = resolve(target), work = mkdtempSync(join(tmpdir(), "bambiui-fixture-"));
 mkdirSync(out);
 
@@ -48,7 +49,7 @@ for (const { id, tokens } of old.list) design.components[id] = Object.fromEntrie
 const colors = () => Object.fromEntries(old.colorTokenKeys.map(key => [key, hex()]));
 Object.assign(design.foundation, {
   color: { source: "#2563eb", overrides: { light: colors(), dark: colors() } }, spacing: { sm: 0, md: 10, lg: 64 }, shape: { sm: 0, md: 9, lg: 48 },
-  typography: { fontFamily: ["serif", "mono"][turn % 2], fontSize: [10, 32, 17][turn], fontWeight: [100, 900, 500][turn], lineHeight: [0.8, 3, 1.35][turn], letterSpacing: [-5, 10, 0.5][turn] },
+  typography: { fontFamily: ["serif", "mono"][turn % 2], fontSize: [10, 32, 17, 21][turn], fontWeight: [100, 900, 500, 700][turn], lineHeight: [0.8, 3, 1.35, 1.7][turn], letterSpacing: [-5, 10, 0.5, -1][turn] },
 });
 design.include = design.include.slice(1); // A code lists components only when some are left out.
 
