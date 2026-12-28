@@ -114,6 +114,32 @@ function page() {
   return self;
 }
 
+/**
+ * What the source says about each exported component of a family, so that a row cannot leave it out: whether it `forwards` a ref, and what it `writes` itself on the element with that ref:
+ * its data and ARIA attributes, `role`, `type` and "className", each with the part's own props that decide it.
+ * `base` is the name in Base UI of what the file calls Base.
+ */
+function sourceOf(id) {
+  const file = ts.createSourceFile(`${id}.tsx`, sources[`${id}.tsx`], ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX), components = {};
+  const within = (node, look) => { look(node); ts.forEachChild(node, child => within(child, look)); };
+  const uses = (nodes, own) => { const found = new Set(); for (const node of nodes) within(node, one => { if (ts.isIdentifier(one) && own.includes(one.text) && !(ts.isPropertyAssignment(one.parent) && one.parent.name === one)) found.add(one.text); if (ts.isPropertyAccessExpression(one) && one.expression.getText() === "props") found.add(one.name.text); }); return [...found]; };
+  for (const { declarationList, modifiers } of file.statements.filter(ts.isVariableStatement)) for (const { name, initializer } of declarationList.declarations) {
+    let body, forwards = false;
+    within(initializer, node => { if (ts.isCallExpression(node) && node.expression.getText() === "React.forwardRef") forwards = true; if (ts.isFunctionLike(node)) body ??= node; });
+    if (!modifiers || !body) continue;
+    const given = body.parameters[0]?.name, own = given && ts.isObjectBindingPattern(given) ? given.elements.filter(one => !one.dotDotDotToken).map(one => one.name.text).filter(one => !["className", "children", "render"].includes(one)) : [], writes = {};
+    const write = (attribute, ...nodes) => { if (/^(data-|aria-|(role|type|className)$)/.test(attribute)) writes[attribute] = [...new Set([...writes[attribute] ?? [], ...uses(nodes, own)])]; };
+    const members = (object, ...when) => { for (const one of object.properties) if (ts.isPropertyAssignment(one)) write(one.name.text, one.initializer, ...when); else if (ts.isSpreadAssignment(one)) within(one.expression, node => { if (ts.isBinaryExpression(node) && ts.isParenthesizedExpression(node.parent)) within(node.right, inner => { if (ts.isObjectLiteralExpression(inner)) members(inner, node.left, ...when); }); }); };
+    within(body, node => {
+      // The ref can also be on what a part of Base UI renders: `render={<textarea ref={ref} />}`.
+      if (ts.isJsxAttributes(node) && node.properties.some(one => ts.isJsxAttribute(one) && (one.name.getText() === "ref" || one.name.getText() === "render" && /\bref=/.test(one.getText())))) for (const one of node.properties) if (ts.isJsxAttribute(one)) write(one.name.getText(), ...one.initializer ? [one.initializer] : []);
+      if (ts.isCallExpression(node) && node.expression.getText() === "useRender") members(node.arguments[0].properties.find(one => one.name?.getText() === "props").initializer);
+    });
+    components[name.text] = { forwards, writes };
+  }
+  return { components, base: /import \{ (\w+) as Base \}/.exec(sources[`${id}.tsx`])?.[1] };
+}
+
 /* ---------- which React ---------- */
 
 test(`the React under test is ${pins.react}, for the code and for the types`, () => {
@@ -139,6 +165,8 @@ test("files: each component has its row, the exports of the matrix, and imports 
     assert.deepEqual(exportsOf(text).sort(), [...values, ...[...Object.keys(parts), ...bare].map(name => `${name}Props`)].sort(), id);
     assert.deepEqual(Object.keys(window.components[id]).sort(), values.sort(), `${id}: what the module really has`);
     assert.equal(/^"use client";\n/.test(text), client, `${id}: "use client"`);
+    const { components } = sourceOf(id), has = forwards => Object.keys(components).filter(name => components[name].forwards === forwards).sort();
+    assert.deepEqual([has(true), has(false)], [Object.keys(parts).sort(), [...bare].sort()], `${id}: a component with a ref is one of the parts, one without is bare`);
     assert.deepEqual([...stored[id].matchAll(/>\s*([A-Z][^<>{}]+?)\s*</g)].map(([, words]) => words).filter(words => new RegExp(`(?<!\\w)${words.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(text)), [], `${id}: text of a showcase`);
     for (const [, specifier] of text.matchAll(/\bfrom\s*"([^"]+)"/g)) assert.match(specifier, /^(react|@base-ui\/react\/[a-z-]+|\.\/[a-z-]+)$/, id);
     const own = included({ ...create(), include: [id] }).map(family => `${family.id}.tsx`);
@@ -425,12 +453,12 @@ test("rendered to HTML without a browser, and taken over by React there: each sh
 
 /* ---------- each part ---------- */
 
-for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: ref, className, style, attributes, handlers and render on every wrapped part`, async t => {
-  const on = page(), { h, $ } = on;
-  for (const [name, [own, tag, { inside, props, native, looks = {}, popup, keeps = true, at = `.${own.replaceAll(" ", ".")}`, render: takesRender = !native, state: field = "disabled" } = {}]] of Object.entries(parts)) await t.test(name, async () => {
+for (const [id, { parts, bare = [], same = {} }] of Object.entries(families)) test(`${id}: ref, className, style, attributes, handlers and render on every wrapped part`, async t => {
+  const on = page(), { h, $ } = on, { components, base } = sourceOf(id), Own = on.Base[base];
+  for (const [name, [own, tag, { inside, props, native, looks = {}, at = `.${own.replaceAll(" ", ".")}`, render: takesRender = !native } = {}]] of Object.entries(parts)) await t.test(name, async () => {
     const Part = on.components[id][name], around = (inside ?? []).map(step => [step].flat()), all = Object.assign({}, ...Object.values(on.components));
     const found = () => $(at), mine = `${own} mine`.trim(), show = more => on.show(around.reduceRight((child, [outer, given]) => h(all[outer] ?? outer, given, child), h(Part, { ...props, ...more })));
-    const box = on.window.React.createRef(), seen = [], got = [], named = element => element.getAttribute("class") ?? ""; // an svg has another className
+    const box = on.window.React.createRef(), seen = [], named = element => element.getAttribute("class") ?? ""; // an svg has another className
     await on.clear();
     const part = { ref: box, style: { marginTop: "3px" }, "data-own": "yes", title: "Mine", onClick: event => seen.push(event.currentTarget) };
     await show({ ...part, className: "mine" });
@@ -451,6 +479,12 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
         assert.equal(found().getAttribute(attribute), expected, `${prop}, and one written by hand wins`);
       }
     }
+    for (const [attribute, by] of Object.entries(components[name].writes)) {
+      assert.deepEqual(by.filter(prop => !(prop in looks)), [], `${attribute} depends on a prop that its row does not have in \`looks\``);
+      if (by.length || attribute === "className") continue;
+      await show({ [attribute]: "own" });
+      assert.equal(found().getAttribute(attribute), "own", `${attribute}: one written by hand wins`);
+    }
     // React says each of these once in a page, so what counts is what became of the element.
     const refused = async (more, prop) => {
       assert.deepEqual(on.errors, [], "nothing was logged before");
@@ -460,9 +494,11 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
     };
     if (native) assert.equal((await refused({ className: () => "mine" }, "className")).getAttribute("class"), null, "a part that takes a function is not a native one");
     else {
-      await show({ className: state => { got.push(state); return "mine"; } });
+      const states = {};
+      await show({ className: state => { states.className = state; return "mine"; }, style: state => { states.style = state; return {}; } });
       assert.equal(found().className, mine);
-      assert.equal(field ? typeof got[0][field] : typeof got[0], field ? "boolean" : "object", "a function gets the state of the part");
+      assert.equal(typeof states.style, "object");
+      assert.deepEqual(states.className, states.style, "a function gets the state of the part, as Base UI gives it to `style`");
       await show({ className: () => undefined });
       assert.equal(found().className, own);
     }
@@ -475,24 +511,27 @@ for (const [id, { parts, same = {} }] of Object.entries(families)) test(`${id}: 
       await on.click(box.current);
       assert.ok(seen.pop() === box.current);
     }
-    assert.equal(!!popup, name.endsWith("Popup"), "the row of a popup says what is around it");
-    if (popup) for (const keepMounted of keeps ? [false, true] : [true]) {
+    // Beside the same popup made of Base UI's own parts, which knows whether there is a positioner, and what `keepMounted` does.
+    if (name.endsWith("Popup")) for (const given of [null, around[0][1]]) for (const keepMounted of [false, true]) {
+      const portal = { keepMounted, className: "portal" }, positioner = Own.Positioner && { id: "own" }, popup = h(Own.Popup, { className: "raw" }), what = `${given ? "open" : "closed"}, keepMounted ${keepMounted}`;
       await on.clear();
-      await on.show(h(on.components[id][around[0][0]], keeps ? null : around[0][1], h(Part, { portal: keeps ? { keepMounted } : { className: "portal" }, ...(popup === "positioner" && { positioner: { id: "own" } }) })));
-      assert.equal(!!found(), keepMounted, "closed, `portal` gets all its props");
-      if (!keeps) assert.ok(found().closest(".portal"), "`portal` gets all its props");
-      if (keepMounted && popup === "positioner") assert.equal(found().parentElement.id, "own", "and so does `positioner`");
-      else if (keepMounted) assert.equal(found().closest(".bui-positioner"), null, "a popup with a positioner has a row that says so");
-    }
-    if (popup && !keeps) {
+      await on.show(h(all[around[0][0]], given, h(Own.Portal, portal, positioner ? h(Own.Positioner, positioner, popup) : popup)));
+      const raw = $(".raw"), placed = element => [!!element, !!element?.closest(".portal"), element?.closest("#own") === element?.parentElement], there = placed(raw);
+      on.errors.length = 0; // what Base UI says of a prop that this portal does not take
       await on.clear();
-      await on.show(h(on.components[id][around[0][0]], null, h(Part, { portal: { keepMounted: true } })));
-      assert.ok(!found(), "`keeps: false` is for a portal that cannot stay while it is closed");
+      await on.show(h(all[around[0][0]], given, h(Part, { portal, ...(positioner && { positioner }) })));
+      assert.deepEqual(placed(found()), there, `${what}: \`portal\` and \`positioner\` get all their props`);
+      if (given) assert.deepEqual(there.slice(0, 2), [true, true], what);
     }
     await on.clear();
     assert.equal(box.current, null);
     assert.deepEqual(on.errors, []);
   });
+  for (const name of bare) {
+    await on.show(h(on.components[id][name], { className: "mine", title: "Mine", "data-own": "yes" }, h("i")));
+    assert.deepEqual([!!$("i"), !!$(".mine, [title], [data-own]")], [true, false], `${name}: only a component without an element of its own is bare`);
+    await on.clear();
+  }
   for (const [name, original] of Object.entries(same)) assert.ok(on.components[id][name] === original(on), `${name} is unchanged`);
   assert.deepEqual(on.errors, []);
 });
