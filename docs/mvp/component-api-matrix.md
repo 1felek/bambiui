@@ -144,7 +144,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** mark for each of the three states; a click on the label toggles once; `name`, `value` and `required` in a form.
 - **`id` and ref:** `id` goes to Base UI's hidden `input`, so `<label htmlFor>` works; the ref is the visible box.
 - **Note:** `CheckboxLabel` is a native `label`, because Base UI's `Field.Label` throws outside a `Field`. In a `Field` with one checkbox, `FieldLabel` works as well.
-- **Built in c1:** `children` is not a prop, so nothing is dropped in silence. The dash follows Base UI's state, not the prop, so the checkbox for a whole `CheckboxGroup` has it too. After a form's `reset()` the box goes on showing the last choice while the form sends the first value: Base UI 1.8.0 does that, and its own checkbox is the same. An app with a reset button gives the `Field`, or the checkbox if there is none, a new `key` in `onReset`, or controls the value and sets it there. With React's `<form action>` it does so inside the action: [#126](https://github.com/1felek/bambiui/issues/126).
+- **Built in c1:** `children` is not a prop, so nothing is dropped in silence. The dash follows Base UI's state, not the prop, so the checkbox for a whole `CheckboxGroup` has it too. After a form's `reset()` the box goes on showing the last choice while the form sends the first value: Base UI 1.8.0 does that, and its own checkbox is the same. [Form](#form) says what an app does: [#126](https://github.com/1felek/bambiui/issues/126).
 
 ### switch
 
@@ -181,7 +181,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** server `errors` appear in the right `FieldError`; generic form values keep their type; focus goes to the first invalid field.
 - **Note:** The showcases hold a fake request with a delay. It stays in the example.
 - **Built in d:** with a native `select multiple` in a `Field`, `onFormSubmit` gives only the first value: see [Native select](#native-select).
-- **A form's `reset()`**, in Base UI 1.8.0 as here, [#126](https://github.com/1felek/bambiui/issues/126): Switch, Radio group and Checkbox group go on showing the last choice while the form sends the first value, as Checkbox does. Number field, OTP field and Slider do not reset at all: they show and send the last value. This is so with a value that the app holds, too. An app with a reset button gives the `Field`, or the control if there is none, a new `key` in `onReset`, or holds the value and sets it back there. With React's `<form action>` it does so inside the action. For Number field the `key` is the safer way: while someone is still typing in it, a value that the app sets does not show, and the typed one comes back when it loses focus.
+- **A form's `reset()`**, in Base UI 1.8.0 as here, [#126](https://github.com/1felek/bambiui/issues/126): Switch, Radio group and Checkbox group go on showing the last choice while the form sends the first value, as Checkbox does. Number field, OTP field and Slider do not reset at all: they show and send the last value. This is so with a value that the app holds, too. In `onReset` an app calls `preventDefault()`, sets the values it holds back, and gives a new `key` to a `Fragment` around the fields: [example](../../cli/README.md#forms-reset-and-multiple-native-selects). React resets a `<form action>` after a failed save too, so an app whose save can fail does it in `onSubmit`, after success. A new `key` alone does not set held values back, and without `preventDefault()` a `NativeSelect` with a held value can show the wrong option even when both are done. The held value alone fails there too, and for a Number field while someone is still typing in it: the typed value comes back when it loses focus.
 
 ## Compound
 
@@ -281,7 +281,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** objects as values with `isItemEqualToValue`; typing finds an item; form value; `alignItemWithTrigger`.
 - **Not exported:** `Label`, `Backdrop`, `Arrow`, `ScrollDownArrow`, `ScrollUpArrow`.
 - **Note:** The scroll arrows of Base UI have no CSS, so they are not in the popup.
-- **Built in c2:** Base UI's portal has no `keepMounted` here. Once the trigger had focus, Base UI keeps the closed list in the page, `hidden`. After a form's `reset()` the choice stays, shown and sent alike: Base UI 1.8.0 does that, and its own select is the same. To go back to the first value, an app gives the `Select` a new `key` in `onReset`, or controls the value.
+- **Built in c2:** Base UI's portal has no `keepMounted` here. Once the trigger had focus, Base UI keeps the closed list in the page, `hidden`. After a form's `reset()` the choice stays, shown and sent alike: Base UI 1.8.0 does that, and its own select is the same. A new `key` brings back only a value that the app does not hold; one that it holds, the app sets back. [Form](#form) says how for a whole form.
 
 ### combobox
 
@@ -528,7 +528,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** `Field` links; `multiple`; the ref is the `select`; keys are the browser's.
 - **Note:** **`className` goes to the `select`, `wrapper` to the `span` around it**, which carries `bui-native-select` and the size. `size` is ours, the native number is `htmlSize`. There is no `onValueChange`: with `multiple`, Base UI would pass only the first value.
 - **Built in c1:** it is Base UI's `Field.Control` with a `select` in it, so `className` and `style` also take a function of the state; there is no `render`. `icon` has to be an `svg`, which the CSS places. **Difference to the showcases:** outside a `Field` six of eight variants were a plain `select`; now each has the id that Base UI generates, and `data-disabled` when disabled. Nothing refers to that id, and the rule for `data-disabled` says the same as the one for `:disabled`, so the look does not change.
-- **With `multiple` in a `Field`**, `onFormSubmit` of `Form` and `validate` of the `Field` get only the first value, since Base UI reads `value` of the element. `new FormData(form).getAll(name)` has them all.
+- **With `multiple` in a `Field`**, `onFormSubmit` of `Form` and `validate` of the `Field` get only the first value, since Base UI reads `value` of the element. `new FormData(form).getAll(name)` has them all: [#132](https://github.com/1felek/bambiui/issues/132), and [what an app does](../../cli/README.md#forms-reset-and-multiple-native-selects).
 
 ### card
 
