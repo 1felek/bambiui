@@ -143,6 +143,9 @@ export function judge(tested: string | undefined, found: Span[] | null): "fine" 
   return found.every(({ min }) => compare(min, top) >= 0) ? "newer" : "unknown";
 }
 
+/** Whether a range lets in a version below the tested one. `judge` calls such a range unknown when it also lets in a good one, as ^1.0.0 does. */
+export const allowsOlder = (tested: string, range: string) => !!spans(range)?.some(({ min }) => compare(min, spans(tested)![0].min) < 0);
+
 /** Whether this is Tailwind CSS 4. A tag such as "latest" and an open range such as ">=4" mean the current version, which is 4. An insiders build is numbered 0.0.0. */
 export function isTailwind4({ text, spans: found }: Found): "yes" | "no" | "assumed" | "unknown" {
   if (!found || text.startsWith("0.0.0-")) return text === "latest" ? "assumed" : "unknown";
