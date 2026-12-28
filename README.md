@@ -23,6 +23,8 @@ pnpm test:browser   # the built pages and CLI in Chromium; set CHROME_PATH outsi
 
 [docs/token-studio.md](docs/token-studio.md) explains the code, the output formats, how to add a component and how to release the CLI.
 
+For project planning, delivery checkpoints and review coordination, see [docs/project-management.md](docs/project-management.md).
+
 ## License
 
 The CLI, the CSS and the examples it delivers are MIT. No license is granted to the rest of the repository, except where MIT was granted before. See [licensing](docs/licensing.md) for the exact scope. Your designs are yours.

@@ -19,3 +19,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Keep `/examples/page-editor`: it lets people download what earlier versions saved in their browser. Never clear browser data.
 - Only the owner publishes the CLI. Do not unpublish old packages or revoke license grants.
 - Use Conventional Commits (lowercase imperative). Update the docs when behavior changes.
+
+## Agent delivery
+
+Follow [docs/agent-workflow.md](docs/agent-workflow.md) for task selection, validation evidence, review and handoff. Keep the existing product and release constraints above.
