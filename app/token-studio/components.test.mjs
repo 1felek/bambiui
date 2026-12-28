@@ -65,6 +65,22 @@ function page() {
     };
     window[cancel] = id => { planned.delete(plan + id); stop(id); };
   }
+  // React does its work in tasks, which jsdom has only as timers of 0 ms, and a frame could come before the rest of that work. In a browser such a task is usually over well before the next frame.
+  // With React 18 a Menubar then took the focus that a closed menu gives back while it still counted that menu as open, and opened it again: sometimes, the stored showcase as well.
+  // So a frame waits for these timers: it goes to the next one while there are any. No step or picture is left out for it.
+  const [setTimer, clearTimer, ask, cancelFrame] = ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"].map(name => window[name]), tasks = new Set(), frames = new Map();
+  window.setTimeout = (run, delay = 0, ...args) => {
+    const id = setTimer((...given) => { tasks.delete(id); run(...given); }, delay, ...args);
+    if (!delay) tasks.add(id);
+    return id;
+  };
+  window.clearTimeout = id => { tasks.delete(id); clearTimer(id); };
+  window.requestAnimationFrame = run => {
+    const next = () => ask(time => { if (tasks.size) frames.set(id, next()); else { frames.delete(id); run(time); } }), id = next();
+    frames.set(id, id);
+    return id;
+  };
+  window.cancelAnimationFrame = id => { cancelFrame(frames.get(id) ?? id); frames.delete(id); };
   window.eval(script);
   const settled = async () => {
     await new Promise(setImmediate);
