@@ -1087,11 +1087,15 @@ test("autocomplete: typing, keys, modes, groups, the empty text, a Field and a f
     assert.equal(input().disabled, true);
   });
   await t.test("distance 6, or what the app says, and a container", async () => {
-    for (const [popup, expected] of [[null, [6, "bottom"]], [{ side: "top", sideOffset: 2 }, [2, "top"]]]) {
+    for (const [popup, expected] of [[null, [6, "bottom", "center", "bui-positioner"]], [{ side: "top", align: "end", sideOffset: 2, positioner: { className: "mine" } }, [2, "top", "end", "bui-positioner mine"]]]) {
       await start(null, null, popup);
       await on.type(input(), "do");
-      assert.deepEqual([distance($(".bui-positioner")), $(".bui-positioner").dataset.side], expected);
+      const positioner = $(".bui-positioner");
+      assert.deepEqual([distance(positioner), positioner.dataset.side, positioner.dataset.align, positioner.className], expected);
     }
+    await start(null, null, { align: "start", alignOffset: 9 });
+    await on.type(input(), "do");
+    assert.match($(".bui-positioner").getAttribute("style"), /translate\(509px, /);
     const dark = document.body.appendChild(document.createElement("div"));
     await start(null, null, { portal: { container: dark } });
     document.body.append(dark);
@@ -1145,9 +1149,12 @@ test("context-menu: opens at the pointer by right click and long press, with the
     await right(150, 130);
     const [a, b] = [first, at()].map(text => text.split(",").map(parseFloat));
     assert.deepEqual([b[0] - a[0], b[1] - a[1]], [30, 40]);
-    await start(null, { side: "right", align: "end", sideOffset: 20, positioner: { id: "own" } });
+    await start(null, { side: "right", align: "end", sideOffset: 20, positioner: { id: "own", className: "mine" } });
     await right(120, 90);
-    assert.deepEqual([$("#own").dataset.side, $("#own").dataset.align, parseFloat(at()) - a[0]], ["right", "end", 20 - (a[0] - 120)]);
+    assert.deepEqual([$("#own").dataset.side, $("#own").dataset.align, $("#own").className, parseFloat(at()) - a[0]], ["right", "end", "bui-positioner mine", 20 - (a[0] - 120)]);
+    await start(null, { alignOffset: 9 });
+    await right(120, 90);
+    assert.equal(parseFloat(at()) - 120, 9);
   });
   await t.test("a long press of a finger opens it, a short one does not", async () => {
     await start();
