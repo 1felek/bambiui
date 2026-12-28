@@ -26,7 +26,7 @@ export const Radio = React.forwardRef<HTMLSpanElement, RadioProps>(function Radi
 }) as <Value>(props: RadioProps<Value>) => React.JSX.Element;
 
 export type RadioLabelProps = React.ComponentPropsWithoutRef<"label">;
-/** Holds a `Radio` and its text. In a `Field`, put each option in a `FieldItem`, with `<FieldLabel render={<RadioLabel />}>`. */
+/** Holds a `Radio` and its text. In a `Field`, put each option in a `FieldItem`, or all of them get one name. */
 export const RadioLabel = React.forwardRef<HTMLLabelElement, RadioLabelProps>(function RadioLabel({ className, ...props }, ref) {
   return <label ref={ref} className={cx("bui-radio-label", className)} {...props} />;
 });
