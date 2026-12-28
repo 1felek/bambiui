@@ -374,12 +374,19 @@ test("the CLI holds the tested versions and nothing else of the repository's pac
 
 test("Tailwind: a version from a catalog is raised in the catalog, not by the install command", () => {
   const p = workspace({ "pnpm-workspace.yaml": pnpmCatalogs }, { [base]: "catalog:" }), out = p.run("init");
-  assert.match(out, /@base-ui\/react: found 1\.2\.0, older than tested[^\n]+\nRaise @base-ui\/react in the catalog itself, then install again\.\n/);
+  assert.match(out, /@base-ui\/react: found 1\.2\.0, older than tested[^\n]+\nRaise @base-ui\/react to \^1\.8\.0 in the catalog itself, then install again\.\n/);
   assert.doesNotMatch(out, /pnpm add|If pnpm/);
   // Here the command alone is enough, unless pnpm keeps to its default catalog.
-  const own = tree => workspace(tree, { [base]: "1.2.0" }).run("init"), raise = /pnpm add "@base-ui\/react@\^1\.8\.0"\nIf pnpm refuses that or keeps an older version, it is because the default catalog in pnpm-workspace\.yaml has an older @base-ui\/react\.\nThen raise it there, write "catalog:" as the version in package\.json and run pnpm install\.\n/;
+  const own = tree => workspace(tree, { [base]: "1.2.0" }).run("init"), raise = /pnpm add "@base-ui\/react@\^1\.8\.0"\nIf pnpm refuses that or keeps an older version, it is because the default catalog in pnpm-workspace\.yaml allows an older @base-ui\/react\.\nThen raise @base-ui\/react to \^1\.8\.0 there, write "catalog:" as the version in package\.json and run pnpm install\.\n/;
   assert.match(own({ "pnpm-workspace.yaml": pnpmCatalogs }), raise);
-  assert.match(workspace({ "pnpm-workspace.yaml": pnpmCatalogs }, {}).run("init"), raise);
+  // A range can let in an old version and a good one. pnpm keeps the old one when it is the one that is installed.
+  for (const [range, hint] of [["1.2.0", true], ["^1.0.0", true], ["~1.7.0", true], [">=1.0.0", true], ["*", true], ["^1.0.0 || ^2.0.0", true], ["1.8.0", false], ["^1.8.0", false], [">=1.8.0 <3", false], ["^2.0.0", false], ["latest", false]]) {
+    const tree = { "pnpm-workspace.yaml": pnpmCatalogs.replace("1.2.0", range) }, old = { [`node_modules/${base}/package.json`]: { version: "1.0.0" } };
+    for (const [name, listed, files] of [["missing", {}, {}], ["listed", { [base]: "1.0.0" }, {}], ["installed", { [base]: "^1.0.0" }, old]]) {
+      const said = workspace({ ...tree, ...files }, listed).run("init");
+      assert.deepEqual([/pnpm add "@base-ui/.test(said), raise.test(said), said.split("If pnpm refuses").length - 1], [true, hint, +hint], `${range}, ${name}: ${said}`);
+    }
+  }
   for (const tree of [{ "pnpm-workspace.yaml": pnpmCatalogs.replace("1.2.0", "^1.8.0") }, { "pnpm-workspace.yaml": "" }, { "package.json": { workspaces: ["packages/*"], catalog: { [base]: "1.2.0" } }, "bun.lock": "" }]) assert.doesNotMatch(own(tree), /raise/i);
 });
 
@@ -1165,19 +1172,19 @@ test("add: names the packages of the files it writes, and not of one it keeps", 
   k.write(`${ui}/input.tsx`, 'import "left-pad";\nexport const Input = 2;\n');
   assert.match(add(), /^kept {2}src\/components\/bui\/input\.tsx[^]*\n {2}npm install "@base-ui\/react@\^1\.8\.0"\n/m);
   // An older version in pnpm's default catalog can get in the way of the command.
-  for (const [version, raised] of [["^8.21.3", true], ["^9.3.7", false]]) for (const listed of [{}, { [tanstack]: "^8.0.0" }]) {
+  for (const [version, raised] of [["^8.21.3", true], ["^9.0.0", true], ["^8.0.0 || ^9.0.0", true], ["^9.3.7", false], ["^10.0.0", false]]) for (const listed of [{}, { [tanstack]: "^8.0.0" }]) {
     const w = workspace({ "pnpm-workspace.yaml": `packages:\n  - packages/*\ncatalog:\n  "${tanstack}": ${version}\n` }, { [base]: "1.8.0", ...listed });
     w.run("init");
     const out = w.run("add", "table", "--examples");
     assert.match(out, /pnpm add "@tanstack\/react-table@\^9\.3\.7"/);
-    assert.equal(out.includes("has an older @tanstack/react-table.\nThen raise it there"), raised, out);
+    assert.equal(out.includes("allows an older @tanstack/react-table.\nThen raise @tanstack/react-table to ^9.3.7 there, "), raised, out);
   }
   // One package is missing and the other one old: each is named once in each place.
   const w = workspace({ "pnpm-workspace.yaml": `packages:\n  - packages/*\ncatalog:\n  "${base}": 1.0.0\n  "${tanstack}": ^8.21.3\n` }, { [tanstack]: "^8.0.0" });
   w.run("init");
   const out = w.run("add", "table", "--examples");
   assert.ok(out.includes('Install what the components use:\n  pnpm add "@base-ui/react@^1.8.0"\n') && out.includes('Update it:\n  pnpm add "@tanstack/react-table@^9.3.7"\n'), out);
-  assert.deepEqual([out.split("If pnpm refuses").length, out.split("has an older @base-ui/react and @tanstack/react-table.\nThen raise them there").length], [2, 2], out);
+  assert.deepEqual([out.split("If pnpm refuses").length, out.split("allows an older @base-ui/react and @tanstack/react-table.\nThen raise @base-ui/react to ^1.8.0 and @tanstack/react-table to ^9.3.7 there, ").length], [2, 2], out);
 });
 
 test("add: a run that stops after it replaced files says what those no longer export, and only those", async () => {

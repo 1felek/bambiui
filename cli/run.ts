@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { parseArgs } from "node:util";
 import { byId, create, decode, files, groups, normalize, type Design } from "../app/token-studio/core.ts";
 import { closure, exportsOf, importsOf, type Sources } from "../app/token-studio/sources.ts";
-import { around, guidance, inCatalog, installCommand, isTailwind4, judge, packagesIn, spans, versionOf, type Tested } from "./detect.ts";
+import { allowsOlder, around, guidance, inCatalog, installCommand, isTailwind4, judge, packagesIn, versionOf, type Tested } from "./detect.ts";
 import { CliError, hold, lockName, plainText, readText, reason, replace, sameText, unsafe, visible, writable } from "./files.ts";
 
 export const help = `bambiui: design systems for Base UI, in your project
@@ -203,8 +203,9 @@ const short = (text: string) => visible(text.length > 60 ? `${text.slice(0, 60)}
 function packageNotes(root: string, sources: string[], where: string, tested: Tested) {
   const have = dependencies(root), folders = around(follow(root)), names = [...new Set(["@base-ui/react", ...packagesIn(sources)])], missing = names.filter(name => !have.has(name));
   const lines: string[] = [], outdated: string[] = [];
-  // The command mostly works beside an older default catalog. But pnpm 10 turns a version that is the same as there into "catalog:" and keeps it, and with `catalogMode` pnpm can refuse another one.
-  const stuck = (name: string) => installCommand(folders, [], tested).startsWith("pnpm") && /older|incompatible/.test(judge(tested[name], spans(inCatalog(folders, "", name) ?? tested[name])));
+  // The command mostly works beside a default catalog that allows an older version. But pnpm 10 and 11 can write "catalog:" for it and keep the old one, and with `catalogMode` pnpm can refuse another one.
+  const stuck = (name: string) => installCommand(folders, [], tested).startsWith("pnpm") && !!tested[name] && allowsOlder(tested[name], inCatalog(folders, "", name) ?? tested[name]);
+  const raised = (names: string[]) => names.map(name => `${name} to ^${tested[name]}`).join(" and ");
   const inCatalogs: string[] = [], held = missing.filter(stuck);
   for (const name of names.filter(name => have.has(name))) {
     const found = versionOf(folders, name, have.get(name)!), state = judge(tested[name], found.spans), text = short(found.text);
@@ -219,8 +220,8 @@ function packageNotes(root: string, sources: string[], where: string, tested: Te
     ...(missing.length ? [`\nInstall what the components use${where}:\n  ${installCommand(folders, missing, tested)}`] : []),
     ...(lines.length ? [`\nCheck the versions of these packages:\n${lines.join("\n")}`] : []),
     ...(outdated.length ? [`Update ${outdated.length > 1 ? "them" : "it"}${where}:\n  ${installCommand(folders, outdated, tested)}`] : []),
-    ...(inCatalogs.length ? [`Raise ${inCatalogs.join(" and ")} in the catalog itself, then install again.`] : []),
-    ...(held.length ? [`If pnpm refuses that or keeps an older version, it is because the default catalog in pnpm-workspace.yaml has an older ${held.join(" and ")}.\nThen raise ${held.length > 1 ? "them" : "it"} there, write "catalog:" as the version in package.json and run pnpm install.`] : []),
+    ...(inCatalogs.length ? [`Raise ${raised(inCatalogs)} in the catalog itself, then install again.`] : []),
+    ...(held.length ? [`If pnpm refuses that or keeps an older version, it is because the default catalog in pnpm-workspace.yaml allows an older ${held.join(" and ")}.\nThen raise ${raised(held)} there, write "catalog:" as the version in package.json and run pnpm install.`] : []),
   ];
 }
 
