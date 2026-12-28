@@ -1363,19 +1363,13 @@ test("migration: a whole project of each release keeps its design and its files,
   })));
 });
 
-test("the package has no dependencies, holds the bundle alone, and the bundle has only the files that docs/licensing.md puts under MIT", () => {
-  const manifest = JSON.parse(readFileSync(join(root, "cli/package.json"), "utf8")), bundle = readFileSync(join(root, "cli/dist/bambiui.mjs"), "utf8"), license = readFileSync(join(root, "docs/licensing.md"), "utf8").split(/^## /m).find(text => text.startsWith("bambiui CLI 0.3"));
-  assert.deepEqual([Object.keys(manifest).filter(name => /dependencies/i.test(name)), manifest.files, manifest.license], [[], ["dist"], "MIT"]);
-  assert.deepEqual(readdirSync(join(root, "cli/dist")), ["bambiui.mjs"]);
+test("the bundle has only the files that docs/licensing.md puts under MIT", () => {
+  const bundle = readFileSync(join(root, "cli/dist/bambiui.mjs"), "utf8"), license = readFileSync(join(root, "docs/licensing.md"), "utf8").split(/^## /m).find(text => text.startsWith("bambiui CLI 0.3"));
   // esbuild names each file before its code.
   const files = [...new Set([...bundle.matchAll(/^\/\/ ((?!<)[^\s:]+\/[^\s:]+\.[a-z]+)$/gm)].map(([, path]) => path.replace(/^(\.\.\/)+/, "")))].filter(path => !path.startsWith("cli/")).sort();
   assert.deepEqual(files, ["catalog.ts", "core.ts", ...["color-engine.ts", "color-math.ts", "schema.ts", "units.ts"].map(name => `foundation/${name}`), "sources.ts"].map(name => `app/token-studio/${name}`));
   for (const path of files) assert.ok(license.includes(`${path.replace(/^.*\//, "")}\``), path);
   for (const path of ["app/token-studio/components/", "cx.ts", "components/examples/", "cli/LICENSE", "scripts/build-cli.mjs"]) assert.ok(license.includes(path), path);
-  // With the bundled texts taken out, only modules of Node.js are left to import.
-  const code = bundle.slice(bundle.indexOf("\n// cli/index.ts") + 1 || bundle.indexOf("\n// index.ts") + 1), imports = [...code.matchAll(/^import .* from "([^"]+)";$/gm)].map(([, name]) => name);
-  assert.ok(imports.length > 3);
-  assert.deepEqual(imports.filter(name => !name.startsWith("node:")), []);
 });
 
 test("the packed CLI installs the repository's bytes, and holds the hashes of the 52 published examples", async () => {

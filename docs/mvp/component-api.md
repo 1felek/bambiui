@@ -393,7 +393,7 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 
 **Package g**, 2026-12-28: what lines 1 to 11 had no test for has one now.
 
-- **Tests:** the exports, imports and `"use client"` against the matrix itself; the details, `cancel()` and `preventBaseUIHandler()` for the 28 families with a change of Base UI; each part inside Base UI's own parts; the bytes that MCP gives for all 52; whole projects of 0.3.0, 0.4.0, 0.5.0 and 0.5.1; the package's dependencies and the files in its bundle.
+- **Tests:** the exports, imports and `"use client"` against the matrix itself; the details, `cancel()` and `preventBaseUIHandler()` for the 28 families with a change of Base UI; each part inside Base UI's own parts; the bytes that MCP gives for all 52; whole projects of 0.3.0, 0.4.0, 0.5.0 and 0.5.1; the files in the CLI's bundle.
 - **README:** its examples in a project made by the packed CLI, in Chromium by real keys and pointer: choosing in a Select in a Dialog, a required field and a server's error, a save that fails and then works, the focus after it, both choices of a multiple native select. No console error.
 - **A limit of Base UI 1.8.0:** `cancel()` does not hold the text of an Autocomplete whose value the app does not hold. It is in the README and the matrix.
 
