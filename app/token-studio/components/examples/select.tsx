@@ -1,137 +1,99 @@
 "use client";
 import { Field } from "@base-ui/react/field";
-import { Select } from "@base-ui/react/select";
+import { Select, SelectGroup, SelectGroupLabel, SelectItem, SelectPopup, SelectSeparator, SelectTrigger, SelectValue, type SelectPopupProps } from "../select";
 
 const istanbul = { value: "ist", label: "Istanbul" };
 const ankara = { value: "ank", label: "Ankara" };
 const izmir = { value: "izm", label: "Izmir" };
 const cities = [istanbul, ankara, izmir];
 
-function Trigger({ placeholder }: { placeholder?: string }) {
-  return (
-    <Select.Trigger className="bui-select-trigger" aria-label="City">
-      <Select.Value placeholder={placeholder} />
-      <Select.Icon className="bui-select-icon">
-        <Chevron />
-      </Select.Icon>
-    </Select.Trigger>
-  );
-}
+const City = ({ placeholder }: { placeholder?: string }) => (
+  <SelectTrigger aria-label="City">
+    <SelectValue placeholder={placeholder} />
+  </SelectTrigger>
+);
 
-function Option({ city, disabled }: { city: (typeof cities)[number]; disabled?: boolean }) {
-  return (
-    <Select.Item value={city.value} disabled={disabled} className="bui-select-item">
-      <Select.ItemText>{city.label}</Select.ItemText>
-      <Select.ItemIndicator className="bui-select-item-indicator">
-        <Check />
-      </Select.ItemIndicator>
-    </Select.Item>
-  );
-}
+const Option = ({ city, disabled }: { city: (typeof cities)[number]; disabled?: boolean }) => <SelectItem value={city.value} disabled={disabled}>{city.label}</SelectItem>;
 
-function Popup({ children, ...props }: Select.Positioner.Props) {
-  return (
-    <Select.Portal>
-      <Select.Positioner className="bui-positioner" sideOffset={6} alignItemWithTrigger={false} {...props}>
-        <Select.Popup className="bui-select-popup">
-          <Select.List aria-label="Cities">{children ?? cities.map((city) => <Option key={city.value} city={city} />)}</Select.List>
-        </Select.Popup>
-      </Select.Positioner>
-    </Select.Portal>
-  );
-}
+const Cities = ({ children, ...props }: SelectPopupProps) => (
+  <SelectPopup aria-label="Cities" {...props}>{children ?? cities.map((city) => <Option key={city.value} city={city} />)}</SelectPopup>
+);
 
 export const Default = () => (
-  <Select.Root items={cities} defaultValue="ist">
-    <Trigger />
-    <Popup />
-  </Select.Root>
+  <Select items={cities} defaultValue="ist">
+    <City />
+    <Cities />
+  </Select>
 );
 
 export const Placeholder = () => (
-  <Select.Root items={cities}>
-    <Trigger placeholder="Pick a city" />
-    <Popup />
-  </Select.Root>
+  <Select items={cities}>
+    <City placeholder="Pick a city" />
+    <Cities />
+  </Select>
 );
 
 export const Multiple = () => (
-  <Select.Root items={cities} multiple defaultValue={["ist", "izm"]}>
-    <Trigger />
-    <Popup />
-  </Select.Root>
+  <Select items={cities} multiple defaultValue={["ist", "izm"]}>
+    <City />
+    <Cities />
+  </Select>
 );
 
 export const Grouped = () => (
-  <Select.Root items={cities} defaultValue="ank">
-    <Trigger />
-    <Popup>
-      <Select.Group>
-        <Select.GroupLabel className="bui-select-group-label">Coast</Select.GroupLabel>
+  <Select items={cities} defaultValue="ank">
+    <City />
+    <Cities>
+      <SelectGroup>
+        <SelectGroupLabel>Coast</SelectGroupLabel>
         <Option city={istanbul} />
         <Option city={izmir} />
-      </Select.Group>
-      <Select.Separator className="bui-select-separator" />
-      <Select.Group>
-        <Select.GroupLabel className="bui-select-group-label">Inland</Select.GroupLabel>
+      </SelectGroup>
+      <SelectSeparator />
+      <SelectGroup>
+        <SelectGroupLabel>Inland</SelectGroupLabel>
         <Option city={ankara} />
-      </Select.Group>
-    </Popup>
-  </Select.Root>
+      </SelectGroup>
+    </Cities>
+  </Select>
 );
 
 export const DisabledItem = () => (
-  <Select.Root items={cities} defaultValue="ist">
-    <Trigger />
-    <Popup>
+  <Select items={cities} defaultValue="ist">
+    <City />
+    <Cities>
       {cities.map((city) => <Option key={city.value} city={city} disabled={city.value === "ank"} />)}
-    </Popup>
-  </Select.Root>
+    </Cities>
+  </Select>
 );
 
 // The selected item opens on top of the trigger, like a native select on macOS.
 export const AlignedToSelectedItem = () => (
-  <Select.Root items={cities} defaultValue="ank">
-    <Trigger />
-    <Popup alignItemWithTrigger />
-  </Select.Root>
+  <Select items={cities} defaultValue="ank">
+    <City />
+    <Cities alignItemWithTrigger />
+  </Select>
 );
 
 export const ReadOnly = () => (
-  <Select.Root items={cities} defaultValue="ist" readOnly>
-    <Trigger />
-    <Popup />
-  </Select.Root>
+  <Select items={cities} defaultValue="ist" readOnly>
+    <City />
+    <Cities />
+  </Select>
 );
 
 export const Disabled = () => (
-  <Select.Root items={cities} defaultValue="ist" disabled>
-    <Trigger />
-    <Popup />
-  </Select.Root>
+  <Select items={cities} defaultValue="ist" disabled>
+    <City />
+    <Cities />
+  </Select>
 );
 
 export const Invalid = () => (
   <Field.Root invalid>
-    <Select.Root items={cities}>
-      <Trigger placeholder="Pick a city" />
-      <Popup />
-    </Select.Root>
+    <Select items={cities}>
+      <City placeholder="Pick a city" />
+      <Cities />
+    </Select>
   </Field.Root>
 );
-
-function Chevron() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-      <path d="m4 6 4 4 4-4" />
-    </svg>
-  );
-}
-
-function Check() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
-      <path d="m3.5 8.5 3 3 6-7" />
-    </svg>
-  );
-}

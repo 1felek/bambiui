@@ -22,7 +22,7 @@ Everything stays inside the project folder. An output that a symlink or Windows 
 npx bambiui init --cwd packages/ui
 ```
 
-Two outputs cannot be the same file, and none can be `bambiui.json` or `package.json`. Names that differ only in upper and lower case count as the same on every system.
+Two outputs cannot be the same file, and none can be `bambiui.json` or `package.json`. Names that differ only in upper and lower case count as the same on every system. `add` looks for such a name beside each component that is there already, so it stops, and writes nothing, when that folder cannot be listed.
 
 Each file is replaced whole, so a run that fails leaves it old or new, never cut. If a run stops part way, the message says how to finish it. One run at a time writes to a project: others wait a few seconds for `bambiui.json.lock`. If a killed run left that file behind, the next one says so; delete it when no bambiui is running. Fields you add to `bambiui.json` yourself are kept.
 

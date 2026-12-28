@@ -1,18 +1,18 @@
 "use client";
-import { Field } from "@base-ui/react/field";
-import { OTPField } from "@base-ui/react/otp-field";
+import { Field, FieldLabel } from "../field";
+import { OTPField, OTPFieldInput, OTPFieldSeparator, type OTPFieldProps } from "../otp-field";
 
 // The label names the first box; the others need a name of their own.
-function Code({ length = 6, invalid, ...props }: Partial<OTPField.Root.Props> & { invalid?: boolean }) {
+function Code({ length = 6, invalid, ...props }: Partial<OTPFieldProps> & { invalid?: boolean }) {
   return (
-    <Field.Root className="bui-field" invalid={invalid}>
-      <Field.Label className="bui-field-label">Verification code</Field.Label>
-      <OTPField.Root className="bui-otp-field" length={length} {...props}>
+    <Field invalid={invalid}>
+      <FieldLabel>Verification code</FieldLabel>
+      <OTPField length={length} {...props}>
         {Array.from({ length }, (_, index) => (
-          <OTPField.Input key={index} className="bui-otp-field-input" aria-label={index ? `Character ${index + 1} of ${length}` : undefined} />
+          <OTPFieldInput key={index} aria-label={index ? `Character ${index + 1} of ${length}` : undefined} />
         ))}
-      </OTPField.Root>
-    </Field.Root>
+      </OTPField>
+    </Field>
   );
 }
 
@@ -21,14 +21,14 @@ export const Default = () => <Code defaultValue="482" />;
 export const FourDigits = () => <Code length={4} />;
 
 export const Grouped = () => (
-  <Field.Root className="bui-field">
-    <Field.Label className="bui-field-label">Verification code</Field.Label>
-    <OTPField.Root className="bui-otp-field" length={6} defaultValue="123456">
-      {[0, 1, 2].map((index) => <OTPField.Input key={index} className="bui-otp-field-input" aria-label={index ? `Digit ${index + 1}` : undefined} />)}
-      <OTPField.Separator className="bui-otp-field-separator" />
-      {[3, 4, 5].map((index) => <OTPField.Input key={index} className="bui-otp-field-input" aria-label={`Digit ${index + 1}`} />)}
-    </OTPField.Root>
-  </Field.Root>
+  <Field>
+    <FieldLabel>Verification code</FieldLabel>
+    <OTPField length={6} defaultValue="123456">
+      {[0, 1, 2].map((index) => <OTPFieldInput key={index} aria-label={index ? `Digit ${index + 1}` : undefined} />)}
+      <OTPFieldSeparator />
+      {[3, 4, 5].map((index) => <OTPFieldInput key={index} aria-label={`Digit ${index + 1}`} />)}
+    </OTPField>
+  </Field>
 );
 
 export const Alphanumeric = () => <Code validationType="alphanumeric" defaultValue="A7K" />;
