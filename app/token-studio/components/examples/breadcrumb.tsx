@@ -1,14 +1,7 @@
 "use client";
 import * as React from "react";
-import { Menu } from "@base-ui/react/menu";
-
-function Chevron() {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <path d="m6 4 4 4-4 4" />
-    </svg>
-  );
-}
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbMenuButton, BreadcrumbPage, BreadcrumbSeparator, BreadcrumbText } from "../breadcrumb";
+import { Menu, MenuLinkItem, MenuPopup, MenuTrigger } from "../menu";
 
 function Home() {
   return (
@@ -19,39 +12,33 @@ function Home() {
 }
 
 /** Every step but the last is a link. Steps can also be any element, such as a menu. */
-function Trail({ steps, separator = <Chevron /> }: { steps: React.ReactNode[]; separator?: React.ReactNode }) {
+function Trail({ steps, separator }: { steps: React.ReactNode[]; separator?: React.ReactNode }) {
   return (
-    <nav className="bui-breadcrumb" aria-label="Breadcrumb">
-      <ol className="bui-breadcrumb-list">
+    <Breadcrumb>
+      <BreadcrumbList>
         {steps.map((step, i) => (
           <React.Fragment key={i}>
-            {i > 0 && <li className="bui-breadcrumb-separator" role="presentation" aria-hidden="true">{separator}</li>}
-            <li className="bui-breadcrumb-item">
+            {i > 0 && <BreadcrumbSeparator>{separator}</BreadcrumbSeparator>}
+            <BreadcrumbItem>
               {typeof step !== "string" ? step
-                : i === steps.length - 1 ? <span className="bui-breadcrumb-page" aria-current="page"><span className="bui-breadcrumb-text">{step}</span></span>
-                : <a className="bui-breadcrumb-link" href="#up"><span className="bui-breadcrumb-text">{step}</span></a>}
-            </li>
+                : i === steps.length - 1 ? <BreadcrumbPage><BreadcrumbText>{step}</BreadcrumbText></BreadcrumbPage>
+                : <BreadcrumbLink href="#up"><BreadcrumbText>{step}</BreadcrumbText></BreadcrumbLink>}
+            </BreadcrumbItem>
           </React.Fragment>
         ))}
-      </ol>
-    </nav>
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }
 
 function Pages({ label, children, pages }: { label?: string; children: React.ReactNode; pages: string[] }) {
   return (
-    <Menu.Root>
-      <Menu.Trigger className="bui-breadcrumb-menu" aria-label={label}>{children}</Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner className="bui-positioner" sideOffset={6} align="start">
-          <Menu.Popup className="bui-menu-popup">
-            {pages.map((page) => (
-              <Menu.LinkItem className="bui-menu-item" href="#page" key={page}>{page}</Menu.LinkItem>
-            ))}
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+    <Menu>
+      <MenuTrigger render={<BreadcrumbMenuButton />} aria-label={label}>{children}</MenuTrigger>
+      <MenuPopup align="start">
+        {pages.map((page) => <MenuLinkItem href="#page" key={page}>{page}</MenuLinkItem>)}
+      </MenuPopup>
+    </Menu>
   );
 }
 
@@ -62,11 +49,11 @@ export const SlashSeparator = () => <Trail steps={["Projects", "Forest house", "
 export const DotSeparator = () => <Trail steps={["Projects", "Forest house", "Invoices"]} separator="·" />;
 
 export const WithIcons = () => (
-  <Trail steps={[<a className="bui-breadcrumb-link" href="#home" key="home"><Home />Home</a>, "Forest house", "Invoices"]} />
+  <Trail steps={[<BreadcrumbLink href="#home" key="home"><Home />Home</BreadcrumbLink>, "Forest house", "Invoices"]} />
 );
 
 export const IconOnlyHome = () => (
-  <Trail steps={[<a className="bui-breadcrumb-link" href="#home" aria-label="Home" key="home"><Home /></a>, "Forest house", "Invoices"]} />
+  <Trail steps={[<BreadcrumbLink href="#home" aria-label="Home" key="home"><Home /></BreadcrumbLink>, "Forest house", "Invoices"]} />
 );
 
 export const Collapsed = () => (
