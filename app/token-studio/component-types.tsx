@@ -45,6 +45,42 @@ import {
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator, ToolbarToggle, ToolbarToggleGroup,
   type ToolbarButtonProps, type ToolbarGroupProps, type ToolbarInputProps, type ToolbarLinkProps, type ToolbarProps, type ToolbarSeparatorProps, type ToolbarToggleGroupProps, type ToolbarToggleProps,
 } from "./components/toolbar";
+import {
+  AlertDialog, AlertDialogActions, AlertDialogClose, AlertDialogConfirm, AlertDialogDescription, AlertDialogPopup, AlertDialogTitle, AlertDialogTrigger, createAlertDialogHandle,
+  type AlertDialogActionsProps, type AlertDialogConfirmProps, type AlertDialogDescriptionProps, type AlertDialogPopupProps, type AlertDialogTitleProps,
+} from "./components/alert-dialog";
+import {
+  Autocomplete, AutocompleteCollection, AutocompleteEmpty, AutocompleteGroup, AutocompleteGroupLabel, AutocompleteInput, AutocompleteItem, AutocompleteList, AutocompletePopup, AutocompleteSeparator, useAutocompleteFilter,
+  type AutocompleteEmptyProps, type AutocompleteGroupLabelProps, type AutocompleteInputProps, type AutocompleteItemProps, type AutocompletePopupProps, type AutocompleteSeparatorProps,
+} from "./components/autocomplete";
+import {
+  ContextMenu, ContextMenuArea, ContextMenuCheckboxItem, ContextMenuGroup, ContextMenuGroupLabel, ContextMenuItem, ContextMenuLinkItem, ContextMenuPopup, ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSeparator, ContextMenuSubmenu, ContextMenuSubmenuPopup, ContextMenuSubmenuTrigger, ContextMenuTrigger,
+  type ContextMenuAreaProps, type ContextMenuPopupProps,
+} from "./components/context-menu";
+import {
+  createDrawerHandle, Drawer, DrawerActions, DrawerClose, DrawerDescription, DrawerPopup, DrawerTitle, DrawerTrigger,
+  type DrawerActionsProps, type DrawerDescriptionProps, type DrawerPopupProps, type DrawerProps, type DrawerTitleProps,
+} from "./components/drawer";
+import {
+  Menubar, MenubarCheckboxItem, MenubarGroup, MenubarGroupLabel, MenubarItem, MenubarLinkItem, MenubarMenu, MenubarPopup, MenubarRadioGroup, MenubarRadioItem, MenubarSeparator, MenubarSubmenu, MenubarSubmenuPopup, MenubarSubmenuTrigger, MenubarTrigger,
+  type MenubarProps, type MenubarTriggerProps,
+} from "./components/menubar";
+import {
+  NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuLinkDescription, NavigationMenuLinkTitle, NavigationMenuList, NavigationMenuPopup, NavigationMenuTrigger, NavigationMenuTriggerLink,
+  type NavigationMenuContentProps, type NavigationMenuLinkDescriptionProps, type NavigationMenuLinkProps, type NavigationMenuLinkTitleProps, type NavigationMenuListProps, type NavigationMenuPopupProps, type NavigationMenuProps, type NavigationMenuTriggerLinkProps, type NavigationMenuTriggerProps,
+} from "./components/navigation-menu";
+import {
+  createPopoverHandle, Popover, PopoverClose, PopoverDescription, PopoverPopup, PopoverTitle, PopoverTrigger,
+  type PopoverCloseProps, type PopoverDescriptionProps, type PopoverPopupProps, type PopoverTitleProps,
+} from "./components/popover";
+import {
+  createPreviewCardHandle, PreviewCard, PreviewCardDescription, PreviewCardPopup, PreviewCardTitle, PreviewCardTrigger,
+  type PreviewCardDescriptionProps, type PreviewCardPopupProps, type PreviewCardTitleProps, type PreviewCardTriggerProps,
+} from "./components/preview-card";
+import {
+  createToastManager, Toast, ToastAction, ToastClose, ToastDescription, ToastProvider, ToastText, ToastTitle, ToastViewport, useToastManager,
+  type ToastActionProps, type ToastCloseProps, type ToastDescriptionProps, type ToastProps, type ToastTextProps, type ToastTitleProps, type ToastViewportProps,
+} from "./components/toast";
 
 export const text: string = cx("bui-button", undefined);
 
@@ -265,6 +301,246 @@ export function Tooltips() {
   );
 }
 
+type Tag = { id: number; value: string };
+export function Autocompletes({ tags, container }: { tags: Tag[]; container: HTMLElement | null }) {
+  const [text, setText] = React.useState("");
+  const input = React.useRef<HTMLInputElement>(null), box = React.useRef<HTMLDivElement>(null);
+  const { contains } = useAutocompleteFilter({ sensitivity: "base" });
+  return (
+    <>
+      <Autocomplete items={tags} value={text} onValueChange={(value, details) => { if (details.reason === "input-change") setText(value.trim()); else details.cancel(); }} itemToStringValue={(tag) => tag.value} filter={(tag, query) => contains(tag.value, query)} mode="both" autoHighlight="always" limit={5} openOnInputClick name="tag" required readOnly disabled>
+        <AutocompleteInput ref={input} placeholder="Tag" aria-label="Tag" className={(state) => (state.open ? "on" : undefined)} render={<textarea />} />
+        <AutocompletePopup ref={box} side="top" align="end" sideOffset={2} alignOffset={1} positioner={{ collisionPadding: 8 }} portal={{ container }} className={(state) => (state.empty ? "none" : undefined)}>
+          <AutocompleteEmpty ref={box} className="mine">None.</AutocompleteEmpty>
+          <AutocompleteList>{(tag: Tag) => <AutocompleteItem key={tag.id} ref={box} value={tag} disabled className={(state) => (state.highlighted ? "lit" : undefined)} onClick={(event) => event.preventBaseUIHandler()}>{tag.value}</AutocompleteItem>}</AutocompleteList>
+          <AutocompleteGroup items={tags}><AutocompleteGroupLabel ref={box}>All</AutocompleteGroupLabel><AutocompleteCollection>{(tag: Tag) => <AutocompleteItem key={tag.id} value={tag} />}</AutocompleteCollection></AutocompleteGroup>
+          <AutocompleteSeparator ref={box} />
+        </AutocompletePopup>
+      </Autocomplete>
+      {/* @ts-expect-error the items say what the filter gets */}
+      <Autocomplete items={tags} filter={(tag: number) => tag > 1} />
+      {/* @ts-expect-error the value is text; for a choice from a list there is Combobox */}
+      <Autocomplete items={tags} value={tags[0]} />
+      {/* @ts-expect-error not one of the modes */}
+      <Autocomplete items={tags} mode="filter" />
+      {/* @ts-expect-error it has no arrow */}
+      <AutocompletePopup arrow />
+      {/* @ts-expect-error nothing is checked, so there is no mark */}
+      <AutocompleteItem indicator="x" />
+    </>
+  );
+}
+
+export function ContextMenus({ container }: { container: HTMLElement | null }) {
+  const area = React.useRef<HTMLDivElement>(null);
+  return (
+    <ContextMenu disabled={false} onOpenChange={(open, details) => (open ? details.cancel() : details.reason)}>
+      <ContextMenuTrigger ref={area} render={<figure />}><b>Photo</b></ContextMenuTrigger>
+      <ContextMenuArea ref={area} className={(state) => (state.open ? "on" : undefined)}>Here</ContextMenuArea>
+      <ContextMenuPopup ref={area} aria-label="Photo" side="right" align="end" sideOffset={2} alignOffset={1} positioner={{ sticky: true }} portal={{ container }}>
+        <ContextMenuGroup><ContextMenuGroupLabel>Edit</ContextMenuGroupLabel><ContextMenuItem tone="danger">Delete</ContextMenuItem><ContextMenuLinkItem href="/">Home</ContextMenuLinkItem></ContextMenuGroup>
+        <ContextMenuSeparator />
+        <ContextMenuCheckboxItem indicator="on">Grid</ContextMenuCheckboxItem>
+        <ContextMenuRadioGroup value="a"><ContextMenuRadioItem value="a">A</ContextMenuRadioItem></ContextMenuRadioGroup>
+        <ContextMenuSubmenu><ContextMenuSubmenuTrigger icon="+">More</ContextMenuSubmenuTrigger><ContextMenuSubmenuPopup arrow /></ContextMenuSubmenu>
+      </ContextMenuPopup>
+      {/* @ts-expect-error it opens at the pointer, so an arrow has nothing to point at */}
+      <ContextMenuPopup arrow />
+      {/* @ts-expect-error it is always modal */}
+      <ContextMenu modal={false} />
+      {/* @ts-expect-error a value that the CSS does not have */}
+      <ContextMenuItem tone="warning" />
+    </ContextMenu>
+  );
+}
+
+export function Menubars() {
+  const bar = React.useRef<HTMLDivElement>(null), trigger = React.useRef<HTMLButtonElement>(null);
+  return (
+    <Menubar ref={bar} aria-label="Editor" orientation="vertical" modal={false} loopFocus disabled className={(state) => state.orientation}>
+      <MenubarMenu onOpenChange={(open, details) => (open ? details.cancel() : undefined)}>
+        <MenubarTrigger ref={trigger} disabled className={(state) => (state.open ? "on" : undefined)} onClick={(event) => event.preventBaseUIHandler()}>File</MenubarTrigger>
+        <MenubarPopup side="right" align="start" arrow>
+          <MenubarGroup><MenubarGroupLabel>Page</MenubarGroupLabel><MenubarItem tone="danger">Delete</MenubarItem><MenubarLinkItem href="/">Home</MenubarLinkItem></MenubarGroup>
+          <MenubarSeparator />
+          <MenubarCheckboxItem defaultChecked>Grid</MenubarCheckboxItem>
+          <MenubarRadioGroup><MenubarRadioItem value={1}>One</MenubarRadioItem></MenubarRadioGroup>
+          <MenubarSubmenu><MenubarSubmenuTrigger>More</MenubarSubmenuTrigger><MenubarSubmenuPopup /></MenubarSubmenu>
+        </MenubarPopup>
+      </MenubarMenu>
+      {/* the payload of a handle is typed through our trigger */}
+      <MenubarTrigger handle={createMenuHandle<number>()} payload={1} />
+      {/* @ts-expect-error the handle says what the payload is */}
+      <MenubarTrigger handle={createMenuHandle<number>()} payload="1" />
+      {/* @ts-expect-error not a direction */}
+      <Menubar orientation="diagonal" />
+      {/* @ts-expect-error the bar has the looks, not the trigger */}
+      <MenubarTrigger variant="soft" />
+    </Menubar>
+  );
+}
+
+const removal = createAlertDialogHandle<{ id: string }>();
+export function AlertDialogs({ container }: { container: HTMLElement | null }) {
+  const [open, setOpen] = React.useState(false);
+  const popup = React.useRef<HTMLDivElement>(null), title = React.useRef<HTMLHeadingElement>(null), text = React.useRef<HTMLParagraphElement>(null), button = React.useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <AlertDialogTrigger handle={removal} payload={{ id: "1" }} render={<Button variant="outline" />}>Delete</AlertDialogTrigger>
+      {/* @ts-expect-error the handle says what the payload is */}
+      <AlertDialogTrigger handle={removal} payload="1" />
+      <AlertDialog handle={removal} open={open} onOpenChange={(next, details) => (details.reason === "escape-key" ? details.cancel() : setOpen(next))}>
+        {({ payload }) => (
+          <AlertDialogPopup ref={popup} backdrop={{ className: "dim", forceRender: true }} portal={{ container }} initialFocus={button} className={(state) => (state.nested ? "inner" : undefined)}>
+            <AlertDialogTitle ref={title} render={<h3 />}>{payload?.id}</AlertDialogTitle>
+            <AlertDialogDescription ref={text}>For everyone.</AlertDialogDescription>
+            <AlertDialogActions ref={popup}>
+              <AlertDialogClose render={<Button variant="ghost" />}>Keep it</AlertDialogClose>
+              <AlertDialogConfirm ref={button} disabled onClick={(event) => event.preventBaseUIHandler()} className={(state) => (state.disabled ? "off" : undefined)}>Delete</AlertDialogConfirm>
+              <AlertDialogConfirm nativeButton={false} render={<div />} />
+            </AlertDialogActions>
+          </AlertDialogPopup>
+        )}
+      </AlertDialog>
+      <AlertDialogPopup backdrop={false} />
+      {/* @ts-expect-error it is always modal */}
+      <AlertDialog modal={false} />
+      {/* @ts-expect-error a press outside never closes it, so there is nothing to switch off */}
+      <AlertDialog disablePointerDismissal />
+      {/* @ts-expect-error it is the red button */}
+      <AlertDialogConfirm variant="soft" />
+      {/* @ts-expect-error native, so it has no state */}
+      <AlertDialogActions className={() => "x"} />
+    </>
+  );
+}
+
+const filters = createDrawerHandle<number>();
+export function Drawers({ container }: { container: HTMLElement | null }) {
+  const [snap, setSnap] = React.useState<DrawerProps["snapPoint"]>(0.5);
+  const popup = React.useRef<HTMLDivElement>(null);
+  return (
+    <>
+      <DrawerTrigger handle={filters} payload={1}>Filters</DrawerTrigger>
+      <Drawer handle={filters} swipeDirection="right" modal={false} snapPoints={[0.5, 1]} snapPoint={snap} onSnapPointChange={(next, details) => { setSnap(next); details.cancel(); }} onOpenChange={(open, details) => (details.reason === "swipe" ? details.cancel() : open)}>
+        {({ payload }) => (
+          <DrawerPopup ref={popup} backdrop={{ className: "dim" }} portal={{ container }} viewport={{ className: "mine", ref: popup }} className={(state) => state.swipeDirection}>
+            <DrawerTitle>{payload?.toFixed()}</DrawerTitle><DrawerDescription>Newest first.</DrawerDescription>
+            <DrawerActions className="mine"><DrawerClose render={<Button />}>Done</DrawerClose></DrawerActions>
+          </DrawerPopup>
+        )}
+      </Drawer>
+      <DrawerPopup backdrop={false} />
+      {/* @ts-expect-error the edge is the `swipeDirection` of Drawer, and it is called `down` */}
+      <Drawer swipeDirection="bottom" />
+      {/* @ts-expect-error the edge belongs to Drawer */}
+      <DrawerPopup side="left" />
+      {/* @ts-expect-error props, not a class */}
+      <DrawerPopup viewport="mine" />
+    </>
+  );
+}
+
+const release = createPopoverHandle<string>();
+export function Popovers({ container }: { container: HTMLElement | null }) {
+  const popup = React.useRef<HTMLDivElement>(null), title = React.useRef<HTMLHeadingElement>(null), close = React.useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <PopoverTrigger handle={release} payload="1.2" openOnHover delay={100} render={<Button />}>Details</PopoverTrigger>
+      <Popover handle={release} modal="trap-focus" onOpenChange={(open, details) => (details.reason === "outside-press" ? details.cancel() : open)}>
+        {({ payload }) => (
+          <PopoverPopup ref={popup} side="left" align="start" sideOffset={2} alignOffset={1} arrow backdrop={{}} positioner={{ anchor: popup }} portal={{ container }} initialFocus={close} className={(state) => state.side}>
+            <PopoverTitle ref={title} render={<h3 />}>{payload?.trim()}</PopoverTitle><PopoverDescription>Yesterday.</PopoverDescription><PopoverClose ref={close} render={<Button variant="soft" />}>Got it</PopoverClose>
+          </PopoverPopup>
+        )}
+      </Popover>
+      {/* @ts-expect-error props: there is none without asking */}
+      <PopoverPopup backdrop={true} />
+      {/* @ts-expect-error not a side */}
+      <PopoverPopup side="center" />
+      {/* @ts-expect-error the look is on the Button given with `render` */}
+      <PopoverClose variant="soft" />
+    </>
+  );
+}
+
+const person = createPreviewCardHandle<{ name: string }>();
+export function PreviewCards({ container }: { container: HTMLElement | null }) {
+  const link = React.useRef<HTMLAnchorElement>(null), popup = React.useRef<HTMLDivElement>(null), title = React.useRef<HTMLElement>(null);
+  return (
+    <>
+      <PreviewCardTrigger ref={link} handle={person} payload={{ name: "Ada" }} href="/ada" delay={100} closeDelay={0} className={(state) => (state.open ? "on" : undefined)} render={<a data-router="" />}>Ada</PreviewCardTrigger>
+      {/* @ts-expect-error the handle says what the payload is */}
+      <PreviewCardTrigger handle={person} payload="Ada" />
+      <PreviewCard handle={person} onOpenChange={(open, details) => (open ? details.cancel() : undefined)}>
+        {({ payload }) => <PreviewCardPopup ref={popup} side="top" align="start" sideOffset={2} arrow positioner={{ sticky: true }} portal={{ container }}><PreviewCardTitle ref={title}>{payload?.name}</PreviewCardTitle><PreviewCardDescription title="Bio">Text</PreviewCardDescription></PreviewCardPopup>}
+      </PreviewCard>
+      {/* @ts-expect-error it is not modal, so it has no backdrop */}
+      <PreviewCardPopup backdrop={{}} />
+      {/* @ts-expect-error native, so it is always a `strong` */}
+      <PreviewCardTitle render={<h2 />} />
+    </>
+  );
+}
+
+export function NavigationMenus({ container }: { container: HTMLElement | null }) {
+  const [value, setValue] = React.useState<"product" | null>(null);
+  const nav = React.useRef<HTMLElement>(null), list = React.useRef<HTMLUListElement>(null), trigger = React.useRef<HTMLButtonElement>(null), link = React.useRef<HTMLAnchorElement>(null), box = React.useRef<HTMLDivElement>(null);
+  return (
+    <NavigationMenu ref={nav} aria-label="Site" orientation="vertical" delay={100} closeDelay={0} value={value} onValueChange={(next, details) => { if (details.reason === "link-press") details.cancel(); else setValue(next); }} className={(state) => (state.open ? "on" : undefined)}>
+      <NavigationMenuList ref={list}>
+        <NavigationMenuItem value="product">
+          <NavigationMenuTrigger ref={trigger} icon={<svg />} disabled className={(state) => (state.open ? "on" : undefined)}>Product</NavigationMenuTrigger>
+          <NavigationMenuContent ref={box} keepMounted><NavigationMenuLink ref={link} href="/tokens" active closeOnClick render={<a data-router="" />}><NavigationMenuLinkTitle>Tokens</NavigationMenuLinkTitle><NavigationMenuLinkDescription>Color.</NavigationMenuLinkDescription></NavigationMenuLink></NavigationMenuContent>
+        </NavigationMenuItem>
+        <NavigationMenuItem><NavigationMenuTriggerLink ref={link} href="/pricing" active>Pricing</NavigationMenuTriggerLink></NavigationMenuItem>
+      </NavigationMenuList>
+      <NavigationMenuPopup ref={nav} side="right" align="start" sideOffset={2} alignOffset={1} positioner={{ collisionPadding: 8 }} portal={{ container }} />
+      {/* @ts-expect-error the controlled value says what the next one is */}
+      <NavigationMenu value={value} onValueChange={(next: number | null) => next} />
+      {/* @ts-expect-error it has no arrow */}
+      <NavigationMenuPopup arrow />
+      {/* @ts-expect-error a link opens nothing, so it has no icon */}
+      <NavigationMenuTriggerLink icon="+" />
+      {/* @ts-expect-error a trigger is no link */}
+      <NavigationMenuTrigger href="/" />
+    </NavigationMenu>
+  );
+}
+
+const outside = createToastManager<{ by: string }>();
+export function Toasts({ container }: { container: HTMLElement | null }) {
+  const manager = useToastManager<{ by: string }>();
+  const box = React.useRef<HTMLDivElement>(null), button = React.useRef<HTMLButtonElement>(null);
+  const save = async () => {
+    const id = manager.add({ title: "Saved", type: "success", priority: "high", timeout: 0, data: { by: "Ada" }, actionProps: { children: "Undo", onClick: () => manager.close(id) } });
+    manager.update(id, { title: "Saved again" });
+    const name: string = await manager.promise(Promise.resolve("a.png"), { loading: "Uploading", success: (file) => ({ title: file.toUpperCase() }), error: "Failed" });
+    // @ts-expect-error the data has another type
+    outside.add({ data: { by: 1 } });
+    return name;
+  };
+  return (
+    <ToastProvider toastManager={outside} limit={2} timeout={4000}>
+      <Button onClick={save}>Save</Button>
+      <ToastViewport ref={box} className={(state) => (state.expanded ? "on" : undefined)} portal={{ container }} onFocus={(event) => event.currentTarget.id} />
+      <ToastViewport>
+        {(toast) => (
+          <Toast ref={box} key={toast.id} toast={toast} swipeDirection={["left", "up"]} className={(state) => state.type}>
+            <ToastText ref={box}><ToastTitle render={<h3 />} /><ToastDescription>{toast.description}</ToastDescription></ToastText><ToastAction ref={button} /><ToastClose ref={button} aria-label="Close" />
+          </Toast>
+        )}
+      </ToastViewport>
+      {/* @ts-expect-error a function: the toasts are drawn one by one */}
+      <ToastViewport><p>Nothing</p></ToastViewport>
+      {/* @ts-expect-error it draws the toast it is given */}
+      <Toast>Saved</Toast>
+      {/* @ts-expect-error the kind of a toast is its `type`, given to `add` */}
+      <Toast toast={{ id: "a" }} tone="success" />
+    </ToastProvider>
+  );
+}
+
 /** Each props type fits its component, so an app can wrap a part. */
 export const wrapped = {
   Button: (props: ButtonProps) => <Button {...props} />,
@@ -296,6 +572,50 @@ export const wrapped = {
   MenuGroupLabel: (props: MenuGroupLabelProps) => <MenuGroupLabel {...props} />,
   MenuSeparator: (props: MenuSeparatorProps) => <MenuSeparator {...props} />,
   TooltipPopup: (props: TooltipPopupProps) => <TooltipPopup {...props} />,
+  AlertDialogPopup: (props: AlertDialogPopupProps) => <AlertDialogPopup {...props} />,
+  AlertDialogTitle: (props: AlertDialogTitleProps) => <AlertDialogTitle {...props} />,
+  AlertDialogDescription: (props: AlertDialogDescriptionProps) => <AlertDialogDescription {...props} />,
+  AlertDialogActions: (props: AlertDialogActionsProps) => <AlertDialogActions {...props} />,
+  AlertDialogConfirm: (props: AlertDialogConfirmProps) => <AlertDialogConfirm {...props} />,
+  AutocompleteInput: (props: AutocompleteInputProps) => <AutocompleteInput {...props} />,
+  AutocompletePopup: (props: AutocompletePopupProps) => <AutocompletePopup {...props} />,
+  AutocompleteEmpty: (props: AutocompleteEmptyProps) => <AutocompleteEmpty {...props} />,
+  AutocompleteItem: (props: AutocompleteItemProps) => <AutocompleteItem {...props} />,
+  AutocompleteGroupLabel: (props: AutocompleteGroupLabelProps) => <AutocompleteGroupLabel {...props} />,
+  AutocompleteSeparator: (props: AutocompleteSeparatorProps) => <AutocompleteSeparator {...props} />,
+  ContextMenuArea: (props: ContextMenuAreaProps) => <ContextMenuArea {...props} />,
+  ContextMenuPopup: (props: ContextMenuPopupProps) => <ContextMenuPopup {...props} />,
+  Drawer: (props: DrawerProps) => <Drawer {...props} />,
+  DrawerPopup: (props: DrawerPopupProps) => <DrawerPopup {...props} />,
+  DrawerTitle: (props: DrawerTitleProps) => <DrawerTitle {...props} />,
+  DrawerDescription: (props: DrawerDescriptionProps) => <DrawerDescription {...props} />,
+  DrawerActions: (props: DrawerActionsProps) => <DrawerActions {...props} />,
+  Menubar: (props: MenubarProps) => <Menubar {...props} />,
+  MenubarTrigger: (props: MenubarTriggerProps) => <MenubarTrigger {...props} />,
+  NavigationMenu: (props: NavigationMenuProps) => <NavigationMenu {...props} />,
+  NavigationMenuList: (props: NavigationMenuListProps) => <NavigationMenuList {...props} />,
+  NavigationMenuTrigger: (props: NavigationMenuTriggerProps) => <NavigationMenuTrigger {...props} />,
+  NavigationMenuTriggerLink: (props: NavigationMenuTriggerLinkProps) => <NavigationMenuTriggerLink {...props} />,
+  NavigationMenuContent: (props: NavigationMenuContentProps) => <NavigationMenuContent {...props} />,
+  NavigationMenuLink: (props: NavigationMenuLinkProps) => <NavigationMenuLink {...props} />,
+  NavigationMenuLinkTitle: (props: NavigationMenuLinkTitleProps) => <NavigationMenuLinkTitle {...props} />,
+  NavigationMenuLinkDescription: (props: NavigationMenuLinkDescriptionProps) => <NavigationMenuLinkDescription {...props} />,
+  NavigationMenuPopup: (props: NavigationMenuPopupProps) => <NavigationMenuPopup {...props} />,
+  PopoverPopup: (props: PopoverPopupProps) => <PopoverPopup {...props} />,
+  PopoverTitle: (props: PopoverTitleProps) => <PopoverTitle {...props} />,
+  PopoverDescription: (props: PopoverDescriptionProps) => <PopoverDescription {...props} />,
+  PopoverClose: (props: PopoverCloseProps) => <PopoverClose {...props} />,
+  PreviewCardTrigger: (props: PreviewCardTriggerProps) => <PreviewCardTrigger {...props} />,
+  PreviewCardPopup: (props: PreviewCardPopupProps) => <PreviewCardPopup {...props} />,
+  PreviewCardTitle: (props: PreviewCardTitleProps) => <PreviewCardTitle {...props} />,
+  PreviewCardDescription: (props: PreviewCardDescriptionProps) => <PreviewCardDescription {...props} />,
+  Toast: (props: ToastProps) => <Toast {...props} />,
+  ToastText: (props: ToastTextProps) => <ToastText {...props} />,
+  ToastTitle: (props: ToastTitleProps) => <ToastTitle {...props} />,
+  ToastDescription: (props: ToastDescriptionProps) => <ToastDescription {...props} />,
+  ToastAction: (props: ToastActionProps) => <ToastAction {...props} />,
+  ToastClose: (props: ToastCloseProps) => <ToastClose {...props} />,
+  ToastViewport: (props: ToastViewportProps) => <ToastViewport {...props} />,
 };
 
 /* ---------- package c2: select, combobox, tabs, table ---------- */
