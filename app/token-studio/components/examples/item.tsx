@@ -1,7 +1,8 @@
 "use client";
-import { Avatar } from "@base-ui/react/avatar";
-import { Button } from "@base-ui/react/button";
-import { Menu } from "@base-ui/react/menu";
+import { Avatar, AvatarFallback } from "../avatar";
+import { Button } from "../button";
+import { Item, ItemActions, ItemChevron, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemHeader, ItemImage, ItemMedia, ItemTitle } from "../item";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../menu";
 
 const cover =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23c9d7e8'/%3E%3Cpath d='M0 40 14 18l8 10 6-7 12 19z' fill='%23455a75'/%3E%3C/svg%3E";
@@ -12,151 +13,141 @@ const Folder = () => (
   </svg>
 );
 
-const Chevron = () => (
-  <svg className="bui-item-chevron" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-    <path d="m6 4 4 4-4 4" />
-  </svg>
-);
-
 const Person = ({ initials }: { initials: string }) => (
-  <span className="bui-item-media">
-    <Avatar.Root className="bui-avatar" aria-hidden="true"><Avatar.Fallback className="bui-avatar-fallback">{initials}</Avatar.Fallback></Avatar.Root>
-  </span>
+  <ItemMedia>
+    <Avatar aria-hidden="true"><AvatarFallback>{initials}</AvatarFallback></Avatar>
+  </ItemMedia>
 );
 
 export const Default = () => (
-  <div className="bui-item">
-    <div className="bui-item-content">
-      <span className="bui-item-title">Weekly report</span>
-      <span className="bui-item-description">Sent every Monday.</span>
-    </div>
-    <div className="bui-item-actions"><Button className="bui-button" data-variant="outline">Edit</Button></div>
-  </div>
+  <Item>
+    <ItemContent>
+      <ItemTitle>Weekly report</ItemTitle>
+      <ItemDescription>Sent every Monday.</ItemDescription>
+    </ItemContent>
+    <ItemActions><Button variant="outline">Edit</Button></ItemActions>
+  </Item>
 );
 
 export const Outline = () => (
-  <div className="bui-item" data-variant="outline">
-    <div className="bui-item-content">
-      <span className="bui-item-title">Two-step sign-in</span>
-      <span className="bui-item-description">Ask for a code on new devices.</span>
-    </div>
-    <div className="bui-item-actions"><Button className="bui-button" data-variant="soft">Turn on</Button></div>
-  </div>
+  <Item variant="outline">
+    <ItemContent>
+      <ItemTitle>Two-step sign-in</ItemTitle>
+      <ItemDescription>Ask for a code on new devices.</ItemDescription>
+    </ItemContent>
+    <ItemActions><Button variant="soft">Turn on</Button></ItemActions>
+  </Item>
 );
 
 export const Filled = () => (
-  <div className="bui-item" data-variant="filled">
-    <div className="bui-item-content">
-      <span className="bui-item-title">Storage</span>
-      <span className="bui-item-description">12 of 50 GB used.</span>
-    </div>
-  </div>
+  <Item variant="filled">
+    <ItemContent>
+      <ItemTitle>Storage</ItemTitle>
+      <ItemDescription>12 of 50 GB used.</ItemDescription>
+    </ItemContent>
+  </Item>
 );
 
 export const Small = () => (
-  <div className="bui-item" data-variant="outline" data-size="small">
-    <div className="bui-item-content"><span className="bui-item-title">Notes.pdf</span></div>
-    <div className="bui-item-actions">240 KB</div>
-  </div>
+  <Item variant="outline" size="small">
+    <ItemContent><ItemTitle>Notes.pdf</ItemTitle></ItemContent>
+    <ItemActions>240 KB</ItemActions>
+  </Item>
 );
 
 export const WithIcon = () => (
-  <div className="bui-item" data-variant="outline">
-    <span className="bui-item-media" data-variant="icon"><Folder /></span>
-    <div className="bui-item-content">
-      <span className="bui-item-title">Contracts</span>
-      <span className="bui-item-description">14 files</span>
-    </div>
-  </div>
+  <Item variant="outline">
+    <ItemMedia variant="icon"><Folder /></ItemMedia>
+    <ItemContent>
+      <ItemTitle>Contracts</ItemTitle>
+      <ItemDescription>14 files</ItemDescription>
+    </ItemContent>
+  </Item>
 );
 
 export const WithAvatar = () => (
-  <div className="bui-item" data-variant="outline">
+  <Item variant="outline">
     <Person initials="DA" />
-    <div className="bui-item-content">
-      <span className="bui-item-title">Deniz Acar</span>
-      <span className="bui-item-description">Editor</span>
-    </div>
-  </div>
+    <ItemContent>
+      <ItemTitle>Deniz Acar</ItemTitle>
+      <ItemDescription>Editor</ItemDescription>
+    </ItemContent>
+  </Item>
 );
 
 export const WithImage = () => (
-  <div className="bui-item" data-variant="outline">
-    <span className="bui-item-media"><img className="bui-item-image" src={cover} alt="" /></span>
-    <div className="bui-item-content">
-      <span className="bui-item-title">Ridge walk</span>
-      <span className="bui-item-description">14 km, 5 hours</span>
-    </div>
-  </div>
+  <Item variant="outline">
+    <ItemMedia><ItemImage src={cover} alt="" /></ItemMedia>
+    <ItemContent>
+      <ItemTitle>Ridge walk</ItemTitle>
+      <ItemDescription>14 km, 5 hours</ItemDescription>
+    </ItemContent>
+  </Item>
 );
 
 export const LinkItem = () => (
-  <a className="bui-item" data-variant="outline" href="#billing">
-    <span className="bui-item-content">
-      <span className="bui-item-title">Billing</span>
-      <span className="bui-item-description">Plan, card and invoices.</span>
-    </span>
-    <span className="bui-item-actions"><Chevron /></span>
-  </a>
+  <Item variant="outline" render={<a href="#billing" />}>
+    <ItemContent render={<span />}>
+      <ItemTitle>Billing</ItemTitle>
+      <ItemDescription>Plan, card and invoices.</ItemDescription>
+    </ItemContent>
+    <ItemActions render={<span />}><ItemChevron /></ItemActions>
+  </Item>
 );
 
 export const WithMenu = () => (
-  <div className="bui-item" data-variant="outline">
+  <Item variant="outline">
     <Person initials="EK" />
-    <div className="bui-item-content">
-      <span className="bui-item-title">Ela Kaya</span>
-      <span className="bui-item-description">Viewer</span>
-    </div>
-    <div className="bui-item-actions">
-      <Menu.Root>
-        <Menu.Trigger className="bui-button" data-variant="ghost" aria-label="Actions for Ela Kaya">⋯</Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner className="bui-positioner" sideOffset={6} align="end">
-            <Menu.Popup className="bui-menu-popup">
-              <Menu.Item className="bui-menu-item">Make editor</Menu.Item>
-              <Menu.Item className="bui-menu-item" data-tone="danger">Remove</Menu.Item>
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
-    </div>
-  </div>
+    <ItemContent>
+      <ItemTitle>Ela Kaya</ItemTitle>
+      <ItemDescription>Viewer</ItemDescription>
+    </ItemContent>
+    <ItemActions>
+      <Menu>
+        <MenuTrigger render={<Button variant="ghost" />} aria-label="Actions for Ela Kaya">⋯</MenuTrigger>
+        <MenuPopup align="end">
+          <MenuItem>Make editor</MenuItem>
+          <MenuItem tone="danger">Remove</MenuItem>
+        </MenuPopup>
+      </Menu>
+    </ItemActions>
+  </Item>
 );
 
 export const HeaderAndFooter = () => (
-  <div className="bui-item" data-variant="outline">
-    <div className="bui-item-header"><span>Invoice</span><span>INV-104</span></div>
-    <div className="bui-item-content">
-      <span className="bui-item-title">Forest Ltd</span>
-      <span className="bui-item-description">Kitchen drawings, second round.</span>
-    </div>
-    <div className="bui-item-footer"><span>Due January 14</span><span>$1,200</span></div>
-  </div>
+  <Item variant="outline">
+    <ItemHeader><span>Invoice</span><span>INV-104</span></ItemHeader>
+    <ItemContent>
+      <ItemTitle>Forest Ltd</ItemTitle>
+      <ItemDescription>Kitchen drawings, second round.</ItemDescription>
+    </ItemContent>
+    <ItemFooter><span>Due January 14</span><span>$1,200</span></ItemFooter>
+  </Item>
 );
 
 export const Group = () => (
-  <ul className="bui-item-group">
+  <ItemGroup>
     {[{ initials: "DA", name: "Deniz Acar", role: "Editor" }, { initials: "EK", name: "Ela Kaya", role: "Viewer" }].map(({ initials, name, role }) => (
       <li key={name}>
-        <div className="bui-item" data-variant="outline" data-size="small">
+        <Item variant="outline" size="small">
           <Person initials={initials} />
-          <div className="bui-item-content"><span className="bui-item-title">{name}</span></div>
-          <div className="bui-item-actions">{role}</div>
-        </div>
+          <ItemContent><ItemTitle>{name}</ItemTitle></ItemContent>
+          <ItemActions>{role}</ItemActions>
+        </Item>
       </li>
     ))}
-  </ul>
+  </ItemGroup>
 );
 
 export const DividedGroup = () => (
-  <ul className="bui-item-group" data-divided="">
+  <ItemGroup divided>
     {[["Subtotal", "$1,000"], ["Tax", "$200"], ["Total", "$1,200"]].map(([label, amount]) => (
       <li key={label}>
-        <div className="bui-item" data-size="small">
-          <div className="bui-item-content"><span className="bui-item-title">{label}</span></div>
-          <div className="bui-item-actions">{amount}</div>
-        </div>
+        <Item size="small">
+          <ItemContent><ItemTitle>{label}</ItemTitle></ItemContent>
+          <ItemActions>{amount}</ItemActions>
+        </Item>
       </li>
     ))}
-  </ul>
+  </ItemGroup>
 );

@@ -1,15 +1,13 @@
 "use client";
-import { Meter } from "@base-ui/react/meter";
+import { Meter, MeterLabel, MeterTrack, MeterValue, type MeterProps } from "../meter";
 
-function Bar({ label = "Storage used", ...props }: Meter.Root.Props & { label?: string }) {
+function Bar({ label = "Storage used", ...props }: MeterProps & { label?: string }) {
   return (
-    <Meter.Root className="bui-meter" {...props}>
-      <Meter.Label className="bui-meter-label">{label}</Meter.Label>
-      <Meter.Value className="bui-meter-value" />
-      <Meter.Track className="bui-meter-track">
-        <Meter.Indicator className="bui-meter-indicator" />
-      </Meter.Track>
-    </Meter.Root>
+    <Meter {...props}>
+      <MeterLabel>{label}</MeterLabel>
+      <MeterValue />
+      <MeterTrack />
+    </Meter>
   );
 }
 
