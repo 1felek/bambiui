@@ -1,9 +1,5 @@
 "use client";
 import * as React from "react";
-import { Button } from "@base-ui/react/button";
-import { Checkbox } from "@base-ui/react/checkbox";
-import { Input } from "@base-ui/react/input";
-import { Menu } from "@base-ui/react/menu";
 import {
   columnFilteringFeature,
   columnVisibilityFeature,
@@ -23,6 +19,13 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
+import { Button } from "../button";
+import { Checkbox } from "../checkbox";
+import { Input } from "../input";
+import { Menu, MenuCheckboxItem, MenuItem, MenuPopup, MenuTrigger } from "../menu";
+import {
+  Table, TableBar, TableDetail, TableEmpty, TableHidden, TableIconButton, TableLayout, TableSkeleton, TableSort, TableStatus, type TableProps,
+} from "../table";
 
 type Invoice = { id: string; client: string; status: "Paid" | "Open" | "Late"; amount: number };
 
@@ -39,85 +42,75 @@ const money = (value: number) => value.toLocaleString("en-US", { style: "currenc
 
 /* ---------- plain tables: only markup and classes ---------- */
 
-type PlainProps = { rows?: Invoice[]; caption?: string; footer?: boolean; height?: number } & React.ComponentProps<"table">;
+type PlainProps = { rows?: Invoice[]; footer?: boolean } & Partial<TableProps>;
 
-function Plain({ rows = invoices.slice(0, 4), caption = "Latest invoices", footer, height, ...props }: PlainProps) {
-  const id = React.useId();
-  return (
-    // The box scrolls when the table does not fit, so it has to be reachable with the keyboard.
-    <div className="bui-table-box" role="region" aria-labelledby={id} tabIndex={0} style={{ maxHeight: height }}>
-      <table className="bui-table" {...props}>
-        <caption className="bui-table-caption" id={id}>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Invoice</th>
-            <th scope="col">Client</th>
-            <th scope="col">Status</th>
-            <th scope="col" data-align="end">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <th scope="row">{row.id}</th>
-              <td>{row.client}</td>
-              <td>{row.status}</td>
-              <td data-align="end">{money(row.amount)}</td>
-            </tr>
-          ))}
-          {rows.length === 0 && (
-            <tr>
-              <td className="bui-table-empty" colSpan={4}>No invoices yet.</td>
-            </tr>
-          )}
-        </tbody>
-        {footer && (
-          <tfoot>
-            <tr>
-              <th scope="row" colSpan={3}>Total</th>
-              <td data-align="end">{money(rows.reduce((sum, row) => sum + row.amount, 0))}</td>
-            </tr>
-          </tfoot>
-        )}
-      </table>
-    </div>
-  );
-}
+const Plain = ({ rows = invoices.slice(0, 4), caption = "Latest invoices", footer, ...props }: PlainProps) => (
+  <Table caption={caption} {...props}>
+    <thead>
+      <tr>
+        <th scope="col">Invoice</th>
+        <th scope="col">Client</th>
+        <th scope="col">Status</th>
+        <th scope="col" data-align="end">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => (
+        <tr key={row.id}>
+          <th scope="row">{row.id}</th>
+          <td>{row.client}</td>
+          <td>{row.status}</td>
+          <td data-align="end">{money(row.amount)}</td>
+        </tr>
+      ))}
+      {rows.length === 0 && (
+        <tr>
+          <TableEmpty colSpan={4}>No invoices yet.</TableEmpty>
+        </tr>
+      )}
+    </tbody>
+    {footer && (
+      <tfoot>
+        <tr>
+          <th scope="row" colSpan={3}>Total</th>
+          <td data-align="end">{money(rows.reduce((sum, row) => sum + row.amount, 0))}</td>
+        </tr>
+      </tfoot>
+    )}
+  </Table>
+);
 
 export const Default = () => <Plain />;
 
-export const Striped = () => <Plain data-striped="" />;
+export const Striped = () => <Plain striped />;
 
-export const Compact = () => <Plain data-density="compact" />;
+export const Compact = () => <Plain density="compact" />;
 
-export const ColumnLines = () => <Plain data-lines="both" />;
+export const ColumnLines = () => <Plain lines="both" />;
 
 export const CaptionAndTotal = () => <Plain caption="Invoices from December" footer />;
 
-export const StickyHeader = () => <Plain rows={invoices} height={190} data-sticky="header" />;
+export const StickyHeader = () => <Plain rows={invoices} box={{ style: { maxHeight: 190 } }} sticky="header" />;
 
-export const PinnedFirstColumn = () => <Plain data-sticky="column" style={{ minWidth: 760 }} />;
+export const PinnedFirstColumn = () => <Plain sticky="column" style={{ minWidth: 760 }} />;
 
 export const Empty = () => <Plain rows={[]} />;
 
 export const Loading = () => (
-  <div className="bui-table-box" aria-busy="true">
-    <table className="bui-table">
-      <caption className="bui-table-caption">Loading invoices</caption>
-      <tbody>
-        {[0, 1, 2].map((row) => (
-          <tr key={row}>
-            {[0, 1, 2].map((cell) => (
-              <td key={cell}><span className="bui-table-skeleton" /></td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
+  <Table caption="Loading invoices" box={{ "aria-busy": true }}>
+    <tbody>
+      {[0, 1, 2].map((row) => (
+        <tr key={row}>
+          {[0, 1, 2].map((cell) => (
+            <td key={cell}><TableSkeleton /></td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  </Table>
 );
 
-/* ---------- data table: TanStack Table keeps the state, Base UI the controls ---------- */
+/* ---------- data table: TanStack Table keeps the state ---------- */
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -145,7 +138,6 @@ const columns = column.columns([
 type DataTableProps = { sort?: boolean; search?: boolean; select?: boolean; actions?: boolean; expand?: boolean; toggleColumns?: boolean; pageSize?: number };
 
 function DataTable({ sort, search, select, actions, expand, toggleColumns, pageSize = invoices.length }: DataTableProps) {
-  const id = React.useId();
   const table = useTable({
     features,
     columns,
@@ -166,167 +158,136 @@ function DataTable({ sort, search, select, actions, expand, toggleColumns, pageS
   const span = table.getVisibleLeafColumns().length + Number(Boolean(select)) + Number(Boolean(actions)) + Number(Boolean(expand));
 
   return (
-    <div className="bui-table-layout">
+    <TableLayout>
       {(search || toggleColumns) && (
-        <div className="bui-table-bar">
+        <TableBar>
           {search && (
-            <Input
-              className="bui-input bui-table-search"
-              placeholder="Search invoices"
-              aria-label="Search invoices"
-              onValueChange={(value) => table.setGlobalFilter(value)}
-            />
+            <Input className="bui-table-search" placeholder="Search invoices" aria-label="Search invoices" onValueChange={(value) => table.setGlobalFilter(value)} />
           )}
           {toggleColumns && (
-            <Menu.Root>
-              <Menu.Trigger className="bui-button" data-variant="outline">Columns</Menu.Trigger>
-              <Menu.Portal>
-                <Menu.Positioner className="bui-positioner" sideOffset={6} align="end">
-                  <Menu.Popup className="bui-menu-popup">
-                    {table.getAllLeafColumns().slice(1).map((item) => (
-                      <Menu.CheckboxItem
-                        key={item.id}
-                        className="bui-menu-item"
-                        checked={item.getIsVisible()}
-                        onCheckedChange={(checked) => item.toggleVisibility(checked)}
-                      >
-                        {String(item.columnDef.header)}
-                        <Menu.CheckboxItemIndicator className="bui-menu-item-indicator">
-                          <Check />
-                        </Menu.CheckboxItemIndicator>
-                      </Menu.CheckboxItem>
-                    ))}
-                  </Menu.Popup>
-                </Menu.Positioner>
-              </Menu.Portal>
-            </Menu.Root>
+            <Menu>
+              <MenuTrigger render={<Button variant="outline" />}>Columns</MenuTrigger>
+              <MenuPopup align="end">
+                {table.getAllLeafColumns().slice(1).map((item) => (
+                  <MenuCheckboxItem key={item.id} checked={item.getIsVisible()} onCheckedChange={(checked) => item.toggleVisibility(checked)}>
+                    {String(item.columnDef.header)}
+                  </MenuCheckboxItem>
+                ))}
+              </MenuPopup>
+            </Menu>
           )}
-        </div>
+        </TableBar>
       )}
 
-      <div className="bui-table-box" role="region" aria-labelledby={id} tabIndex={0}>
-        <table className="bui-table">
-          <caption className="bui-table-caption" id={id}>Invoices</caption>
-          <thead>
-            {table.getHeaderGroups().map((group) => (
-              <tr key={group.id}>
-                {expand && <th scope="col" data-fit=""><span className="bui-table-hidden">Details</span></th>}
-                {select && (
-                  <th scope="col" data-fit="">
-                    <SelectBox
-                      label="Select all invoices"
-                      checked={table.getIsAllRowsSelected()}
-                      indeterminate={table.getIsSomeRowsSelected()}
-                      onChange={(checked) => table.toggleAllRowsSelected(checked)}
-                    />
-                  </th>
-                )}
-                {group.headers.map((header) => {
-                  const order = header.column.getIsSorted();
-                  return (
-                    <th
-                      key={header.id}
-                      scope="col"
-                      data-align={header.column.id === "amount" ? "end" : undefined}
-                      aria-sort={order ? (order === "asc" ? "ascending" : "descending") : undefined}
-                    >
-                      {sort ? (
-                        <button type="button" className="bui-table-sort" data-sorted={order || undefined} onClick={header.column.getToggleSortingHandler()}>
-                          <table.FlexRender header={header} />
-                          <SortIcon />
-                        </button>
-                      ) : (
+      <Table caption="Invoices">
+        <thead>
+          {table.getHeaderGroups().map((group) => (
+            <tr key={group.id}>
+              {expand && <th scope="col" data-fit=""><TableHidden>Details</TableHidden></th>}
+              {select && (
+                <th scope="col" data-fit="">
+                  <Checkbox
+                    aria-label="Select all invoices"
+                    checked={table.getIsAllRowsSelected()}
+                    indeterminate={table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()}
+                    onCheckedChange={(checked) => table.toggleAllRowsSelected(checked)}
+                  />
+                </th>
+              )}
+              {group.headers.map((header) => {
+                const order = header.column.getIsSorted();
+                return (
+                  <th
+                    key={header.id}
+                    scope="col"
+                    data-align={header.column.id === "amount" ? "end" : undefined}
+                    aria-sort={order ? (order === "asc" ? "ascending" : "descending") : undefined}
+                  >
+                    {sort ? (
+                      <TableSort sorted={order} onClick={header.column.getToggleSortingHandler()}>
                         <table.FlexRender header={header} />
-                      )}
-                    </th>
-                  );
-                })}
-                {actions && <th scope="col" data-fit=""><span className="bui-table-hidden">Actions</span></th>}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <React.Fragment key={row.id}>
-                <tr data-selected={row.getIsSelected() || undefined}>
-                  {expand && (
-                    <td data-fit="">
-                      <button
-                        type="button"
-                        className="bui-table-icon"
-                        aria-expanded={row.getIsExpanded()}
-                        aria-label={`Details of ${row.id}`}
-                        onClick={() => row.toggleExpanded()}
-                      >
-                        <Chevron />
-                      </button>
-                    </td>
-                  )}
-                  {select && (
-                    <td data-fit="">
-                      <SelectBox label={`Select ${row.id}`} checked={row.getIsSelected()} onChange={(checked) => row.toggleSelected(checked)} />
-                    </td>
-                  )}
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} data-align={cell.column.id === "amount" ? "end" : undefined}>
-                      <table.FlexRender cell={cell} />
-                    </td>
-                  ))}
-                  {actions && (
-                    <td data-fit="">
-                      <Menu.Root>
-                        <Menu.Trigger className="bui-table-icon" aria-label={`Actions for ${row.id}`}>⋯</Menu.Trigger>
-                        <Menu.Portal>
-                          <Menu.Positioner className="bui-positioner" sideOffset={4} align="end">
-                            <Menu.Popup className="bui-menu-popup">
-                              <Menu.Item className="bui-menu-item">Download</Menu.Item>
-                              <Menu.Item className="bui-menu-item">Send again</Menu.Item>
-                              <Menu.Item className="bui-menu-item" data-tone="danger">Delete</Menu.Item>
-                            </Menu.Popup>
-                          </Menu.Positioner>
-                        </Menu.Portal>
-                      </Menu.Root>
-                    </td>
-                  )}
-                </tr>
-                {row.getIsExpanded() && (
-                  <tr>
-                    <td className="bui-table-detail" colSpan={span}>{row.original.client} has 30 days to pay {row.id}.</td>
-                  </tr>
+                      </TableSort>
+                    ) : (
+                      <table.FlexRender header={header} />
+                    )}
+                  </th>
+                );
+              })}
+              {actions && <th scope="col" data-fit=""><TableHidden>Actions</TableHidden></th>}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <React.Fragment key={row.id}>
+              <tr data-selected={row.getIsSelected() || undefined}>
+                {expand && (
+                  <td data-fit="">
+                    <TableIconButton aria-expanded={row.getIsExpanded()} aria-label={`Details of ${row.id}`} onClick={() => row.toggleExpanded()}>
+                      <Chevron />
+                    </TableIconButton>
+                  </td>
                 )}
-              </React.Fragment>
-            ))}
-            {rows.length === 0 && (
-              <tr>
-                <td className="bui-table-empty" colSpan={span}>No invoice matches your search.</td>
+                {select && (
+                  <td data-fit="">
+                    <Checkbox aria-label={`Select ${row.id}`} checked={row.getIsSelected()} onCheckedChange={(checked) => row.toggleSelected(checked)} />
+                  </td>
+                )}
+                {row.getVisibleCells().map((cell) => (
+                  <td key={cell.id} data-align={cell.column.id === "amount" ? "end" : undefined}>
+                    <table.FlexRender cell={cell} />
+                  </td>
+                ))}
+                {actions && (
+                  <td data-fit="">
+                    <Menu>
+                      <MenuTrigger render={<TableIconButton aria-label={`Actions for ${row.id}`} />}>⋯</MenuTrigger>
+                      <MenuPopup sideOffset={4} align="end">
+                        <MenuItem>Download</MenuItem>
+                        <MenuItem>Send again</MenuItem>
+                        <MenuItem tone="danger">Delete</MenuItem>
+                      </MenuPopup>
+                    </Menu>
+                  </td>
+                )}
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              {row.getIsExpanded() && (
+                <tr>
+                  <TableDetail colSpan={span}>{row.original.client} has 30 days to pay {row.id}.</TableDetail>
+                </tr>
+              )}
+            </React.Fragment>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <TableEmpty colSpan={span}>No invoice matches your search.</TableEmpty>
+            </tr>
+          )}
+        </tbody>
+      </Table>
 
       {(search || select || pageSize < invoices.length) && (
-        <div className="bui-table-bar">
-          <span className="bui-table-status" role="status">
+        <TableBar>
+          <TableStatus role="status">
             {select ? `${picked} of ${found} selected` : `${found} invoices`}
-          </span>
+          </TableStatus>
           {pageSize < invoices.length && (
             <>
               {/* Focusable when disabled, so the button in use keeps focus on the first and last page. */}
-              <Button className="bui-button" data-variant="outline" disabled={!table.getCanPreviousPage()} focusableWhenDisabled onClick={() => table.previousPage()}>
+              <Button variant="outline" disabled={!table.getCanPreviousPage()} focusableWhenDisabled onClick={() => table.previousPage()}>
                 Previous
               </Button>
-              <span className="bui-table-status">
+              <TableStatus>
                 Page {table.state.pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())}
-              </span>
-              <Button className="bui-button" data-variant="outline" disabled={!table.getCanNextPage()} focusableWhenDisabled onClick={() => table.nextPage()}>
+              </TableStatus>
+              <Button variant="outline" disabled={!table.getCanNextPage()} focusableWhenDisabled onClick={() => table.nextPage()}>
                 Next
               </Button>
             </>
           )}
-        </div>
+        </TableBar>
       )}
-    </div>
+    </TableLayout>
   );
 }
 
@@ -346,39 +307,10 @@ export const Pagination = () => <DataTable pageSize={3} />;
 
 export const Everything = () => <DataTable sort search select actions expand toggleColumns pageSize={4} />;
 
-type SelectBoxProps = { label: string; checked: boolean; indeterminate?: boolean; onChange: (checked: boolean) => void };
-
-function SelectBox({ label, checked, indeterminate = false, onChange }: SelectBoxProps) {
-  return (
-    <Checkbox.Root className="bui-checkbox" aria-label={label} checked={checked} indeterminate={indeterminate && !checked} onCheckedChange={(value) => onChange(value)}>
-      <Checkbox.Indicator className="bui-checkbox-indicator">
-        {indeterminate && !checked ? <Check path="M4 8h8" /> : <Check />}
-      </Checkbox.Indicator>
-    </Checkbox.Root>
-  );
-}
-
-function Check({ path = "m3.5 8.5 3 3 6-7" }: { path?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
-      <path d={path} />
-    </svg>
-  );
-}
-
 function Chevron() {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
       <path d="m6 4 4 4-4 4" />
-    </svg>
-  );
-}
-
-function SortIcon() {
-  return (
-    <svg className="bui-table-sort-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-      <path data-part="up" d="m5 6.5 3-3 3 3" />
-      <path data-part="down" d="m5 9.5 3 3 3-3" />
     </svg>
   );
 }

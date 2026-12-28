@@ -5,7 +5,7 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 ## Parts
 
 - `catalog.ts`: every component with its tokens and the CSS that reads them. `core.ts`: the design document, validation and output. Neither uses the DOM or React, so the CLI can run the same files.
-- `components/`: the reusable sources of ten families so far, with their helper `cx.ts`; see [reusable components](#reusable-components). `sources.ts` reads their import and export lines.
+- `components/`: the reusable sources of 14 families so far, with their helper `cx.ts`; see [reusable components](#reusable-components). `sources.ts` reads their import and export lines.
 - `components/examples/*.tsx`: the variants of each component, which the studio's previews render. `examples.ts` registers them.
 - `showcases.json`: the same variants as text, one per component, from before there were components. The TSX output and the list of variants take them from here. The CLI does not.
 - `store.ts`: the design systems, their undo history and the view, saved in this browser; see [saved design systems](#saved-design-systems). It never reads or writes the records of earlier versions.
@@ -20,7 +20,7 @@ To add a component: one entry with its `pairs`, its `icons` if it has any, and i
 
 ### Reusable components
 
-Approved by the owner on 2026-12-27; [#110](https://github.com/1felek/bambiui/issues/110). The plan, with the exports of all 52 families, is in [component-api.md](mvp/component-api.md), and each of its work packages changes this document with the code. Today ten families have a component: Button, Input, Field, Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip.
+Approved by the owner on 2026-12-27; [#110](https://github.com/1felek/bambiui/issues/110). The plan, with the exports of all 52 families, is in [component-api.md](mvp/component-api.md), and each of its work packages changes this document with the code. Today 14 families have a component.
 
 - **`add` and the MCP tools give them**, as this folder has them; [the CLI](#cli) says how. The TSX tab still gives the showcases, from `showcases.json`, and the site does not say that components can be installed, until the CLI that installs them is published.
 - A component file has the class of each part, Base UI's own props and types, and nothing else to learn. It imports only React, Base UI, `./cx` and its siblings. A showcase of such a family uses it, for example `<Button variant="soft">`.

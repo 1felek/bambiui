@@ -1,6 +1,6 @@
 # Component API: matrix of the 52 families
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](component-api.md#decisions) included. Built so far: Button, Input, Field, Dialog, Menu, Checkbox, Kbd, Spinner, Native select and Tooltip.** This matrix is the approved specification: a correction needs evidence and is recorded here, and no export is added for symmetry alone. Rules and reasons: [component-api.md](component-api.md). Code of seven families: [component-api-proposals.md](component-api-proposals.md). This is not [component-matrix.md](component-matrix.md), which records how the CSS and examples of today did in the audit.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](component-api.md#decisions) included. Built so far: 14 families, those of packages a, b, c1 and c2.** This matrix is the approved specification: a correction needs evidence and is recorded here, and no export is added for symmetry alone. Rules and reasons: [component-api.md](component-api.md). Code of seven families: [component-api-proposals.md](component-api-proposals.md). This is not [component-matrix.md](component-matrix.md), which records how the CSS and examples of today did in the audit.
 
 Written against main with the merges of Sprint 7 and `@base-ui/react` 1.8.0. 303 exports, 50 of them Base UI's own, unchanged. 12 families need no `"use client"`.
 
@@ -272,6 +272,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** objects as values with `isItemEqualToValue`; typing finds an item; form value; `alignItemWithTrigger`.
 - **Not exported:** `Label`, `Backdrop`, `Arrow`, `ScrollDownArrow`, `ScrollUpArrow`.
 - **Note:** The scroll arrows of Base UI have no CSS, so they are not in the popup.
+- **Built in c2:** Base UI's portal has no `keepMounted` here. Once the trigger had focus, Base UI keeps the closed list in the page, `hidden`. After a form's `reset()` the choice stays, shown and sent alike: Base UI 1.8.0 does that, and its own select is the same. To go back to the first value, an app gives the `Select` a new `key` in `onReset`, or controls the value.
 
 ### combobox
 
@@ -282,6 +283,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Also test:** one, several and object values; filter; search inside the popup; Backspace removes a chip.
 - **Not exported:** `Label`, `Status`, `Backdrop`, `Arrow`, `Icon`, `Row`, `useFilteredItems`, `createItems`.
 - **Note:** **Two classes share one part and one part has two looks**: the input alone or inside the popup (`ComboboxInput`, `ComboboxSearch`), the trigger as an icon or as a field (`ComboboxTrigger`, `ComboboxValueTrigger`). `bui-combobox-separator` has CSS that no showcase uses; `ComboboxSeparator` exports it.
+- **Built in c2:** `ComboboxValueTrigger` and `ComboboxSearch` have types of their own, `ComboboxValueTriggerProps` and `ComboboxSearchProps`. The type of the value comes from `value` or `defaultValue`; with `items` alone Base UI leaves it open, whatever the `filter`. `reset()` leaves the choice, as in Select, and Escape on a closed combobox clears it: both are Base UI's.
 
 ### autocomplete
 
@@ -420,6 +422,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Content:** See the [code](component-api-proposals.md#tabs).
 - **Accessibility:** ours: nothing extra. The app's: a name for the list; the same `value` on tab and panel.
 - **Also test:** arrow keys; `activateOnFocus`; the line follows the active tab; vertical.
+- **Built in c2:** as planned, no difference to the showcases.
 
 ### accordion
 
@@ -615,6 +618,7 @@ Native HTML as well, but its interactive examples need a package.
 - **Accessibility:** ours: the caption is required and names the table and its scrolling box, which is a Tab stop. The sort icon is hidden. `aria-label` is required on `TableIconButton`. The app's: `scope` on heads, `aria-sort` on the sorted one, `role="status"` on a changing count, `aria-busy` while loading, names of row checkboxes and menus.
 - **Also test:** the component compiles in a project without `@tanstack/react-table`; each example with it; sticky header and column; box named and scrollable by key.
 - **Note:** **Extra library in the examples only.** The component imports nothing but React; `add table` must not ask for TanStack Table, `add table --examples` must. The three attributes on native cells are the one place without type checking; three tiny cell components would add nothing else. `bui-table-search` is a class on the app's `Input`, in the example. The sort icon keeps its class and its `data-part`s, which the CSS for forced colors reads.
+- **Built in c2:** the only one of the four without `"use client"`. The example uses the sources of Button, Checkbox, Input and Menu, so `add table --examples` brings these along and `add table` names them. **Differences to the showcases:** the box while loading, [below](#markup-that-changes), and the marks of the row checkboxes, whose `svg` has no `width` and `height` in our `Checkbox`; the CSS sizes it, and the look is the same.
 
 ## Where the rules fit badly
 
