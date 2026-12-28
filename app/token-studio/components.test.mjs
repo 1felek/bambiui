@@ -265,6 +265,8 @@ const differences = {
   "native-select": [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"], ['.bui-native-select > select:disabled[data-disabled=""]', "data-disabled"]],
   // `SpinnerStatus` is always a `span`. One of eight variants was a `div`; the CSS makes both `display: flex`.
   spinner: [['span.bui-spinner-status[data-orientation="vertical"][role="status"]', "<div>"]],
+  // As with "native-select": the plain `textarea` of the stored ones is Base UI's control now.
+  textarea: [['textarea.bui-textarea[id^="base-ui-"]:not([aria-labelledby])', "id"], ['textarea.bui-textarea:disabled[data-disabled=""]', "data-disabled"]],
 };
 /** What opens a popup or a part of a showcase, where it is not this: a button that says so. */
 const opens = { toast: "button", tooltip: "button", kbd: "button", "preview-card": "a", "context-menu": ".bui-context-menu-area, [aria-haspopup]" };
