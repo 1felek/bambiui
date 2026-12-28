@@ -203,7 +203,7 @@ const short = (text: string) => visible(text.length > 60 ? `${text.slice(0, 60)}
 function packageNotes(root: string, sources: string[], where: string, tested: Tested) {
   const have = dependencies(root), folders = around(follow(root)), names = [...new Set(["@base-ui/react", ...packagesIn(sources)])], missing = names.filter(name => !have.has(name));
   const lines: string[] = [], outdated: string[] = [];
-  // With `catalogMode` "strict", and in some versions "prefer", pnpm refuses another version than its default catalog has. Without it, the command is enough.
+  // The command mostly works beside an older default catalog. But pnpm 10 turns a version that is the same as there into "catalog:" and keeps it, and with `catalogMode` pnpm can refuse another one.
   const stuck = (name: string) => installCommand(folders, [], tested).startsWith("pnpm") && /older|incompatible/.test(judge(tested[name], spans(inCatalog(folders, "", name) ?? tested[name])));
   const inCatalogs: string[] = [], held = missing.filter(stuck);
   for (const name of names.filter(name => have.has(name))) {
@@ -220,7 +220,7 @@ function packageNotes(root: string, sources: string[], where: string, tested: Te
     ...(lines.length ? [`\nCheck the versions of these packages:\n${lines.join("\n")}`] : []),
     ...(outdated.length ? [`Update ${outdated.length > 1 ? "them" : "it"}${where}:\n  ${installCommand(folders, outdated, tested)}`] : []),
     ...(inCatalogs.length ? [`Raise ${inCatalogs.join(" and ")} in the catalog itself, then install again.`] : []),
-    ...(held.length ? [`Only if your workspace sets catalogMode: raise ${held.join(" and ")} in pnpm's default catalog first, which has an older version.`] : []),
+    ...(held.length ? [`If pnpm refuses that or keeps an older version, it is because the default catalog in pnpm-workspace.yaml has an older ${held.join(" and ")}.\nThen raise ${held.length > 1 ? "them" : "it"} there, write "catalog:" as the version in package.json and run pnpm install.`] : []),
   ];
 }
 
