@@ -27,6 +27,25 @@ It approves the plan, not any fix. It read the code behind the six mandatory fin
 
 **Amendment for #110, approved by the owner on 2026-12-27.** S8-00 makes `add` install reusable components instead of showcases: [component-api.md](component-api.md). It starts after the last merge of Sprint 7 and its packages a to g are finished before S8-02 starts. S8-01 may be built beside it once authorized, and is accepted after g and before S8-02; who merges first on `cli/run.ts` is settled in [the work packages](component-api.md#work-packages). 0.6.0 is not published before a to g, S8-01 and S8-02 are accepted and its [release gate](acceptance.md#release-gate-for-060) passes. The last package, h, switches the site to the components after 0.6.0 is published and independently verified, and before the pilot. Then #110 is accepted and closed; until then it stays open. The review above did not cover this amendment.
 
+## Current execution checkpoint — 2026-12-30
+
+Sprint 8 is accepted: #59, #60 and #110 are closed, 0.6.0 is published and independently verified, and the production site at `d6ef26d` passed all #110 criteria ([final evidence](https://github.com/1felek/bambiui/issues/110#issuecomment-8200680304)). All 52 families agree byte for byte with the published CLI. The old markup comparison (line 3) passed earlier and was retired with the removal of its reference. No later gate is waived.
+
+**Recommended Sprint 9 execution order (not implementation authorization):**
+
+| Order | Issue | Exit |
+| --- | --- | --- |
+| 1 | #83 | Prerelease version acceptance; normal versions and mismatch refusal preserved |
+| 2 | #61 / S9-01 | Honest cross-version replies, disconnect and writer contract; test previous published 0.6.0 |
+| 3 (optional) | #62 / S9-02 | Protocol P3 work, preferably before beta; if later, repeat affected acceptance |
+| 4 | #63 / S9-03 preparation | Conditional SDK dependency review, scenario, packed CLI isolation, reviewed candidate |
+| 5 | Owner publishes beta | After #83 and #61 acceptance; `beta` tag only, not `latest` |
+| 6 | #63 / S9-03 real clients | Claude Code, Codex, Cursor and VS Code checked against the published beta, exact versions recorded |
+
+Serialize edits that share the worktree or files; do not introduce new dependency edges by treating the suggested order as a hard gate. Every implementation still needs bounded owner approval. #62 remains non-blocking. A scripted MCP connection does not count as a real client.
+
+**Parallel owner follow-up:** #155 tracks adding `Consumer projects` to the existing ruleset and enabling private vulnerability reporting; both remain pending. #126 and #132 are P2 release-readiness issues in Sprint 10; triage before the pilot, then fix and verify or obtain a written owner waiver before 0.7.0. #144 and #141 remain non-blocking P3 backlog. The build-folder checksum mismatch and social image origin are already covered by #64. Do not change the MVP scope or the approved post-MVP direction.
+
 ## Dependencies
 
 An arrow means "has to be finished first". Only direct predecessors are drawn, as in the drafts.
