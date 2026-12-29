@@ -115,10 +115,10 @@ async function check(name, dir) {
     beforeRequest: (path, res) => { if (kind !== "vite" || /\.\w+$/.test(path)) return true; res.writeHead(200, { "Content-Type": "text/html" }).end(readFileSync(join(dir, "dist/index.html"))); return false; },
   }, session => task(origin ? { ...session, origin } : session)).catch(error => { wrong.push(error.stack); });
   const [wanted, only] = (options.only ?? "").split(":");
-  /** Several browsers take the families in turn, each a few, since a session has a time limit. */
+  /** Several browsers take the families in turn, each a few, since a session has a time limit. One that does not start is not tried again. */
   const each = async (origin, task) => {
     const left = options.look ? [] : ids.filter(id => !wanted || id === wanted);
-    await Promise.all(Array.from({ length: Math.min(left.length, availableParallelism() > 4 ? 5 : 3) }, () => (async () => { while (left.length) await browse(origin, async session => { for (let i = 0, id; i < 8 && (id = left.shift()); i++) wrong.push(...await task(session, id)); }); })()));
+    await Promise.all(Array.from({ length: Math.min(left.length, availableParallelism() > 4 ? 5 : 3) }, () => (async () => { for (let began = true; began && left.length;) { began = false; await browse(origin, async session => { began = true; for (let i = 0, id; i < 8 && (id = left.shift()); i++) wrong.push(...await task(session, id)); }); } })()));
   };
   const pages = async origin => {
     await each(origin, (session, id) => family(session, id, { only }));

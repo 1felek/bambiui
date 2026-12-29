@@ -229,7 +229,7 @@ node scripts/consumers/run.mjs vite --dir /tmp/apps --reuse --only select
 - **The look** of Button, Input, Select, Dialog and Tabs is that of the installed examples, compared with the studio in the same browser, in the starter Moss, in light and dark: background, text color, height, radius and padding.
 - **The versions** of the tools are pinned in the script, and `npm` takes packages of one day, `day` there, so a run does not change by itself. Move both on by hand. The projects get the newest Base UI of that day; `vite-react-18` has 1.8.0, the oldest supported.
 - **Development build:** the `next` project also opens each page in `next dev`, and the popup of its first case, since only that build names an attribute that the server wrote differently or that no element has. The other popups are not opened there.
-- It runs on macOS and Linux.
+- It runs on macOS and Linux. Outside macOS, `CHROME_PATH` names the browser, as for the browser smoke.
 - `scripts/consumers/packed-cli.mjs <file>` runs `init`, `add`, `list`, `update` and `mcp` of a packed CLI, on any Node.js from 20. The tests in `cli/` read TypeScript, which Node.js 20 does not: `node --import ./scripts/typescript-loader.mjs --test cli/cli.test.mjs`.
 
 In CI, `Pack the CLI` makes one package and one studio for all. `Consumer …` runs each project, and `CLI on Node.js …` the script above and the tests in `cli/` on 20, 22 and 24, on Linux and Windows. `Consumer projects` passes only when all of them did, so it is the one to require.

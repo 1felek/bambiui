@@ -11,7 +11,7 @@ const matrix = Object.fromEntries([...read("docs/mvp/component-api-matrix.md").m
   [id, Object.entries({ Disabled: /disabled/, ReadOnly: /readonly/, Invalid: /invalid/ }).filter(([, name]) => name.test(text)).map(([name]) => name)]));
 const page = id => read(`scripts/consumers/app/families/${id}.tsx`), has = (id, name) => page(id).includes(`name="${name}"`) || page(id).includes(`<${name}>`);
 /** What a family is asked: the states of the matrix, and those that its page has more, whose look is that of another family. */
-const asked = id => ["Disabled", "ReadOnly", "Invalid"].filter(state => matrix[id].includes(state) || has(id, state) && !rows[id]?.some(([name]) => name === state));
+const asked = id => ["Disabled", "ReadOnly", "Invalid"].filter(state => matrix[id]?.includes(state) || has(id, state) && !rows[id]?.some(([name]) => name === state));
 /** What the tables leave out. A family, a value, a state, a popup, a row or a case of a page that nothing asks about is a failure of its own. */
 export function missing(ids) {
   return ids.flatMap(id => [
@@ -90,7 +90,7 @@ export async function family(session, id, { only } = {}) {
     if (only && !name.includes(only)) return;
     parts++;
     try { await open(path); const said = await task(); if (said) wrong.push(`${id}, ${name}: ${said}`); await frame(); } catch (error) { if (!errors.length) wrong.push(`${id}, ${name}: ${error.message.split("\n")[0]}`); }
-    if (errors.length) wrong.push(`${id}, ${name}: the console says ${errors.splice(0).map(text => text.split(/\n\s+at /)[0]).join(" | ").slice(0, 600)}`);
+    if (errors.length) wrong.push(`${id}, ${name}: the console says ${errors.splice(0).map(text => text.split(/\n\s+at /)[0]).join(" | ").slice(0, 3000)}`);
   };
   const go = (variant, steps) => walk(drive, id, variant, steps), at = variant => evaluate(`window.at = document.querySelector('[data-variant-name="${variant}"]'), 0`);
   const same = (expression, value) => evaluate(`JSON.stringify(${expression}) === ${json(json(value))}`);
