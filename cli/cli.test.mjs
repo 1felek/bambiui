@@ -12,7 +12,7 @@ import ts from "typescript";
 import { create, encode, files, list } from "../app/token-studio/core.ts";
 import { closure, exportsOf } from "../app/token-studio/sources.ts";
 import { judge, packagesIn, spans, versionOf } from "./detect.ts";
-import { repository, root } from "./repository.mjs";
+import { repository, root, typescript } from "./repository.mjs";
 
 const work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-cli-"))), bin = join(work, "bambiui.mjs"), copy = repository(join(work, "repository")), other = repository(join(work, "other")), odd = join(work, "stand-ins.mjs");
 /** What the CLI in these tests delivers, by path: the repository's own files and the stand-ins. */
@@ -32,7 +32,7 @@ design.foundation.color.source = "#2563eb";
 design.components.button = { height: 44 };
 
 before(() => {
-  execFileSync(process.execPath, [join(root, "scripts/build-cli.mjs")]);
+  execFileSync(process.execPath, [...typescript, join(root, "scripts/build-cli.mjs")]);
   copy.complete();
   copy.build(bin);
   sources = copy.sources();

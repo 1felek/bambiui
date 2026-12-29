@@ -1,0 +1,6 @@
+/* The app's own styles. */
+body { margin: 24px; }
+section { padding: 8px 0; }
+.wide { min-width: 220px; }
+/* Room for a popup on the right, of a part of the page with a mode of its own. */
+.placed { min-height: 260px; padding: 100px 40px; }

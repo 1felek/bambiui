@@ -23,7 +23,7 @@ Commit, push, create or update a PR only within the user's authorization and rep
 
 ## Validation without needless repetition
 
-Choose local checks for the changed behavior and risk. Use the existing scripts and CI rather than inventing a new test matrix. CI currently covers build, CLI build, lint, TypeScript, Node tests, static export and browser smoke, plus Windows CLI and React 18 jobs. Consult the current workflow: required checks and their names must not be disabled or renamed to save time.
+Choose local checks for the changed behavior and risk. Use the existing scripts and CI rather than inventing a new test matrix. CI currently covers build, CLI build, lint, TypeScript, Node tests, static export and browser smoke, plus Windows CLI and React 18 jobs, and [consumer projects](token-studio.md#consumer-projects) with the packed CLI on three Node.js versions. Consult the current workflow: required checks and their names must not be disabled or renamed to save time.
 
 Do not automatically repeat the full local suite merely because a new session or reviewer starts. First inspect the existing CI and local evidence; run targeted checks and any additional platform, browser, accessibility, package-install or compatibility cases justified by the change or acceptance criteria. CLI/package contracts, user data, accessibility and release changes may warrant broader checks. A reviewer may independently run a focused reproduction when evidence is insufficient or a risk remains.
 

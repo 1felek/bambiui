@@ -336,10 +336,10 @@ Lines 2 and 4 of the acceptance need React 18 and its types, and the repository 
 - React 18 is never in the root `package.json` or `pnpm-lock.yaml`. `scripts/react-18/` pins React, React DOM and their types, with a lock file for everything they bring. It is copied to a temporary folder and installed there with `npm ci`: [the commands](../token-studio.md#reusable-components).
 - `components.test.mjs` takes that folder in `BAMBIUI_REACT` and is otherwise the same test. Everything in the bundle and in the type check, Base UI included, then uses the React of that folder.
 - The first test fails unless the React and React DOM that run are the pinned versions, the bundle holds one copy of each, from that folder, and its types have the pinned versions. The type test fails when types of another React were read. So React 19 from the repository's `node_modules` cannot be used unnoticed.
-- In CI it is the job `React 18`, apart from the browser step with its limit of 60 seconds. It runs on every pull request and on `main`, for every family with a component, through `scripts/react-18/run.mjs`. That script stops when `BAMBIUI_REACT` is missing, empty or leads to other versions than the lock file's, checks the server renderer and the scheduler too, and fails when a test loads another React in Node.js or is skipped, or when a test file or a family has no passed test. Since 2026-12-28 every pull request of #110 needs it green, by a rule of development: the ruleset does not enforce it. The owner makes it a required check before package g.
+- In CI it is the job `React 18`, apart from the browser step with its limit of 60 seconds. It runs on every pull request and on `main`, for every family with a component, through `scripts/react-18/run.mjs`. That script stops when `BAMBIUI_REACT` is missing, empty or leads to other versions than the lock file's, checks the server renderer and the scheduler too, and fails when a test loads another React in Node.js or is skipped, or when a test file or a family has no passed test. It is a required check.
 - The other tests stay with React 19: `studio.test.mjs`, the static check and the browser smoke are about our site, which runs on 19, and `core.test.mjs` renders only a Base UI slider.
 - The 9 packages of the lock file, checked on 2026-12-28 with npm 11.19.1: all MIT, no known advisory (`npm audit`), no install script, an integrity hash for each, and registry signatures that verify. Two clean installs gave the same files. CI does not repeat the audit. Check again when a pin changes.
-- **React 18 is not accepted yet.** That needs all applicable families to pass, before package g is accepted; a green job today speaks for the families built so far. Until then a package may be accepted with React 19.
+- **React 18** passes for all 52 families since package g, accepted with it on 2026-12-29.
 
 ## Evidence
 
@@ -397,4 +397,11 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 - **README:** its examples in a project made by the packed CLI, in Chromium by real keys and pointer: choosing in a Select in a Dialog, a required field and a server's error, a save that fails and then works, the focus after it, both choices of a multiple native select. No console error.
 - **A limit of Base UI 1.8.0:** `cancel()` does not hold the text of an Autocomplete whose value the app does not hold. It is in the README and the matrix.
 
-Not checked in the trial: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.
+**Consumer gate**, 2026-12-29, lines 12 to 15: in CI since #60, with `scripts/consumers`, [described here](../token-studio.md#consumer-projects).
+
+- **Projects:** Vite 8.4.6 and Next.js 16.5.3 with plain CSS and Tailwind 4, React 19.3.1 and Base UI 1.10.0; Vite with React 18.3.1, Base UI 1.8.0 and plain CSS. A page per family, and in Next.js a server page with ten families, six of them without `"use client"`.
+- **Look:** 204 elements of the five components, at rest and in open popups, in light and dark, have the studio's values in each project.
+- **What the checks see** was tried with planted mistakes, one per family: a lost ref, a class or a handler that is dropped, the side, distance or container of a popup ignored, an invalid, read-only, disabled or pressed look that is gone, no dark color, a console error, a changed padding, and in Next.js a text and an attribute that the server writes differently. Each was reported.
+- **Not covered:** Safari, Firefox and screen readers, and the look on Windows and macOS in CI. The line of a Separator has the same color in light and dark in the design used here, so its two modes are not told apart.
+
+Not checked in the trial of 2026-12-27: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.
