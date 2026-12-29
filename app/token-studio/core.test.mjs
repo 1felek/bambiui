@@ -17,6 +17,8 @@ const notFamilies = ["csp-provider", "direction-provider", "merge-props", "radio
 const eligible = Object.keys(baseUi).filter(path => /^\.\/[a-z-]+$/.test(path)).map(path => path.slice(2)).filter(id => !notFamilies.includes(id));
 const folder = new URL("./components/", import.meta.url);
 const sources = Object.fromEntries(readdirSync(folder, { recursive: true }).filter(path => /\.tsx?$/.test(path)).map(path => [path.replaceAll("\\", "/"), readFileSync(new URL(path.replaceAll("\\", "/"), folder), "utf8")]));
+/** The examples that 0.3.0 to 0.5.1 wrote into projects. They stay there, so each export keeps the CSS of their classes. */
+const published = JSON.parse(readFileSync(new URL("./fixtures/showcases.json", import.meta.url), "utf8"));
 /** The classes a source gives its elements: `className="a b"`, and `cx("a", className)` in a component. A class in any other form is an error, since it would go unchecked. */
 const classes = (text, where) => {
   const found = [...text.matchAll(/\bclassName="([^"]+)"|\bcx\(\s*"([^"]+)"/g)].flatMap(([, plain, own]) => (plain ?? own).split(" "));
@@ -52,6 +54,7 @@ test("css: each component exports alone with every variable defined, and every t
     for (const name of found) {
       if (!["bui-progress-label", "bui-meter-label", "bui-drawer-content"].includes(name)) assert.match(css, new RegExp(`\\.${name}(?![\\w-])`), `${id} uses .${name}, which its own export lacks`);
     }
+    assert.deepEqual(classes(published[id], id).filter(name => !found.has(name)), [], `${id}: classes of the published example that its source has no more`);
     assert.match(sources[example], /^export (const|function) Default\b/m, `${id} has a Default variant`);
   }
 });

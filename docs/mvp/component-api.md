@@ -197,7 +197,7 @@ An old example that was not edited is still **not** replaced without being asked
 
 ### Studio and MCP
 
-- **TSX tab**, changed last, in [package h](#work-packages): "Component" shows the reusable source, "Usage" the examples. Under the first, the other files it needs, each with copy and download. The saved choice `tsx` keeps working and means the component.
+- **TSX tab**, changed last, in [package h](#work-packages): "Component" shows the reusable source, "Usage" the examples. Under either, the other files it needs, each with copy and download. The saved choice `tsx` keeps working and means the component.
 - **`get_component`:** always lists the exports. `source: true` adds the component's text and the names of its dependencies, `example: true` the usage and the names of its own: the files that each imports, then those that only these need, and for the example also which of them the component does without. The packages are those of all these files. Together they are what `add_components` installs. Both are optional, so old calls work.
 - **`add_components`:** the same function as `add`, with `examples: true` as an option. It still never overwrites. The studio's own protocol does not change.
 - A test compares all of them with the folder: the same bytes in the packed CLI, an installed project, the MCP answer and, from package h on, the TSX tab.
@@ -290,7 +290,7 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | Users edit a component and want the next version too | Version control. A three-way merge is out of scope |
 | The check for exports misreads a user's file | It only decides between keeping and refusing, never replaces. TypeScript has the last word |
 | `render={<Button />}` on many triggers is long | It is Base UI's own pattern, and the examples show it |
-| The studio page and the bundle grow, because both hold two texts per family | The seven components are 19 KB of text together. h records the size of the page and the bundle: `/studio` with its scripts and styles went from 1,892,886 to 1,995,352 bytes (505,627 to 524,446 with gzip). The CLI's bundle, which h does not change, is 477,925 bytes (103,512 with gzip), against 328,021 (69,766) in 0.5.1 |
+| The studio page and the bundle grow, because both hold two texts per family | The seven components are 19 KB of text together. h records the size of the page and the bundle: `/studio` with its scripts and styles went from 1,892,886 to 1,995,352 bytes (505,627 to 524,446 with gzip). The CLI's bundle, which h does not change, is 477,910 bytes (103,497 with gzip) as published in 0.6.0, against 328,021 (69,766) in 0.5.1 |
 
 ## Rejected
 
