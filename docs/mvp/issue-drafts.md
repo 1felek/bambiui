@@ -255,9 +255,13 @@ Status: the plan was approved in principle by the owner on 2026-12-26; the revie
 - **Release:** blocks 0.6.0 and 0.7.0 for its part of BF-34. No P3 part.
 - **Labels:** `area:release`, `priority:p2`, `release-blocker`
 
+## Sprint 8.5: Stabilization
+
+Owner-approved scheduling amendment, 2026-12-30: see [roadmap.md](roadmap.md#sprint-85--stabilization-owner-approved-2026-12-30) and [#157](https://github.com/1felek/bambiui/issues/157). Work on the existing issues in the order #71, #111, #103, #80, #107, #106, #105, #113, #141, #93. Their existing scope, priority and acceptance apply; no new implementation issues are required. Separate triage: #126, #132, #144, #79 and #114. No change to the P2 release gates, dependency permissions, format or release order. Sprint 9 implementation starts only after the stabilization checkpoint and the owner's decision.
+
 ## Sprint 9: MCP Acceptance
 
-Execution checkpoint (2026-12-30): Sprint 8 is accepted, #110 closed and 0.6.0 published. Suggested order: #83, S9-01 (#61), optional S9-02 (#62), S9-03 (#63) preparation, owner beta publication, then actual client checks. #83 and S9-01 block beta publication; S9-02 is P3 and may move. If subsequent changes affect the tested runtime, repeat the affected acceptance on a new beta. Owner settings are tracked separately in #155. This is a scheduling clarification, not implementation authorization or a new package approval.
+Execution checkpoint (2026-12-30): Sprint 8 is accepted, #110 closed and 0.6.0 published. After the Sprint 8.5 checkpoint (#157) and owner approval, suggested order: #83, S9-01 (#61), optional S9-02 (#62), S9-03 (#63) preparation, owner beta publication, then actual client checks. #83 and S9-01 block beta publication; S9-02 is P3 and may move. If subsequent changes affect the tested runtime, repeat the affected acceptance on a new beta. Owner settings are tracked separately in #155. This is a scheduling clarification, not implementation authorization or a new package approval.
 
 ### S9-01 Give agents honest answers across versions
 - **Objective:** the agent knows what happened and when to update.
@@ -300,7 +304,7 @@ Execution checkpoint (2026-12-30): Sprint 8 is accepted, #110 closed and 0.6.0 p
 
 ## Sprint 10: Pilot & MVP Release
 
-Release-readiness triage: #126 and #132 retain P2 priority and are assigned to Sprint 10; assess upstream before the pilot and fix/verify or obtain a reasoned written waiver before 0.7.0. #144 and #141 stay P3 backlog. The #110 production acceptance did not replace manual or pilot gates. #64 already covers build-folder reproducibility and the hosted social origin.
+Release-readiness triage: #126 and #132 retain P2 priority and are assigned to Sprint 10; assess upstream before the pilot and fix/verify or obtain a reasoned written waiver before 0.7.0. #144 stays P3 backlog; #141 is in the Sprint 8.5 queue and retains P3 priority. The #110 production acceptance did not replace manual or pilot gates. #64 already covers build-folder reproducibility and the hosted social origin.
 
 ### S10-01 Make releases traceable and the site correct
 - **Objective:** any published version leads back to a tested commit, and the live site is the current one.
