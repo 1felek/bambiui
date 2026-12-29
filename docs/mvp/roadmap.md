@@ -16,6 +16,7 @@ It approves the plan, not any fix. It read the code behind the six mandatory fin
 | 6 Component & Design Engine Acceptance | S6-01 to S6-05 | No FAIL in the matrix; CI catches such defects | |
 | 7 Studio Experience & Accessibility | S7-01 to S7-04 | Studio P2 findings are closed | |
 | 8 CLI & Consumer Acceptance | S8-00, S8-01, S8-02 | `add` installs reusable components, and real consumers use them in CI | 0.6.0 |
+| 8.5 Stabilization | #157 and its ten existing issues | Actionable backlog accepted or explicitly dispositioned; separate constraints reviewed | No new release authorized |
 | 9 MCP Acceptance | S9-01 to S9-03 | SDK and named agents pass | 0.7.0-beta.1, published after #83 is fixed and before S9-03 |
 | 10 Pilot & MVP Release | S10-01 to S10-03 | All gates pass | 0.7.0 |
 
@@ -31,7 +32,30 @@ It approves the plan, not any fix. It read the code behind the six mandatory fin
 
 Sprint 8 is accepted: #59, #60 and #110 are closed, 0.6.0 is published and independently verified, and the production site at `d6ef26d` passed all #110 criteria ([final evidence](https://github.com/1felek/bambiui/issues/110#issuecomment-8200680304)). All 52 families agree byte for byte with the published CLI. The old markup comparison (line 3) passed earlier and was retired with the removal of its reference. No later gate is waived.
 
-**Recommended Sprint 9 execution order (not implementation authorization):**
+### Sprint 8.5 — Stabilization (owner approved, 2026-12-30)
+
+Before starting Sprint 9, address the existing actionable defects and test gaps on the accepted 0.6.0 baseline. [#157](https://github.com/1felek/bambiui/issues/157) is the tracking issue, not a second implementation backlog. The dedicated milestone still needs an owner action; issue descriptions record membership and order in the meantime.
+
+| Order | Existing issue | Focus |
+| --- | --- | --- |
+| 1 | #71 | Reload all accepted design values |
+| 2 | #111 | Saving/retry safety and missing checks |
+| 3 | #103 | Back navigation after agent link |
+| 4 | #80 | Engine defects |
+| 5 | #107 | Keyboard focus |
+| 6 | #106 | Disabled control styling |
+| 7 | #105 | Forced-colors pressed states |
+| 8 | #113 | Small-screen behavior |
+| 9 | #141 | Timing-dependent tests |
+| 10 | #93 | Remaining test limitations |
+
+One issue at a time in the shared owner worktree; reproduce against current main, keep original acceptance criteria and record independent exact-head review, green CI and post-merge evidence. Do not weaken assertions or hide failures with retries. Preserve existing format, safety and version-skew contracts; review published 0.6.0 versus any affected candidate and record the safe release/deployment order before merge. No publication or dependency change is authorized.
+
+Separately review #126/#132 (upstream P2, existing Sprint 10 fix-or-written-waiver gate), #144 (upstream P3), #79 (browser support constraint), and #114 (needs a product decision). They are not part of the ten implementation items. Do not force a workaround, silently downgrade, or close unresolved issues. #155 remains owner settings work in parallel.
+
+Exit: #157 records acceptance of the ten items or explicit owner decisions for genuinely blocked/deferred items, and a disposition for the separate triage. Sprint 9 waits for owner approval at that checkpoint; the existing release gates remain unchanged. Each implementation, merge and release still needs its own authorization.
+
+### Sprint 9 — recommended execution order after the stabilization checkpoint (not implementation authorization):
 
 | Order | Issue | Exit |
 | --- | --- | --- |
@@ -44,7 +68,7 @@ Sprint 8 is accepted: #59, #60 and #110 are closed, 0.6.0 is published and indep
 
 Serialize edits that share the worktree or files; do not introduce new dependency edges by treating the suggested order as a hard gate. Every implementation still needs bounded owner approval. #62 remains non-blocking. A scripted MCP connection does not count as a real client.
 
-**Parallel owner follow-up:** #155 tracks adding `Consumer projects` to the existing ruleset and enabling private vulnerability reporting; both remain pending. #126 and #132 are P2 release-readiness issues in Sprint 10; triage before the pilot, then fix and verify or obtain a written owner waiver before 0.7.0. #144 and #141 remain non-blocking P3 backlog. The build-folder checksum mismatch and social image origin are already covered by #64. Do not change the MVP scope or the approved post-MVP direction.
+**Parallel owner follow-up:** #155 tracks adding `Consumer projects` to the existing ruleset and enabling private vulnerability reporting; both remain pending. #126 and #132 are P2 release-readiness issues in Sprint 10; triage before the pilot, then fix and verify or obtain a written owner waiver before 0.7.0. #144 remains non-blocking P3 backlog; #141 is now in the stabilization queue with its P3 priority unchanged. The build-folder checksum mismatch and social image origin are already covered by #64. Do not change the MVP scope or the approved post-MVP direction.
 
 ## Dependencies
 
