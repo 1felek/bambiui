@@ -175,7 +175,7 @@ async function withStudio() {
 }
 
 const bin = await installCli();
-console.log(`bambiui ${(await run(work, process.execPath, bin, "--version")).trim()} from ${options.cli ?? "this checkout"}, apps in ${work}, Node.js ${process.version}`);
+console.log(`bambiui ${(await run(work, process.execPath, bin, "--version")).trim()} from ${options.cli ?? (options.reuse ? "the folder" : "this checkout")}, apps in ${work}, Node.js ${process.version}`);
 const results = await Promise.all(names.map(async name => {
   const dir = join(work, name), start = Date.now();
   try {

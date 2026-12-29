@@ -23,7 +23,13 @@ function project(name) {
   writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name, private: true })}\n`);
   execFileSync("npm install --no-audit --no-fund --save-dev ./bambiui.tgz", { cwd: dir, shell: true, stdio: ["ignore", "ignore", "inherit"] });
   const text = path => readFileSync(join(dir, path), "utf8"), design = () => JSON.parse(text("bambiui.json"));
-  return { dir, text, design, cli: (...args) => { const { status, stdout, stderr } = spawnSync(`npx --no-install bambiui ${args.join(" ")}`, { cwd: dir, shell: true, encoding: "utf8" }); return { status, said: stdout + stderr }; } };
+  const answer = ({ status, stdout, stderr }) => ({ status, said: stdout + stderr });
+  return {
+    dir, text, design,
+    cli: (...args) => answer(spawnSync(`npx --no-install bambiui ${args.join(" ")}`, { cwd: dir, shell: true, encoding: "utf8" })),
+    // The codes of the fixtures set every token, which makes them longer than the 8191 characters that a line in the Windows shell can have. A starter's code has up to 3200.
+    direct: (...args) => answer(spawnSync(process.execPath, [join(dir, "node_modules/bambiui/dist/bambiui.mjs"), ...args], { cwd: dir, encoding: "utf8" })),
+  };
 }
 const done = ({ status, said }) => { assert.equal(status, 0, said); return said; };
 /** Every file that `add` wrote, against this checkout. */
@@ -40,7 +46,8 @@ try {
     assert.equal(done(p.cli("--version")).trim(), manifest.version);
   });
   await step("init with a design code of an earlier version", () => {
-    assert.match(done(p.cli("init", fixture("0.5.1"))), /npm install "@base-ui\/react@/);
+    assert.match(done(p.cli("init", "--dry-run")), /bambiui\.css/);
+    assert.match(done(p.direct("init", fixture("0.5.1"))), /npm install "@base-ui\/react@/);
     assert.equal(p.design().foundation.color.source, JSON.parse(read("app/token-studio/fixtures/0.5.1.json")).foundation.color.source);
     for (const id of ["button", "select", "table"]) assert.ok(css().includes(`.bui-${id}`), id);
     const before = css(), { status } = p.cli("init");
@@ -58,7 +65,7 @@ try {
   await step("list", () => { const said = done(p.cli("list")); for (const id of ids) assert.match(said, new RegExp(`\\b${id}\\b`)); });
   await step("update with another code, and from the edited bambiui.json", () => {
     const before = css();
-    done(p.cli("update", fixture("0.3.0")));
+    done(p.direct("update", fixture("0.3.0")));
     assert.notEqual(css(), before);
     const design = p.design();
     (design.components.button ??= {}).height = 61;
