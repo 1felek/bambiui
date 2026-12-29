@@ -36,7 +36,7 @@ dir=$(mktemp -d) && cp scripts/react-18/*.json "$dir" && (cd "$dir" && npm ci --
 BAMBIUI_REACT="$dir" node scripts/react-18/run.mjs
 ```
 
-It prints the versions, the tests and the families, and fails when the React or the types it used are not the pinned ones. Without the script, a forgotten variable would test React 19 and pass. The `React 18` job in CI does the same. Every pull request that touches the components needs it green; that is a rule of development, since the ruleset does not enforce it yet, and [React 18 is accepted](mvp/component-api.md#react-18-in-the-tests) only when all applicable families pass. Files named `components*.test.mjs` run with both Reacts and take React, `react-dom/server` included, from the folder in `BAMBIUI_REACT`, since the repository's one imported in Node.js stops the run; what exists only in React 19, such as the `react-server` condition, is tested in `server-components.test.mjs`, which this run leaves out.
+It prints the versions, the tests and the families, and fails when the React or the types it used are not the pinned ones. Without the script, a forgotten variable would test React 19 and pass. The `React 18` job in CI does the same. Every pull request needs it green: it is a required check. [React 18 is accepted](mvp/component-api.md#react-18-in-the-tests) only when all applicable families pass. Files named `components*.test.mjs` run with both Reacts and take React, `react-dom/server` included, from the folder in `BAMBIUI_REACT`, since the repository's one imported in Node.js stops the run; what exists only in React 19, such as the `react-server` condition, is tested in `server-components.test.mjs`, which this run leaves out.
 
 ## Saved design systems
 
@@ -205,13 +205,34 @@ Earlier studios saved their data in the browser. Their code is gone, but `/examp
 `cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there, also with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`; it also tries every kind of link and colliding path, makes each step of a write fail or kills the run there, and starts runs at the same moment. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, the contrast report, pressed styles, the design code and its [compatibility](#compatibility) with published releases. `contrast.test.mjs` compares the contrast pairs with the CSS. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, the names, ids and focus of the examples, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, a held mouse button on every family that has a pressed style, the first edit on a starter with real keys and a drag, an agent's edit through the real server, a switch of systems between its read and its change, reloads and copied tabs, a frozen tab, and data recovery. It also checks the components, over every variant and with each popup open:
 
 - No id is there twice, and every control has a name in Chrome's accessibility tree that sets it apart from its neighbors.
-- The `keyboard` table in that file has the keys of every interactive family and the focus or state they lead to. An arrow key also has to move the focus the way it points. A new family with a Tab stop fails until it has a row.
+- The `keyboard` table in `scripts/keyboard.mjs` has the keys of every interactive family and the focus or state they lead to. An arrow key also has to move the focus the way it points. A new family with a Tab stop fails until it has a row.
 - Every selector of the exported CSS matches something, forced colors included. The few that no example uses are in `unreached` with a reason, and one that starts to match fails too.
 - The highlighted page in the menu of a Breadcrumb has a contrast of 4.5:1 in the starters' six modes, and each popup has an edge in forced colors.
 
 The file uses four browsers at the same time, each with its own profile, port and storage: `pages`, `states`, `components` and `studio`. `pages` ends with a wait of 15 seconds for a server's time limit, in which the others work. Most of the time goes to waiting for frames and pictures, so the slowest browser sets the time: put a new check where the least is. If one fails, the others still finish. `pnpm test:browser components` runs one of them. In CI the step may take 60 seconds.
 
 The `Windows CLI` job in CI runs both files in `cli/` on Windows, where the folder links are junctions. A test that cannot make a link fails; none is skipped. CI keeps the browser's screenshots as the `browser-review` artifact; a person still has to look at them.
+
+### Consumer projects
+
+`scripts/consumers/run.mjs` uses the CLI as a person does. It makes apps in the system's temporary folder with `create-vite` and `create-next-app`, installs the packed CLI, runs `init` and `add` for all 52, and follows what they print. Then it puts the pages of `scripts/consumers/app` in, builds each app with strict TypeScript and drives it in Chromium. Nothing of this is added to the repository.
+
+```sh
+pnpm build
+node scripts/consumers/run.mjs                  # all five: vite, vite-tailwind, next, next-tailwind, vite-react-18
+node scripts/consumers/run.mjs vite --dir /tmp/apps            # keep the app
+node scripts/consumers/run.mjs vite --dir /tmp/apps --reuse --look   # after a change to it: only the comparison with the studio
+node scripts/consumers/run.mjs vite --dir /tmp/apps --reuse --only select
+```
+
+- **The pages** are not the examples: one per family, with content, handlers, a class and a ref of their own. `checks.mjs` says what each is asked: the value that it keeps, also from a default, and the one that the app holds and refuses, the states of the [matrix](mvp/component-api-matrix.md), where a popup opens, and light and dark. The keys come from the same table as the browser smoke. A family, a state of the matrix, a popup, a row of keys or a case of a page without its check stops the run.
+- **The look** of Button, Input, Select, Dialog and Tabs is that of the installed examples, compared with the studio in the same browser, in the starter Moss, in light and dark: background, text color, height, radius and padding.
+- **The versions** of the tools are pinned in the script, and `npm` takes packages of one day, `day` there, so a run does not change by itself. Move both on by hand. The projects get the newest Base UI of that day; `vite-react-18` has 1.8.0, the oldest supported.
+- **Development build:** the `next` project also opens each page in `next dev`, and the popup of its first case, since only that build names an attribute that the server wrote differently or that no element has. The other popups are not opened there.
+- It runs on macOS and Linux. Outside macOS, `CHROME_PATH` names the browser, as for the browser smoke.
+- `scripts/consumers/packed-cli.mjs <file>` runs `init`, `add`, `list`, `update` and `mcp` of a packed CLI, on any Node.js from 20. The tests in `cli/` read TypeScript, which Node.js 20 does not: `node --import ./scripts/typescript-loader.mjs --test cli/cli.test.mjs`.
+
+In CI, `Pack the CLI` makes one package and one studio for all. `Consumer …` runs each project, and `CLI on Node.js …` the script above and the tests in `cli/` on 20, 22 and 24, on Linux and Windows. `Consumer projects` passes only when all of them did, so it is the one to require.
 
 On `main`, every commit gets its own CI run; in a pull request a new push cancels the older run.
 

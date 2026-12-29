@@ -95,7 +95,7 @@ jobs:
       - name: CLI and MCP tests, with links, junctions and collisions
         run: node --test --test-reporter=spec cli/cli.test.mjs cli/mcp.test.mjs
 
-  # The component tests again, with React 18 in place of the repository's 19. Not a required check.
+  # The component tests again, with React 18 in place of the repository's 19. A required check: keep the name.
   react-18:
     name: React 18
     runs-on: ubuntu-22.04
@@ -121,3 +121,119 @@ jobs:
         env:
           BAMBIUI_REACT: ${{ runner.temp }}/react-18
         run: node scripts/react-18/run.mjs
+
+  # From here on: the CLI as a release would have it, in the projects and on the systems of people who use it (scripts/consumers). One package and one studio for all of them.
+  pack:
+    name: Pack the CLI
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0; reads packageManager
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build && pnpm build:cli
+      - name: Pack
+        run: |
+          mkdir package
+          (cd cli && npm pack --ignore-scripts --pack-destination ../package)
+          mv package/*.tgz package/bambiui.tgz
+          sha256sum package/bambiui.tgz
+          tar --list --file package/bambiui.tgz
+      # Not the site itself, which the acceptance job checks: what the projects are compared with.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: packed-cli
+          path: |
+            package/bambiui.tgz
+            out
+          if-no-files-found: error
+          retention-days: 14
+
+  consumer:
+    name: Consumer ${{ matrix.project }}
+    needs: pack
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [vite, vite-tailwind, next, next-tailwind, vite-react-18]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      # Nothing of the repository is installed here: the script needs only Node.js, and the project has what a person would install.
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0; reads packageManager
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: packed-cli
+          path: ${{ runner.temp }}/packed
+      - name: Install pinned Chromium and Linux runtime libraries
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/bambiui-chromium
+        run: |
+          pnpm dlx playwright@1.58.2 install --with-deps chromium
+          chrome=("$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome)
+          test "${#chrome[@]}" -eq 1 && test -x "${chrome[0]}"
+          echo "CHROME_PATH=${chrome[0]}" >> "$GITHUB_ENV"
+      - name: Make the project, build it and use it
+        run: node scripts/consumers/run.mjs ${{ matrix.project }} --cli "$RUNNER_TEMP/packed/package/bambiui.tgz" --studio "$RUNNER_TEMP/packed/out"
+
+  # The CLI runs on the Node.js versions of its users. The tests also build it, for which Node.js 20 needs the loader.
+  node:
+    name: CLI on Node.js ${{ matrix.node }}, ${{ matrix.system }}
+    needs: pack
+    runs-on: ${{ matrix.system == 'Windows' && 'windows-2025' || 'ubuntu-22.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20.20.2', '22.24.0', '24.22.3']
+        system: [Linux, Windows]
+    steps:
+      # The examples in the bundle keep the line endings of the checkout, and releases have LF.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0; reads packageManager
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: packed-cli
+          path: packed
+      - name: init, add, update, list and mcp of the packed CLI
+        run: node scripts/consumers/packed-cli.mjs packed/package/bambiui.tgz
+      - name: CLI and MCP tests
+        run: node --import ./scripts/typescript-loader.mjs --test --test-reporter=spec cli/cli.test.mjs cli/mcp.test.mjs
+
+  # One check for all of the above, whatever the matrices hold.
+  consumers:
+    name: Consumer projects
+    if: always()
+    needs: [pack, consumer, node]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Every project and every pair of Node.js and system passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          test "$RESULTS" = "success success success"

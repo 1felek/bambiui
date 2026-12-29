@@ -7,7 +7,7 @@ Status: the plan is approved in principle (2026-12-26); the reviewer verdict is 
 | | Fixed | Open |
 | --- | --- | --- |
 | P1 | BF-01, BF-02 | none |
-| P2 | Sprint 5: BF-03 to BF-08, BF-10, BF-11, BF-14, BF-15, BF-32. Sprint 6: BF-16 to BF-23, BF-51. Sprint 7: BF-25 to BF-31 | BF-09, BF-12, BF-13, BF-24, BF-33, and of BF-34 the rendering outside the studio (#60) |
+| P2 | Sprint 5: BF-03 to BF-08, BF-10, BF-11, BF-14, BF-15, BF-32. Sprint 6: BF-16 to BF-23, BF-51. Sprint 7: BF-25 to BF-31 | BF-09, BF-12, BF-13, BF-24, BF-33, and BF-34 until #60 is accepted: its last part, the rendering outside the studio, is in CI |
 | P3 | Sprint 5: BF-35, BF-38, BF-47, BF-69. Sprint 6: BF-37, BF-50, BF-52, BF-53, BF-54, BF-62, BF-68. Sprint 7: BF-46, BF-55, BF-57 to BF-61 | all others. BF-36 and BF-41 are fixed in part; BF-49 is on hold |
 
 Open issues found since, all P3 but #83, #110 and #126 (P2): #71 (long decimals), #79 (`dark:` from the fifth level on), #80 (unknown keys), #83 (prerelease versions), #93 (test limits), #103 (Back after an agent's link), #105 (pressed styles in forced colors), #106 (disabled Toolbar input and Native select arrow), #107 (focus after Undo and on the overview), #110 (reusable component source, blocks 0.6.0 and 0.7.0), #111 (saving), #113 (small screens), #114 (an agent's change while the studio is in the background), #125 (a components folder that cannot be listed), #126 (Checkbox after a form reset). Sprint 7 closed #81, #84, #85, #91, #92 and #94. For BF-32 the owner accepted other evidence than three quick merges: see #44.

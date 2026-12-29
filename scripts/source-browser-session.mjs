@@ -66,8 +66,8 @@ export async function waitUntil(evaluate, expression, { until, errors = [] }) {
   throw new Error(`Wait timed out: ${expression}${gone ? ` (${gone.message})` : ""}`, { cause: gone });
 }
 
-/** Disposable static-host/browser session for Studio and landing smoke checks. */
-export async function withSourceBrowser({ outDir, downloads, beforeRequest }, task) {
+/** Disposable static-host/browser session for Studio and landing smoke checks. With `log`, what the browser itself writes to the console as an error, such as a file that is not there, is an error too. */
+export async function withSourceBrowser({ outDir, downloads, beforeRequest, log }, task) {
   let server, chrome, socket, profile, sequence = 0, stopped = false;
   const pending = new Map(), errors = [], abort = new AbortController(), ended = new AbortController();
   const browser = AbortSignal.any([abort.signal, ended.signal]);
@@ -170,9 +170,10 @@ export async function withSourceBrowser({ outDir, downloads, beforeRequest }, ta
       else if (message.method === "Browser.downloadProgress" && message.params.state !== "inProgress") completedDownloads.push({ ...message.params, suggestedFilename: downloadNames.get(message.params.guid) });
       else if (message.method === "Runtime.exceptionThrown") errors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
       else if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") errors.push(message.params.args.map((arg) => arg.value || arg.description).join(" "));
+      else if (message.method === "Log.entryAdded" && message.params.entry.level === "error") errors.push(`${message.params.entry.text} ${message.params.entry.url ?? ""}`.trim());
     });
     socket.addEventListener("close", () => { if (!stopped) fail(new Error("CDP disconnected")); });
-    await send("Runtime.enable"); await send("Page.enable");
+    await send("Runtime.enable"); await send("Page.enable"); if (log) await send("Log.enable");
     await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
     if (downloads) await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: resolve(downloads), eventsEnabled: true });
     await task({ send, evaluate, wait, click, origin, errors, waitForDownload });

@@ -23,7 +23,8 @@ before(() => {
   copy.build(bin);
   sources = copy.sources();
 });
-after(() => { for (const child of children) child.kill(); rmSync(work, { recursive: true, force: true, maxRetries: 10 }); });
+// Windows keeps the folder that a process runs in until the process has ended.
+after(async () => { await Promise.all([...children].map(child => new Promise(done => { child.once("exit", done); child.kill(); }))); rmSync(work, { recursive: true, force: true, maxRetries: 10 }); });
 
 function project(setup = true) {
   const dir = join(work, `p${count++}`);
