@@ -5,7 +5,7 @@ import {
   ComboboxSearch, ComboboxTrigger, ComboboxValue, ComboboxValueTrigger, type ComboboxPopupProps,
 } from "../components/bui/combobox";
 import { Field } from "../components/bui/field";
-import { Case, note, Placed, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, Placed, pressed, root, useHeld } from "../kit";
 
 const fruits = ["Apple", "Fig", "Cherry"];
 const baskets = [{ name: "Red", items: ["Apple", "Cherry"] }, { name: "Other", items: ["Fig"] }];
@@ -21,6 +21,7 @@ export default function Page() {
   return (
     <>
       <Case name="Own"><Combobox items={fruits} autoHighlight onValueChange={(fruit) => note("own", fruit)}><Control /><ComboboxPopup ref={root} className="own" onPointerDown={pressed}>{found}</ComboboxPopup></Combobox></Case>
+      <Given><Pick defaultValue="Cherry" /></Given>
       <Case name="Held"><Pick value={fruit} onValueChange={change} /></Case>
       <Case name="Default"><Pick defaultValue="Fig" autoHighlight={false} /></Case>
       <Case name="Grouped">

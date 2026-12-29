@@ -2,7 +2,7 @@
 import * as React from "react";
 import { Field } from "../components/bui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../components/bui/input-group";
-import { Case, note, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, pressed, root, useHeld } from "../kit";
 
 function Filter() {
   const [text, setText] = React.useState("Forest");
@@ -20,6 +20,7 @@ export default function Page() {
   return (
     <>
       <Case name="Own"><InputGroup ref={root} className="own" onPointerDown={pressed}><InputGroupAddon variant="filled">€</InputGroupAddon><InputGroupInput aria-label="Price" defaultValue="10" onValueChange={(price) => note("own", price)} /></InputGroup></Case>
+      <Given><Price defaultValue="a" /></Given>
       <Case name="Held"><Price value={price} onValueChange={change} /></Case>
       <Case name="Clearable"><Filter /></Case>
       <Case name="ShowPassword"><Secret /></Case>

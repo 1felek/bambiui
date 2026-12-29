@@ -1,7 +1,7 @@
 "use client";
 import { Checkbox, CheckboxLabel } from "../components/bui/checkbox";
 import { CheckboxGroup, CheckboxGroupItem, type CheckboxGroupProps } from "../components/bui/checkbox-group";
-import { Case, note, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, pressed, root, useHeld } from "../kit";
 
 const weekend = <><CheckboxLabel><Checkbox value="sat" /> Saturday</CheckboxLabel><CheckboxLabel><Checkbox value="sun" /> Sunday</CheckboxLabel></>;
 const Days = (props: CheckboxGroupProps) => <CheckboxGroup aria-label="Days" {...props}>{weekend}</CheckboxGroup>;
@@ -12,6 +12,7 @@ export default function Page() {
   return (
     <>
       <Case name="Own"><CheckboxGroup ref={root} className="own" onPointerDown={pressed} aria-label="Days" defaultValue={["sat"]} onValueChange={(days) => note("own", days)}>{weekend}</CheckboxGroup></Case>
+      <Given><Days defaultValue={["sat", "sun"]} /></Given>
       <Case name="Held"><Days value={days} onValueChange={change} /></Case>
       <Case name="Default">
         <CheckboxGroup defaultValue={["read"]} allValues={rights} aria-label="Rights">

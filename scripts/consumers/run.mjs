@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Makes apps as a person would, with the packed CLI, and uses them in Chromium: pnpm build, then CHROME_PATH=… node scripts/consumers/run.mjs [vite] [vite-tailwind] [next] [next-tailwind] [vite-react-18]
+// Makes apps as a person would, with the packed CLI, and uses them in Chromium, on macOS and Linux: pnpm build, then CHROME_PATH=… node scripts/consumers/run.mjs [vite] [vite-tailwind] [next] [next-tailwind] [vite-react-18]
 //   --cli <file>   this package instead of one packed from this checkout     --studio <folder>   the built site, `out` without it
 //   --dir <folder> make the apps here and keep them                          --reuse             take the apps that are there as they are, with the pages of the test anew
 //   --look         only compare the look with the studio's                   --only <text>       only the families with this name; "select:keys" only these parts of it
@@ -80,7 +80,7 @@ async function make(name, dir, bin) {
   const cli = (...args) => run(dir, process.execPath, bin, ...args);
   const printed = [await cli("init", encode(moss)), await cli("add", ...ids, "--examples")];
   // Its own words: the command to install with, and the lines or the file to import.
-  for (const text of printed) for (const [, command] of text.matchAll(/^ {2}(npm install .+)$/gm)) await run(dir, process.platform === "win32" ? "cmd" : "sh", process.platform === "win32" ? "/c" : "-c", command);
+  for (const text of printed) for (const [, command] of text.matchAll(/^ {2}(npm install .+)$/gm)) await run(dir, "sh", "-c", command);
   const lines = printed[0].match(/^ *@import .+$/gm) ?? [], css = printed[0].match(/^ {2}(\S*bambiui\.css)$/m)?.[1];
   if (tailwind ? lines.length !== 2 : lines.length || !css) throw new Error(`${name}: init does not say how to import the CSS\n${printed[0]}`);
 
@@ -115,10 +115,10 @@ async function check(name, dir) {
     beforeRequest: (path, res) => { if (kind !== "vite" || /\.\w+$/.test(path)) return true; res.writeHead(200, { "Content-Type": "text/html" }).end(readFileSync(join(dir, "dist/index.html"))); return false; },
   }, session => task(origin ? { ...session, origin } : session)).catch(error => { wrong.push(error.stack); });
   const [wanted, only] = (options.only ?? "").split(":");
-  /** Several browsers take the families in turn. */
+  /** Several browsers take the families in turn, each a few, since a session has a time limit. */
   const each = async (origin, task) => {
     const left = options.look ? [] : ids.filter(id => !wanted || id === wanted);
-    await Promise.all(Array.from({ length: Math.min(left.length, availableParallelism() > 4 ? 5 : 3) }, () => browse(origin, async session => { for (let id; (id = left.shift());) wrong.push(...await task(session, id)); })));
+    await Promise.all(Array.from({ length: Math.min(left.length, availableParallelism() > 4 ? 5 : 3) }, () => (async () => { while (left.length) await browse(origin, async session => { for (let i = 0, id; i < 8 && (id = left.shift()); i++) wrong.push(...await task(session, id)); }); })()));
   };
   const pages = async origin => {
     await each(origin, (session, id) => family(session, id, { only }));
@@ -140,15 +140,12 @@ async function check(name, dir) {
   };
   if (kind === "vite") await pages();
   else await serve(dir, ["start"], async (origin, said) => { await pages(origin); if (/error/i.test(said())) wrong.push(`next start says ${said()}`); });
-  // Only the development build of React says which attribute the server wrote differently, so each page opens once there too.
-  if (dev && !options.look) await serve(dir, ["dev"], origin => each(origin, async (session, id) => {
-    const { open, frame, errors } = tools(session);
-    try { await open(`/families/${id}`); await frame(); } catch (error) { if (!errors.length) return [`${id} in development: ${error.message}`]; }
-    return errors.splice(0).map(text => `${id} in development: the console says ${text.slice(0, 1500)}`);
-  }));
+  // Only the development build of React says which attribute the server wrote differently, and it warns about props that no element has. So each page opens there too, and the popup of its first case.
+  if (dev && !options.look && !only) await serve(dir, ["dev"], origin => each(origin, async (session, id) => (await family(session, id, { only: "root" })).map(text => `in development: ${text}`)));
   return wrong;
 }
 
+if (options.only && !ids.includes(options.only.split(":")[0])) throw new Error(`No family ${options.only.split(":")[0]}`);
 const gaps = missing(ids);
 if (gaps.length) throw new Error(`The checks leave something out:\n${gaps.join("\n")}`);
 const theStudio = withStudio();

@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuLinkTitle, NavigationMenuList, NavigationMenuPopup, NavigationMenuTrigger, NavigationMenuTriggerLink, type NavigationMenuPopupProps } from "../components/bui/navigation-menu";
-import { Case, note, Placed, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, Placed, pressed, root, useHeld } from "../kit";
 
 type SiteProps = Omit<React.ComponentProps<typeof NavigationMenu<string>>, "children"> & { popup?: NavigationMenuPopupProps };
 const list = (
@@ -17,6 +17,7 @@ export default function Page() {
   return (
     <>
       <Case name="Own"><NavigationMenu<string> ref={root} className="own" onPointerDown={pressed} aria-label="Shop" onValueChange={(item) => note("own", item)}>{list}<NavigationMenuPopup /></NavigationMenu></Case>
+      <Given><Site aria-label="Shop" defaultValue="product" /></Given>
       <Case name="Held"><Site aria-label="Blog" value={item} onValueChange={change} /></Case>
       <Case name="Default"><Site aria-label="Site" /></Case>
       <Case name="Vertical"><Site aria-label="Side" orientation="vertical" popup={{ side: "right" }} /></Case>

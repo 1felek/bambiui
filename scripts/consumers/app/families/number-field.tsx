@@ -2,7 +2,7 @@
 import * as React from "react";
 import { Field } from "../components/bui/field";
 import { NumberField, NumberFieldDecrement, NumberFieldGroup, NumberFieldIncrement, NumberFieldInput, NumberFieldScrubArea } from "../components/bui/number-field";
-import { Case, note, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, pressed, root, useHeld } from "../kit";
 
 const Seats = (props: React.ComponentProps<typeof NumberField>) => (
   <NumberField {...props}>
@@ -19,6 +19,7 @@ export default function Page() {
           <NumberFieldScrubArea>Seats</NumberFieldScrubArea><NumberFieldGroup><NumberFieldInput aria-label="Seats" /></NumberFieldGroup>
         </NumberField>
       </Case>
+      <Given><Seats defaultValue={5} /></Given>
       <Case name="Held"><Seats value={seats} onValueChange={change} /></Case>
       <Case name="Default"><Seats defaultValue={4} /></Case>
       <Case name="MinAndMax"><Seats defaultValue={0} min={0} max={5} /></Case>

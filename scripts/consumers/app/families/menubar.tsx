@@ -1,6 +1,6 @@
 "use client";
 import { Menubar, MenubarCheckboxItem, MenubarItem, MenubarMenu, MenubarPopup, MenubarRadioGroup, MenubarRadioItem, MenubarTrigger } from "../components/bui/menubar";
-import { Case, note, Placed, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, Placed, pressed, root, useHeld } from "../kit";
 
 const menus = { File: ["New", "Export"], Edit: ["Undo", "Redo"], View: ["Zoom in", "Zoom out"] };
 const Editor = ({ vertical }: { vertical?: boolean }) => (
@@ -14,6 +14,7 @@ export default function Page() {
   return (
     <>
       <Case name="Own"><Menubar ref={root} className="own" onPointerDown={pressed} aria-label="Player"><MenubarMenu onOpenChange={(open) => note("own", open)}><MenubarTrigger>Play</MenubarTrigger><MenubarPopup><MenubarItem>Faster</MenubarItem></MenubarPopup></MenubarMenu></Menubar></Case>
+      <Given><Menubar aria-label="Player"><MenubarMenu defaultOpen><MenubarTrigger>Play</MenubarTrigger><MenubarPopup><MenubarItem>Faster</MenubarItem></MenubarPopup></MenubarMenu></Menubar></Given>
       <Case name="Held"><Menubar aria-label="Player"><MenubarMenu open={open} onOpenChange={change}><MenubarTrigger>Stop</MenubarTrigger><MenubarPopup><MenubarItem>Now</MenubarItem></MenubarPopup></MenubarMenu></Menubar></Case>
       <Case name="Items">
         <Menubar aria-label="Look">

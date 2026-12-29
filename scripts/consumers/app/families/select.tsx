@@ -2,7 +2,7 @@
 import * as React from "react";
 import { Field } from "../components/bui/field";
 import { Select, SelectGroup, SelectGroupLabel, SelectItem, SelectPopup, SelectSeparator, SelectTrigger, SelectValue } from "../components/bui/select";
-import { Case, note, Placed, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, Placed, pressed, root, useHeld } from "../kit";
 
 const cities = { ist: "Istanbul", ank: "Ankara", izm: "Izmir" };
 const items = Object.entries(cities).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>);
@@ -26,6 +26,7 @@ export default function Page() {
           </SelectPopup>
         </Select>
       </Case>
+      <Given><City defaultValue="ank" /></Given>
       <Case name="Held"><City value={city} onValueChange={change} /></Case>
       <Case name="Default"><City /></Case>
       <Case name="Several">

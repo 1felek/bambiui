@@ -1,6 +1,6 @@
 # Component API: architecture
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Built so far: packages a to f**, the source layout, the delivery by the CLI and the MCP server, and all 52 families. Package g has the missing tests and the docs of the CLI; the independent acceptance of all on one commit is open. No such CLI is published. The audit below describes the repository before package a.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Packages a to g are built and accepted** on one commit, `d2d9794`, on 2026-12-29: the source layout, the delivery by the CLI and the MCP server, all 52 families, their tests and the docs of the CLI. Package h waits for the release. No such CLI is published. The audit below describes the repository before package a.
 
 Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven families in code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md), whose 303 exports are the approved specification.
 
@@ -401,7 +401,7 @@ Tried on 2026-12-27 in a folder outside the repository, with [the code of the se
 
 - **Projects:** Vite 8.4.6 and Next.js 16.5.3 with plain CSS and Tailwind 4, React 19.3.1 and Base UI 1.10.0; Vite with React 18.3.1, Base UI 1.8.0 and plain CSS. A page per family, and in Next.js a server page with ten families, six of them without `"use client"`.
 - **Look:** 204 elements of the five components, at rest and in open popups, in light and dark, have the studio's values in each project.
-- **What the checks see** was tried with planted mistakes, one per family: a lost ref, a class or a handler that is dropped, the side, distance or container of a popup ignored, an invalid, read-only, disabled or pressed look that is gone, no dark color, a console error, a changed padding, and in Next.js a text and an attribute that the server writes differently. Each was reported.
+- **What the checks see** was tried with planted mistakes, one per family: a lost ref, a class or a handler that is dropped, the side, distance or container of a popup ignored, an invalid, read-only, disabled or pressed look that is gone, no dark color, a console error, a changed padding, and in Next.js a text and an attribute that the server writes differently. The reviewer added more: `disabled`, `readOnly` or a default that a component ignores, and an unknown prop on a popup. Each is reported.
 - **Not covered:** Safari, Firefox and screen readers, and the look on Windows and macOS in CI. The line of a Separator has the same color in light and dark in the design used here, so its two modes are not told apart.
 
 Not checked in the trial of 2026-12-27: the other 45 families beyond the parts used here, Vite and Tailwind, screen readers, Safari, Firefox, Windows, and the look of anything. The markup comparison does not see focus order or timing.

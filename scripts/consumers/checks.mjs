@@ -3,7 +3,7 @@
  * keys there are "click …", "right …" and "over …" with a selector in the case, for the mouse. `noted` holds what the handlers of the page were given.
  */
 
-/** What a family's value reads as, and how a person changes it: the keys, the expression that reads it, before, after, and what the handler gets. `Own` starts with it and keeps it itself; in `Held` the app holds it, refuses the first change and takes the second. */
+/** What a family's value reads as, and how a person changes it: the keys, the expression that reads it, before, after, and what the handler gets. `Own` starts with it and keeps it itself; in `Held` the app holds it, refuses the first change and takes the second; `Given` starts with what comes after the change, as its default. */
 const open = (popup, ...keys) => ({ keys: keys.length ? keys : ["Tab", "focus()", "Enter"], read: `popup("${popup}")`, from: false, to: true, gives: true });
 const typed = (from, to, control = "input") => ({ keys: ["Tab", "focus()", "a"], read: `at.querySelector("${control}").value`, from, to, gives: to });
 const names = selector => `[...at.querySelectorAll("${selector}")].map(words).join()`;
@@ -22,7 +22,7 @@ export const values = {
   "checkbox-group": { keys: ["Tab", `focus("Saturday")`, "Tab", `focus("Sunday")`, " "], read: `at.querySelectorAll("[aria-checked=true]").length`, from: 1, to: 2, gives: ["sat", "sun"] },
   "radio-group": { keys: ["Tab", `focus("Monthly")`, "ArrowDown"], read: `[...at.querySelectorAll("[aria-checked=true]")].map(e => words(e.closest("label"))).join()`, from: "Monthly", to: "Yearly", gives: "yearly", again: ["Tab", "focus()", " "] },
   slider: { keys: ["Tab", "focus()", "ArrowRight"], read: `at.querySelector("input").value`, from: "64", to: "65", gives: 65 },
-  select: { keys: ["Tab", "focus()", "Enter", `active("Istanbul")`, "ArrowDown", `active("Ankara")`, "Enter"], read: `words(at.querySelector("button"))`, from: "Istanbul", to: "Ankara", gives: "ank" },
+  select: { keys: ["Tab", "focus()", "Enter", `active("Istanbul")`, "ArrowDown", `active("Ankara")`, "Enter"], read: `words(at.querySelector(".bui-select-trigger"))`, from: "Istanbul", to: "Ankara", gives: "ank" },
   combobox: { keys: ["Tab", "focus()", "c", `active("Cherry")`, "Enter"], read: `popup("*") ? "still open" : at.querySelector("input").value`, from: "", to: "Cherry", gives: "Cherry" },
   autocomplete: { keys: ["Tab", "focus()", "b"], read: `at.querySelector("input").value`, from: "", to: "b", gives: "b" },
   menu: open("[role=menu]"),
@@ -46,25 +46,26 @@ export const valueless = {
   progress: "the app sets it, a person cannot", meter: "the app sets it, a person cannot", pagination: "a click; the page is the app's", table: "a click; order and selection are the app's",
 };
 
-const items = (first, start) => ["Items", ...start, " ", `noted.grid?.length === 1 && noted.grid[0] === true && popup("[role=menuitemcheckbox][aria-checked=false]")`, " ", `noted.grid.length === 2 && popup("[role=menuitemcheckbox][aria-checked=true]")`,
+const items = start => ["Items", ...start, " ", `noted.grid?.length === 1 && noted.grid[0] === true && popup("[role=menuitemcheckbox][aria-checked=false]")`, " ", `noted.grid.length === 2 && popup("[role=menuitemcheckbox][aria-checked=true]")`,
   "ArrowDown", `active("By name")`, "ArrowDown", `active("By date")`, " ", `noted.sort?.length === 1 && noted.sort[0] === "date" && words(shown("[role=menuitemradio][aria-checked=true]")[0]) === "By name"`, " ", `words(shown("[role=menuitemradio][aria-checked=true]")[0]) === "By date"`];
 /** More that a person does in the pages: handlers other than that of the value, and what the app does with them. */
 export const rows = {
   button: [["Own", "Tab", "focus()", "Enter", "noted.own?.length === 1", " ", "noted.own.length === 2", "click button", "noted.own.length === 3"]],
   form: [["Own", "Tab", `focus("Address")`, "x", `value() === "x"`, "Enter", `noted.own?.[0].address === "x" && has("[aria-invalid=true]") && words(at.querySelector(".bui-field-error")) === "x is taken."`]],
-  field: [["Own", "Tab", `focus("City")`, "a", `value() === "a"`, "Tab", `words(at.querySelector(".bui-field-error")) === "Too short."`]],
+  field: [["Options", "Tab", `focus("Small")`, "ArrowDown", `focus("Large") && has("[aria-checked=true]:focus")`], ["Own", "Tab", `focus("City")`, "a", `value() === "a"`, "Tab", `words(at.querySelector(".bui-field-error")) === "Too short."`]],
   fieldset: [["Own", "Tab", `focus("Street")`, "a", `noted.own?.[0] === "a"`]],
   "otp-field": [["Own", "Tab", "focus()", "1", `focus("Row")`, "2", `noted.complete?.[0] === "12"`]],
   slider: [["Own", "Tab", "focus()", "ArrowRight", `noted.committed?.[0] === 65 && at.textContent.includes("65 lux")`], ["Range", "Tab", "focus()", "ArrowRight", "noted.range?.[0] === 49"]],
   select: [["Several", "Tab", "focus()", "Enter", `active("Istanbul")`, "ArrowDown", `active("Ankara")`, "Enter", `noted.several?.[0].join() === "ist,ank" && popup("[role=listbox]")`]],
   combobox: [["Multiple", "Tab", "focus()", "c", `popup("[role=option]")`, "ArrowDown", `active("Cherry")`, "Enter", `noted.several?.[0].join() === "Fig,Cherry" && at.querySelectorAll(".bui-combobox-chip").length === 2`, "click [aria-label='Take out Fig']", `noted.several[1].join() === "Cherry"`]],
-  menu: [["Own", "Tab", "focus()", "Enter", `active("Print P")`, "ArrowDown", `active("Move to ›")`, "ArrowRight", `active("Archive")`, "ArrowLeft", `active("Move to ›")`, "ArrowUp", `active("Print P")`, "Enter", `noted.print?.length === 1 && !popup("*")`], items("menu", ["Tab", "focus()", "Enter", `active("Lines")`])],
-  "context-menu": [items("context-menu", ["right .bui-context-menu-area", `popup("[role=menu]")`, "ArrowDown", `active("Lines")`]), ["Disabled", "right .bui-context-menu-area", `!noted.Disabled && !popup("*")`]],
-  menubar: [items("menubar", ["Tab", "focus()", "Enter", `active("Lines")`]), ["Default", "Tab", `focus("File")`, "Enter", `active("New")`, "Enter", `noted.item?.[0] === "New"`]],
+  menu: [["Own", "Tab", "focus()", "Enter", `active("Print P")`, "ArrowDown", `active("Move to ›")`, "ArrowRight", `active("Archive")`, "ArrowLeft", `active("Move to ›")`, "ArrowUp", `active("Print P")`, "Enter", `noted.print?.length === 1 && !popup("*")`], items(["Tab", "focus()", "Enter", `active("Lines")`]),
+    ["CheckboxItems", "Tab", "focus()", "Enter", `shown("[aria-checked=true]").map(words).join() === "Rulers,By date"`]],
+  "context-menu": [items(["right .bui-context-menu-area", `popup("[role=menu]")`, "ArrowDown", `active("Lines")`]), ["Disabled", "right .bui-context-menu-area", `!noted.Disabled && !popup("*")`]],
+  menubar: [items(["Tab", "focus()", "Enter", `active("Lines")`]), ["Default", "Tab", `focus("File")`, "Enter", `active("New")`, "Enter", `noted.item?.[0] === "New"`]],
   dialog: [["Default", "Tab", "focus()", "Enter", `focus("Cancel")`, "Tab", `focus("Save")`, "Enter", `noted.saved?.length === 1 && !popup("*")`]],
   "alert-dialog": [["Default", "Tab", "focus()", "Enter", `focus("Keep it")`, "Tab", `focus("Delete")`, "Enter", `noted.deleted?.length === 1 && !popup("*")`]],
   toast: [["Own", "Tab", "focus()", "Enter", `popup(".bui-toast")`, "press .bui-toast-action", `noted.undo?.length === 1`, "press .bui-toast-close", `noted.closed?.[0] === "Archived" && !popup(".bui-toast")`]],
-  avatar: [["Own", "", `noted.own?.at(-1) === "loaded" && has("img[alt=Deniz]")`]],
+  avatar: [["Own", "", `noted.own?.at(-1) === "loaded" && has("img[alt=Deniz]")`], ["Fallback", "", `at.textContent === "EK" && !has("img")`]],
   progress: [["Own", "", `has("[role=progressbar][aria-valuenow='40'][aria-valuemax='80']") && at.textContent.includes("40 of 80")`, "click button", `has("[aria-valuenow='70']") && at.textContent.includes("70 of 80")`, "click button + button", `has("[role=progressbar][data-indeterminate]:not([aria-valuenow])") && at.textContent.includes("some of 80")`]],
   meter: [["Own", "", `has("[role=meter][aria-valuenow='6'][aria-valuemax='8']")`, "click button", `has("[aria-valuenow='7']") && at.textContent.includes("7 taken")`]],
   "button-group": [["Own", "Tab", `focus("Fewer")`, "Enter", "noted.own?.[0] === -1"]],
@@ -107,6 +108,7 @@ export const states = {
   select: { on: ".bui-select-trigger", free: "Default" }, combobox: { on: ".bui-combobox-control", free: "Plain" }, autocomplete: { on: "input", free: "Plain" }, menubar: { on: "button", free: "Own" }, "preview-card": { on: "a", free: "Own" }, "navigation-menu": { on: "button", free: "Own" },
   tabs: { on: "[role=tab]:nth-of-type(2)", free: "Own" }, accordion: { on: "[data-index='1'] button", free: "Own" }, collapsible: { on: "button", free: "Own" }, "input-group": { on: ".bui-input-group", free: "Plain" }, textarea: { on: "textarea", free: "Plain" }, "native-select": { on: "select", free: "Plain" },
   item: { on: "button", free: "Plain" }, badge: { on: "button", free: "Plain" }, alert: { on: "button", free: "Plain" }, breadcrumb: { on: "button", free: "Plain" }, pagination: { on: "a", free: "Plain" }, table: { on: "button", free: "Plain" },
+  field: { on: "input", free: "Own" }, fieldset: { on: "input", free: "Own", keys: ["Tab", "focus()", "a"] }, "checkbox-group": { on: "[role=checkbox]", free: "Own" },
   menu: { opens: ["Locked", ...enter], on: ".bui-menu-item" }, "alert-dialog": { opens: ["Locked", ...enter], on: ".bui-alert-dialog-confirm" }, toast: { opens: ["Locked", ...enter], on: ".bui-toast-action" },
 };
 /** Where the CSS has the state only to keep a locked control from looking pressed. Any other state shows without the mouse. */

@@ -1,7 +1,7 @@
 "use client";
 import { Autocomplete, AutocompleteEmpty, AutocompleteInput, AutocompleteItem, AutocompleteList, AutocompletePopup } from "../components/bui/autocomplete";
 import { Field } from "../components/bui/field";
-import { Case, note, Placed, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, Placed, pressed, root, useHeld } from "../kit";
 
 const tags = ["accessibility", "bug", "design", "docs"];
 const found = <><AutocompleteEmpty>A new tag.</AutocompleteEmpty><AutocompleteList>{(tag: string) => <AutocompleteItem key={tag} value={tag}>{tag}</AutocompleteItem>}</AutocompleteList></>;
@@ -13,6 +13,7 @@ export default function Page() {
   return (
     <>
       <Case name="Own"><Autocomplete items={tags} onValueChange={(text) => note("own", text)}><AutocompleteInput aria-label="Tag" /><AutocompletePopup ref={root} className="own" onPointerDown={pressed}>{found}</AutocompletePopup></Autocomplete></Case>
+      <Given><Tag defaultValue="b" /></Given>
       <Case name="Held"><Tag value={text} onValueChange={change} /></Case>
       <Case name="Default"><Tag /></Case>
       <Case name="InlineCompletion"><Tag mode="both" /></Case>

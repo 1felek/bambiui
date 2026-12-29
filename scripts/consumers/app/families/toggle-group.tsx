@@ -1,6 +1,6 @@
 "use client";
 import { ToggleGroup, ToggleGroupItem, type ToggleGroupProps } from "../components/bui/toggle-group";
-import { Case, note, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, pressed, root, useHeld } from "../kit";
 
 const views = (
   <>
@@ -16,6 +16,7 @@ export default function Page() {
   return (
     <>
       <Case name="Own"><ToggleGroup ref={root} className="own" onPointerDown={pressed} aria-label="Show as" defaultValue={["list"]} onValueChange={(shown) => note("own", shown)}>{views}</ToggleGroup></Case>
+      <Given><Views defaultValue={["grid"]} /></Given>
       <Case name="Held"><Views value={shown} onValueChange={change} /></Case>
       <Case name="Default"><Views multiple /></Case>
       <Case name="Vertical"><Views orientation="vertical" /></Case>

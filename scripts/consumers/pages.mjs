@@ -9,17 +9,20 @@ const json = JSON.stringify;
 /** The states in the CSS of each family, by docs/mvp/component-api-matrix.md. */
 const matrix = Object.fromEntries([...read("docs/mvp/component-api-matrix.md").matchAll(/^### ([\w-]+)\n[\s\S]*?\*\*State in the CSS:\*\* (.*)$/gm)].map(([, id, text]) =>
   [id, Object.entries({ Disabled: /disabled/, ReadOnly: /readonly/, Invalid: /invalid/ }).filter(([, name]) => name.test(text)).map(([name]) => name)]));
-/** What the tables leave out. A family, a value, a state, a popup or a row that nothing asks about is a failure of its own. */
+const page = id => read(`scripts/consumers/app/families/${id}.tsx`), has = (id, name) => page(id).includes(`name="${name}"`) || page(id).includes(`<${name}>`);
+/** What a family is asked: the states of the matrix, and those that its page has more, whose look is that of another family. */
+const asked = id => ["Disabled", "ReadOnly", "Invalid"].filter(state => matrix[id].includes(state) || has(id, state) && !rows[id]?.some(([name]) => name === state));
+/** What the tables leave out. A family, a value, a state, a popup, a row or a case of a page that nothing asks about is a failure of its own. */
 export function missing(ids) {
-  const page = id => read(`scripts/consumers/app/families/${id}.tsx`), has = (id, name) => page(id).includes(`name="${name}"`) || name === "Placed" && page(id).includes("<Placed>");
   return ids.flatMap(id => [
     !matrix[id] && `${id}: the matrix has no states for it`, !roots[id] && `${id}: no root`,
     !(id in values) && !(id in valueless) && !/^(scroll-area|separator|button-group|card|item|kbd|empty|skeleton|spinner|breadcrumb)$/.test(id) && `${id}: no value`,
-    id in values && !["Own", "Held"].every(name => has(id, name)) && `${id}: a value without the case Own or Held`,
+    id in values && !["Own", "Held", "Given"].every(name => has(id, name)) && `${id}: a value without the case Own, Held or Given`,
     id in valueless && !rows[id] && `${id}: no row for its handlers`,
-    ...(matrix[id] ?? []).filter(state => !states[id] || !has(id, state) && !states[id].opens).map(state => `${id}: no case ${state}`),
+    ...asked(id).filter(state => !states[id] || !has(id, state) && !states[id].opens).map(state => `${id}: no case ${state}`),
     /\bportal\b/.test(read(`app/token-studio/components/${id}.tsx`)) && !(placed[id] && has(id, "Placed")) && `${id}: its popup is not put anywhere`,
     ...[...keyboard[id] ?? [], ...rows[id] ?? []].filter(([name]) => !has(id, name)).map(([name]) => `${id}: a row without the case ${name}`),
+    ...[...page(id).matchAll(/<Case name="(\w+)"/g)].map(([, name]) => name).filter(name => !["Own", "Held", ...asked(id), ...[...keyboard[id] ?? [], ...rows[id] ?? []].map(([name]) => name), states[id]?.opens?.[0], ...typeof states[id]?.free === "object" ? Object.values(states[id].free) : [states[id]?.free]].includes(name)).map(name => `${id}: nothing asks about the case ${name}`),
   ]).filter(Boolean);
 }
 
@@ -82,8 +85,10 @@ export const tools = ({ send, evaluate, wait, origin, errors }) => {
 export async function family(session, id, { only } = {}) {
   const { evaluate, errors, mouse, point, tap, until, open, mode, frame, drive } = tools(session), wrong = [], path = `/families/${id}`;
   /** Each part starts on a new page, so none finds what another left behind. */
+  let parts = 0;
   const part = async (name, task) => {
     if (only && !name.includes(only)) return;
+    parts++;
     try { await open(path); const said = await task(); if (said) wrong.push(`${id}, ${name}: ${said}`); await frame(); } catch (error) { if (!errors.length) wrong.push(`${id}, ${name}: ${error.message.split("\n")[0]}`); }
     if (errors.length) wrong.push(`${id}, ${name}: the console says ${errors.splice(0).map(text => text.split(/\n\s+at /)[0]).join(" | ").slice(0, 600)}`);
   };
@@ -122,6 +127,7 @@ export async function family(session, id, { only } = {}) {
       if (!await same(read, from)) return `starts with ${await evaluate(`JSON.stringify(${read})`)}`;
       return await go("Own", [...keys, `${settled(to)} && ${done("own")}`]);
     });
+    await part("given value", () => go("Given", ["click .show", settled(to)]));
     await part("held value", async () => {
       await at("Held");
       if (!await same(read, from)) return `starts with ${await evaluate(`JSON.stringify(${read})`)}`;
@@ -136,7 +142,7 @@ export async function family(session, id, { only } = {}) {
   for (const [variant, ...steps] of rows[id] ?? []) await part(`row ${variant}`, () => go(variant, steps));
   for (const [variant, ...steps] of keyboard[id] ?? []) await part(`keys ${variant}`, () => go(variant, steps));
 
-  for (const state of matrix[id]) await part(state, async () => {
+  for (const state of asked(id)) await part(state, async () => {
     const spec = states[id], pick = by => typeof by === "string" ? by : by[state];
     if (spec.opens) { const [variant, ...keys] = spec.opens, said = await go(variant, [...keys, `popup(${json(spec.on)})`]); if (said) return said; await evaluate("settle()"); }
     const element = (name, text) => spec.opens ? `shown(${json(spec.on)}).find(e => words(e) === ${json(text)})` : `document.querySelector(${json(`[data-variant-name="${name}"] ${pick(spec.on)}`)})`;
@@ -162,9 +168,10 @@ export async function family(session, id, { only } = {}) {
     const to = await point(element(state, texts[state]));
     if (state === "Disabled" || value) for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, to, "left");
     await frame();
-    if (value && !spec.opens) {
+    const keys = value?.keys ?? spec.keys;
+    if (keys && !spec.opens) {
       await evaluate("at.tabIndex = -1, at.focus(), 0");
-      for (const key of value.keys.filter((_, i) => i % 2 === 0)) { await tap(key); if (key === "Tab" && !await evaluate("at.contains(document.activeElement) || Boolean(document.activeElement.closest('[data-base-ui-portal]'))")) break; }
+      for (const key of keys.filter((_, i) => i % 2 === 0)) { await tap(key); if (key === "Tab" && !await evaluate("at.contains(document.activeElement) || Boolean(document.activeElement.closest('[data-base-ui-portal]'))")) break; }
       await evaluate("settle()");
       await tap("Escape");
     }
@@ -192,6 +199,7 @@ export async function family(session, id, { only } = {}) {
     await evaluate(`still(), window.shownPopup = shown(${json(popup)})[0], 0`);
     if (await evaluate("background(shownPopup)") === inside) return "its container is dark, and it has the color of a light page";
   });
+  if (!parts) wrong.push(`${id}: it has no part "${only}"`);
   return wrong;
 }
 

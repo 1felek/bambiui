@@ -1,6 +1,6 @@
 "use client";
 import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator, ToolbarToggle, ToolbarToggleGroup } from "../components/bui/toolbar";
-import { Case, note, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, pressed, root, useHeld } from "../kit";
 
 const Marks = ({ vertical }: { vertical?: boolean }) => (
   <Toolbar aria-label="Marks" orientation={vertical ? "vertical" : "horizontal"}>
@@ -22,6 +22,7 @@ export default function Page() {
           <ToolbarToggleGroup defaultValue={["left"]} onValueChange={(side) => note("own", side)} aria-label="Side"><ToolbarToggle value="left">Left</ToolbarToggle><ToolbarToggle value="right">Right</ToolbarToggle></ToolbarToggleGroup>
         </Toolbar>
       </Case>
+      <Given><Toolbar aria-label="Paragraph"><ToolbarToggleGroup defaultValue={["right"]} aria-label="Side"><ToolbarToggle value="left">Left</ToolbarToggle><ToolbarToggle value="right">Right</ToolbarToggle></ToolbarToggleGroup></Toolbar></Given>
       <Case name="Held">
         <Toolbar aria-label="Paragraph">
           <ToolbarToggleGroup value={side} onValueChange={change} aria-label="Side"><ToolbarToggle value="left">Left</ToolbarToggle><ToolbarToggle value="right">Right</ToolbarToggle></ToolbarToggleGroup>

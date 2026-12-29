@@ -1,6 +1,6 @@
 "use client";
 import { Accordion, AccordionItem, AccordionPanel, AccordionTrigger, type AccordionProps } from "../components/bui/accordion";
-import { Case, note, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, pressed, root, useHeld } from "../kit";
 
 const answers = (
   <>
@@ -15,6 +15,7 @@ export default function Page() {
   return (
     <>
       <Case name="Own"><Accordion ref={root} className="own" onPointerDown={pressed} defaultValue={["what"]} onValueChange={(open) => note("own", open)}>{answers}</Accordion></Case>
+      <Given><Help defaultValue={["code"]} /></Given>
       <Case name="Held"><Help value={open} onValueChange={change} /></Case>
       <Case name="Default"><Help defaultValue={["what"]} multiple /></Case>
       <Case name="Disabled"><Help disabled defaultValue={["what"]} onValueChange={(open) => note("Disabled", open)} /></Case>

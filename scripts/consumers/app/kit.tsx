@@ -37,6 +37,12 @@ export function Case({ name, children }: { name: string; children: React.ReactNo
   return <section data-variant-name={name}>{children}</section>;
 }
 
+/** Comes into the page with a press, since a popup that is open from the start would be in the way of all others. Its default is what a person makes of `Own`. */
+export function Given({ children }: { children: React.ReactNode }) {
+  const [shown, show] = React.useState(false);
+  return <section data-variant-name="Given"><button className="show" onClick={() => show(true)}>Show</button> {shown && children}</section>;
+}
+
 /** A part of the page with a mode of its own, and room on every side. A popup goes into it with `portal={{ container }}`. */
 export function Placed({ children }: { children: (container: HTMLElement) => React.ReactNode }) {
   const [box, setBox] = React.useState<HTMLElement | null>(null);

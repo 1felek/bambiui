@@ -1,13 +1,14 @@
 "use client";
 import { ContextMenu, ContextMenuArea, ContextMenuCheckboxItem, ContextMenuItem, ContextMenuPopup, ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuTrigger } from "../components/bui/context-menu";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../components/bui/menu";
-import { Case, note, Placed, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, Placed, pressed, root, useHeld } from "../kit";
 
 export default function Page() {
   const [open, change] = useHeld(false), [grid, changeGrid] = useHeld(false, "grid"), [sort, changeSort] = useHeld("name", "sort");
   return (
     <>
       <Case name="Own"><ContextMenu onOpenChange={(open) => note("own", open)}><ContextMenuArea className="wide">A photo of the hills</ContextMenuArea><ContextMenuPopup ref={root} className="own" onPointerDown={pressed}><ContextMenuItem>Open <small>O</small></ContextMenuItem></ContextMenuPopup></ContextMenu></Case>
+      <Given><ContextMenu defaultOpen><ContextMenuArea>Photo</ContextMenuArea><ContextMenuPopup><ContextMenuItem>Open</ContextMenuItem></ContextMenuPopup></ContextMenu></Given>
       <Case name="Held"><ContextMenu open={open} onOpenChange={change}><ContextMenuTrigger>Text to press</ContextMenuTrigger><ContextMenuPopup><ContextMenuItem>Copy</ContextMenuItem></ContextMenuPopup></ContextMenu></Case>
       <Case name="Items">
         <ContextMenu>

@@ -1,13 +1,14 @@
 "use client";
 import { AlertDialog, AlertDialogActions, AlertDialogClose, AlertDialogConfirm, AlertDialogDescription, AlertDialogPopup, AlertDialogTitle, AlertDialogTrigger } from "../components/bui/alert-dialog";
 import { Button } from "../components/bui/button";
-import { Case, note, Placed, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, Placed, pressed, root, useHeld } from "../kit";
 
 export default function Page() {
   const [open, change] = useHeld(false);
   return (
     <>
       <Case name="Own"><AlertDialog onOpenChange={(open) => note("own", open)}><AlertDialogTrigger>Leave</AlertDialogTrigger><AlertDialogPopup ref={root} className="own" onPointerDown={pressed}><AlertDialogTitle>Leave <i>the team</i>?</AlertDialogTitle><AlertDialogClose>Stay</AlertDialogClose></AlertDialogPopup></AlertDialog></Case>
+      <Given><AlertDialog defaultOpen><AlertDialogPopup><AlertDialogTitle>Welcome</AlertDialogTitle><AlertDialogClose>Thanks</AlertDialogClose></AlertDialogPopup></AlertDialog></Given>
       <Case name="Held"><AlertDialog open={open} onOpenChange={change}><AlertDialogTrigger>Reset</AlertDialogTrigger><AlertDialogPopup><AlertDialogTitle>Reset?</AlertDialogTitle><AlertDialogClose>No</AlertDialogClose></AlertDialogPopup></AlertDialog></Case>
       <Case name="Default">
         <AlertDialog>

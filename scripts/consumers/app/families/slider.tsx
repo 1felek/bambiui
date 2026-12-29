@@ -1,7 +1,7 @@
 "use client";
 import { Field } from "../components/bui/field";
 import { Slider, SliderControl, SliderHeader, SliderLabel, SliderThumb, SliderValue } from "../components/bui/slider";
-import { Case, note, pressed, root, useHeld } from "../kit";
+import { Case, Given, note, pressed, root, useHeld } from "../kit";
 
 const Volume = () => <SliderControl><SliderThumb aria-label="Volume" /></SliderControl>;
 
@@ -15,6 +15,7 @@ export default function Page() {
           <SliderControl><SliderThumb /></SliderControl>
         </Slider>
       </Case>
+      <Given><Slider defaultValue={65}><Volume /></Slider></Given>
       <Case name="Held"><Slider value={level} onValueChange={change}><Volume /></Slider></Case>
       <Case name="Default"><Slider defaultValue={64}><Volume /></Slider></Case>
       <Case name="Range">
