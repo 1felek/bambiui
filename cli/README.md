@@ -28,7 +28,7 @@ Each file is replaced whole, so a run that fails leaves it old or new, never cut
 
 ## Components
 
-This is about 0.6.0 and later. Up to 0.5.1, `add` copies examples with sample text instead, and has no `--examples` and no `add cx`: see [from 0.3, 0.4 or 0.5](#from-03-04-or-05). While `npx bambiui@latest --version` says 0.5.1, that is what you get.
+This is about 0.6.0 and later. Up to 0.5.1, `add` copies examples with sample text instead, and has no `--examples` and no `add cx`: see [from 0.3, 0.4 or 0.5](#from-03-04-or-05).
 
 `npx bambiui add field` writes `field.tsx` and what it imports: `input.tsx` and the small helper `cx.ts`. Import them and give them your own content:
 
