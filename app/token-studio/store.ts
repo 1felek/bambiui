@@ -6,7 +6,9 @@ export const foundations = [["color", "Color"], ["spacing", "Spacing"], ["shape"
 export const isFoundation = (id: string) => foundations.some(([key]) => key === id);
 export type PreviewMode = "light" | "dark" | "both";
 export type OutputFile = FileKind | "tsx";
-type View = { sel: string; mode: PreviewMode; file: OutputFile; tsx: string; closed: string[] };
+/** What the TSX output shows of a family: the component that `add` installs, or the example of it. */
+export type CodeView = "component" | "usage";
+type View = { sel: string; mode: PreviewMode; file: OutputFile; tsx: string; code: CodeView; closed: string[] };
 /** A named design with its own undo history, so undo can't carry one system's state into another. `from` is the starter it was copied from. */
 type System = { id: string; name: string; created: number; from?: string; design: Design; past: Design[]; future: Design[] };
 /** `unsaved` has the ids of systems whose last changes storage did not take, `news` what other tabs did to systems of this one. `opened` goes up when another system opens, but not when a change to a starter goes on in its copy, so what is being edited stays on screen. */
@@ -23,7 +25,7 @@ export const startersKey = "bambiui.token-studio.starters.v1";
 const firstName = "My design";
 const begin: System[] = starters.map(({ id, name, design }, created) => ({ id, name, created, design: design(), past: [], future: [] })), [first] = begin;
 export const isStarter = (id: string) => starters.some(starter => starter.id === id);
-const initial: State = { design: first.design, past: first.past, future: first.future, id: first.id, systems: begin, unreadable: 0, unsaved: [], news: "", copied: null, opened: 0, sel: "button", mode: "light", file: "css", tsx: "button", closed: [] };
+const initial: State = { design: first.design, past: first.past, future: first.future, id: first.id, systems: begin, unreadable: 0, unsaved: [], news: "", copied: null, opened: 0, sel: "button", mode: "light", file: "css", tsx: "button", code: "component", closed: [] };
 let state = initial;
 let loaded = false;
 let gesture = { key: "", at: 0 };
@@ -82,7 +84,7 @@ function tell(id: string, text: string) { news.set(id, text); announce(); }
 
 /** Kept per tab as well, so a reload stays on the system this tab had open. */
 function saveView() {
-  const { id, sel, mode, file, tsx, closed } = state, text = JSON.stringify({ active: id, sel, mode, file, tsx, closed });
+  const { id, sel, mode, file, tsx, code, closed } = state, text = JSON.stringify({ active: id, sel, mode, file, tsx, code, closed });
   try { sessionStorage.setItem(viewKey, text); localStorage.setItem(viewKey, text); } catch { /* as above */ }
 }
 
@@ -176,6 +178,8 @@ function load() {
     mode: ["light", "dark", "both"].includes(view?.mode) ? view.mode : initial.mode,
     file: ["css", "tokens", "tsx", "tailwind", "json", "dtcg"].includes(view?.file) ? view.file : initial.file,
     tsx: byId.has(view?.tsx) ? view.tsx : initial.tsx,
+    // A view saved before there were components has none, and its TSX output is the component.
+    code: view?.code === "usage" ? "usage" : initial.code,
     closed: Array.isArray(view?.closed) ? sections.filter(name => view.closed.includes(name)) : [],
   };
   sync();

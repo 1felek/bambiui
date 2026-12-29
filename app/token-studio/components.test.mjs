@@ -1,5 +1,5 @@
 /*
- * The component sources: what they export and import, their types, their markup beside the stored showcases, and each part in jsdom.
+ * The component sources: what they export and import, their types, the markup of their examples, and each part in jsdom.
  * What they are in a server page is in server-components.test.mjs.
  * BAMBIUI_REACT=<folder> runs it with the React and the types installed there from scripts/react-18. See Reusable components in docs/token-studio.md.
  */
@@ -12,7 +12,7 @@ import { after, before, test } from "node:test";
 import { build } from "esbuild";
 import { JSDOM, VirtualConsole } from "jsdom";
 import ts from "typescript";
-import { converted, families, here, ids, root, sources, stored } from "./component-families.mjs";
+import { converted, families, here, ids, root, sources } from "./component-families.mjs";
 import { create, included } from "./core.ts";
 import { closure, exportsOf, importsOf, packages } from "./sources.ts";
 
@@ -26,17 +26,13 @@ const used = (files, name) => [...new Set(files.map(file => file.replaceAll("\\"
 let script, inputs;
 before(async () => {
   const from = (which, path) => ids.filter(id => which !== "components" || converted.includes(id)).map((id, i) => [`import * as ${which}${i} from ${JSON.stringify(path(id))};`, `${JSON.stringify(id)}: ${which}${i}`]);
-  const sets = { stored: from("stored", id => `stored:${id}`), current: from("current", id => `./components/examples/${id}`), components: from("components", id => `./components/${id}`) };
+  const sets = { current: from("current", id => `./components/examples/${id}`), components: from("components", id => `./components/${id}`) };
   const result = await build({
     stdin: { resolveDir: here, loader: "tsx", contents: `import * as React from "react"; import * as ReactDOM from "react-dom"; import { createRoot, hydrateRoot } from "react-dom/client"; import * as Base from "@base-ui/react";
       ${Object.values(sets).flat().map(([line]) => line).join("\n")}
       Object.assign(window, { React, ReactDOM, createRoot, hydrateRoot, Base, ${Object.entries(sets).map(([name, lines]) => `${name}: { ${lines.map(([, entry]) => entry).join(", ")} }`).join(", ")} });` },
     bundle: true, write: false, metafile: true, absWorkingDir: root, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' }, logLevel: "error",
     alias: { react: folder("react"), "react-dom": folder("react-dom") },
-    plugins: [{ name: "stored", setup(b) {
-      b.onResolve({ filter: /^stored:/ }, ({ path }) => ({ path: path.slice(7), namespace: "stored" }));
-      b.onLoad({ filter: /.*/, namespace: "stored" }, ({ path }) => ({ resolveDir: here, loader: "tsx", contents: stored[path] }));
-    } }],
   });
   script = result.outputFiles[0].text;
   inputs = Object.keys(result.metafile.inputs).map(path => resolve(root, path));
@@ -193,7 +189,7 @@ test("files: each component has its row, the exports of the matrix, and imports 
     assert.equal(/^"use client";\n/.test(text), client, `${id}: "use client"`);
     const { components } = sourceOf(id), has = forwards => Object.keys(components).filter(name => components[name].forwards === forwards).sort();
     assert.deepEqual([has(true), has(false)], [Object.keys(parts).sort(), [...bare].sort()], `${id}: a component with a ref is one of the parts, one without is bare`);
-    assert.deepEqual([...stored[id].matchAll(/>\s*([A-Z][^<>{}]+?)\s*</g)].map(([, words]) => words).filter(words => new RegExp(`(?<!\\w)${words.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(text)), [], `${id}: text of a showcase`);
+    assert.deepEqual([...sources[`examples/${id}.tsx`].matchAll(/>\s*([A-Z][^<>{}]+?)\s*</g)].map(([, words]) => words).filter(words => new RegExp(`(?<!\\w)${words.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(text)), [], `${id}: text of its example`);
     for (const [, specifier] of text.matchAll(/\bfrom\s*"([^"]+)"/g)) assert.match(specifier, /^(react|@base-ui\/react\/[a-z-]+|\.\/[a-z-]+)$/, id);
     const own = included({ ...create(), include: [id] }).map(family => `${family.id}.tsx`);
     assert.deepEqual(closure(sources, [path]).filter(file => file !== "cx.ts" && !own.includes(file)), [], `${id}: imports a family whose CSS it does not bring along`);
@@ -268,7 +264,7 @@ test("sources.ts: an unknown path, one outside and a circle are errors that name
 
 test("sources.ts: exported names of a component, a showcase and a user's file, or null when they cannot be known", () => {
   assert.deepEqual(exportsOf(sources["field.tsx"]).sort(), ["Field", "FieldControl", "FieldDescription", "FieldDescriptionProps", "FieldError", "FieldErrorProps", "FieldItem", "FieldLabel", "FieldLabelProps", "FieldProps"]);
-  assert.deepEqual(exportsOf(stored.button), ["Default", "Soft", "Outline", "Ghost", "Disabled", "FocusableWhenDisabled", "RenderedAsDiv"]);
+  assert.deepEqual(exportsOf(sources["examples/button.tsx"]), ["Default", "Soft", "Outline", "Ghost", "Disabled", "FocusableWhenDisabled", "RenderedAsDiv"]);
   for (const [text, names] of [
     ["", []], ["const a = 1;", []], ["module.exports = {};", []],
     ["export { a as b, type C, d };", ["b", "C", "d"]], ["export {\n  a,\n  b as default, // why\n} from './x';", ["a", "default"]], ["export type { A, B as C } from \"./x\";", ["A", "C"]],
@@ -327,14 +323,11 @@ const references = ["for", "aria-labelledby", "aria-describedby", "aria-controls
 /**
  * What the page holds, one line per element. An id made by React's useId gets the number of its place, everywhere the same one,
  * and a reference also names the element it leads to, so ids may differ between two pages but not what they connect.
- * `known` are entries of `differences` to undo; those that were there are added to `met`.
  */
-function picture({ window: { document } }, known = [], met = new Set()) {
-  const undone = (element, what) => known.some(one => one.length === 2 && one[1] === what && element.matches(one[0]) && met.add(one));
-  const gone = element => known.filter(one => one.length === 3 && element.matches(one[0]) && met.add(one)).map(([, name, value]) => ({ name, value }));
+function picture({ window: { document } }) {
   const generated = /_r_[0-9a-z]+_|:r[0-9a-z]+:|«r[0-9a-z]+»|_R_[0-9a-zA-Z]+_|:R[0-9a-zA-Z]+:/g, all = [...document.body.querySelectorAll("*")], numbers = new Map(), places = new Map();
   all.forEach((element, place) => {
-    if (!element.id || undone(element, "id")) return;
+    if (!element.id) return;
     if (!places.has(element.id)) places.set(element.id, place);
     for (const [id] of element.id.matchAll(generated)) if (!numbers.has(id)) numbers.set(id, numbers.size);
   });
@@ -343,100 +336,70 @@ function picture({ window: { document } }, known = [], met = new Set()) {
     if (node.nodeType === 3) return node.data ? [indent + JSON.stringify(node.data)] : [];
     if (node.nodeType !== 1) return [];
     // What a select has chosen is its value below. A server also writes it on the option.
-    const attributes = [...[...node.attributes].filter(({ name }) => !(name === "selected" && node.localName === "option") && !undone(node, name)), ...gone(node)].map(({ name, value }) => `${name}="${references.includes(name) ? value.split(/\s+/).filter(Boolean).map(id => `${stable(id)} → ${places.get(id) ?? "nothing"}`).join(", ") : stable(value)}"`).sort();
+    const attributes = [...[...node.attributes].filter(({ name }) => !(name === "selected" && node.localName === "option"))].map(({ name, value }) => `${name}="${references.includes(name) ? value.split(/\s+/).filter(Boolean).map(id => `${stable(id)} → ${places.get(id) ?? "nothing"}`).join(", ") : stable(value)}"`).sort();
     const now = [typeof node.value === "string" && node.localName !== "li" && `value ${JSON.stringify(node.value)}`, node.checked && "checked", node === document.activeElement && "focused"].filter(Boolean);
     // Text that React wrote in two pieces is one text. A server puts a comment between them.
     const children = [...node.childNodes].filter(child => child.nodeType !== 8).reduce((all, child) => { const last = all.at(-1); return child.nodeType === 3 && last?.nodeType === 3 ? [...all.slice(0, -1), { nodeType: 3, data: last.data + child.data }] : [...all, child]; }, []);
-    return [`${indent}<${[undone(node, "<div>") ? "div" : node.localName, ...attributes].join(" ")}>${now.map(word => ` [${word}]`).join("")}`, ...children.flatMap(child => lines(child, `${indent}  `))];
+    return [`${indent}<${[node.localName, ...attributes].join(" ")}>${now.map(word => ` [${word}]`).join("")}`, ...children.flatMap(child => lines(child, `${indent}  `))];
   };
   return lines(document.body, "").join("\n");
 }
 
-const trigger = ['button.bui-button[tabindex="0"]:is([data-base-ui-tooltip-trigger], [data-trigger-disabled])', "tabindex"];
-/** All that our markup may have different from the stored one, by family: a selector, and an attribute that is new there, with its value one that is gone, or the element it was. Each has to occur. */
-const differences = {
-  // The trigger is a `Button`, which writes the tab index that a button has anyway, as every other popup's trigger does.
-  tooltip: [[...trigger]], kbd: [[...trigger]],
-  // Outside a `Field` it is Base UI's control too, which has an id of its own and says that it is disabled.
-  "native-select": [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"], ['.bui-native-select > select:disabled[data-disabled=""]', "data-disabled"]],
-  pagination: [['.bui-native-select > select[id^="base-ui-"]:not([aria-labelledby])', "id"]],
-  // `SpinnerStatus` is always a `span`. One of eight variants was a `div`; the CSS makes both `display: flex`.
-  spinner: [['span.bui-spinner-status[data-orientation="vertical"][role="status"]', "<div>"]],
-  // Package c2. The box that scrolls has the name of its caption and is a tab stop while the table loads too, as in every other one.
-  table: [...["role", "aria-labelledby", "tabindex"].map(name => ['.bui-table-box[aria-busy="true"][role="region"][tabindex="0"][aria-labelledby]', name]), ['.bui-table-box[aria-busy="true"] > .bui-table > caption[id]', "id"],
-    // `Checkbox` draws its mark without a size of its own. The CSS makes every svg in it as large as the box.
-    ...["width", "height"].map(name => ['.bui-table .bui-checkbox-indicator > svg', name, "16"])],
-  // The mark is that of `Checkbox`, which leaves its size to the CSS. The stored one had both.
-  "checkbox-group": [[".bui-checkbox-indicator > svg", "width", "16"], [".bui-checkbox-indicator > svg", "height", "16"]],
-  // As with "native-select": the plain `textarea` of the stored ones is Base UI's control now.
-  textarea: [['textarea.bui-textarea[id^="base-ui-"]:not([aria-labelledby])', "id"], ['textarea.bui-textarea:disabled[data-disabled=""]', "data-disabled"]],
-  // The app's own button that adds a toast is a `Button`, with the tab index of the triggers above.
-  toast: [['section > button.bui-button[tabindex="0"]', "tabindex"]],
-  // Each `Skeleton` is hidden itself, not only through the stack or row around it, and so is the dot, as the matrix asks: neither holds anything to read.
-  skeleton: [['[aria-hidden="true"] .bui-skeleton[aria-hidden="true"]', "aria-hidden"]], badge: [['.bui-badge-dot[aria-hidden="true"]', "aria-hidden"]],
-};
-/** What opens a popup or a part of a showcase, where it is not this: a button that says so. */
+/** What opens a popup or a part of an example, where it is not this: a button that says so. */
 const opens = { toast: "button", tooltip: "button", kbd: "button", "preview-card": "a", "context-menu": ".bui-context-menu-area, [aria-haspopup]" };
 /** What else can be used: each control gets text, another option, or arrow keys and a click, and then loses focus. */
 const uses = "input:not([type=hidden]), textarea, select, button, [tabindex='0']";
-/** Pictures of all variants of these families, closed, after each opening and after each use, in one page. So a prop that acts only later shows too. */
-async function pictures(which, families) {
-  const on = page(), { h, window, $, $$, settled } = on, taken = {}, met = new Set(), known = which === "current" ? differences : {};
+/** Pictures of all examples of these families, closed, after each opening and after each use, in one page. So what fails only later shows too. */
+async function pictures(families) {
+  const on = page(), { h, window, $, $$, settled } = on, taken = {};
   for (const id of families) {
     const opener = opens[id] ?? "[aria-haspopup], [role=combobox], [aria-expanded]";
-    await on.show(h("div", null, Object.entries(window[which][id]).map(([name, Example]) => h("section", { key: name, "data-variant-name": name }, h(Example)))));
-    taken[`${id}, closed`] = picture(on, known[id], met);
+    await on.show(h("div", null, Object.entries(window.current[id]).map(([name, Example]) => h("section", { key: name, "data-variant-name": name }, h(Example)))));
+    taken[`${id}, closed`] = picture(on);
     for (const [i, element] of $$(opener).entries()) {
       if (!element.isConnected || element.disabled || element.getAttribute("aria-disabled") === "true") continue;
       const what = `${id}, ${element.closest("section")?.dataset.variantName}`;
       const outside = $$(opener);
       await on.focus(element);
       if (id === "preview-card") await on.until(() => $(".bui-preview-card-popup"), "it opens after its delay");
-      if (["tooltip", "kbd", "preview-card"].includes(id)) taken[`${what}, focused ${i}`] = picture(on, known[id], met);
+      if (["tooltip", "kbd", "preview-card"].includes(id)) taken[`${what}, focused ${i}`] = picture(on);
       await on.click(element, element.matches(".bui-context-menu-area") ? "contextmenu" : "click");
       if (element.tagName === "INPUT") await on.key("ArrowDown", element);
-      taken[`${what}, opened by ${i}`] = picture(on, known[id], met);
+      taken[`${what}, opened by ${i}`] = picture(on);
       for (const [k, inner] of $$(opener).filter(one => !outside.includes(one) && !one.disabled && one.getAttribute("aria-disabled") !== "true").entries()) {
         await on.focus(inner);
         await on.click(inner);
-        taken[`${what}, opened by ${i}, in it ${k}`] = picture(on, known[id], met);
+        taken[`${what}, opened by ${i}, in it ${k}`] = picture(on);
         await on.key("Escape");
       }
       await on.click($(".bui-dialog-backdrop") ?? window.document.body);
-      taken[`${what}, pressed outside ${i}`] = picture(on, known[id], met);
+      taken[`${what}, pressed outside ${i}`] = picture(on);
       await on.key("Escape");
     }
-    // A tab stop that is new here has nothing to be compared with; the test of its family has it.
-    const added = control => !control.matches("button") && (known[id] ?? []).some(([selector, what]) => what === "tabindex" && control.matches(selector));
-    for (const [i, control] of $$(uses).filter(control => !added(control)).entries()) {
+    for (const [i, control] of $$(uses).entries()) {
       if (!control.isConnected || control.disabled || control.closest(opener)) continue;
       const what = `${id}, ${control.closest("section")?.dataset.variantName}, used ${i}`, writes = control.matches("input:not([type=checkbox], [type=radio], [type=range]), textarea") && !control.readOnly;
       await on.focus(control);
       if (writes) await on.type(control, "1");
       else if (control.matches("select")) await on.choose(control, control.options.length - 1);
       else for (const key of ["ArrowDown", "ArrowRight"]) await on.key(key);
-      taken[`${what}, on`] = picture(on, known[id], met);
+      taken[`${what}, on`] = picture(on);
       if (writes) await on.type(control, "");
       else await on.click(control);
       window.document.activeElement.blur();
       await settled();
-      taken[`${what}, left`] = picture(on, known[id], met);
+      taken[`${what}, left`] = picture(on);
     }
     await on.clear();
   }
-  return { taken, met, errors: on.errors };
+  return { taken, errors: on.errors };
 }
 
-test("markup: a family with a component renders each showcase as it was stored, and the example file of the others is the stored text", async () => {
-  for (const id of ids.filter(id => !converted.includes(id))) assert.equal(sources[`examples/${id}.tsx`], stored[id], `${id}: change components/examples/${id}.tsx and its text in showcases.json together`);
-  for (const id of converted) assert.deepEqual(exportsOf(sources[`examples/${id}.tsx`]), exportsOf(stored[id]), `${id}: the variants and their order`);
-  const [before, now] = await Promise.all(["stored", "current"].map(which => pictures(which, converted)));
-  assert.deepEqual(Object.keys(now.taken), Object.keys(before.taken));
-  for (const id of converted) if (/\.Popup\b/.test(stored[id])) assert.ok(Object.keys(before.taken).some(what => what.startsWith(`${id}, `) && / class="bui-[a-z-]+-popup"/.test(before.taken[what])), `${id}: no popup opened, so none was compared`);
-  for (const [what, role] of [["dialog, Nested", "dialog"], ["menu, Submenu", "menu"]]) assert.ok(Object.entries(before.taken).some(([name, text]) => name.startsWith(what) && text.split(` role="${role}"`).length === 3), `${what}: the one inside opened too`);
-  for (const [what, text] of Object.entries(before.taken)) assert.equal(now.taken[what], text, `${what}: the markup is not that of showcases.json`);
-  assert.deepEqual(Object.values(differences).flat().filter(one => !now.met.has(one)), [], "a difference that is not there any more");
-  assert.deepEqual([before.errors, now.errors], [[], []]);
+test("markup: every example renders, opens its popups and takes input without an error", async () => {
+  const { taken, errors } = await pictures(converted);
+  for (const id of converted) if (/Popup\b/.test(sources[`examples/${id}.tsx`])) assert.ok(Object.entries(taken).some(([what, text]) => what.startsWith(`${id}, `) && / class="bui-[a-z-]+-popup"/.test(text)), `${id}: no popup opened`);
+  for (const [what, role] of [["dialog, Nested", "dialog"], ["menu, Submenu", "menu"]]) assert.ok(Object.entries(taken).some(([name, text]) => name.startsWith(what) && text.split(` role="${role}"`).length === 3), `${what}: the one inside opened too`);
+  assert.deepEqual(errors, []);
 });
 
 test("markup: the comparison lets ids differ, but not what they connect", async () => {
@@ -1173,11 +1136,10 @@ test("tooltip: focus and pointer open it, Escape closes it, one provider shares 
       assert.deepEqual(shown().filter(text => text === "About two"), expected);
     }
   });
-  await t.test("the showcase that follows the pointer does so on the same axis as the stored one", async () => {
-    const styles = await Promise.all(["stored", "current"].map(async which => {
+  await t.test("the example that follows the pointer does so from side to side only", async () => {
       const own = page(), { window } = own;
       placed(own);
-      await own.show(own.h(window[which].tooltip.FollowsCursor));
+      await own.show(own.h(window.current.tooltip.FollowsCursor));
       const trigger = own.$("button"), move = type => trigger.dispatchEvent(new window.MouseEvent(type, { bubbles: type === "mousemove", clientX: 560, clientY: 410 }));
       for (const type of ["mouseenter", "mousemove"]) move(type);
       for (const end = Date.now() + 20_000; !own.$(".bui-positioner"); await new Promise(done => setTimeout(done, 5))) assert.ok(Date.now() < end, "it opens after its delay");
@@ -1185,10 +1147,7 @@ test("tooltip: focus and pointer open it, Escape closes it, one provider shares 
       move("mousemove");
       await own.settled();
       assert.deepEqual(own.errors, []);
-      return own.$(".bui-positioner").getAttribute("style");
-    }));
-    assert.equal(styles[1], styles[0]);
-    assert.match(styles[1], /translate\(560px, 392px\)/, "at the pointer from side to side, above the trigger as before");
+      assert.match(own.$(".bui-positioner").getAttribute("style"), /translate\(560px, 392px\)/, "at the pointer from side to side, above the trigger");
   });
   await t.test("distance 8, with an arrow 10, or what the app says; container, handle and disabled", async () => {
     for (const [props, expected] of [[null, [8, "top", "center"]], [{ arrow: true }, [10, "top", "center"]], [{ side: "bottom", align: "start", sideOffset: 3 }, [3, "bottom", "start"]], [{ positioner: { className: "mine", side: "right" } }, [8, "right", "center"]]]) {
@@ -2181,17 +2140,13 @@ test("input-group: the control in it keeps its own states, addons are a span or 
 
 /* ---------- package e: popups, menus and toasts ---------- */
 
-/** What the stored showcase and ours look like after the same steps, each in a page of its own. */
-async function same(id, name, steps) {
-  const [before, now] = await Promise.all(["stored", "current"].map(async which => {
-    const on = page(), taken = [], known = which === "current" ? differences[id] : [];
-    await on.show(on.h("section", null, on.h(on.window[which][id][name])));
-    await steps(on, () => taken.push(picture(on, known)));
-    assert.deepEqual(on.errors, []);
-    return taken;
-  }));
-  assert.ok(before.length && new Set(before).size === before.length, "each step changes something");
-  before.forEach((text, i) => assert.equal(now[i], text, `${id}, ${name}, step ${i}`));
+/** Steps in an example, in a page of its own: each changes something, and none leaves a word in the console. */
+async function walked(id, name, steps) {
+  const on = page(), taken = [];
+  await on.show(on.h("section", null, on.h(on.window.current[id][name])));
+  await steps(on, () => taken.push(picture(on)));
+  assert.deepEqual(on.errors, []);
+  assert.ok(taken.length && new Set(taken).size === taken.length, `${id}, ${name}: each step changes something`);
 }
 
 test("autocomplete: typing, keys, modes, groups, the empty text, a Field and a form", async t => {
@@ -2313,8 +2268,8 @@ test("autocomplete: typing, keys, modes, groups, the empty text, a Field and a f
     assert.deepEqual(reset[1], reset[0], "as Base UI's own");
     assert.deepEqual(reset[1][0], [["docs"], "docs"]);
   });
-  await t.test("typed into, the showcases look as the stored ones, with items, without, and with one lit", async () => {
-    for (const name of ["Default", "InlineCompletion", "Grouped"]) await same("autocomplete", name, async (on, take) => {
+  await t.test("typed into, the examples answer, with items, without, and with one lit", async () => {
+    for (const name of ["Default", "InlineCompletion", "Grouped"]) await walked("autocomplete", name, async (on, take) => {
       const input = on.$("input");
       await on.focus(input);
       for (const text of ["d", "zzz", "do"]) { await on.type(input, text); take(); }
@@ -2782,17 +2737,15 @@ test("navigation-menu: opens by click and key, moves between items, links, verti
     await on.click($("#Product"));
     assert.ok(dark.contains($(".bui-navigation-menu-popup > #around > .own .bui-navigation-menu-content") ?? $("#around .own")) && !$(".bui-navigation-menu-viewport"));
   });
-  await t.test("the showcase that opens slower does so, as the stored one", async () => {
-    for (const which of ["stored", "current"]) {
-      const own = page(), showcases = own.window[which]["navigation-menu"], opened = [];
-      await own.show(own.h("div", null, ["SlowerOpening", "Default"].map(name => own.h("section", { key: name, id: name }, own.h(showcases[name])))));
+  await t.test("the example that opens slower does so", async () => {
+      const own = page(), examples = own.window.current["navigation-menu"], opened = [];
+      await own.show(own.h("div", null, ["SlowerOpening", "Default"].map(name => own.h("section", { key: name, id: name }, own.h(examples[name])))));
       // Both get the pointer at once, the slow one first.
       const first = ["SlowerOpening", "Default"].map(name => own.$(`#${name} .bui-navigation-menu-trigger`));
       for (const trigger of first) for (const type of ["mouseover", "mouseenter", "mousemove"]) trigger.dispatchEvent(new own.window.MouseEvent(type, { bubbles: type !== "mouseenter" }));
       for (const trigger of [first[1], first[0]]) await own.until(() => { for (const one of first) if (one.getAttribute("aria-expanded") === "true" && !opened.includes(one)) opened.push(one); return opened.includes(trigger); }, "it opens under the pointer");
-      assert.deepEqual(opened.map(trigger => trigger.closest("section").id), ["Default", "SlowerOpening"], which);
+      assert.deepEqual(opened.map(trigger => trigger.closest("section").id), ["Default", "SlowerOpening"]);
       assert.deepEqual(own.errors, []);
-    }
   });
   assert.deepEqual(on.errors, []);
 });
@@ -2906,8 +2859,8 @@ test("toast: drawn by default or by the app, its action and close, where focus g
     await on.settled();
     assert.deepEqual([$$(".bui-toast").map(toast => [toast.querySelector("h2").textContent, toast.hasAttribute("data-limited")]), dark.contains($(".bui-toast"))], [[["Two", false], ["One", true]], true]);
   });
-  await t.test("the showcase of a promise looks as the stored one when it is kept", async () => {
-    await same("toast", "Promise", async (on, take) => {
+  await t.test("the example of a promise shows that it was kept", async () => {
+    await walked("toast", "Promise", async (on, take) => {
       await on.click(on.$("button"));
       take();
       await on.until(() => on.$(".bui-toast[data-type=success]"), "the upload is finished");

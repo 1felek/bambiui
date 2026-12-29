@@ -1328,9 +1328,8 @@ test("migration: an old example is recognized, refused, and replaced only by nam
   }
 });
 
-test("migration: an edited example, and the studio's text of today, are not called unedited", () => {
-  const shown = JSON.parse(readFileSync(join(root, "app/token-studio/showcases.json"), "utf8")), changed = Object.keys(shown).find(id => shown[id] !== published[id]);
-  for (const [id, text] of [["button", published.button.replace("Save changes", "Send")], [changed, shown[changed]]]) assert.match(ready({ [`${id}.tsx`]: text }).run("add", id).err, new RegExp(`${id}\\.tsx {2}looks like a bambiui example, edited or copied from the studio\n`));
+test("migration: an edited example is not called unedited, and another file is not called an example", () => {
+  assert.match(ready({ "button.tsx": published.button.replace("Save changes", "Send") }).run("add", "button").err, /button\.tsx {2}looks like a bambiui example, edited or copied from the studio\n/);
   assert.match(ready({ "button.tsx": "export const Default = () => null;\n" }).run("add", "button").err, /not written by this version of bambiui/);
 });
 
@@ -1428,16 +1427,6 @@ test("init: the hint for dark popups typechecks as printed, with the installed D
     p.write(`src/hint${i}.tsx`, `import { ${name} } from "${tag === name ? "./components/bui/dialog" : `${base}/dialog`}";\nexport const use = (element: HTMLElement | null) => ${hint}Saved</${tag}>;\n`);
   });
   p.write("src/main.tsx", 'import { use as a } from "./hint0";\nimport { use as b } from "./hint1";\nconsole.log(a, b);\n');
-  await strict(p);
-});
-
-test("every example typechecks and bundles in a project of its own", async () => {
-  const p = project();
-  p.run("init");
-  // The texts that the studio's TSX tab still offers.
-  put(p.dir, Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(root, "app/token-studio/showcases.json"), "utf8"))).map(([id, text]) => [`src/components/bui/${id}.tsx`, text])));
-  symlinkSync(join(root, "node_modules"), join(p.dir, "node_modules"), "dir");
-  p.write("src/main.tsx", `import "./bambiui.css";\n${list.map(({ id }, i) => `import * as c${i} from "./components/bui/${id}";`).join("\n")}\nconsole.log(${list.map((_, i) => `c${i}.Default`).join(", ")});\n`);
   await strict(p);
 });
 

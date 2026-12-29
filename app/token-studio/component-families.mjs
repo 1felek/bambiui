@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const here = fileURLToPath(new URL("./", import.meta.url)), root = fileURLToPath(new URL("../../", import.meta.url));
-export const stored = JSON.parse(readFileSync(join(here, "showcases.json"), "utf8"));
 /** The whole folder, as sources.ts takes it. */
 export const sources = Object.fromEntries(readdirSync(join(here, "components"), { recursive: true }).filter(path => /\.tsx?$/.test(path)).map(path => [path.replaceAll("\\", "/"), readFileSync(join(here, "components", path), "utf8")]));
-export const ids = Object.keys(stored), converted = ids.filter(id => `${id}.tsx` in sources);
+/** Every family with an example, in the order of its file names, and those of them that have a component. */
+export const ids = Object.keys(sources).filter(path => path.startsWith("examples/")).sort().map(path => path.slice(9, -4)), converted = ids.filter(id => `${id}.tsx` in sources);
 
 const open = { defaultOpen: true };
 /** A toast as the manager keeps one, with all that its parts show. */

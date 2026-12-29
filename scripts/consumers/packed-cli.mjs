@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url)), read = path => readFileSync(join(root, path), "utf8"), fixture = version => read(`app/token-studio/fixtures/${version}.code.txt`).trim();
 const package_ = process.argv[2], work = realpathSync.native(mkdtempSync(join(tmpdir(), "bambiui-packed-")));
 const folder = "app/token-studio/components", sources = Object.fromEntries(readdirSync(join(root, folder), { recursive: true }).map(name => name.replaceAll("\\", "/")).filter(name => /\.tsx?$/.test(name)).map(name => [name, readFileSync(join(root, folder, name))]));
-const ids = Object.keys(JSON.parse(read("app/token-studio/showcases.json"))).sort();
+const ids = readdirSync(join(root, "app/token-studio/components/examples")).map(name => name.replace(/\.tsx$/, "")).sort();
 
 /** A new app with the package in it. npm is a script on Windows, so both go through the shell; nothing in these lines comes from outside. */
 function project(name) {

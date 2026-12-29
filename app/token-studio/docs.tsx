@@ -8,11 +8,15 @@ import { useStudio } from "./store";
 import page from "./studio.module.css";
 import styles from "./docs.module.css";
 
-const component = `import { Button } from "@base-ui/react/button";
+const component = `"use client";
+import { Button } from "@/components/bui/button";
 
 export default function Page() {
-  return <Button className="bui-button">Save changes</Button>;
+  return <Button variant="soft" onClick={() => alert("Saved")}>Save changes</Button>;
 }`;
+const byHand = `import { Button } from "@base-ui/react/button";
+
+<Button className="bui-button">Save changes</Button>`;
 const theme = `@import "tailwindcss";
 @import "./bambiui.tailwind.css";
 @import "./bambiui.css" layer(components);`;
@@ -25,11 +29,11 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
     <SiteHeader />
     <main className={styles.docs}>
       <h1>Get started</h1>
-      <p>bambiui styles <a href="https://base-ui.com">Base UI</a> components with plain CSS. The CLI puts your design in a React project, and there is no bambiui package to import. The CLI needs Node 20 or later.</p>
+      <p>bambiui styles <a href="https://base-ui.com">Base UI</a> components with plain CSS. The CLI puts your design in a React project, with components that are yours to edit. There is no bambiui package to import. The CLI needs Node 20 or later.</p>
 
       <h2 id="install">1. Install Base UI</h2>
       <Code label="install command">npm install @base-ui/react</Code>
-      <p>bambiui is made for Base UI 1.8 and works with later 1.x versions. If your project has an older one, update it first.</p>
+      <p>bambiui is made for Base UI 1.8 and works with later 1.x versions, on React 18 or 19. If your project has an older Base UI, the CLI says so and prints the command that updates it. It installs no packages itself.</p>
 
       <h2 id="init">2. Add your design</h2>
       <p>In the <Link href="/studio">studio</Link>, open Export and choose Copy design code. Then run this in your project folder. The code below is the design saved in this browser.</p>
@@ -40,19 +44,35 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <p>Import it once, in your root layout or entry file. In a Next.js project that is <code>app/layout.tsx</code>. With Tailwind v4, skip this step and follow <a href="#tailwind">Tailwind v4</a> instead.</p>
       <Code label="CSS import">{`import "./bambiui.css";`}</Code>
 
-      <h2 id="component">4. Use a component</h2>
-      <p>Put the <code>bui-*</code> classes on Base UI parts:</p>
+      <h2 id="component">4. Add a component</h2>
+      <Code label="add command">npx bambiui add button</Code>
+      <p>This writes <code>button.tsx</code> and the helper it imports, <code>cx.ts</code>, to <code>components/bui/</code>, or <code>src/components/bui/</code> if your project has a <code>src</code> folder. Import it and give it your own content:</p>
       <Code label="component example">{component}</Code>
-      <p>Or copy ready-made examples to <code>components/bui/</code>, or <code>src/components/bui/</code> if your project has a <code>src</code> folder. Each file has every variant of one component. The files are yours to edit.</p>
-      <Code label="add command">npx bambiui add button dialog</Code>
-      <p>If a component needs another package, the CLI prints the command to install it. To see every component:</p>
+      <p><code>@/</code> stands for the alias of your source folder; a relative path works as well. <code>&quot;use client&quot;</code> is for Next.js, in a file with handlers or state.</p>
+      <p>A component is a thin layer over Base UI, with Base UI&apos;s own props and parts. The files are yours to edit, and <code>add</code> does not replace one that differs unless you name it with <code>--overwrite</code>. To see how one is used, add its example to the folder <code>examples</code>:</p>
+      <Code label="examples command">npx bambiui add dialog --examples</Code>
+      <p>The example of Table also needs <code>@tanstack/react-table</code>, and the CLI prints the command to install it. To see every component:</p>
       <Code label="list command">npx bambiui list</Code>
+      <p>You can also put the <code>bui-*</code> classes on Base UI parts yourself:</p>
+      <Code label="class example">{byHand}</Code>
 
       <h2 id="update">Change the design</h2>
       <p>Copy the new code from the studio and run:</p>
       <Code label="update command">{`npx bambiui update ${code}`}</Code>
-      <p>You can also edit <code>bambiui.json</code> and run <code>npx bambiui update</code>. Don&apos;t edit <code>bambiui.css</code>: every run writes it again. Your copied examples stay as they are.</p>
+      <p>You can also edit <code>bambiui.json</code> and run <code>npx bambiui update</code>. Don&apos;t edit <code>bambiui.css</code>: every run writes it again. <code>update</code> never touches your components.</p>
+      <p>A newer version of a component comes with <code>add</code>. Look at what it would change first, since your edits to that file are lost:</p>
+      <Code label="newer component command">npx bambiui@latest add button --overwrite --dry-run</Code>
+      <p>Then run it without <code>--dry-run</code>.</p>
       <p>One run at a time writes to a project. If a stopped run left <code>bambiui.json.lock</code> behind, the next one says so. Delete that file when no bambiui is running.</p>
+
+      <h2 id="upgrade">From 0.5 or earlier</h2>
+      <p>There, <code>add</code> copied examples with sample text to the same file names. They keep working, and are not replaced unless you name them with <code>--overwrite</code>.</p>
+      <ul>
+        <li>Run <code>npx bambiui@latest</code>, so that an older version does not write examples again.</li>
+        <li>To replace one, first see what your app imports from it: the command above with <code>--dry-run</code> lists the names that go away. Add <code>--examples</code> and import them from there.</li>
+        <li>To keep both, install beside the old files with <code>--components</code> and another folder.</li>
+        <li>With Tailwind v4, remove an import of <code>bambiui.css</code> that has no layer, and import it as in <a href="#tailwind">Tailwind v4</a>. Otherwise utilities do nothing on components.</li>
+      </ul>
 
       <h2 id="monorepo">Monorepos</h2>
       <p>Run the CLI in the package that owns the files, or name that package with <code>--cwd</code>:</p>
@@ -80,7 +100,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <p>The agent works on the design system you have open. The starters stay as they are: the first change to one makes a copy.</p>
 
       <h3 id="agent-project">Work in your project</h3>
-      <p>Without the studio, the agent changes <code>bambiui.json</code> in your project and writes the CSS again. It can also copy a design between the studio and your project, and add component examples.</p>
+      <p>Without the studio, the agent changes <code>bambiui.json</code> in your project and writes the CSS again. It can also copy a design between the studio and your project, read what a component exports with its source, and add components and their examples.</p>
 
       <h3 id="agent-ask">What you can ask for</h3>
       <ul>
@@ -104,10 +124,10 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <h2 id="dark">Dark mode</h2>
       <p>Set <code>data-bui-mode</code> on <code>&lt;html&gt;</code>. Without it, the page is light; it does not follow the system setting by itself. If the rest of your page turns dark with the system, as a new Next.js project does, light components end up on a dark page: set the attribute, or keep the page light.</p>
       <Code label="dark mode example">{`<html lang="en" data-bui-mode="dark">`}</Code>
-      <p>It also works on one part of the page. Popups render at the end of <code>&lt;body&gt;</code>, so give their <code>Portal</code> a <code>container</code> inside that part.</p>
+      <p>It also works on one part of the page. Popups render at the end of <code>&lt;body&gt;</code>, so give them a container inside that part, as in <code>{"<DialogPopup portal={{ container }}>"}</code>.</p>
 
       <h2 id="tailwind">Tailwind v4</h2>
-      <p>Tailwind is optional. If your project has v4, <code>init</code> also writes <code>bambiui.tailwind.css</code>. Import both files in your main CSS file, after Tailwind, in place of the import from step 3. The paths are for a file in the same folder.</p>
+      <p>Tailwind is optional. If your project has v4, <code>init</code> also writes <code>bambiui.tailwind.css</code> and prints these lines with the paths of your project. Import both files in your main CSS file, after Tailwind, in place of the import from step 3. The paths are for a file in the same folder.</p>
       <Code label="Tailwind import">{theme}</Code>
       <p>The layer lets utilities change a component, as in <code>className=&quot;bui-button px-10&quot;</code>. If <code>bambiui.css</code> is also imported without it, they do nothing there. Rules of your own outside a layer, such as an <code>{"h2 { … }"}</code> of a project template, win over the components too, so put them in <code>@layer base</code>. Utilities also know your tokens, and <code>dark:</code> follows <code>data-bui-mode</code>.</p>
       <Code label="Tailwind example">{themed}</Code>
@@ -117,7 +137,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
         <li>Install Base UI, as in step 1.</li>
         <li>In the <Link href="/studio">studio</Link>, open Export and download <code>bambiui.css</code>. For Tailwind v4, download <code>tailwind.css</code> too.</li>
         <li>Import the files as above, with the names you saved them under.</li>
-        <li>Copy the components you need from the TSX tab. The interactive Table also needs <code>@tanstack/react-table</code>.</li>
+        <li>In the TSX tab of Export, copy each component you need, with the files listed under it, and keep their names. Put them in one folder, and an example, under Usage, into a folder <code>examples</code> there. The example of Table also needs <code>@tanstack/react-table</code>.</li>
       </ol>
       <p>For every option, run <code>npx bambiui --help</code>.</p>
 
@@ -126,11 +146,12 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
         <li>bambiui covers all 37 families of Base UI 1.8, and 15 basics Base UI doesn&apos;t have, such as Card, Badge and Table. It does not cover families that Base UI added after 1.8.</li>
         <li>It is for React. Tailwind is optional, and only version 4 is supported.</li>
         <li>Your design systems are saved in this browser only. There is no account and no sync, and clearing the browser&apos;s data for this site deletes them. To keep or move one, open Export and copy its design code.</li>
+        <li>Two limits of forms are open with Base UI 1.8: a reset does not bring every control back, and <code>{"<NativeSelect multiple>"}</code> in a <code>Field</code> gives only its first choice. The <a href="https://github.com/1felek/bambiui/blob/main/cli/README.md#forms-reset-and-multiple-native-selects">README</a> says what an app does.</li>
         <li>Work on a design system in one tab at a time. If two tabs change it at the same moment, the last change stays.</li>
       </ul>
 
       <h2 id="license">License</h2>
-      <p>The CLI, the CSS and the examples are under the <a href="https://github.com/1felek/bambiui/blob/main/cli/LICENSE">MIT license</a>. The studio is not open source. Your designs are yours. The <a href="https://github.com/1felek/bambiui/blob/main/docs/licensing.md">licensing page</a> has the exact scope.</p>
+      <p>The CLI, the CSS, the components and the examples are under the <a href="https://github.com/1felek/bambiui/blob/main/cli/LICENSE">MIT license</a>. The studio is not open source. Your designs are yours. The <a href="https://github.com/1felek/bambiui/blob/main/docs/licensing.md">licensing page</a> has the exact scope.</p>
 
       <h2 id="help">Report a problem</h2>
       <p>Open an <a href="https://github.com/1felek/bambiui/issues">issue on GitHub</a>. Add your design code and the versions of bambiui and Base UI. Issues are public, and there is no private way to report a security problem yet: open an issue that only asks for a contact, without the details.</p>
