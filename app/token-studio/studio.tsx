@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AgentBar, AgentButton } from "./agent";
 import { CopyByHand, writeClipboard } from "./code";
-import { byId, contrastRatio, families, groups, resolve, stops, type Mode, type Resolved } from "./core.ts";
+import { byId, contrastRatio, families, groups, list, resolve, stops, type Mode, type Resolved } from "./core.ts";
 import { Segmented } from "./controls";
 import { ExportView } from "./export-view";
 import { BothIcon, DarkIcon, LightIcon, RedoIcon, UndoIcon } from "./icons";
@@ -71,7 +71,7 @@ function Palette({ colors, mode, copy }: { colors: Resolved; mode: Mode; copy: (
   </div></div>;
 }
 
-/** `sources` are the stored showcases, which the TSX tab offers until components are published. The previews run the examples in `components/`, with the same markup. */
+/** `sources` are the texts of `components/` by their path, which the TSX output offers. The previews run the examples of that folder. */
 export function TokenStudio({ sources, fontClassName }: { sources: Record<string, string>; fontClassName: string }) {
   const { id, design, sel, mode, past, future, copied, news } = useStudio();
   const [view, setView] = useState<"design" | "export">("design");
@@ -79,7 +79,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
   const [failed, setFailed] = useState<{ text: string; from: Element | null } | null>(null);
   const colors = useMemo(() => resolve(design), [design]);
   // Variants keep the order they have in the file.
-  const variants = useMemo(() => Object.fromEntries(Object.entries(sources).map(([id, text]) => [id, [...text.matchAll(/^export (?:const|function) (\w+)/gm)].map(match => match[1])])), [sources]);
+  const variants = useMemo(() => Object.fromEntries(list.map(({ id }) => [id, [...sources[`examples/${id}.tsx`].matchAll(/^export (?:const|function) (\w+)/gm)].map(match => match[1])])), [sources]);
 
   useEffect(() => {
     if (!note) return;

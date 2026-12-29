@@ -297,6 +297,30 @@ try {
       assert.match(await readFile(join(downloads, "pages/bambiui.css"), "utf8"), /--bui-button-height: 52px/);
     });
 
+    await check("studio: the TSX output of the built site is the files that add writes", async () => {
+      await press("TSX");
+      const shown = await evaluate(`(async () => {
+        const soon = () => new Promise(done => requestAnimationFrame(() => setTimeout(done))), found = {};
+        const select = ${q('main select[aria-label="Component family"]')}, choose = value => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, value); select.dispatchEvent(new Event("change", { bubbles: true })); };
+        for (const [part, folder] of [["Component", ""], ["Usage", "examples/"]]) {
+          [...document.querySelectorAll('[aria-label="Code"] button')].find(button => button.textContent === part).click();
+          await soon();
+          for (const { value } of [...select.options]) { choose(value); await soon(); found[folder + value + ".tsx"] = document.querySelector("main pre").textContent; }
+        }
+        choose("table");
+        return found;
+      })()`);
+      assert.equal(Object.keys(shown).length, 104);
+      for (const [path, text] of Object.entries(shown)) assert.equal(text, await readFile(join(root, "app/token-studio/components", path), "utf8"), path);
+      await shot("export-tsx");
+      await size(390);
+      await noSideScroll("export, TSX");
+      await shot("export-tsx-phone");
+      await size(1440);
+      await press("Component");
+      await press("bambiui.css");
+    });
+
     await check("studio: when copying fails, the text is selected, and the keyboard goes on from there", async () => {
       const at = expression => evaluate(`(() => { const e = document.activeElement; return ${expression}; })()`);
       for (const fail of ["{ writeText: () => Promise.reject(Error()) }", "undefined"]) {

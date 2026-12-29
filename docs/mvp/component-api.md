@@ -1,6 +1,6 @@
 # Component API: architecture
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Packages a to g are built and accepted** on one commit, `d2d9794`, on 2026-12-29: the source layout, the delivery by the CLI and the MCP server, all 52 families, their tests and the docs of the CLI. Package h waits for the release. No such CLI is published. The audit below describes the repository before package a.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Packages a to g are built and accepted** on one commit, `d2d9794`, on 2026-12-29: the source layout, the delivery by the CLI and the MCP server, all 52 families, their tests and the docs of the CLI. bambiui 0.6.0, the first published CLI with them, was published and independently verified on 2026-12-29. Package h, the site, is in [PR #154](https://github.com/1felek/bambiui/pull/154); line 16 is open until the deployed site is checked. The audit below describes the repository before package a.
 
 Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven families in code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md), whose 303 exports are the approved specification.
 
@@ -197,7 +197,7 @@ An old example that was not edited is still **not** replaced without being asked
 
 ### Studio and MCP
 
-- **TSX tab**, changed last, in [package h](#work-packages): "Component" shows the reusable source, "Usage" the examples. Under the first, the other files it needs, each with copy and download. The saved choice `tsx` keeps working and means the component.
+- **TSX tab**, changed last, in [package h](#work-packages): "Component" shows the reusable source, "Usage" the examples. Under either, the other files it needs, each with copy and download. The saved choice `tsx` keeps working and means the component.
 - **`get_component`:** always lists the exports. `source: true` adds the component's text and the names of its dependencies, `example: true` the usage and the names of its own: the files that each imports, then those that only these need, and for the example also which of them the component does without. The packages are those of all these files. Together they are what `add_components` installs. Both are optional, so old calls work.
 - **`add_components`:** the same function as `add`, with `examples: true` as an option. It still never overwrites. The studio's own protocol does not change.
 - A test compares all of them with the folder: the same bytes in the packed CLI, an installed project, the MCP answer and, from package h on, the TSX tab.
@@ -228,6 +228,8 @@ No codemod: exports of a showcase have no counterpart in a component, so there i
 ## Acceptance
 
 1 to 11 pass on one commit, that of package g. 12 to 15 are the consumer gate ([#60](https://github.com/1felek/bambiui/issues/60)), which needs 1 to 11 first. Both come before 0.6.0. 16 follows its publication and the check of the published package, and #110 is closed after it. Numbers are for all 52 families unless said otherwise.
+
+Tests 3 and 6 compared with `showcases.json` until package h, which deletes that file. 3 passed on `d2d9794`. Since h, every example still has to render, open its popups and take input, and the TSX tab is compared with the folder.
 
 | # | Measured by | Passes when |
 | --- | --- | --- |
@@ -288,7 +290,7 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | Users edit a component and want the next version too | Version control. A three-way merge is out of scope |
 | The check for exports misreads a user's file | It only decides between keeping and refusing, never replaces. TypeScript has the last word |
 | `render={<Button />}` on many triggers is long | It is Base UI's own pattern, and the examples show it |
-| The studio page and the bundle grow, because both hold two texts per family | The seven components are 19 KB of text together. h records the size of the page and the bundle |
+| The studio page and the bundle grow, because both hold two texts per family | The seven components are 19 KB of text together. h records the size of the page and the bundle: `/studio` with its scripts and styles went from 1,892,886 to 1,995,352 bytes (505,627 to 524,446 with gzip). The CLI's bundle, which h does not change, is 477,910 bytes (103,497 with gzip) as published in 0.6.0, against 328,021 (69,766) in 0.5.1 |
 
 ## Rejected
 

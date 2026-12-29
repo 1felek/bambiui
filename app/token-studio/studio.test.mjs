@@ -1,18 +1,21 @@
 /* Runs the real landing and studio in jsdom: behavior and output, not appearance. */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { lowContrast } from "../../cli/mcp.ts";
 import { create, decode, encode, files, groups, list } from "./core.ts";
+import { closure } from "./sources.ts";
 import { starters } from "./starters.ts";
 import { startersKey, storageKey, systemKey, viewKey } from "./store.ts";
 
 const here = fileURLToPath(new URL("./", import.meta.url));
-const sources = JSON.parse(readFileSync(new URL("./showcases.json", import.meta.url), "utf8"));
-const names = id => [...sources[id].matchAll(/^export (?:const|function) (\w+)/gm)].map(match => match[1]);
+const folder = new URL("./components/", import.meta.url);
+/** The texts that the studio page hands to the TSX output, by their path below components/. The browser smoke compares the built page with the folder. */
+const sources = Object.fromEntries(readdirSync(folder, { recursive: true }).map(path => path.replaceAll("\\", "/")).filter(path => /\.tsx?$/.test(path)).map(path => [path, readFileSync(new URL(path, folder), "utf8")]));
+const names = id => [...sources[`examples/${id}.tsx`].matchAll(/^export (?:const|function) (\w+)/gm)].map(match => match[1]);
 const errors = [];
 const starterNames = starters.map(({ name }) => name);
 let script, window, clipboard;
@@ -82,7 +85,7 @@ async function open(page, storage = {}, userAgent, prepare) {
   watch(window);
   prepare?.();
   window.eval(script);
-  window.start(page);
+  window.start(page, sources);
   await until(() => $("#root").hasChildNodes(), "the page to appear");
   await settled();
 }
@@ -95,8 +98,8 @@ before(async () => {
     b.onLoad({ filter: /^link$/, namespace: "stub" }, () => ({ resolveDir: here, loader: "jsx", contents: 'import * as React from "react"; export default props => <a {...props} />;' }));
   } };
   const result = await build({
-    stdin: { resolveDir: here, loader: "tsx", contents: `import { createRoot } from "react-dom/client"; import { Landing } from "./landing"; import StudioPage from "../studio/page"; import { Docs } from "./docs";
-      window.start = page => createRoot(document.getElementById("root")).render(page === "landing" ? <Landing fontClassName="" /> : page === "docs" ? <Docs fontClassName="" /> : <StudioPage />);` },
+    stdin: { resolveDir: here, loader: "tsx", contents: `import { createRoot } from "react-dom/client"; import { Landing } from "./landing"; import { TokenStudio } from "./studio"; import { Docs } from "./docs";
+      window.start = (page, sources) => createRoot(document.getElementById("root")).render(page === "landing" ? <Landing fontClassName="" /> : page === "docs" ? <Docs fontClassName="" /> : <TokenStudio sources={sources} fontClassName="" />);` },
     bundle: true, write: false, outdir: here, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' }, plugins: [link], logLevel: "error",
   });
   script = result.outputFiles.find(({ path }) => path.endsWith(".js")).text;
@@ -437,6 +440,15 @@ test("docs: coverage, limits, storage, license and where to report problems", as
   assert.deepEqual(errors.splice(0), []);
 });
 
+test("docs: a component is added and imported, and an example comes on request", async () => {
+  await open("docs");
+  const section = id => { let text = ""; for (let e = $(id).nextElementSibling; e && e.tagName !== "H2"; e = e.nextElementSibling) text += `${e.textContent}\n`; return text; };
+  for (const part of ["npx bambiui add button", 'import { Button } from "@/components/bui/button";', "--examples", "--overwrite"]) assert.ok(section("#component").includes(part), part);
+  for (const part of ["npx bambiui@latest", "--overwrite", "--components", "has no layer"]) assert.ok(section("#upgrade").includes(part), part);
+  assert.match(section("#manual"), /TSX tab[^]*every file listed under it[^]*beside the components/);
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test("docs: a long design code does not hold the page up", async () => {
   const long = decode(readFileSync(new URL("fixtures/0.5.0.code.txt", import.meta.url), "utf8").trim()), code = encode(long);
   assert.ok(code.length > 30_000 && !code.includes("-"), "one long word without a hyphen");
@@ -453,18 +465,54 @@ test("docs: a long design code does not hold the page up", async () => {
   assert.deepEqual(errors.splice(0), []);
 });
 
+test("export: the TSX output gives each component and its example as add writes them, with the files they need", async () => {
+  const downloads = [];
+  let blob;
+  // A view saved before there were components: its TSX output is the component.
+  await open("studio", { [viewKey]: { sel: "button", file: "tsx" } }, undefined, () => {
+    window.URL.createObjectURL = given => { blob = given; return "blob:file"; };
+    window.URL.revokeObjectURL = () => {};
+    window.HTMLAnchorElement.prototype.click = function () { downloads.push([this.download, blob]); };
+  });
+  const downloaded = async () => {
+    const [name, file] = downloads.pop();
+    return [name, await new Promise(done => { const reader = new window.FileReader(); reader.onload = () => done(reader.result); reader.readAsText(file); })];
+  };
+  await click($$("header button").find(e => e.textContent === "Export"));
+  assert.deepEqual([button("Component", "main").getAttribute("aria-pressed"), $("main pre").textContent], ["true", sources["button.tsx"]]);
+  for (const { id, name } of list) {
+    await type($('main select[aria-label="Component family"]'), id);
+    for (const [part, path] of [["Component", `${id}.tsx`], ["Usage", `examples/${id}.tsx`]]) {
+      await click(button(part, "main"));
+      assert.equal($("main pre").textContent, sources[path], `${name}, ${part}`);
+      await click(button("Copy", "main"));
+      assert.equal(clipboard, sources[path], `${name}, ${part}: copies it`);
+      await click(button("Download", "main"));
+      assert.deepEqual(await downloaded(), [part === "Usage" ? `${id}.example.tsx` : `${id}.tsx`, sources[path]], `${name}, ${part}: downloads it`);
+      const needed = $$('main ul[aria-labelledby="needed"] code').map(e => e.textContent);
+      // With the file itself this is its closure, which is what `add` writes: cli.test.mjs holds it to that.
+      assert.deepEqual(needed, closure(sources, [path]).filter(other => other !== path), `${name}, ${part}: the files it needs`);
+      for (const other of needed) {
+        await click(button(`Copy ${other}`, "main"));
+        assert.equal(clipboard, sources[other], `${name}, ${part}: copies ${other}`);
+        await click(button(`Download ${other}`, "main"));
+        assert.deepEqual(await downloaded(), [other.split("/").pop(), sources[other]], `${name}, ${part}: downloads ${other}`);
+      }
+    }
+  }
+  assert.deepEqual([saved().file, saved().code, saved().tsx], ["tsx", "usage", list.at(-1).id]);
+  await reload("studio");
+  await click($$("header button").find(e => e.textContent === "Export"));
+  assert.equal($("main pre").textContent, sources[`examples/${list.at(-1).id}.tsx`], "the choice is kept");
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test("export: files, design code and component ticks", async () => {
   await open("studio");
   await click($$("header button").find(e => e.textContent === "Export"));
   assert.equal($("main pre").textContent, files(create()).css);
   await click(button("TSX"));
-  assert.equal($("main pre").textContent, sources.button);
-  for (const { id, name } of list) {
-    await type($('main select[aria-label="Component"]'), id);
-    assert.equal($("main pre").textContent, sources[id], `${name}: the tab shows the text of showcases.json`);
-    await click(button("Copy", "main"));
-    assert.equal(clipboard, sources[id], `${name}: and copies it`);
-  }
+  assert.equal($("main pre").textContent, sources["button.tsx"]);
   await click(button("Copy init command"));
   assert.match(clipboard, /^npx bambiui@latest init bui1_[\w-]+$/);
   await click(button("Copy design code"));
@@ -531,7 +579,7 @@ test("copying: when the clipboard refuses or is missing, the text is there, sele
       for (const page of ["landing", "docs"]) {
         await open(page);
         const names = $$("button").map(e => e.getAttribute("aria-label") ?? "").filter(name => name.startsWith("Copy "));
-        assert.equal(names.length, page === "docs" ? 14 : 1);
+        assert.equal(names.length, page === "docs" ? 17 : 1);
         for (const name of names) { await check(() => button(name), `${page}: ${name}`); window.navigator.clipboard = { writeText: async () => {} }; await click(button(name)); assert.equal(byHand().length, 0, "it goes when copying works again"); }
       }
     }

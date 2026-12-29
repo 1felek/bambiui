@@ -131,6 +131,13 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .code{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:10px;padding:12px 20px 20px;min-width:0}
 .code .seg{flex-wrap:wrap}
 .fhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fhead .hint{flex:1 1 200px;margin:0}
+/* A file name or an option in the hint does not break in two on a narrow screen. */
+.fhead .hint code{white-space:nowrap}
+.needed h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--ink2)}
+.needed ul{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0;padding:0;list-style:none}
+.needed li{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.needed code{font:13px ui-monospace,Menlo,monospace}
+.needed .btn{min-height:32px;padding:0 9px;font-size:13px;font-weight:400}
 .code pre{color-scheme:dark;margin:0;background:#17110f;color:#f7ece8;padding:16px;border-radius:4px;font:13px/1.55 ui-monospace,Menlo,monospace;tab-size:2}
 .pane .hint a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .pane ol{margin:12px 0 0;padding-left:20px;list-style:decimal}.pane ol li{margin:0 0 8px}
