@@ -91,7 +91,7 @@ export function ExportView({ sources, copy }: { sources: Sources; copy: (text: s
       <ol>
         <li>Install Base UI: <code>npm i @base-ui/react</code>. The example of Table also needs <code>@tanstack/react-table</code>.</li>
         <li>Save <code>bambiui.css</code> and import it once, in your root layout.</li>
-        <li>Save a component from the TSX tab, with the files it needs, in one folder, such as <code>components/bui</code>. An example, under Usage, goes into a folder <code>examples</code> there, and the files listed under it go beside the components.</li>
+        <li>Save a component from the TSX tab, with the files it needs, in one folder, such as <code>components/bui</code>. An example, under Usage, goes into a folder <code>examples</code> there under its family&apos;s name, so save <code>button.example.tsx</code> as <code>examples/button.tsx</code>. The files listed under it go beside the components.</li>
         <li>For dark mode, set <code>data-bui-mode=&quot;dark&quot;</code> on <code>&lt;html&gt;</code>. It also works on one part of the page, but popups render at the end of <code>&lt;body&gt;</code>, so give them a container inside that part, as in <code>{"<DialogPopup portal={{ container }}>"}</code>.</li>
       </ol>
       <h3>Design code</h3>

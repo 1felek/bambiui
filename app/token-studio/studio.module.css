@@ -131,6 +131,8 @@ button.name:hover{color:var(--bui-color-foreground);border-color:currentColor}
 .code{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:10px;padding:12px 20px 20px;min-width:0}
 .code .seg{flex-wrap:wrap}
 .fhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fhead .hint{flex:1 1 200px;margin:0}
+/* A file name or an option in the hint does not break in two on a narrow screen. */
+.fhead .hint code{white-space:nowrap}
 .needed h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--ink2)}
 .needed ul{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0;padding:0;list-style:none}
 .needed li{display:flex;flex-wrap:wrap;gap:6px;align-items:center}

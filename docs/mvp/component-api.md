@@ -1,6 +1,6 @@
 # Component API: architecture
 
-Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Packages a to g are built and accepted** on one commit, `d2d9794`, on 2026-12-29: the source layout, the delivery by the CLI and the MCP server, all 52 families, their tests and the docs of the CLI. Package h waits for the release. No such CLI is published. The audit below describes the repository before package a.
+Status: **approved by the owner on 2026-12-27 for [#110](https://github.com/1felek/bambiui/issues/110), all nine [decisions](#decisions) included. Packages a to g are built and accepted** on one commit, `d2d9794`, on 2026-12-29: the source layout, the delivery by the CLI and the MCP server, all 52 families, their tests and the docs of the CLI. bambiui 0.6.0, the first published CLI with them, was published and independently verified on 2026-12-29. Package h, the site, is in [PR #154](https://github.com/1felek/bambiui/pull/154); line 16 is open until the deployed site is checked. The audit below describes the repository before package a.
 
 Written against main with the merges of Sprint 7, CLI 0.5.1. Companions: [seven families in code](component-api-proposals.md) and the [matrix of all 52 families](component-api-matrix.md), whose 303 exports are the approved specification.
 

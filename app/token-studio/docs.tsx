@@ -137,7 +137,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
         <li>Install Base UI, as in step 1.</li>
         <li>In the <Link href="/studio">studio</Link>, open Export and download <code>bambiui.css</code>. For Tailwind v4, download <code>tailwind.css</code> too.</li>
         <li>Import the files as above, with the names you saved them under.</li>
-        <li>In the TSX tab of Export, copy each component you need, and keep its name. Put it, with every file listed under it, in one folder, such as <code>components/bui</code>. For an example, under Usage, make a folder <code>examples</code> in it. The example goes there, and the files listed under the example go beside the components, not into <code>examples</code>. The example of Table also needs <code>@tanstack/react-table</code>.</li>
+        <li>In the TSX tab of Export, copy each component you need, and keep its name. Put it, with every file listed under it, in one folder, such as <code>components/bui</code>. For an example, under Usage, make a folder <code>examples</code> in it. The example goes there under its family&apos;s name: save <code>button.example.tsx</code> as <code>examples/button.tsx</code>. The files listed under the example go beside the components, not into <code>examples</code>. The example of Table also needs <code>@tanstack/react-table</code>.</li>
       </ol>
       <p>For every option, run <code>npx bambiui --help</code>.</p>
 
