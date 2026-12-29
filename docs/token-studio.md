@@ -106,7 +106,7 @@ Token names, their values and all defaults hold within format version 1. A desig
 
 ## CLI
 
-`cli/` turns a design code or `bambiui.json` into files in a project; see its [README](../cli/README.md). `pnpm build:cli` bundles it with the catalog and every file of `components/` into `cli/dist/bambiui.mjs`, so one release always matches one catalog. The README describes this development version, which installs components. Published 0.5.1 copies examples, and `/docs` on the site describes that one until [package h](mvp/component-api.md#work-packages). The version in `cli/package.json` stays 0.5.1 until the release, so `--version` does not tell the two apart. To try the development version in a project, run `node <this repository>/cli/dist/bambiui.mjs` there in place of `npx bambiui`. It adds an `output` object with paths to `bambiui.json`, which the studio ignores.
+`cli/` turns a design code or `bambiui.json` into files in a project; see its [README](../cli/README.md). `pnpm build:cli` bundles it with the catalog and every file of `components/` into `cli/dist/bambiui.mjs`, so one release always matches one catalog. The README describes 0.6.0 and later, which install components. Up to 0.5.1, `add` copies examples, and `/docs` on the site describes that until [package h](mvp/component-api.md#work-packages). A build from this repository has the version of `cli/package.json`, also before that version is published and after it has moved on. To try such a build in a project, run `node <this repository>/cli/dist/bambiui.mjs` there in place of `npx bambiui`. It adds an `output` object with paths to `bambiui.json`, which the studio ignores.
 
 `add` installs components. Its rules, with a table for files that are there already, are in [component-api.md](mvp/component-api.md#add); `save` in `cli/run.ts` applies them, for the MCP server too.
 
@@ -152,9 +152,9 @@ It is a new program under the existing npm name `bambiui` and shares nothing wit
 
 ### Release
 
-Only the owner publishes. The first gate this serves is the one for [0.5.1](mvp/acceptance.md#release-gate-for-051).
+Only the owner publishes. These steps follow the gate for [0.5.1](mvp/acceptance.md#release-gate-for-051); 0.6.0 also has [a gate of its own](mvp/acceptance.md#release-gate-for-060), with a check of the published package after step 7.
 
-1. Set a new version in `cli/package.json` in a pull request, with the release notes in its description. `npm view bambiui versions` lists the used ones. For 0.5.1 the notes say that links leading outside the project are now refused, and suggest `--cwd`.
+1. Set a new version in `cli/package.json` in a pull request, with the release notes in its description. `npm view bambiui versions` lists the used ones. For 0.5.1 the notes say that links leading outside the project are now refused, and suggest `--cwd`. For 0.6.0 their first line says that `add` changes in a breaking way: it installs components, not showcases.
 2. Someone who did not write the changes reviews that commit against the gate and records commit, evidence and verdict in the pull request. Merge it with green CI, and wait for CI on the merge commit too. The merge commit must have the reviewed files: `git rev-parse <reviewed>^{tree} <merge>^{tree}` prints one hash twice. If not, because main had moved on, the merge commit is reviewed as well.
 3. Check that the studio of that commit is live and that the published CLI still works with it: configure an agent with `npx -y bambiui@<published version> mcp` as its MCP server, let it connect to the studio and change a token. The agent starts that command; on its own in a terminal it only waits.
 4. On `main`, run `git pull --ff-only`, `pnpm install --frozen-lockfile` and `git fetch && git rev-parse HEAD origin/main`. Both must be the merge commit of that pull request.
