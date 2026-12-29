@@ -7,10 +7,11 @@ import { closure, type Sources } from "./sources.ts";
 import { addSystem, edit, isStarter, replaceDesign, show, type OutputFile, useStudio } from "./store";
 import styles from "./studio.module.css";
 
-const outputs: [OutputFile, string, string][] = [
+/** The hint under the TSX tab says which file is shown, so it has none here. */
+const outputs: [OutputFile, string, string?][] = [
   ["css", "bambiui.css", "Tokens and component styles in one file."],
   ["tokens", "tokens.css", "CSS variables only, no styles."],
-  ["tsx", "TSX", "A component to import, and an example of its use."],
+  ["tsx", "TSX"],
   ["tailwind", "tailwind.css", "Tailwind v4 theme. Use it with bambiui.css."],
   ["json", "bambiui.json", "The editable source. The CLI reads and writes this file."],
   ["dtcg", "tokens.json", "W3C Design Tokens format, for design tools."],
@@ -75,6 +76,8 @@ export function ExportView({ sources, copy }: { sources: Sources; copy: (text: s
   const [, name, hint] = outputs.find(([key]) => key === file)!;
   const path = code === "usage" ? `examples/${tsx}.tsx` : `${tsx}.tsx`;
   const text = file === "tsx" ? sources[path] : files(design)[file];
+  // A browser saves no folders, and the component has the example's name.
+  const filename = file !== "tsx" ? name : code === "usage" ? `${tsx}.example.tsx` : `${tsx}.tsx`;
   return <section className={styles.export}>
     <div className={styles.pane}>
       <h2>Take it to your project</h2>
@@ -88,7 +91,7 @@ export function ExportView({ sources, copy }: { sources: Sources; copy: (text: s
       <ol>
         <li>Install Base UI: <code>npm i @base-ui/react</code>. The example of Table also needs <code>@tanstack/react-table</code>.</li>
         <li>Save <code>bambiui.css</code> and import it once, in your root layout.</li>
-        <li>Save a component from the TSX tab, with the files it needs, in one folder, such as <code>components/bui</code>. An example goes into a folder <code>examples</code> there.</li>
+        <li>Save a component from the TSX tab, with the files it needs, in one folder, such as <code>components/bui</code>. An example, under Usage, goes into a folder <code>examples</code> there, and the files listed under it go beside the components.</li>
         <li>For dark mode, set <code>data-bui-mode=&quot;dark&quot;</code> on <code>&lt;html&gt;</code>. It also works on one part of the page, but popups render at the end of <code>&lt;body&gt;</code>, so give them a container inside that part, as in <code>{"<DialogPopup portal={{ container }}>"}</code>.</li>
       </ol>
       <h3>Design code</h3>
@@ -102,13 +105,13 @@ export function ExportView({ sources, copy }: { sources: Sources; copy: (text: s
     <div className={styles.code}>
       <Segmented label="Output files" options={outputs} value={file} onChange={next => show({ file: next })} />
       <div className={styles.fhead}>
-        <p className={styles.hint}>{file !== "tsx" ? hint : code === "usage" ? <><code>{path}</code>, as <code>add {tsx} --examples</code> writes it.</> : <><code>{path}</code>, as <code>add {tsx}</code> writes it.</>}</p>
+        <p className={styles.hint}>{file !== "tsx" ? hint : code === "usage" ? <><code>{path}</code>, as <code>add {tsx} --examples</code> writes it. It downloads as <code>{tsx}.example.tsx</code>.</> : <><code>{path}</code>, as <code>add {tsx}</code> writes it.</>}</p>
         {file === "tsx" && <Segmented label="Code" options={codes} value={code} onChange={next => show({ code: next })} />}
-        {file === "tsx" && <select className={styles.pick} aria-label="Component" value={tsx} onChange={e => show({ tsx: e.target.value })}>
+        {file === "tsx" && <select className={styles.pick} aria-label="Component family" value={tsx} onChange={e => show({ tsx: e.target.value })}>
           {groups.map(([group, ids]) => <optgroup key={group} label={group}>{ids.map(id => <option key={id} value={id}>{byId.get(id)!.name}</option>)}</optgroup>)}
         </select>}
         <button type="button" className={`${styles.btn} ${styles.main}`} onClick={() => copy(text, "Copied")}>Copy</button>
-        <button type="button" className={styles.btn} onClick={() => download(file === "tsx" ? `${tsx}.tsx` : name, text)}>Download</button>
+        <button type="button" className={styles.btn} onClick={() => download(filename, text)}>Download</button>
       </div>
       <pre tabIndex={0}>{text}</pre>
       {file === "tsx" && <Needed sources={sources} path={path} copy={copy} />}

@@ -402,7 +402,7 @@ test("markup: every example renders, opens its popups and takes input without an
   assert.deepEqual(errors, []);
 });
 
-test("markup: the comparison lets ids differ, but not what they connect", async () => {
+test("markup: a picture of the page lets ids differ, but not what they connect", async () => {
   const on = page(), { h, $, $$ } = on;
   await on.show(h("div", null, h(on.window.current.field.Default), h(on.window.current.field.Invalid)));
   const whole = picture(on), linked = references.flatMap(name => $$(`.bui-field [${name}]`).map(element => [name, element]));

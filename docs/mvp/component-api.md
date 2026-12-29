@@ -229,6 +229,8 @@ No codemod: exports of a showcase have no counterpart in a component, so there i
 
 1 to 11 pass on one commit, that of package g. 12 to 15 are the consumer gate ([#60](https://github.com/1felek/bambiui/issues/60)), which needs 1 to 11 first. Both come before 0.6.0. 16 follows its publication and the check of the published package, and #110 is closed after it. Numbers are for all 52 families unless said otherwise.
 
+Tests 3 and 6 compared with `showcases.json` until package h, which deletes that file. 3 passed on `d2d9794`. Since h, every example still has to render, open its popups and take input, and the TSX tab is compared with the folder.
+
 | # | Measured by | Passes when |
 | --- | --- | --- |
 | 1 | Node test over `components/` | 52 files; each has the exports of its matrix row; none has `Default` or text from a showcase; imports are only `react`, `@base-ui/react/*`, `./cx` and siblings; no cycle, relative imports included; import closure within the CSS closure |
@@ -288,7 +290,7 @@ Each is one reviewable pull request with the docs of what it changes. Size is re
 | Users edit a component and want the next version too | Version control. A three-way merge is out of scope |
 | The check for exports misreads a user's file | It only decides between keeping and refusing, never replaces. TypeScript has the last word |
 | `render={<Button />}` on many triggers is long | It is Base UI's own pattern, and the examples show it |
-| The studio page and the bundle grow, because both hold two texts per family | The seven components are 19 KB of text together. h records the size of the page and the bundle |
+| The studio page and the bundle grow, because both hold two texts per family | The seven components are 19 KB of text together. h records the size of the page and the bundle: `/studio` with its scripts and styles went from 1,892,886 to 1,995,352 bytes (505,627 to 524,446 with gzip). The CLI's bundle, which h does not change, is 477,925 bytes (103,512 with gzip), against 328,021 (69,766) in 0.5.1 |
 
 ## Rejected
 

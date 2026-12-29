@@ -301,7 +301,7 @@ try {
       await press("TSX");
       const shown = await evaluate(`(async () => {
         const soon = () => new Promise(done => requestAnimationFrame(() => setTimeout(done))), found = {};
-        const select = ${q('main select[aria-label="Component"]')}, choose = value => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, value); select.dispatchEvent(new Event("change", { bubbles: true })); };
+        const select = ${q('main select[aria-label="Component family"]')}, choose = value => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, value); select.dispatchEvent(new Event("change", { bubbles: true })); };
         for (const [part, folder] of [["Component", ""], ["Usage", "examples/"]]) {
           [...document.querySelectorAll('[aria-label="Code"] button')].find(button => button.textContent === part).click();
           await soon();

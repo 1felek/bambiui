@@ -69,7 +69,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
       <p>There, <code>add</code> copied examples with sample text to the same file names. They keep working, and are not replaced unless you name them with <code>--overwrite</code>.</p>
       <ul>
         <li>Run <code>npx bambiui@latest</code>, so that an older version does not write examples again.</li>
-        <li>To replace one, first see what your app imports from it: the command above with <code>--dry-run</code> lists the names that go away. Add <code>--examples</code> and import them from there.</li>
+        <li>To replace one, first see what your app imports from it: <code>npx bambiui@latest add button --overwrite --dry-run</code> lists the names that go away. Then run <code>npx bambiui@latest add button --examples --overwrite</code> and import those names from <code>@/components/bui/examples/button</code>.</li>
         <li>To keep both, install beside the old files with <code>--components</code> and another folder.</li>
         <li>With Tailwind v4, remove an import of <code>bambiui.css</code> that has no layer, and import it as in <a href="#tailwind">Tailwind v4</a>. Otherwise utilities do nothing on components.</li>
       </ul>
@@ -137,7 +137,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
         <li>Install Base UI, as in step 1.</li>
         <li>In the <Link href="/studio">studio</Link>, open Export and download <code>bambiui.css</code>. For Tailwind v4, download <code>tailwind.css</code> too.</li>
         <li>Import the files as above, with the names you saved them under.</li>
-        <li>In the TSX tab of Export, copy each component you need, with the files listed under it, and keep their names. Put them in one folder, and an example, under Usage, into a folder <code>examples</code> there. The example of Table also needs <code>@tanstack/react-table</code>.</li>
+        <li>In the TSX tab of Export, copy each component you need, and keep its name. Put it, with every file listed under it, in one folder, such as <code>components/bui</code>. For an example, under Usage, make a folder <code>examples</code> in it. The example goes there, and the files listed under the example go beside the components, not into <code>examples</code>. The example of Table also needs <code>@tanstack/react-table</code>.</li>
       </ol>
       <p>For every option, run <code>npx bambiui --help</code>.</p>
 

@@ -445,7 +445,7 @@ test("docs: a component is added and imported, and an example comes on request",
   const section = id => { let text = ""; for (let e = $(id).nextElementSibling; e && e.tagName !== "H2"; e = e.nextElementSibling) text += `${e.textContent}\n`; return text; };
   for (const part of ["npx bambiui add button", 'import { Button } from "@/components/bui/button";', "--examples", "--overwrite"]) assert.ok(section("#component").includes(part), part);
   for (const part of ["npx bambiui@latest", "--overwrite", "--components", "has no layer"]) assert.ok(section("#upgrade").includes(part), part);
-  assert.match(section("#manual"), /TSX tab[^]*files listed under it/);
+  assert.match(section("#manual"), /TSX tab[^]*every file listed under it[^]*beside the components/);
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -481,16 +481,16 @@ test("export: the TSX output gives each component and its example as add writes 
   await click($$("header button").find(e => e.textContent === "Export"));
   assert.deepEqual([button("Component", "main").getAttribute("aria-pressed"), $("main pre").textContent], ["true", sources["button.tsx"]]);
   for (const { id, name } of list) {
-    await type($('main select[aria-label="Component"]'), id);
-    const shown = [];
+    await type($('main select[aria-label="Component family"]'), id);
     for (const [part, path] of [["Component", `${id}.tsx`], ["Usage", `examples/${id}.tsx`]]) {
       await click(button(part, "main"));
       assert.equal($("main pre").textContent, sources[path], `${name}, ${part}`);
       await click(button("Copy", "main"));
       assert.equal(clipboard, sources[path], `${name}, ${part}: copies it`);
       await click(button("Download", "main"));
-      assert.deepEqual(await downloaded(), [`${id}.tsx`, sources[path]], `${name}, ${part}: downloads it`);
+      assert.deepEqual(await downloaded(), [part === "Usage" ? `${id}.example.tsx` : `${id}.tsx`, sources[path]], `${name}, ${part}: downloads it`);
       const needed = $$('main ul[aria-labelledby="needed"] code').map(e => e.textContent);
+      // With the file itself this is its closure, which is what `add` writes: cli.test.mjs holds it to that.
       assert.deepEqual(needed, closure(sources, [path]).filter(other => other !== path), `${name}, ${part}: the files it needs`);
       for (const other of needed) {
         await click(button(`Copy ${other}`, "main"));
@@ -498,10 +498,7 @@ test("export: the TSX output gives each component and its example as add writes 
         await click(button(`Download ${other}`, "main"));
         assert.deepEqual(await downloaded(), [other.split("/").pop(), sources[other]], `${name}, ${part}: downloads ${other}`);
       }
-      shown.push(path, ...needed);
     }
-    // What `add <family> --examples` writes: cli.test.mjs holds it to the same closure.
-    assert.deepEqual([...new Set(shown)].sort(), closure(sources, [`${id}.tsx`, `examples/${id}.tsx`]).sort(), name);
   }
   assert.deepEqual([saved().file, saved().code, saved().tsx], ["tsx", "usage", list.at(-1).id]);
   await reload("studio");

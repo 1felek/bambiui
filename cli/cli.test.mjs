@@ -1328,6 +1328,14 @@ test("migration: an old example is recognized, refused, and replaced only by nam
   }
 });
 
+test("migration: the example of each family exports every name of the published one", () => {
+  assert.equal(Object.keys(published).length, 52);
+  for (const [id, text] of Object.entries(published)) {
+    const now = new Set(exportsOf(sources[`examples/${id}.tsx`]));
+    assert.deepEqual(exportsOf(text).filter(name => !now.has(name)), [], id);
+  }
+});
+
 test("migration: an edited example is not called unedited, and another file is not called an example", () => {
   assert.match(ready({ "button.tsx": published.button.replace("Save changes", "Send") }).run("add", "button").err, /button\.tsx {2}looks like a bambiui example, edited or copied from the studio\n/);
   assert.match(ready({ "button.tsx": "export const Default = () => null;\n" }).run("add", "button").err, /not written by this version of bambiui/);

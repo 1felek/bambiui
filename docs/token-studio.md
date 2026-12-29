@@ -15,7 +15,7 @@ The landing page (`/`), the token studio (`/studio`) and a short getting started
 
 `app/product-copy.ts` holds the product title and description used by the landing page, the social previews and the manifest.
 
-To add a component: one entry with its `pairs`, its `icons` if it has any, and its group in `catalog.ts`, its markup in `contrast.test.mjs`, one file in `components/examples/` with a `Default` export, one line in `examples.ts`. One that is not in Base UI also sets `docs` to a page about it, or to `null`; without it the studio links to a Base UI page of the same name.
+To add a component: one entry with its `pairs`, its `icons` if it has any, and its group in `catalog.ts`, its markup in `contrast.test.mjs`, one file in `components/`, one in `components/examples/` with a `Default` export, one line in `examples.ts`. One that is not in Base UI also sets `docs` to a page about it, or to `null`; without it the studio links to a Base UI page of the same name.
 
 ### Reusable components
 
