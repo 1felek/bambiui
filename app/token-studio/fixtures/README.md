@@ -10,6 +10,8 @@ Designs and examples made by published releases, for `core.test.mjs` and the CLI
 | `defaults.txt` | The defaults inside the published 0.5.0 bundle. Those of 0.4.0 and 0.5.1 are the same, and those of 0.3.0 are a part of them |
 | `showcases.json` | The published CLIs: the text of each file that `add` wrote. 0.3.0 has 38, and 0.4.0, 0.5.0 and 0.5.1 have 52. No text changed between these releases, so there is one per component |
 
+`largest.mjs` is no fixture of a release: it builds the largest design that today's catalog allows, for the tests of the limit in `decode`.
+
 Each design sets every token of its release (687 in 0.3.0, 912 since 0.4.0) and every foundation value to something other than the default, and leaves out Button so that the code lists its components. The values take turns between the lowest and highest number, references, colors, fonts and shadows, in a different order per release.
 
 To make one again and compare it (network, and a clone with its Git history):

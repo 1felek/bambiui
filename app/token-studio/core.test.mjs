@@ -10,6 +10,7 @@ import { contrastRatio, contrasts, create, decode, encode, files, groups, kebab,
 import { closure } from "./sources.ts";
 import { starters } from "./starters.ts";
 import { createFoundation } from "./foundation/schema.ts";
+import { largest, spacious } from "./fixtures/largest.mjs";
 
 // Everything @base-ui/react exports except providers, hooks, utilities and Radio, which is a part of Radio group.
 const { exports: baseUi } = JSON.parse(readFileSync(new URL("../../node_modules/@base-ui/react/package.json", import.meta.url), "utf8"));
@@ -193,8 +194,8 @@ test("unknown parts of a foundation are refused by name, in a code as in JSON; o
   assert.deepEqual(decode(JSON.stringify(extra)), create());
 });
 
-// decode() refuses more than 50,000 characters. Raising that needs a CLI release before the studio makes such designs.
-// The numbers are those of the panel's steps. Typed or sent by an agent, a number can have 16 decimals, and hundreds of those go past the limit.
+// CLI 0.6.0 and earlier read 50,000 characters, so a design made at the steps of the panel stays below that.
+// Typed or sent by an agent, a number can have many more decimals: see the next test.
 test("the largest design fits: every token at its longest, as a code and as a file", () => {
   const longest = values => values.reduce((a, b) => (JSON.stringify(b).length > JSON.stringify(a).length ? b : a));
   const steps = (min, max, step = 1) => Array.from({ length: Math.floor((max - min) / step + 1e-9) + 1 }, (_, i) => +(min + i * step).toFixed(2));
@@ -212,6 +213,23 @@ test("the largest design fits: every token at its longest, as a code and as a fi
     assert.deepEqual(decode(text), design, `${form} loads`);
     assert.ok(text.length <= 49_000, `The largest ${form} has ${text.length} characters, of 49,000 that leave a margin to the limit in decode().`);
   }
+});
+
+test("every design loads again: each token at its longest, long decimals too, as a code and as a file in any formatting", () => {
+  const design = largest(), { json } = files(design);
+  for (const { id, tokens } of list) assert.deepEqual(Object.keys(design.components[id]), tokens.map(({ key }) => key), `${id}: every token is set`);
+  assert.deepEqual(normalize(JSON.parse(json)), design, "a valid design");
+  for (const [form, text] of [["design code", encode(design)], ["bambiui.json", json], ["bambiui.json with four spaces and CRLF", spacious(json)]]) {
+    assert.ok(text.length > 50_000, `${form}: more than CLI 0.6.0 reads`);
+    assert.deepEqual(decode(text), design, `${form} loads with equal values`);
+    assert.ok(text.length <= 100_000, `The largest ${form} has ${text.length} characters, more than half of what decode() reads.`);
+  }
+});
+
+test("input over the limit is refused with its size and the limit", () => {
+  const json = files(create()).json.trimEnd(), pad = length => `{${" ".repeat(length - json.length)}${json.slice(1)}`;
+  assert.deepEqual(decode(pad(200_000)), create());
+  for (const text of [pad(200_001), `bui1_${"A".repeat(199_996)}`]) assert.throws(() => decode(text), { name: "TypeError", message: "too long, with 200,001 characters of at most 200,000" });
 });
 
 test("untrusted input is refused, and names from the first version still load", () => {

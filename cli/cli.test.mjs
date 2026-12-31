@@ -9,7 +9,8 @@ import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import ts from "typescript";
-import { create, encode, files, list } from "../app/token-studio/core.ts";
+import { create, encode, files, list, normalize } from "../app/token-studio/core.ts";
+import { largest, spacious } from "../app/token-studio/fixtures/largest.mjs";
 import { closure, exportsOf } from "../app/token-studio/sources.ts";
 import { judge, packagesIn, spans, versionOf } from "./detect.ts";
 import { repository, root, typescript } from "./repository.mjs";
@@ -136,6 +137,32 @@ test("clear errors, no writes outside the project, and a dry run writes nothing"
   assert.match(p.run("update").err, /inside the project/);
   assert.match(p.run("--version").out, /^\d+\.\d+\.\d+\n$/);
   assert.match(p.run("list").out, /Beyond Base UI\n {2}card, item, table, /);
+});
+
+test("the largest design goes through init and update, as a code and as a file, and one over the limit changes nothing", () => {
+  const big = largest(), code = encode(big), { css, json } = files(big), inputs = { "code.txt": code, "big.json": json, "spacious.json": spacious(json) };
+  // Windows takes no argument this long. There a code this long has to come from a file.
+  for (const input of [...(process.platform === "win32" ? [] : [code]), ...Object.keys(inputs)]) for (const command of ["init", "update"]) {
+    const p = project(), what = `${command} ${input.slice(0, 20)}`;
+    for (const [path, text] of Object.entries(inputs)) p.write(path, text);
+    if (command === "update") assert.equal(p.run("init").code, 0);
+    const { code: status, err } = p.run(command, input);
+    assert.equal(status, 0, `${what}: ${err}`);
+    assert.deepEqual(normalize(JSON.parse(p.read("bambiui.json"))), big, `${what}: equal values`);
+    assert.ok(p.read("src/bambiui.css").endsWith(css), `${what}: the studio's CSS`);
+  }
+  const p = project(), refused = command => {
+    const { code: status, err } = p.run(command, "long.json");
+    assert.equal(status, 1);
+    assert.equal(err.trim(), `Could not read the design: too long, with ${(json.trim().length + 200_000).toLocaleString("en-US")} characters of at most 200,000.`);
+  };
+  p.write("long.json", json.replace("{", `{${" ".repeat(200_000)}`));
+  refused("init");
+  assert.ok(!p.has("bambiui.json") && !p.has("src/bambiui.css"), "init wrote nothing");
+  p.run("init", encode(design));
+  const before = [p.read("bambiui.json"), p.read("src/bambiui.css")];
+  refused("update");
+  assert.deepEqual([p.read("bambiui.json"), p.read("src/bambiui.css")], before, "update changed nothing");
 });
 
 /* ---------- what the project has ---------- */

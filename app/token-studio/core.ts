@@ -333,9 +333,11 @@ export function encode(design: Design) {
   if (design.include.length !== list.length) d.i = design.include;
   return "bui1_" + btoa(JSON.stringify(d)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
+/** How many characters `decode` reads: over twice the largest design there can be, in any usual formatting. CLI 0.6.0 and earlier read 50,000. */
+const limit = 200_000;
 export function decode(code: string): Design {
   const input = code.trim();
-  if (input.length > 50000) throw new TypeError("too long");
+  if (input.length > limit) throw new TypeError(`too long, with ${input.length.toLocaleString("en-US")} characters of at most ${limit.toLocaleString("en-US")}`);
   if (!input.startsWith("bui1_")) {
     let parsed;
     try { parsed = JSON.parse(input); } catch { throw new TypeError("expected a bui1_ code or JSON"); }

@@ -92,7 +92,7 @@ The `dark:` variant in `tailwind.css` applies where the nearest `data-bui-mode` 
 - `bambiui.json`: `{ format: "bambiui.design", version: 1, foundation, components, include }`. `components` holds changed tokens only.
 - Design code: `bui1_` and base64url JSON of what differs from the defaults. `decode` in `core.ts` reads both and treats them as untrusted input.
 - `decode` refuses unknown components, tokens and foundation fields by name, in both forms. Unknown keys at the top level of a `bambiui.json`, such as `output` or `$schema`, do not stop it from loading.
-- `decode` reads at most 50,000 characters. The largest design at the steps of the studio's panel stays under 49,000, which a test checks. Hundreds of numbers with many decimals, typed or sent by an agent, can exceed the limit.
+- `decode` reads at most 200,000 characters, and names the size and the limit when it refuses more. Every design fits: the largest one, with every token set and the longest numbers, has about 63,000 characters as a code, and 70,000 as a file with four spaces and Windows line endings. A test checks both. CLI 0.6.0 and earlier read 50,000 and refuse such a design as "too long", with no file written; a change that an agent sends to the studio through them is stored there all the same. A design at the steps of the studio's panel stays under 49,000, which a test checks too.
 
 ### Compatibility
 
