@@ -1,6 +1,6 @@
 # MVP contract
 
-Status: **approved by the owner on 2026-12-26** as the MVP product contract. **Amended for #110, approved by the owner on 2026-12-27:** the first row of the table and commitment 8. That approves the product decision; the source of all 52 families is built, and `add` on main installs it; the published CLI does not yet. It replaces the one that PR #42 removed. "Holds" was checked at `3706f4a`; IDs are in [findings.md](findings.md), and the work that closes the gaps is in [roadmap.md](roadmap.md). The table keeps the baseline; the notes name what Sprints 5 to 7 changed since.
+Status: **approved by the owner on 2026-12-26** as the MVP product contract. **Amended for #110, approved by the owner on 2026-12-27:** the first row of the table and commitment 8. That approves the product decision; the source of all 52 families is built; published 0.6.0 installs it, and production acceptance at `d6ef26d` verified its equality with the Studio. It replaces the one that PR #42 removed. "Holds" was checked at `3706f4a`; IDs are in [findings.md](findings.md), and the work that closes the gaps is in [roadmap.md](roadmap.md). The table keeps the baseline; the notes name what Sprints 5 to 7 changed since.
 
 **An agent-native design system studio for Base UI.**
 
