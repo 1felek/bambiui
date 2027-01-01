@@ -8,6 +8,7 @@ import { JSDOM, VirtualConsole } from "jsdom";
 import { lowContrast } from "../../cli/mcp.ts";
 import { create, decode, encode, files, groups, list } from "./core.ts";
 import { closure } from "./sources.ts";
+import { largest, spacious } from "./fixtures/largest.mjs";
 import { starters } from "./starters.ts";
 import { startersKey, storageKey, systemKey, viewKey } from "./store.ts";
 
@@ -1290,6 +1291,25 @@ test("export: a design code can replace the open system or become a new one", as
   await click(button("Design"));
   await click(button("Undo"));
   assert.equal(await source(), create().foundation.color.source);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("export: the largest design loads as a new system, as a code and as a file, and one over the limit is refused with its size", async () => {
+  const design = largest(), { json } = files(design), message = () => $('main [role="status"]').textContent;
+  await open("studio");
+  await click($$("header button").find(e => e.textContent === "Export"));
+  for (const [n, text] of [encode(design), json, spacious(json)].entries()) {
+    await type($("textarea"), text);
+    await click(button("Load as new system"));
+    const name = n ? `Loaded system ${n + 1}` : "Loaded system";
+    assert.equal(message(), `Loaded as “${name}”.`);
+    assert.deepEqual(stored()[name].design, design);
+  }
+  const before = stored();
+  await type($("textarea"), json.replace("{", `{${" ".repeat(200_000)}`));
+  await click(button("Load as new system"));
+  assert.match(message(), /Could not load this\..+ Details: too long, with 2\d\d,\d{3} characters of at most 200,000$/);
+  assert.deepEqual(stored(), before, "nothing is stored");
   assert.deepEqual(errors.splice(0), []);
 });
 

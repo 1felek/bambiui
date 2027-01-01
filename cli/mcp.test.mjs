@@ -8,6 +8,7 @@ import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
 import { create, decode, encode, files, list, patch } from "../app/token-studio/core.ts";
+import { largest } from "../app/token-studio/fixtures/largest.mjs";
 import { starters } from "../app/token-studio/starters.ts";
 import { closure, exportsOf, packages } from "../app/token-studio/sources.ts";
 import { lowContrast } from "./mcp.ts";
@@ -314,6 +315,30 @@ test("studio: reads, changes, creates and copies through the tab, and never fall
   assert.equal(p.read("bambiui.json"), kept);
   a.end();
   assert.equal(await a.exit, 0, "the server stops with its input");
+});
+
+test("studio: the largest design is read, changed and copied both ways", async () => {
+  const p = project(), a = agent(p.dir), big = largest(), t = await tab(a, { design: big });
+  const ok = async (name, args) => { const { text, failed } = await a.call(name, args); assert.ok(!failed, `${name} ${args?.target ?? ""}: ${text.slice(0, 200)}`); return text; };
+  await t.start();
+  assert.match(await ok("connect_studio"), /Connected\. “Mine”/);
+  await ok("get_design", { target: "studio" });
+  await ok("get_component", { target: "studio", ids: ["button"] });
+  assert.match(await ok("update_design", { target: "studio", changes: { components: { button: { height: 41.5 } } } }), /button\.height: .+ → 41\.5/);
+  const changed = structuredClone(big);
+  changed.components.button.height = 41.5;
+  assert.deepEqual(t.state.design, changed);
+  await ok("create_design", { target: "project", from: "studio" });
+  assert.deepEqual(JSON.parse(p.read("bambiui.json")).components, changed.components);
+  await ok("create_design", { target: "studio", from: encode(big), name: "From a code" });
+  assert.deepEqual(t.state.design, big);
+  await ok("create_design", { target: "studio", from: "project", name: "From the project" });
+  assert.deepEqual(t.state.design, changed);
+  await ok("create_design", { target: "project", from: encode(big) });
+  assert.deepEqual(JSON.parse(p.read("bambiui.json")).components, big.components);
+  t.stop();
+  a.end();
+  assert.equal(await a.exit, 0);
 });
 
 test("studio: the answer says when the browser could not save the change, and nothing when the studio does not tell", async () => {
