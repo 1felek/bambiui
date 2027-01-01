@@ -148,6 +148,7 @@ export function Docs({ fontClassName }: { fontClassName: string }) {
         <li>Your design systems are saved in this browser only. There is no account and no sync, and clearing the browser&apos;s data for this site deletes them. To keep or move one, open Export and copy its design code.</li>
         <li>Two limits of forms are open with Base UI 1.8: a reset does not bring every control back, and <code>{"<NativeSelect multiple>"}</code> in a <code>Field</code> gives only its first choice. The <a href="https://github.com/1felek/bambiui/blob/main/cli/README.md#forms-reset-and-multiple-native-selects">README</a> says what an app does.</li>
         <li>Work on a design system in one tab at a time. If two tabs change it at the same moment, the last change stays.</li>
+        <li>When the browser&apos;s storage is full or blocked, the studio says which design systems are not saved. Export them before you close the tab. If there is room again by then, the studio keeps that work and shows it the next time, until you save it. A browser that crashes loses it.</li>
       </ul>
 
       <h2 id="license">License</h2>

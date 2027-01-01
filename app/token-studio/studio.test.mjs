@@ -10,7 +10,7 @@ import { create, decode, encode, files, groups, list } from "./core.ts";
 import { closure } from "./sources.ts";
 import { largest, spacious } from "./fixtures/largest.mjs";
 import { starters } from "./starters.ts";
-import { startersKey, storageKey, systemKey, viewKey } from "./store.ts";
+import { recoveryKey, startersKey, storageKey, systemKey, viewKey } from "./store.ts";
 
 const here = fileURLToPath(new URL("./", import.meta.url));
 const folder = new URL("./components/", import.meta.url);
@@ -100,7 +100,7 @@ before(async () => {
   } };
   const result = await build({
     stdin: { resolveDir: here, loader: "tsx", contents: `import { createRoot } from "react-dom/client"; import { Landing } from "./landing"; import { TokenStudio } from "./studio"; import { Docs } from "./docs";
-      window.start = (page, sources) => createRoot(document.getElementById("root")).render(page === "landing" ? <Landing fontClassName="" /> : page === "docs" ? <Docs fontClassName="" /> : <TokenStudio sources={sources} fontClassName="" />);` },
+      window.start = (page, sources, root = "root") => createRoot(document.getElementById(root)).render(page === "landing" ? <Landing fontClassName="" /> : page === "docs" ? <Docs fontClassName="" /> : <TokenStudio sources={sources} fontClassName="" />);` },
     bundle: true, write: false, outdir: here, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' }, plugins: [link], logLevel: "error",
   });
   script = result.outputFiles.find(({ path }) => path.endsWith(".js")).text;
@@ -798,10 +798,10 @@ function failing(full = () => true) {
   window.Storage.prototype.setItem = function (key, value) { if (full(key)) throw new Error("full"); store.call(this, key, value); };
   return () => { window.Storage.prototype.setItem = store; };
 }
-/** Holds back the end of the notes that stay ten seconds. Returns how to let that time pass. */
-function tenSeconds() {
+/** Holds back what the page plans for just that time from now, such as the end of a note after ten seconds. Returns how to let it pass. */
+function holding(time = 10_000) {
   const due = new Map(), start = window.setTimeout, stop = window.clearTimeout;
-  window.setTimeout = (run, delay, ...args) => { if (delay !== 10_000) return start(run, delay, ...args); const id = {}; due.set(id, run); return id; };
+  window.setTimeout = (run, delay, ...args) => { if (delay !== time) return start(run, delay, ...args); const id = {}; due.set(id, run); return id; };
   window.clearTimeout = id => { if (!due.delete(id)) stop(id); };
   return () => { const runs = [...due.values()]; due.clear(); runs.forEach(run => run()); return settled(); };
 }
@@ -893,7 +893,7 @@ test("systems: a change and a deletion in another tab are told in this one", asy
 test("systems: a note about another tab goes after ten seconds in view, not before it was seen", async () => {
   const a = `${systemKey}a`;
   await open("studio", { [a]: recordOf("A", 1, 40), [viewKey]: { active: "a", sel: "button" } });
-  const pass = tenSeconds();
+  const pass = holding();
   await otherTab(a, recordOf("A", 1, 41));
   assert.match(said(), /“A” was changed/);
   await inBackground(true);
@@ -940,7 +940,7 @@ test("systems: the first version's design gets no copy when another tab saves it
 test("systems: work that is not saved outlives a change and a deletion in another tab", async () => {
   const b = `${systemKey}b`;
   await open("studio", { [b]: recordOf("B", 2, 40), [viewKey]: { active: "b", sel: "button" } });
-  const pass = tenSeconds();
+  const pass = holding();
   let room = failing(key => key.startsWith(systemKey));
   await type($("#t-height"), "50");
   room();
@@ -1003,6 +1003,428 @@ test("systems: changes made in another tab are taken in, never overwritten", asy
   assert.equal(trigger().textContent, "Fawn", "the starters always stay");
   await brand("#666666");
   assert.equal(savedColor("Fawn copy"), "#666666");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: work on the first version's design that is not saved outlives another tab's save of it", async () => {
+  const old = JSON.stringify({ design: create(), sel: "button", catalog: list.length });
+  let room;
+  await open("studio", { [storageKey]: old }, undefined, () => { room = failing(); });
+  await type($("#t-height"), "50");
+  room();
+  await otherTab(`${systemKey}first`, recordOf("My design", 0, 44));
+  assert.match(said(), /What was not saved here is in “My design copy”/);
+  await type($("#t-height"), "45");
+  await allSaved();
+  assert.deepEqual([buttonHeight("My design"), buttonHeight("My design copy")], [45, 50]);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: a new name from another tab is taken in when the design is the same", async () => {
+  const b = `${systemKey}b`;
+  await open("studio", { [b]: recordOf("B", 2, 40), [viewKey]: { active: "b", sel: "button" } });
+  const room = failing(key => key === b);
+  await type($("#t-height"), "50");
+  room();
+  await otherTab(b, recordOf("Renamed", 2, 50));
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "Renamed", "B copy"], "the other tab's name, and the work here with its own");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: where work went is told with the change it belongs to, not with later ones", async () => {
+  const b = `${systemKey}b`;
+  await open("studio", { [b]: recordOf("B", 2, 40), [viewKey]: { active: "b", sel: "button" } });
+  const pass = holding(), room = failing(key => key === b);
+  await type($("#t-height"), "50");
+  room();
+  await otherTab(b, recordOf("B", 2, 44));
+  assert.match(said(), /What was not saved here is in “B copy”/);
+  await pass();
+  await otherTab(b, recordOf("B", 2, 45));
+  assert.match(said(), /“B” was changed in another tab/);
+  assert.doesNotMatch(said(), /What was not saved/);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+/** The page goes away: it hears `pagehide`, and its timers stop. What storage has then is what the next page finds. */
+const go = type => { window.dispatchEvent(new window.PageTransitionEvent(type, { persisted: true })); return settled(); };
+const leave = async () => { await go("pagehide"); return { ...window.localStorage }; };
+const records = (from = { ...window.localStorage }) => Object.entries(from).filter(([key]) => key.startsWith(recoveryKey));
+const own = () => Object.fromEntries(Object.entries(stored()).map(([name, { design }]) => [name, design.components.button?.height]));
+const recovered = () => /recovered work/.test(said());
+/** Opens the studio. `later` lets the half second pass after which records are looked at again, and what was not saved is tried again: how fast the machine is must not decide what comes first. */
+let later;
+const start = (storage, prepare) => open("studio", storage, undefined, () => { later = holding(500); prepare?.(); });
+const again = () => start({ ...window.localStorage });
+/** After that time, the records are gone. */
+const done = async () => { await later(); assert.deepEqual(records(), []); };
+const b = `${systemKey}b`, atB = { [viewKey]: { active: "b", sel: "button" } };
+/** B is 40 in storage. This tab made it 50, which was not saved, and there is room again. */
+async function unsavedWork(storage = { [b]: recordOf("B", 2, 40), ...atB }) {
+  await start(storage);
+  const room = failing(key => key.startsWith(systemKey));
+  await type($("#t-height"), "50");
+  room();
+}
+
+test("recovery: work that was not saved comes back on top of its system, and is saved when the reader says so", async () => {
+  await unsavedWork();
+  const before = window.localStorage.getItem(b), left = await leave();
+  assert.equal(left[b], before, "leaving writes to no system");
+  assert.equal(records(left).length, 1);
+  assert.deepEqual(records(await leave()), records(left), "leaving again with the same work makes no other record");
+
+  // Any number of reloads later it is still there, still said, and still not in the system.
+  for (let reloads = 0; reloads < 3; reloads++) {
+    await again();
+    assert.equal(trigger().textContent, "B");
+    assert.equal($("#t-height").value, "50");
+    assert.match(said(), /^“B” has recovered work that is not saved yet\./);
+    assert.doesNotMatch(said(), /full or blocked/, "storage is not to blame any more");
+    await later();
+    assert.deepEqual({ ...window.localStorage }, { ...left, [viewKey]: window.localStorage.getItem(viewKey) }, "recovering writes nothing");
+    assert.deepEqual(records(await leave()), records(left));
+  }
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "B"]);
+  assert.match($("header").textContent, /Recovered, but not saved yet: B\./);
+  button("Save recovered work").focus();
+  await click(button("Save recovered work"));
+  assert.equal(window.document.activeElement, trigger(), "focus goes on");
+  assert.match(said(), /^Saved$/);
+  assert.deepEqual(own(), { B: 50 });
+  assert.equal(records().length, 1, "it stays until it is clear that the other record does");
+  await done();
+  await again();
+  assert.deepEqual([own(), recovered()], [{ B: 50 }, false]);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: the next change saves recovered work too, and undo takes it back to what was saved", async () => {
+  await unsavedWork();
+  await start(await leave());
+  await type($("#t-height"), "51");
+  assert.deepEqual([own(), recovered()], [{ B: 51 }, false]);
+  await click(button("Undo"));
+  await click(button("Undo"));
+  assert.deepEqual(own(), { B: 40 });
+  await done();
+  await again();
+  assert.deepEqual([own(), recovered()], [{ B: 40 }, false], "what was taken back stays away");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: a version another tab saved meanwhile stays, and the work is a separate copy", async () => {
+  for (const when of ["before leaving", "after leaving"]) {
+    await unsavedWork();
+    if (when === "before leaving") await otherTab(b, recordOf("B", 2, 44), true); // not heard of here yet
+    const left = await leave();
+    left[b] = recordOf("B", 2, 44);
+    await start(left);
+    assert.match(said(), /“B copy” has recovered work that is not saved yet/);
+    assert.equal($("#t-height").value, "44", "what was open stays open");
+    await openPanel();
+    assert.deepEqual(systemNames(), [...starterNames, "B", "B copy"]);
+    await later();
+    assert.deepEqual(own(), { B: 44 });
+    await click(button("Save recovered work"));
+    assert.deepEqual(own(), { B: 44, "B copy": 50 });
+    await done();
+    await again();
+    assert.deepEqual([own(), recovered()], [{ B: 44, "B copy": 50 }, false]);
+  }
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: work on a system that was never stored, or is deleted by now, comes back", async () => {
+  await start({});
+  const room = failing();
+  await make("Second");
+  await type($("#t-height"), "50");
+  room();
+  await start(await leave());
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "Second"]);
+  await click(button("Save recovered work"));
+  assert.deepEqual(own(), { Second: 50 });
+
+  await unsavedWork();
+  const left = await leave();
+  delete left[b];
+  await start(left);
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "B"]);
+  assert.equal($("#t-height").value, "50");
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: it can stop after every single write and start over, with nothing lost, doubled or set back", async () => {
+  for (const conflict of [false, true]) {
+    await unsavedWork();
+    const left = await leave(), name = conflict ? "B copy" : "B", expected = conflict ? { B: 44, "B copy": 50 } : { B: 50 };
+    if (conflict) left[b] = recordOf("B", 2, 44);
+    // What storage had after each write, from leaving to the last clean-up.
+    const steps = [left], watchStorage = () => {
+      const { setItem, removeItem } = window.Storage.prototype, step = run => function (key, ...rest) { run.call(this, key, ...rest); if (this === window.localStorage) steps.push({ ...this }); };
+      window.Storage.prototype.setItem = step(setItem);
+      window.Storage.prototype.removeItem = step(removeItem);
+    };
+    await start(left, watchStorage);
+    await click(button("Save recovered work"));
+    await done();
+    assert.ok(steps.some(step => step[b] && records(step).length && Object.keys(step).filter(key => key.startsWith(systemKey)).some(key => JSON.parse(step[key]).recovered)), "one of them is saved, but not cleaned up");
+    for (const [i, step] of steps.entries()) {
+      await start(step);
+      await openPanel();
+      assert.deepEqual(systemNames(), [...starterNames, ...Object.keys(expected)], `step ${i}: listed once`);
+      if (recovered()) await click(button("Save recovered work"));
+      assert.deepEqual(own(), expected, `step ${i}`);
+
+      // The same, but the system was edited before anything starts over: that is newer and stays.
+      const key = Object.keys(step).find(key => key.startsWith(systemKey) && JSON.parse(step[key]).name === name && JSON.parse(step[key]).recovered);
+      if (!key) continue;
+      const record = JSON.parse(step[key]);
+      record.design.components.button.height = 55;
+      await start({ ...step, [key]: JSON.stringify(record) });
+      assert.ok(!recovered(), `step ${i}: nothing to recover`);
+      await done();
+      assert.deepEqual(own(), { ...expected, [name]: 55 }, `step ${i}: newer work is not set back`);
+    }
+  }
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: a copy edited by an older version of the studio, which drops what it does not know, is not recovered again", async () => {
+  await unsavedWork();
+  await start({ ...await leave(), [b]: recordOf("B", 2, 44) });
+  await click(button("Save recovered work"));
+  assert.equal(records().length, 1, "not cleaned up yet");
+  await start({ ...window.localStorage, [stored()["B copy"].key]: recordOf("B copy", 2, 55) });
+  assert.ok(!recovered());
+  await done();
+  assert.deepEqual(own(), { B: 44, "B copy": 55 });
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: work that another tab writes over in the moment it is saved comes back as a copy", async () => {
+  await unsavedWork();
+  await start(await leave());
+  await click(button("Save recovered work"));
+  // Written before the other tab could see this one's, and heard of here only now.
+  await otherTab(b, recordOf("B", 2, 60));
+  assert.equal($("#t-height").value, "60");
+  await later();
+  assert.match(said(), /“B copy” has recovered work/);
+  await click(button("Save recovered work"));
+  assert.deepEqual(own(), { B: 60, "B copy": 50 });
+  await done();
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: only the reader saves recovered work, and records of other tabs wait for the next page", async () => {
+  const a = `${systemKey}a`;
+  await unsavedWork({ [a]: recordOf("A", 1, 40), [b]: recordOf("B", 2, 40), ...atB });
+  await start(await leave());
+  await choose("A");
+  await type($("#t-height"), "41");
+  await later();
+  assert.deepEqual([own(), recovered()], [{ A: 41, B: 40 }, true], "a write that works for another system does not write this one");
+  // Another tab goes away while this one still cleans up after its own.
+  await click(button("Save recovered work"));
+  const other = `${recoveryKey}other`, text = JSON.stringify({ ...JSON.parse(records()[0][1]), system: "a", base: window.localStorage.getItem(a), name: "A" });
+  await otherTab(other, text);
+  await later();
+  assert.deepEqual([records(), recovered()], [[[other, text]], false]);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: a record goes too when another tab happens to store the same work", async () => {
+  await unsavedWork();
+  await start(await leave());
+  await otherTab(b, recordOf("B", 2, 50));
+  assert.ok(!recovered());
+  await done();
+  assert.deepEqual(own(), { B: 50 });
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: of two tabs that show the same work, one saves it and the other takes that over", async () => {
+  for (const conflict of [false, true]) {
+    await unsavedWork();
+    const left = await leave(), [[key]] = records(left), name = conflict ? "B copy" : "B", expected = conflict ? { B: 44, "B copy": 55 } : { B: 55 };
+    if (conflict) left[b] = recordOf("B", 2, 44);
+    await start(left);
+    await click(button("Save recovered work"));
+    const there = stored()[name], text = JSON.stringify({ ...there, key: undefined, design: { ...there.design, components: { button: { height: 55 } } } });
+    // This tab showed it as well. The other one saved it, edited it, and cleaned up.
+    for (const cleaned of [false, true]) {
+      await start(left);
+      assert.ok(recovered());
+      await otherTab(there.key, text);
+      if (cleaned) await otherTab(key, null);
+      assert.ok(!recovered());
+      await openPanel();
+      assert.deepEqual(systemNames(), [...starterNames, ...Object.keys(expected)]);
+      assert.ok(!button("Save recovered work"));
+      assert.deepEqual(records(await leave()).length, cleaned ? 0 : 1, "it leaves nothing behind to recover");
+      assert.deepEqual(own(), expected);
+    }
+  }
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: a page that comes back from the browser's cache does not double what another tab recovered", async () => {
+  await unsavedWork();
+  const [[key]] = records(await leave()), rid = key.slice(recoveryKey.length);
+  // Another tab put it in B and went on.
+  await otherTab(b, JSON.stringify({ ...JSON.parse(recordOf("B", 2, 55)), recovered: [rid] }), true);
+  await go("pageshow");
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "B"]);
+  assert.match(css(), /--bui-button-height: 55px/);
+  assert.doesNotMatch(said(), /not saved/);
+
+  // Changed after it came back, the work is newer than its record, and is kept.
+  await unsavedWork();
+  const [[second]] = records(await leave());
+  await go("pageshow");
+  assert.match(said(), /“B” is not saved/);
+  const room = failing(key => key.startsWith(systemKey));
+  await type($("#t-height"), "52");
+  room();
+  const left = await leave();
+  assert.deepEqual(records(left).map(([key, text]) => [key === second, JSON.parse(text).design.components.button.height]).sort(), [[false, 52], [true, 50]], "a record is never changed");
+  await start(left);
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "B"], "only the later one");
+  assert.equal($("#t-height").value, "52");
+  await click(button("Save recovered work"));
+  await done();
+  assert.deepEqual(own(), { B: 52 });
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: work of two tabs on one system is kept twice, and deleting one keeps the other", async () => {
+  await unsavedWork();
+  const first = await leave();
+  await unsavedWork();
+  const both = { ...first, ...await leave() };
+  for (const [i, [key, text]] of records(both).entries()) both[key] = JSON.stringify({ ...JSON.parse(text), at: i, design: { ...create(), components: { button: { height: 51 + i } } } });
+  await start(both);
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "B", "B copy"]);
+  assert.match(said(), /“B” and “B copy” have recovered work/);
+  await choose("B copy");
+  assert.equal($("#t-height").value, "52");
+  await openPanel();
+  window.confirm = () => true;
+  await click(button("Delete", "header"));
+  await again();
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "B"], "deleted by the reader, so its record is gone");
+  assert.match(said(), /“B” has recovered work/);
+  await click(button("Save recovered work"));
+  assert.deepEqual(own(), { B: 51 });
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: no room for the record, or for saving from it, loses nothing that is stored, and the warning stays", async () => {
+  await unsavedWork();
+  let room = failing(key => key.startsWith(recoveryKey));
+  assert.deepEqual(records(await leave()), []);
+  await go("pageshow");
+  assert.match(said(), /“B” is not saved: this browser's storage is full/);
+  room();
+  const left = await leave();
+  await start(left);
+  room = failing();
+  await click(button("Save recovered work"));
+  assert.match(said(), /^“B” is not saved: this browser's storage is full/);
+  assert.doesNotMatch(said(), /Saved/);
+  await later();
+  assert.deepEqual(records(), records(left), "its record stays");
+  await type($("#t-height"), "53");
+  await leave();
+  assert.deepEqual(records(), records(left), "the older work is kept when the newer finds no room");
+  room();
+  await type($("#t-height"), "54");
+  assert.deepEqual([own(), said()], [{ B: 54 }, ""]);
+  await done();
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: damaged records are said and kept, and none can reach a starter or an unreadable system", async () => {
+  await unsavedWork();
+  const left = await leave(), [[key, text]] = records(left), good = JSON.parse(text);
+  const broken = { [`${recoveryKey}cut`]: text.slice(0, -9), [`${recoveryKey}later`]: JSON.stringify({ ...good, design: { ...good.design, version: 99 } }), [`${recoveryKey}no-system`]: JSON.stringify({ ...good, system: 1 }), [`${recoveryKey}${starters[0].id}`]: text };
+  await start({ [b]: left[b], ...atB, ...broken });
+  assert.match(said(), /4 records of work that was not saved can't be read\. Nothing was deleted\./);
+  await openPanel();
+  assert.match($("header").textContent, /4 records of work that was not saved can't be read\. Nothing was deleted\./);
+  assert.deepEqual(systemNames(), [...starterNames, "B"]);
+  await type($("#t-height"), "41");
+  await later();
+  assert.deepEqual(Object.fromEntries(records()), broken);
+
+  // A record that names a starter, and one whose system can't be read: copies, and what is there stays.
+  const rid = key.slice(recoveryKey.length);
+  for (const [system, there] of [[starters[0].id, {}], ["b", { [b]: "{oops" }], ["b", { [b]: "{oops", [systemKey + rid]: "{oops" }]]) {
+    await start({ ...there, [key]: JSON.stringify({ ...good, system, base: undefined, recovered: "x" }) });
+    await openPanel();
+    assert.deepEqual(systemNames(), [...starterNames, "B copy"]);
+    await click(button("Save recovered work"));
+    for (const [other, was] of Object.entries(there)) assert.equal(window.localStorage.getItem(other), was);
+    await done();
+  }
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: the first version's design is still taken in once, with and without work that was not saved", async () => {
+  const old = { [storageKey]: JSON.stringify({ design: create(), sel: "button", catalog: list.length }) };
+  // Not changed: it is safe where it is, and comes from there again.
+  let room;
+  await start(old, () => { room = failing(); });
+  assert.match(said(), /“My design” is not saved/);
+  room();
+  assert.deepEqual(records(await leave()), []);
+  // Another system was made, neither could be saved: both come back.
+  await start(old, () => { room = failing(); });
+  await make("Second");
+  room();
+  await start(await leave());
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "My design", "Second"]);
+  // Changed: the work stands for it, and there is no second one.
+  await start(old, () => { room = failing(); });
+  await type($("#t-height"), "50");
+  room();
+  await start(await leave());
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "My design"]);
+  assert.equal(window.localStorage.getItem(startersKey), null, "not done before the work is saved");
+  await click(button("Save recovered work"));
+  await again();
+  await openPanel();
+  assert.deepEqual([own(), systemNames()], [{ "My design": 50 }, [...starterNames, "My design"]]);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("systems: a warning that comes with the page is put into a live region that was there before", async () => {
+  await open("landing");
+  failing();
+  await click($('[aria-label="Table: open in the studio"]'));
+  await click($('[aria-label="Use #2563eb"]'));
+  await click($$("a").find(e => e.textContent === "Open the studio"));
+  let region, first;
+  new window.MutationObserver(() => {
+    const now = $("header + [role=status]");
+    if (now && now !== region) { region = now; first = now.textContent; }
+  }).observe(window.document.body, { childList: true, subtree: true });
+  window.document.body.append(Object.assign(window.document.createElement("div"), { id: "next" }));
+  window.start("studio", sources, "next");
+  await until(() => /not saved/.test(region?.textContent), "the warning");
+  assert.equal(first, "", "the region comes first and its text later, which is a change that screen readers hear of");
   assert.deepEqual(errors.splice(0), []);
 });
 

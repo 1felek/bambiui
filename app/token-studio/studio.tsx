@@ -117,7 +117,7 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
       <Segmented label="Screens" options={views} value={view} onChange={setView} />
       <AgentButton say={setNote} />
     </header>
-    <Unsaved />
+    <Unsaved say={setNote} />
     <main>
       {view === "export" ? <ExportView sources={sources} copy={copy} /> : <section className={styles.design}>
         <Navigation sel={sel} />

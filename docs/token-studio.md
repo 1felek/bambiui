@@ -42,11 +42,12 @@ The studio keeps several named design systems in this browser. One is open; ever
 
 The landing page is separate: it offers only the starters and always begins with Fawn. A starter or brand color picked there is only tried out, and nothing is saved. "Open the studio" and the component names take it along: a starter opens as it is, a changed color makes a copy. One pick makes one copy at most: more links, opened in other tabs, lead to the same one. Without a pick, and through any other link, the studio opens where it was.
 
-Each has its own undo history, which lasts until the page is reloaded. A name that is taken gets a number, also when renaming. The name is studio metadata and is not part of the design code or `bambiui.json`. The Export screen can load a design into the open system (undoable) or as a new one; with a starter open, only as a new one.
+Each has its own undo history, which lasts until the page is reloaded; only [recovered work](#recovery) can be undone after that. A name that is taken gets a number, also when renaming. The name is studio metadata and is not part of the design code or `bambiui.json`. The Export screen can load a design into the open system (undoable) or as a new one; with a starter open, only as a new one.
 
 | `localStorage` key | Holds |
 | --- | --- |
 | `bambiui.token-studio.system.v1.<id>` | One system: `name`, `created`, `design`, `from` (the starter it was copied from, if any), and `catalog`, the number of components when it was saved |
+| `bambiui.token-studio.recovery.v1.<id>` | Work on one system that was not saved when its page went away: see [Recovery](#recovery) |
 | `bambiui.token-studio.view.v1` | The open system, component, preview mode and output file. Also in `sessionStorage`, so a reload keeps each tab on its own system |
 | `bambiui.token-studio.v1` | The only design, from before there were several. Taken in once as "My design" when no system was saved since; never written or removed |
 | `bambiui.token-studio.starters.v1` | Set once that design was taken in, so it stays away when deleted |
@@ -65,7 +66,34 @@ Each has its own undo history, which lasts until the page is reloaded. A name th
 - Work that is not saved is never dropped for another tab's. When another tab changed that system, this tab keeps its own version as a copy, unless both are the same; when another tab deleted it, it stays in this tab.
 - A record that can't be read stays as it is. The menu says how many there are, the only design from before included.
 - If storage is full or blocked, work goes on in this tab, and a line below the header names the systems that are not saved until they are. Where the page scrolls and that line comes above the screen, what is on screen stays in place, and a short line says it for five seconds. Each write that works, and deleting a system, tries them again half a second later, so that a change another tab saved at the same time is seen first. There is no lock between tabs: when two write the same system at almost the same moment, the last one stays.
-- The first edit drops record fields this version doesn't know. When records get a new field, raise the design's `version`, so older tabs leave them alone.
+- The first edit drops record fields this version doesn't know. When records get a new field, raise the design's `version`, so older tabs leave them alone. `recovered` did not need that: see below.
+
+### Recovery
+
+Work that is not saved gets a recovery record when its page goes away (`pagehide`), and comes back with the next page that loads. The record has the system's `name`, `created`, `from`, `design` and `catalog`, and:
+
+| Field | Holds |
+| --- | --- |
+| `system` | The id of the system |
+| `base` | The stored text of that system which the work started from, or `null` when it was never stored |
+| `at` | When the page went away. It only decides which record comes first |
+| `recovered` | The ids of earlier recovery records whose work is in this one |
+
+`localStorage` has no lock, and no way to check a record and write it in one step: what another tab wrote shows up here only after a while, so a comparison can be out of date when it is made. These rules do not depend on one:
+
+- **Leaving writes only the new record**, under an id of its own, and no system. A recovery record is never changed: when a page comes back from the browser's cache, goes on and leaves again, it writes another that names the one before.
+- **Recovering writes to no system.** When the stored text is still `base`, the work is shown on top of that system. When it is not, the stored version stays and the work is shown as a separate copy, such as "Moss copy". When the system is gone, the work comes back under its name.
+- **The reader saves it**, with "Save recovered work" or the next change to that system. From then on it is an ordinary edit, with the limit of two tabs above. Until then a line below the header names it, on every load. A write to another system does not save it along. Undo instead takes the system back to what is stored, and the record goes then too.
+- **The system that is saved lists the id of the record in `recovered`.** This tells a later page, or another tab that shows the same work, that it is done, also when the browser stopped before the record was removed. A copy has the record's id as its own, so it is found even after an older studio dropped that field; on top of a system, such a studio can cause one copy too many, but no loss.
+- **The record goes half a second after that**, when a look at storage finds its id in a system that can be read. When another tab wrote over the system in that moment, it is not there, and the work is shown again as a copy. Deleting a system also removes the records shown in it, but not one that waits for the next load.
+- A record that can't be read stays. A note says so on each load, and the menu has the number.
+
+What can still be lost:
+
+- **No room, or storage is blocked:** there is no recovery record either. It needs more room than the system, since it also holds `base`, so storage that is still full when the page goes away usually has none. The line below the header says to export before closing.
+- **A crash, or a tab the system ends without `pagehide`**, as phones can, leaves no record of work that was not saved. Storage that reached the browser but not the disk can be lost with the computer's power.
+- **Two tabs that write one system at almost the same moment** keep the limit above, also when one of them saves recovered work. The half second covers what Chromium was seen to need, 30 to 65 ms; no browser promises a time, so a tab held up for longer can still write over a system whose record is gone.
+- Firefox, Safari and phones are not tested.
 
 ## Output
 
@@ -174,7 +202,7 @@ Only the owner publishes. These steps follow the gate for [0.5.1](mvp/acceptance
   - A studio from before CLI 0.5.1 sends no id. The server then refuses patches and copies to the project and asks for a reload. CLI 0.5.0 sends none either, and its changes still land on whichever system is open.
 - A command is good for 14 seconds; the server gives up after 15. It comes with the time that may pass since the tab's own request (`within`), not a time of day, and the tab skips it when that is over, for example after it was frozen.
 - A cancelled call is dropped while it is queued for the studio, while it waits for its turn at the project or for `bambiui.json.lock`, and after the studio's answer; it then writes nothing, and the calls behind it go on. Once it has the lock its files are finished, since stopping between two would leave them apart. A command the tab already has may still run there: cancelling does not take it back. The reader can undo a patch, and delete a system that was created.
-- An agent's change is an ordinary `edit`: one undo step, saved, and on a starter it goes to a copy. When the browser could not save it, the studio's answer has `unsaved` and the tool's answer says so; CLI 0.5.1 and earlier ignore that field. A note and the popover of the header button show the last one.
+- An agent's change is an ordinary `edit`: one undo step, saved, and on a starter it goes to a copy. When the browser could not save it, the studio's answer has `unsaved` (not for recovered work, which closing the tab does not lose) and the tool's answer says so; CLI 0.5.1 and earlier ignore that field. A note and the popover of the header button show the last one.
 - The studio goes to a component the agent changed, except while a field of the property panel or of an example, or an open popup, has focus: then the page, what has focus and an unfinished entry stay.
 - The key stays in `sessionStorage` (`bambiui.token-studio.agent.v1`) while connected, so a reload connects again, and so does coming back to the studio through links. Browsers copy `sessionStorage` to duplicated tabs and to those the studio opens, so any page load that is not a reload of the studio asks first.
 - The reader's instructions are on the docs page under `#agent`, with a shorter version on the landing page, behind the button in the studio's header and in `cli/README.md`. Where each agent keeps its MCP settings was checked on 2026-12-25.
@@ -200,7 +228,7 @@ Earlier studios saved their data in the browser. Their code is gone, but `/examp
 
 ## Checks
 
-`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there, also with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`; it also tries every kind of link and colliding path, makes each step of a write fail or kills the run there, and starts runs at the same moment. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, the contrast report, pressed styles, the design code and its [compatibility](#compatibility) with published releases. `contrast.test.mjs` compares the contrast pairs with the CSS. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, the TSX output of every component and example with the files they need, the names, ids and focus of the examples, and the saved design systems: the old record, damaged records, reloads and changes from another tab. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, the TSX output of the built site against the files of `components/`, a held mouse button on every family that has a pressed style, the first edit on a starter with real keys and a drag, an agent's edit through the real server, a switch of systems between its read and its change, reloads and copied tabs, a frozen tab, and data recovery. It also checks the components, over every variant and with each popup open:
+`cli/cli.test.mjs` builds the CLI, runs it in throwaway projects, and typechecks and bundles all examples there, also with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`; it also tries every kind of link and colliding path, makes each step of a write fail or kills the run there, and starts runs at the same moment. `cli/mcp.test.mjs` talks to the built server as an agent and as a studio tab. `core.test.mjs` covers the catalog, CSS variables, the contrast report, pressed styles, the design code and its [compatibility](#compatibility) with published releases. `contrast.test.mjs` compares the contrast pairs with the CSS. `studio.test.mjs` runs all three pages in jsdom, including every variant in light and dark, the TSX output of every component and example with the files they need, the names, ids and focus of the examples, and the saved design systems: the old record, damaged records, reloads, changes from another tab, and recovery that stops after any single write. `scripts/browser-smoke.mjs` drives the built pages in Chromium: the landing page from 320 to 3840 pixels wide, the studio at three widths, every component in light and dark, a popup, an edit up to the downloaded file, the TSX output of the built site against the files of `components/`, a held mouse button on every family that has a pressed style, the first edit on a starter with real keys and a drag, an agent's edit through the real server, a switch of systems between its read and its change, reloads and copied tabs, a frozen tab, work that was not saved over a reload while another tab saves, and the download of earlier versions' data. It also checks the components, over every variant and with each popup open:
 
 - No id is there twice, and every control has a name in Chrome's accessibility tree that sets it apart from its neighbors.
 - The `keyboard` table in `scripts/keyboard.mjs` has the keys of every interactive family and the focus or state they lead to. An arrow key also has to move the focus the way it points. A new family with a Tab stop fails until it has a row.
