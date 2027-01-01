@@ -1057,8 +1057,10 @@ const recovered = () => /recovered work/.test(said());
 let later;
 const start = (storage, prepare) => open("studio", storage, undefined, () => { later = holding(500); prepare?.(); });
 const again = () => start({ ...window.localStorage });
-/** After that time, the records are gone. */
-const done = async () => { await later(); assert.deepEqual(records(), []); };
+/** Two looks that find the work stored, and the records are gone. */
+const done = async () => { await later(); assert.ok(records().length, "one look is not enough"); await later(); assert.deepEqual(records(), []); };
+/** The same for a page that found the work stored when it loaded: that was the first look. */
+const doneSinceLoad = async () => { await later(); assert.deepEqual(records(), []); };
 const b = `${systemKey}b`, atB = { [viewKey]: { active: "b", sel: "button" } };
 /** B is 40 in storage. This tab made it 50, which was not saved, and there is room again. */
 async function unsavedWork(storage = { [b]: recordOf("B", 2, 40), ...atB }) {
@@ -1188,7 +1190,7 @@ test("recovery: it can stop after every single write and start over, with nothin
       record.design.components.button.height = 55;
       await start({ ...step, [key]: JSON.stringify(record) });
       assert.ok(!recovered(), `step ${i}: nothing to recover`);
-      await done();
+      await doneSinceLoad();
       assert.deepEqual(own(), { ...expected, [name]: 55 }, `step ${i}: newer work is not set back`);
     }
   }
@@ -1202,7 +1204,7 @@ test("recovery: a copy edited by an older version of the studio, which drops wha
   assert.equal(records().length, 1, "not cleaned up yet");
   await start({ ...window.localStorage, [stored()["B copy"].key]: recordOf("B copy", 2, 55) });
   assert.ok(!recovered());
-  await done();
+  await doneSinceLoad();
   assert.deepEqual(own(), { B: 44, "B copy": 55 });
   assert.deepEqual(errors.splice(0), []);
 });
@@ -1211,10 +1213,10 @@ test("recovery: work that another tab writes over in the moment it is saved come
   await unsavedWork();
   await start(await leave());
   await click(button("Save recovered work"));
-  // Written before the other tab could see this one's, and heard of here only now.
-  await otherTab(b, recordOf("B", 2, 60));
-  assert.equal($("#t-height").value, "60");
+  // Written before the other tab could see this one's, and not heard of here until the look.
+  await otherTab(b, recordOf("B", 2, 60), true);
   await later();
+  assert.equal($("#t-height").value, "60");
   assert.match(said(), /“B copy” has recovered work/);
   await click(button("Save recovered work"));
   assert.deepEqual(own(), { B: 60, "B copy": 50 });
@@ -1235,7 +1237,99 @@ test("recovery: only the reader saves recovered work, and records of other tabs 
   const other = `${recoveryKey}other`, text = JSON.stringify({ ...JSON.parse(records()[0][1]), system: "a", base: window.localStorage.getItem(a), name: "A" });
   await otherTab(other, text);
   await later();
+  await later();
   assert.deepEqual([records(), recovered()], [[[other, text]], false]);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: no tab removes the record of work that another one saved only just now", async () => {
+  const a = `${systemKey}a`, other = `${recoveryKey}other`, rid = "other";
+  await unsavedWork({ [a]: recordOf("A", 1, 40), [b]: recordOf("B", 2, 40), ...atB });
+  const left = await leave(), theirs = JSON.stringify({ ...JSON.parse(records(left)[0][1]), system: "a", base: left[a], name: "A" });
+  const savedThere = JSON.stringify({ ...JSON.parse(recordOf("A", 1, 50)), recovered: [rid] });
+  // This tab shows both, and is about to look after its own save of B when another one saves A.
+  await start({ ...left, [other]: theirs });
+  await click(button("Undo"));
+  await otherTab(a, savedThere);
+  await later();
+  assert.ok(window.localStorage.getItem(other), "found stored, but maybe only for a moment");
+  // A third tab did not see that yet.
+  await otherTab(a, recordOf("A", 1, 60));
+  await later();
+  assert.equal(window.localStorage.getItem(other), theirs);
+  assert.match(said(), /“A copy” has recovered work/);
+
+  // The same for a page that has just loaded.
+  await start({ [a]: savedThere, [other]: theirs });
+  assert.ok(window.localStorage.getItem(other));
+  await doneSinceLoad();
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: work that was undone in another tab does not come back after this one saves", async () => {
+  const b40 = recordOf("B", 2, 40);
+  await unsavedWork();
+  const left = await leave(), [[key]] = records(left);
+  await start({ [b]: b40, ...atB });
+  await otherTab(key, left[key]);
+  await otherTab(b, JSON.stringify({ ...JSON.parse(b40), recovered: [key.slice(recoveryKey.length)] }));
+  assert.equal(said(), "", "nothing changed that shows");
+  await type($("#t-height"), "41");
+  await again();
+  assert.ok(!recovered());
+  await doneSinceLoad();
+  assert.deepEqual(own(), { B: 41 });
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: a tab stops showing work whose record another tab replaced or deleted", async () => {
+  await unsavedWork();
+  const left = await leave(), [[key]] = records(left);
+  await start(left);
+  await otherTab(key, null);
+  assert.ok(!recovered());
+  assert.match(css(), /--bui-button-height: 40px/);
+  assert.match(said(), /“B” is here as it was last saved\. Another tab has newer work on it that is not saved\./);
+  await start({ ...left, [b]: recordOf("B", 2, 44) });
+  assert.ok(recovered());
+  await otherTab(key, null);
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "B"]);
+
+  // Deleting takes the system first, so that stopping in between brings work back instead of losing it.
+  await start(left);
+  await openPanel();
+  const removed = [], { removeItem } = window.Storage.prototype;
+  window.Storage.prototype.removeItem = function (key) { removed.push(key); removeItem.call(this, key); };
+  window.confirm = () => true;
+  await click(button("Delete", "header"));
+  assert.deepEqual(removed, [b, key]);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: the same work left by two pages is shown once", async () => {
+  await unsavedWork();
+  const left = await leave(), [[, text]] = records(left);
+  await start({ ...left, [`${recoveryKey}second`]: JSON.stringify({ ...JSON.parse(text), at: 1 }) });
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "B"]);
+  await click(button("Save recovered work"));
+  await done();
+  assert.deepEqual(own(), { B: 50 });
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: a new name that was not saved comes back, with nothing to undo", async () => {
+  await start({ [b]: recordOf("B", 2, 40), ...atB });
+  const room = failing(key => key === b);
+  await openPanel();
+  await type($("#system-name"), "Renamed", true);
+  room();
+  await start(await leave());
+  assert.equal(trigger().textContent, "Renamed");
+  assert.ok(button("Undo").disabled);
+  await click(button("Save recovered work"));
+  assert.deepEqual(own(), { Renamed: 40 });
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -1367,6 +1461,14 @@ test("recovery: damaged records are said and kept, and none can reach a starter 
   await later();
   assert.deepEqual(Object.fromEntries(records()), broken);
 
+  // A system that can't be read does not count as having the work, whatever it lists.
+  const unread = JSON.stringify({ name: "B", design: { ...create(), version: 99 }, recovered: [key.slice(recoveryKey.length)] });
+  await start({ [b]: unread, [key]: text });
+  assert.match(said(), /“B copy” has recovered work/);
+  await later();
+  await later();
+  assert.deepEqual([window.localStorage.getItem(b), window.localStorage.getItem(key)], [unread, text]);
+
   // A record that names a starter, and one whose system can't be read: copies, and what is there stays.
   const rid = key.slice(recoveryKey.length);
   for (const [system, there] of [[starters[0].id, {}], ["b", { [b]: "{oops" }], ["b", { [b]: "{oops", [systemKey + rid]: "{oops" }]]) {
@@ -1407,6 +1509,20 @@ test("recovery: the first version's design is still taken in once, with and with
   await again();
   await openPanel();
   assert.deepEqual([own(), systemNames()], [{ "My design": 50 }, [...starterNames, "My design"]]);
+  // Deleted, saved or not, it stays away.
+  for (const save of [false, true]) {
+    await start(old, () => { room = failing(); });
+    await type($("#t-height"), "50");
+    room();
+    await start(await leave());
+    if (save) await click(button("Save recovered work"));
+    await openPanel();
+    window.confirm = () => true;
+    await click(button("Delete", "header"));
+    await again();
+    await openPanel();
+    assert.deepEqual([own(), systemNames()], [{}, starterNames]);
+  }
   assert.deepEqual(errors.splice(0), []);
 });
 

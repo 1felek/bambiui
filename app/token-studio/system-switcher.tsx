@@ -1,7 +1,7 @@
 "use client";
 import { Component, createRef, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { DraftText, KeepFocus } from "./controls";
+import { DraftText, KeepFocus, useReady } from "./controls";
 import { ChevronIcon, DeleteIcon, DuplicateIcon, PlusIcon } from "./icons";
 import { addSystem, deleteSystem, duplicateSystem, isStarter, openSystem, renameSystem, saveRecovered, unrecoverableNote, useStudio } from "./store";
 import styles from "./studio.module.css";
@@ -14,8 +14,7 @@ const afterSave = (control: Element) => control.closest(`.${styles.recovered}`) 
  * something to say, so their text is announced when it comes, and only then. `say` shows a short note.
  */
 export function Unsaved({ say }: { say: (text: string) => void }) {
-  const { systems, unsaved, recovered } = useStudio(), [ready, setReady] = useState(false);
-  useEffect(() => { const timer = setTimeout(() => setReady(true), 100); return () => clearTimeout(timer); }, []);
+  const { systems, unsaved, recovered } = useStudio(), ready = useReady();
   const named = (ids: string[]) => {
     const names = ready ? systems.filter(({ id }) => ids.includes(id)).map(({ name }) => `“${name}”`) : [];
     return { text: names.length > 2 ? `${names.length} systems` : names.join(" and "), one: names.length === 1 };

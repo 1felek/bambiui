@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AgentBar, AgentButton } from "./agent";
 import { CopyByHand, writeClipboard } from "./code";
 import { byId, contrastRatio, families, groups, list, resolve, stops, type Mode, type Resolved } from "./core.ts";
-import { Segmented } from "./controls";
+import { Segmented, useReady } from "./controls";
 import { ExportView } from "./export-view";
 import { BothIcon, DarkIcon, LightIcon, RedoIcon, UndoIcon } from "./icons";
 import { Mark } from "./mark";
@@ -73,7 +73,7 @@ function Palette({ colors, mode, copy }: { colors: Resolved; mode: Mode; copy: (
 
 /** `sources` are the texts of `components/` by their path, which the TSX output offers. The previews run the examples of that folder. */
 export function TokenStudio({ sources, fontClassName }: { sources: Record<string, string>; fontClassName: string }) {
-  const { id, design, sel, mode, past, future, copied, news } = useStudio();
+  const { id, design, sel, mode, past, future, copied, news } = useStudio(), ready = useReady();
   const [view, setView] = useState<"design" | "export">("design");
   const [note, setNote] = useState("");
   const [failed, setFailed] = useState<{ text: string; from: Element | null } | null>(null);
@@ -148,6 +148,6 @@ export function TokenStudio({ sources, fontClassName }: { sources: Record<string
       <button type="button" className={styles.btn} onClick={closeFailed}>Close</button>
     </div>}
     <AgentBar />
-    <div className={styles.note} role="status">{note || news || copiedNote(copied)}</div>
+    <div className={styles.note} role="status">{ready && (note || news || copiedNote(copied))}</div>
   </div>;
 }

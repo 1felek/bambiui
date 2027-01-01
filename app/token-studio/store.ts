@@ -25,7 +25,7 @@ export const startersKey = "bambiui.token-studio.starters.v1";
 /**
  * Work that was not saved when its page went away, one record each, under an id of its own. See "Recovery" in docs/token-studio.md.
  * No tab can check a record and write it in one step, so these rules keep work safe without that: a recovery record is written once and never changed,
- * recovering writes to no system, and a recovery record goes only after its id is found in the stored record of a system, some time after that was written.
+ * recovering writes to no system, and a recovery record goes only when its work was found stored twice, with time in between for a write of another tab to show up.
  */
 export const recoveryKey = "bambiui.token-studio.recovery.v1.";
 const firstName = "My design";
@@ -146,12 +146,14 @@ function isStored(rid: string, texts: Map<string, string>) {
 function sync() {
   let texts: Map<string, string>;
   // Work with a recovery record that another tab saved. What this tab only shows from a record goes with the record too: it was saved, or deleted.
-  const settled = new Set<string>();
+  const settled = new Set<string>(), replaced = new Set<string>();
   try {
     texts = stored(systemKey);
     for (const system of state.systems) {
       const { id } = system, rid = pending(id) && recordOf.get(system);
-      if (rid && (state.recovered.includes(id) && localStorage.getItem(recoveryKey + rid) === null || isStored(rid, texts))) settled.add(id);
+      if (!rid) continue;
+      if (isStored(rid, texts)) settled.add(id);
+      else if (state.recovered.includes(id) && localStorage.getItem(recoveryKey + rid) === null) { settled.add(id); if (texts.get(id) === seen.get(id)) replaced.add(id); }
     }
   } catch { return; }
   // A system storage never took lives on in this tab. One that was stored and is gone was deleted in another tab.
@@ -165,7 +167,14 @@ function sync() {
     if (mine && seen.get(id) === text && !settled.has(id)) { own.push(mine); continue; }
     const saved = parse(text), design = readDesign(saved);
     // The other tab stored just what is here.
-    if (mine && design && saved.name === mine.name && encode(design) === encode(mine.design)) { seen.set(id, text); own.push(mine); if (mine.recovered) settle(); continue; }
+    if (mine && design && saved.name === mine.name && encode(design) === encode(mine.design)) {
+      seen.set(id, text);
+      // Its next save may not drop the ids that are there. Not a new object: nothing that shows has changed.
+      const ids = new Set([...mine.recovered ?? [], ...idsIn(saved.recovered)]);
+      if (ids.size) { mine.recovered = [...ids]; settle(); }
+      own.push(mine);
+      continue;
+    }
     if (mine && pending(id) && !settled.has(id) && !isFirst(mine)) {
       const rid = recordOf.get(mine), copy = { ...mine, id: copyId(rid, texts), name: freeName(`${mine.name} copy`) };
       if (rid) recordOf.set(copy, rid);
@@ -194,7 +203,8 @@ function sync() {
   for (const system of before.systems) {
     const { id, name, past, future } = system, now = systems.find(other => other.id === id), open = id === before.id, copy = kept.has(id);
     if (now === system) continue;
-    if (now) { if (open || copy || past.length || future.length) tell(id, `“${name}” was changed in another tab. This tab has that version now, and its undo history starts over.`); }
+    if (now && replaced.has(id)) tell(id, `“${name}” is here as it was last saved. Another tab has newer work on it that is not saved.`);
+    else if (now) { if (open || copy || past.length || future.length) tell(id, `“${name}” was changed in another tab. This tab has that version now, and its undo history starts over.`); }
     else if (open || copy) tell(id, `“${name}” was ${texts.has(id) ? "changed in another tab, and this one can't read it" : "deleted in another tab"}.${open ? " Another system is open here now." : ""}`);
   }
 }
@@ -215,8 +225,10 @@ function leave() {
   }
 }
 
-/** Looks at the recovery records a while after the last write, when what another tab wrote at the same moment shows up here too. Until then they all stay, also when this page is gone before. */
+/** Looks at the recovery records a while later, when what another tab wrote at the same moment shows up here too. Each call starts that time over, so two looks are never closer than that. */
 let settling: ReturnType<typeof setTimeout> | undefined;
+/** The records whose work the last look found stored. Another tab may have stored it only just before that, so they go when the next look finds it too. */
+let found = new Set<string>();
 function settle() {
   clearTimeout(settling);
   settling = setTimeout(() => { sync(); recover(); }, 500);
@@ -224,7 +236,7 @@ function settle() {
 
 /**
  * Shows the work in the recovery records, and writes to no system: it goes on top of its own when that is still what the work started from, else into a separate copy.
- * It can stop at any point and start over, in any number of tabs. After `settle` it removes the records that are done, and shows work again that another tab wrote over at the same moment.
+ * It can stop at any point and start over, in any number of tabs. Looks after the first one remove the records that are done, and show work again that another tab wrote over at the same moment.
  */
 function recover(loading = false) {
   let texts: Map<string, string>, unrecoverable = 0;
@@ -237,20 +249,23 @@ function recover(loading = false) {
     }
   } catch { return; }
   records.sort((a, b) => Number(a.saved.at) - Number(b.saved.at) || (a.rid < b.rid ? -1 : 1));
-  for (const { rid, saved, design, held } of records) {
+  const before = found, work = records.map(({ saved, design }) => JSON.stringify([saved.system, saved.name, encode(design)]));
+  found = new Set();
+  for (const [i, { rid, saved, design, held }] of records.entries()) {
     const system = String(saved.system), text = texts.get(system), there = parse(text), stays = readDesign(there);
     const name = typeof saved.name === "string" && saved.name.trim() || "Untitled";
-    // In a system or in a later recovery record, or the system is just the same.
-    if (isStored(rid, texts) || records.some(other => other.held.includes(rid) && !held.includes(other.rid)) || stays && there.name === name && encode(stays) === encode(design)) {
+    // In a system or in a later recovery record, or one of them is just the same.
+    if (isStored(rid, texts) || records.some(other => other.held.includes(rid) && !held.includes(other.rid)) || work.includes(work[i], i + 1) || stays && there.name === name && encode(stays) === encode(design)) {
       known.add(rid);
-      if (loading) settle(); else try { localStorage.removeItem(recoveryKey + rid); } catch { /* next time */ }
+      if (before.has(rid)) try { localStorage.removeItem(recoveryKey + rid); } catch { /* next time */ }
+      else { found.add(rid); settle(); }
       continue;
     }
     if (!loading && !known.has(rid) || state.systems.some(({ recovered }) => recovered?.includes(rid))) continue;
     const mine = state.systems.find(({ id }) => id === system), onTop = !isStarter(system) && !pending(system) && (mine ? text === saved.base : text === undefined);
     const next: System = {
       id: onTop ? system : copyId(rid, texts), name: onTop ? freeName(name, system) : freeName(`${name} copy`), created: Number(saved.created) || 0, from: starters.find(({ id }) => id === saved.from)?.id,
-      recovered: [...held, rid], design, past: onTop && mine ? [mine.design] : [], future: [], // undo goes back to what is saved
+      recovered: [...held, rid], design, past: onTop && mine && encode(mine.design) !== encode(design) ? [mine.design] : [], future: [], // undo goes back to what is saved
     };
     recordOf.set(next, rid);
     known.add(rid);
@@ -418,9 +433,11 @@ export function renameSystem(wanted: string) {
 /** Deletes the open system and opens its neighbor, or a starter when it was the last one. */
 export function deleteSystem() {
   if (!ready() || isStarter(state.id)) return;
-  const { id, from, recovered = [] } = current(), own = state.systems.slice(begin.length), at = own.findIndex(system => system.id === id), left = own.filter(system => system.id !== id);
+  const { id, from, created, recovered = [] } = current(), own = state.systems.slice(begin.length), at = own.findIndex(system => system.id === id), left = own.filter(system => system.id !== id);
   // The system first: when the browser stops in between, the work comes back instead of being lost.
   try { for (const key of [systemKey + id, ...recovered.map(rid => recoveryKey + rid)]) localStorage.removeItem(key); } catch { /* storage is blocked, so it was never stored */ }
+  // Only the design in `storageKey` has no time. It may not have been marked as taken in yet.
+  if (firstDesign && !created) try { localStorage.setItem(startersKey, "1"); } catch { /* as above */ }
   seen.delete(id);
   activate((left[Math.max(0, at - 1)] ?? begin.find(starter => starter.id === from) ?? first).id, [...begin, ...left]);
   save(null);

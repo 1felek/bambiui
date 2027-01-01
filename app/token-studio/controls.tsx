@@ -1,5 +1,5 @@
 "use client";
-import { Component, Fragment, useId, useState } from "react";
+import { Component, Fragment, useEffect, useId, useState } from "react";
 import styles from "./studio.module.css";
 
 /** `#abc`, `abc` and `#aabbcc` all become `#aabbcc`; anything else is null. */
@@ -21,6 +21,13 @@ export class KeepFocus extends Component<{ next: (control: Element) => (() => HT
   }
   componentDidUpdate(_: unknown, __: unknown, { control, find }: ReturnType<KeepFocus["getSnapshotBeforeUpdate"]>) { if (find && !control?.isConnected) find()?.focus(); }
   render() { return this.props.children; }
+}
+
+/** False for a moment after the page comes: a live region has to be there, and empty, before its text is, or screen readers may not hear of it. */
+export function useReady() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setReady(true), 100); return () => clearTimeout(timer); }, []);
+  return ready;
 }
 
 /** Now, or once the mouse button that is down is released: a control that moves in between would miss its click. */

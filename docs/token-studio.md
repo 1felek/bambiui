@@ -83,16 +83,17 @@ Work that is not saved gets a recovery record when its page goes away (`pagehide
 
 - **Leaving writes only the new record**, under an id of its own, and no system. A recovery record is never changed: when a page comes back from the browser's cache, goes on and leaves again, it writes another that names the one before.
 - **Recovering writes to no system.** When the stored text is still `base`, the work is shown on top of that system. When it is not, the stored version stays and the work is shown as a separate copy, such as "Moss copy". When the system is gone, the work comes back under its name.
-- **The reader saves it**, with "Save recovered work" or the next change to that system. From then on it is an ordinary edit, with the limit of two tabs above. Until then a line below the header names it, on every load. A write to another system does not save it along. Undo instead takes the system back to what is stored, and the record goes then too.
+- **The reader saves it**, with "Save recovered work" or the next change to that system. From then on it is an ordinary edit, with the limit of two tabs above. Until then a line below the header names it, on every load. A write to another system does not save it along. Undo instead takes the design back to the stored one, and the record goes then too; a new name stays.
 - **The system that is saved lists the id of the record in `recovered`.** This tells a later page, or another tab that shows the same work, that it is done, also when the browser stopped before the record was removed. A copy has the record's id as its own, so it is found even after an older studio dropped that field; on top of a system, such a studio can cause one copy too many, but no loss.
-- **The record goes half a second after that**, when a look at storage finds its id in a system that can be read. When another tab wrote over the system in that moment, it is not there, and the work is shown again as a copy. Deleting a system also removes the records shown in it, but not one that waits for the next load.
+- **The record goes when two looks at storage find the work there**, at least half a second apart. One look is not enough: any tab cleans up, and another one may have saved the work only just before. It counts as stored when a system that can be read lists the id, or has the same name and design; a later recovery record that lists the id, or holds the same work, replaces it too. When another tab wrote over the system in that time, the work is not there, and is shown again as a copy. Deleting a system also removes the records shown in it, but not one that waits for the next load.
 - A record that can't be read stays. A note says so on each load, and the menu has the number.
 
 What can still be lost:
 
 - **No room, or storage is blocked:** there is no recovery record either. It needs more room than the system, since it also holds `base`, so storage that is still full when the page goes away usually has none. The line below the header says to export before closing.
-- **A crash, or a tab the system ends without `pagehide`**, as phones can, leaves no record of work that was not saved. Storage that reached the browser but not the disk can be lost with the computer's power.
-- **Two tabs that write one system at almost the same moment** keep the limit above, also when one of them saves recovered work. The half second covers what Chromium was seen to need, 30 to 65 ms; no browser promises a time, so a tab held up for longer can still write over a system whose record is gone.
+- **A crash, or a page that ends without `pagehide`**, leaves no record of work that was not saved. Phones can end a tab like that, and headless Chrome does when the whole browser quits.
+- **Storage that is not on disk yet**, records and systems alike, goes when the browser is killed or the power fails. Chrome was seen to take 25 to 65 seconds. Nothing tells a page when it is done.
+- **Two tabs that write one system at almost the same moment** keep the limit above, also when one of them saves recovered work. The time between two looks covers what Chromium was seen to need, 30 to 65 ms; no browser promises one, so a tab held up for longer can still write over a system whose record is gone.
 - Firefox, Safari and phones are not tested.
 
 ## Output
