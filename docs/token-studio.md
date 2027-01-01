@@ -76,7 +76,7 @@ Work that is not saved gets a recovery record when its page goes away (`pagehide
 | --- | --- |
 | `system` | The id of the system |
 | `base` | The stored text of that system which the work started from, or `null` when it was never stored |
-| `at` | When the page went away. It only decides which record comes first |
+| `at` | When the page went away. It decides which record comes first, and which one stays when two hold the same work |
 | `recovered` | The ids of earlier recovery records whose work is in this one |
 
 `localStorage` has no lock, and no way to check a record and write it in one step: what another tab wrote shows up here only after a while, so a comparison can be out of date when it is made. These rules do not depend on one:
@@ -85,7 +85,7 @@ Work that is not saved gets a recovery record when its page goes away (`pagehide
 - **Recovering writes to no system.** When the stored text is still `base`, the work is shown on top of that system. When it is not, the stored version stays and the work is shown as a separate copy, such as "Moss copy". When the system is gone, the work comes back under its name.
 - **The reader saves it**, with "Save recovered work" or the next change to that system. From then on it is an ordinary edit, with the limit of two tabs above. Until then a line below the header names it, on every load. A write to another system does not save it along. Undo instead takes the design back to the stored one, and the record goes then too; a new name stays.
 - **The system that is saved lists the id of the record in `recovered`.** This tells a later page, or another tab that shows the same work, that it is done, also when the browser stopped before the record was removed. A copy has the record's id as its own, so it is found even after an older studio dropped that field; on top of a system, such a studio can cause one copy too many, but no loss.
-- **The record goes when two looks at storage find the work there**, at least half a second apart. One look is not enough: any tab cleans up, and another one may have saved the work only just before. It counts as stored when a system that can be read lists the id, or has the same name and design; a later recovery record that lists the id, or holds the same work, replaces it too. When another tab wrote over the system in that time, the work is not there, and is shown again as a copy. Deleting a system also removes the records shown in it, but not one that waits for the next load.
+- **The record goes when two looks at storage find the work there**, at least half a second apart. One look is not enough: any tab cleans up, and another one may have saved the work only just before. It counts as stored when a system that can be read lists the id, or has the same name and design; another recovery record that lists the id, or holds the same work, replaces it too, but only one that stays itself. When another tab wrote over the system in that time, the work is not there, and is shown again as a copy. Deleting a system also removes the records shown in it, but not one that waits for the next load.
 - A record that can't be read stays. A note says so on each load, and the menu has the number.
 
 What can still be lost:

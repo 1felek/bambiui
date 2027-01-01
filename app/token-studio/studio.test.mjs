@@ -1052,7 +1052,7 @@ const go = type => { window.dispatchEvent(new window.PageTransitionEvent(type, {
 const leave = async () => { await go("pagehide"); return { ...window.localStorage }; };
 const records = (from = { ...window.localStorage }) => Object.entries(from).filter(([key]) => key.startsWith(recoveryKey));
 const own = () => Object.fromEntries(Object.entries(stored()).map(([name, { design }]) => [name, design.components.button?.height]));
-const recovered = () => /recovered work/.test(said());
+const recovered = () => /recovered work that is not saved yet/.test(said());
 /** Opens the studio. `later` lets the half second pass after which records are looked at again, and what was not saved is tried again: how fast the machine is must not decide what comes first. */
 let later;
 const start = (storage, prepare) => open("studio", storage, undefined, () => { later = holding(500); prepare?.(); });
@@ -1093,7 +1093,7 @@ test("recovery: work that was not saved comes back on top of its system, and is 
   assert.match($("header").textContent, /Recovered, but not saved yet: B\./);
   button("Save recovered work").focus();
   await click(button("Save recovered work"));
-  assert.equal(window.document.activeElement, trigger(), "focus goes on");
+  assert.ok(window.document.activeElement === trigger(), "focus goes on");
   assert.match(said(), /^Saved$/);
   assert.deepEqual(own(), { B: 50 });
   assert.equal(records().length, 1, "it stays until it is clear that the other record does");
@@ -1258,6 +1258,13 @@ test("recovery: no tab removes the record of work that another one saved only ju
   await later();
   assert.equal(window.localStorage.getItem(other), theirs);
   assert.match(said(), /“A copy” has recovered work/);
+  // Saved there again: what an earlier look found does not count any more.
+  await otherTab(a, savedThere);
+  await type($("#t-height"), "41");
+  await later();
+  assert.ok(window.localStorage.getItem(other));
+  await later();
+  assert.equal(window.localStorage.getItem(other), null);
 
   // The same for a page that has just loaded.
   await start({ [a]: savedThere, [other]: theirs });
@@ -1289,12 +1296,38 @@ test("recovery: a tab stops showing work whose record another tab replaced or de
   await otherTab(key, null);
   assert.ok(!recovered());
   assert.match(css(), /--bui-button-height: 40px/);
-  assert.match(said(), /“B” is here as it was last saved\. Another tab has newer work on it that is not saved\./);
+  assert.match(said(), /The recovered work on “B” was replaced or deleted in another tab\. It is here as it was last saved\./);
   await start({ ...left, [b]: recordOf("B", 2, 44) });
-  assert.ok(recovered());
+  await choose("B copy");
   await otherTab(key, null);
+  assert.match(said(), /The recovered work on “B copy” was replaced or deleted in another tab\. Another system is open here now\./);
   await openPanel();
   assert.deepEqual(systemNames(), [...starterNames, "B"]);
+
+  // This tab cleans up the record itself, which brings no event. There is nothing left to save then.
+  await start(left);
+  const newer = JSON.stringify({ ...JSON.parse(left[key]), at: Date.now() + 1, recovered: [key.slice(recoveryKey.length)], design: { ...create(), components: { button: { height: 52 } } } });
+  await otherTab(`${recoveryKey}newer`, newer);
+  await otherTab(`${systemKey}c`, recordOf("C", 3, 40));
+  // Something else to clean up, so that it looks.
+  await choose("C");
+  await otherTab(`${systemKey}c`, JSON.stringify({ ...JSON.parse(recordOf("C", 3, 41)), recovered: ["old"] }));
+  await type($("#t-height"), "42");
+  await later();
+  assert.ok(recovered());
+  const save = button("Save recovered work");
+  await later();
+  assert.deepEqual([recovered(), Boolean(button("Save recovered work"))], [false, false]);
+  await click(save);
+  assert.doesNotMatch(said(), /Saved/);
+  assert.deepEqual([own(), records()], [{ B: 40, C: 42 }, [[`${recoveryKey}newer`, newer]]]);
+
+  // Gone just before the reader saves, and not heard of yet.
+  await start(left);
+  await otherTab(key, null, true);
+  await click(button("Save recovered work"));
+  assert.doesNotMatch(said(), /Saved/);
+  assert.deepEqual(own(), { B: 40 });
 
   // Deleting takes the system first, so that stopping in between brings work back instead of losing it.
   await start(left);
@@ -1316,6 +1349,42 @@ test("recovery: the same work left by two pages is shown once", async () => {
   await click(button("Save recovered work"));
   await done();
   assert.deepEqual(own(), { B: 50 });
+  // Of two systems it is not the same work.
+  const alike = ["x", "y"].map((system, at) => [recoveryKey + system + 1, JSON.stringify({ ...JSON.parse(text), at, system, base: null })]);
+  await start(Object.fromEntries(alike));
+  await openPanel();
+  assert.deepEqual(systemNames(), [...starterNames, "B", "B 2"]);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test("recovery: one record always stays, also when the clock went back or records name each other", async () => {
+  await unsavedWork();
+  const [[first]] = records(await leave());
+  await go("pageshow");
+  const room = failing(key => key.startsWith(systemKey));
+  await type($("#t-height"), "51");
+  await type($("#t-height"), "50");
+  room();
+  const { now } = window.Date, before = now() - 60_000;
+  window.Date.now = () => before;
+  const left = await leave();
+  window.Date.now = now;
+  assert.equal(records(left).length, 2);
+  assert.ok(records(left).some(([key, text]) => key !== first && JSON.parse(text).at === before));
+  await start(left);
+  assert.equal($("#t-height").value, "50");
+  await later();
+  await later();
+  assert.deepEqual([recovered(), records().length], [true, 1]);
+  await click(button("Save recovered work"));
+  assert.deepEqual(own(), { B: 50 });
+
+  // Nothing here writes this.
+  const [[, text]] = records(left), ring = ["r1", "r2", "r3"];
+  await start({ [b]: left[b], ...atB, ...Object.fromEntries(ring.map((id, i) => [recoveryKey + id, JSON.stringify({ ...JSON.parse(text), at: i, recovered: [ring[(i + 1) % 3]], design: { ...create(), components: { button: { height: 51 + i } } } })])) });
+  await later();
+  await later();
+  assert.deepEqual([recovered(), records().length], [true, 1]);
   assert.deepEqual(errors.splice(0), []);
 });
 
@@ -1497,6 +1566,12 @@ test("recovery: the first version's design is still taken in once, with and with
   await start(await leave());
   await openPanel();
   assert.deepEqual(systemNames(), [...starterNames, "My design", "Second"]);
+  // Deleting the other one does not mark it as taken in, which is not saved yet.
+  await start(old, () => { room = failing(key => key.startsWith(systemKey)); });
+  await make("Second");
+  window.confirm = () => true;
+  await click(button("Delete", "header"));
+  assert.equal(window.localStorage.getItem(startersKey), null);
   // Changed: the work stands for it, and there is no second one.
   await start(old, () => { room = failing(); });
   await type($("#t-height"), "50");

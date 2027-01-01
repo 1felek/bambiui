@@ -203,7 +203,7 @@ function sync() {
   for (const system of before.systems) {
     const { id, name, past, future } = system, now = systems.find(other => other.id === id), open = id === before.id, copy = kept.has(id);
     if (now === system) continue;
-    if (now && replaced.has(id)) tell(id, `“${name}” is here as it was last saved. Another tab has newer work on it that is not saved.`);
+    if (replaced.has(id)) { if (now || open) tell(id, `The recovered work on “${name}” was replaced or deleted in another tab. ${now ? "It is here as it was last saved." : "Another system is open here now."}`); }
     else if (now) { if (open || copy || past.length || future.length) tell(id, `“${name}” was changed in another tab. This tab has that version now, and its undo history starts over.`); }
     else if (open || copy) tell(id, `“${name}” was ${texts.has(id) ? "changed in another tab, and this one can't read it" : "deleted in another tab"}.${open ? " Another system is open here now." : ""}`);
   }
@@ -251,13 +251,18 @@ function recover(loading = false) {
   records.sort((a, b) => Number(a.saved.at) - Number(b.saved.at) || (a.rid < b.rid ? -1 : 1));
   const before = found, work = records.map(({ saved, design }) => JSON.stringify([saved.system, saved.name, encode(design)]));
   found = new Set();
+  // Those that another record replaces. They replace none themselves, so of records that name each other one always stays, whatever their times say.
+  const gone = new Set<string>();
+  let removed = false;
   for (const [i, { rid, saved, design, held }] of records.entries()) {
     const system = String(saved.system), text = texts.get(system), there = parse(text), stays = readDesign(there);
     const name = typeof saved.name === "string" && saved.name.trim() || "Untitled";
-    // In a system or in a later recovery record, or one of them is just the same.
-    if (isStored(rid, texts) || records.some(other => other.held.includes(rid) && !held.includes(other.rid)) || work.includes(work[i], i + 1) || stays && there.name === name && encode(stays) === encode(design)) {
+    // In a system or in another recovery record, or one of them is just the same.
+    const isSaved = isStored(rid, texts) || stays && there.name === name && encode(stays) === encode(design);
+    if (!isSaved && records.some((other, j) => !gone.has(other.rid) && (other.held.includes(rid) && !held.includes(other.rid) || j > i && work[j] === work[i]))) gone.add(rid);
+    if (isSaved || gone.has(rid)) {
       known.add(rid);
-      if (before.has(rid)) try { localStorage.removeItem(recoveryKey + rid); } catch { /* next time */ }
+      if (before.has(rid)) try { localStorage.removeItem(recoveryKey + rid); removed = true; } catch { /* next time */ }
       else { found.add(rid); settle(); }
       continue;
     }
@@ -271,17 +276,18 @@ function recover(loading = false) {
     known.add(rid);
     set({ systems: inOrder([...state.systems.slice(begin.length).filter(({ id }) => id !== next.id), next]), recovered: [...state.recovered, next.id] });
   }
+  if (removed) sync(); // a tab gets no event for what it does itself, and may still show one of them
   if (unrecoverable > state.unrecoverable) tell(recoveryKey, unrecoverableNote(unrecoverable));
   if (unrecoverable !== state.unrecoverable) set({ unrecoverable });
 }
 export const unrecoverableNote = (count: number) => `${count === 1 ? "1 record" : `${count} records`} of work that was not saved can't be read. Nothing was deleted.`;
 
-/** Saves what was recovered, when the reader asks for it. False when storage did not take all of it. */
+/** Saves what was recovered, when the reader asks for it. False when storage did not take all of it, or there is none any more. */
 export function saveRecovered() {
   sync();
   const ids = state.recovered;
   for (const id of ids) save(state.systems.find(system => system.id === id));
-  return !ids.some(id => state.unsaved.includes(id));
+  return ids.length > 0 && !ids.some(id => state.unsaved.includes(id));
 }
 
 /** False when the open system was deleted in another tab: a change meant for it must not land on the next one. */
