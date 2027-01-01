@@ -1349,6 +1349,28 @@ test("recovery: the same work left by two pages is shown once", async () => {
   await click(button("Save recovered work"));
   await done();
   assert.deepEqual(own(), { B: 50 });
+  // One of the pages comes back and goes on from its own: what the other one left stays, also when it was looked at in between.
+  const at = (id, height, at, recovered = []) => [recoveryKey + id, JSON.stringify({ ...JSON.parse(text), at, recovered, design: { ...create(), components: { button: { height } } } })];
+  const two = { [b]: left[b], ...atB, ...Object.fromEntries([at("p1", 50, 1), at("p2", 50, 2)]) }, later3 = Object.fromEntries([at("p3", 52, 3, ["p2"])]);
+  for (const between of [false, true]) {
+    await start(between ? two : { ...two, ...later3 });
+    if (between) {
+      await later();
+      await later();
+      assert.equal(records().length, 2, "the same work does not replace it");
+      await start({ ...window.localStorage, ...later3 });
+    }
+    await later();
+    await later();
+    assert.deepEqual(records().map(([key]) => key.slice(recoveryKey.length)).sort(), ["p1", "p3"]);
+    await openPanel();
+    assert.deepEqual(systemNames(), [...starterNames, "B", "B copy"]);
+    await click(button("Save recovered work"));
+    assert.deepEqual(own(), { B: 50, "B copy": 52 });
+    await later();
+    await later();
+    assert.deepEqual(records(), []);
+  }
   // Of two systems it is not the same work.
   const alike = ["x", "y"].map((system, at) => [recoveryKey + system + 1, JSON.stringify({ ...JSON.parse(text), at, system, base: null })]);
   await start(Object.fromEntries(alike));
@@ -1379,7 +1401,7 @@ test("recovery: one record always stays, also when the clock went back or record
   await click(button("Save recovered work"));
   assert.deepEqual(own(), { B: 50 });
 
-  // 50, 51 and 50 again, the last with the clock set back: the newest stays, though the first is the same work and looks later.
+  // 50, 51 and 50 again, the last with the clock set back: the newest stays.
   const [[, one]] = records(left), chain = [["r1", 50, 2, []], ["r2", 51, 3, ["r1"]], ["r3", 50, 1, ["r1", "r2"]]];
   await start({ [b]: left[b], ...atB, ...Object.fromEntries(chain.map(([id, height, at, recovered]) => [recoveryKey + id, JSON.stringify({ ...JSON.parse(one), at, recovered, design: { ...create(), components: { button: { height } } } })])) });
   assert.equal($("#t-height").value, "50");

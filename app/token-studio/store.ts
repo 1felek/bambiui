@@ -251,15 +251,15 @@ function recover(loading = false) {
   records.sort((a, b) => Number(a.saved.at) - Number(b.saved.at) || (a.rid < b.rid ? -1 : 1));
   const before = found, work = records.map(({ saved, design }) => JSON.stringify([saved.system, saved.name, encode(design)]));
   found = new Set();
-  // Those that another record replaces, which is never one that they name as older. They replace none themselves, so of records that name each other one always stays, whatever their times say.
+  // Those that a later record names, which has gone on from their work. They replace none themselves, so of records that name each other one always stays.
   const gone = new Set<string>();
   let removed = false;
   for (const [i, { rid, saved, design, held }] of records.entries()) {
     const system = String(saved.system), text = texts.get(system), there = parse(text), stays = readDesign(there);
     const name = typeof saved.name === "string" && saved.name.trim() || "Untitled";
-    // In a system or in another recovery record, or one of them is just the same.
+    // In a system, or the system is just the same, or a later recovery record went on from it.
     const isSaved = isStored(rid, texts) || stays && there.name === name && encode(stays) === encode(design);
-    if (!isSaved && records.some((other, j) => !gone.has(other.rid) && !held.includes(other.rid) && (other.held.includes(rid) || j > i && work[j] === work[i]))) gone.add(rid);
+    if (!isSaved && records.some(other => !gone.has(other.rid) && !held.includes(other.rid) && other.held.includes(rid))) gone.add(rid);
     if (isSaved || gone.has(rid)) {
       known.add(rid);
       if (before.has(rid)) try { localStorage.removeItem(recoveryKey + rid); removed = true; } catch { /* next time */ }
@@ -268,9 +268,11 @@ function recover(loading = false) {
     }
     if (!loading && !known.has(rid) || state.systems.some(({ recovered }) => recovered?.includes(rid))) continue;
     const mine = state.systems.find(({ id }) => id === system), onTop = !isStarter(system) && !pending(system) && (mine ? text === saved.base : text === undefined);
+    // Another page may have left the same work. It is shown once, and both records count as saved with it. Until then both stay: the other page may go on from its own.
+    const same = records.filter((_, j) => j !== i && work[j] === work[i]).flatMap(other => [...other.held, other.rid]);
     const next: System = {
       id: onTop ? system : copyId(rid, texts), name: onTop ? freeName(name, system) : freeName(`${name} copy`), created: Number(saved.created) || 0, from: starters.find(({ id }) => id === saved.from)?.id,
-      recovered: [...held, rid], design, past: onTop && mine && encode(mine.design) !== encode(design) ? [mine.design] : [], future: [], // undo goes back to what is saved
+      recovered: [...new Set([...same, ...held, rid])], design, past: onTop && mine && encode(mine.design) !== encode(design) ? [mine.design] : [], future: [], // undo goes back to what is saved
     };
     recordOf.set(next, rid);
     known.add(rid);
