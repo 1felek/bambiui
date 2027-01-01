@@ -251,7 +251,7 @@ function recover(loading = false) {
   records.sort((a, b) => Number(a.saved.at) - Number(b.saved.at) || (a.rid < b.rid ? -1 : 1));
   const before = found, work = records.map(({ saved, design }) => JSON.stringify([saved.system, saved.name, encode(design)]));
   found = new Set();
-  // Those that another record replaces. They replace none themselves, so of records that name each other one always stays, whatever their times say.
+  // Those that another record replaces, which is never one that they name as older. They replace none themselves, so of records that name each other one always stays, whatever their times say.
   const gone = new Set<string>();
   let removed = false;
   for (const [i, { rid, saved, design, held }] of records.entries()) {
@@ -259,7 +259,7 @@ function recover(loading = false) {
     const name = typeof saved.name === "string" && saved.name.trim() || "Untitled";
     // In a system or in another recovery record, or one of them is just the same.
     const isSaved = isStored(rid, texts) || stays && there.name === name && encode(stays) === encode(design);
-    if (!isSaved && records.some((other, j) => !gone.has(other.rid) && (other.held.includes(rid) && !held.includes(other.rid) || j > i && work[j] === work[i]))) gone.add(rid);
+    if (!isSaved && records.some((other, j) => !gone.has(other.rid) && !held.includes(other.rid) && (other.held.includes(rid) || j > i && work[j] === work[i]))) gone.add(rid);
     if (isSaved || gone.has(rid)) {
       known.add(rid);
       if (before.has(rid)) try { localStorage.removeItem(recoveryKey + rid); removed = true; } catch { /* next time */ }

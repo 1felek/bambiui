@@ -1379,6 +1379,14 @@ test("recovery: one record always stays, also when the clock went back or record
   await click(button("Save recovered work"));
   assert.deepEqual(own(), { B: 50 });
 
+  // 50, 51 and 50 again, the last with the clock set back: the newest stays, though the first is the same work and looks later.
+  const [[, one]] = records(left), chain = [["r1", 50, 2, []], ["r2", 51, 3, ["r1"]], ["r3", 50, 1, ["r1", "r2"]]];
+  await start({ [b]: left[b], ...atB, ...Object.fromEntries(chain.map(([id, height, at, recovered]) => [recoveryKey + id, JSON.stringify({ ...JSON.parse(one), at, recovered, design: { ...create(), components: { button: { height } } } })])) });
+  assert.equal($("#t-height").value, "50");
+  await later();
+  await later();
+  assert.deepEqual(records().map(([key]) => key), [`${recoveryKey}r3`]);
+
   // Nothing here writes this.
   const [[, text]] = records(left), ring = ["r1", "r2", "r3"];
   await start({ [b]: left[b], ...atB, ...Object.fromEntries(ring.map((id, i) => [recoveryKey + id, JSON.stringify({ ...JSON.parse(text), at: i, recovered: [ring[(i + 1) % 3]], design: { ...create(), components: { button: { height: 51 + i } } } })])) });
