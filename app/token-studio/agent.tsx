@@ -143,7 +143,8 @@ function readAddress(e?: HashChangeEvent) {
   const here = linkIn(location.href), link = here ?? (e ? linkIn(e.newURL) : null) ?? early;
   early = null;
   if (!link) return false;
-  if (here) history.replaceState(null, "", location.pathname + location.search);
+  // The state stays: Next.js keeps there what Back needs to show this page again.
+  if (here) history.replaceState(history.state, "", location.pathname + location.search);
   stop?.abort();
   set({ link, status: "ask", last: null });
   return true;
