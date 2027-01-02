@@ -1283,7 +1283,7 @@ try {
 
   /** Storage is filled for real; Beta is open and the agent has read it. */
   const saving = async (session, { call, set, systems, choose }) => {
-    const { send, evaluate, wait } = session, { shot, size, show, tap, noSideScroll } = tools(session);
+    const { send, evaluate, wait } = session, { shot, size, show, tap, noSideScroll, open, press } = tools(session);
     const height = "#t-height", warning = `[...document.querySelectorAll("body [role=status]")].find(e => e.textContent.includes("not saved: this browser"))`, note = `[...document.querySelectorAll("body [role=status]")].at(-1).textContent`;
     const up = async () => { await evaluate(`${q(height)}.focus()`); await tap("ArrowUp"); };
     await check("saving: a full storage is said below the header and to the agent, until each system is saved", async () => {
@@ -1337,6 +1337,34 @@ try {
       await size(1440);
       await shot("deleted-elsewhere");
       await evaluate("opened.close()");
+    });
+
+    await check("saving: work that was not saved comes back after a reload, next to what another tab saved meanwhile", async () => {
+      const prefix = "bambiui.token-studio.", key = `${prefix}system.v1.smoke-back`, record = height => JSON.stringify(JSON.stringify({ name: "Back", created: 3, design: { ...create(), components: { button: { height } } }, catalog: list.length }));
+      const back = `[...document.querySelectorAll("body [role=status]")].find(e => e.textContent.includes("recovered work"))`, waiting = `Object.keys(localStorage).filter(key => key.startsWith("${prefix}recovery.v1.")).length`;
+      await evaluate(`localStorage.setItem("${key}", ${record(40)})`);
+      await open("/studio", q("nav"));
+      await choose("Back");
+      await show("Button");
+      await evaluate(`Storage.prototype.setItem = () => { throw new Error("full"); }`);
+      await up();
+      await wait(warning);
+      // Another tab makes room and saves the same system, while this one is reloaded.
+      await evaluate(`(() => { const other = document.body.appendChild(document.createElement("iframe")); Storage.prototype.setItem = other.contentWindow.Storage.prototype.setItem; })()`);
+      assert.equal(await evaluate(waiting), 0);
+      await send("Page.reload");
+      await wait(`${back}?.textContent.startsWith("“Back” has recovered work")`);
+      assert.deepEqual([(await systems()).Back, await evaluate(`${q(height)}.value`), await evaluate(waiting)], [40, "41", 1], "shown, and nothing written");
+      await evaluate(`localStorage.setItem("${key}", ${record(60)})`);
+      await send("Page.reload");
+      await wait(`${back}?.textContent.startsWith("“Back copy” has recovered work")`);
+      for (const width of [1440, 390, 320]) { await size(width); await noSideScroll(`recovered ${width}`); await shot(`recovered-${width}`); }
+      await size(1440);
+      await press("Save recovered work");
+      await wait(`!${back} && !${waiting}`);
+      const saved = await systems();
+      assert.deepEqual([saved.Back, saved["Back copy"]], [60, 41]);
+      await evaluate(`Object.keys(localStorage).filter(key => JSON.parse(localStorage.getItem(key))?.name?.startsWith?.("Back")).forEach(key => localStorage.removeItem(key))`);
     });
   };
 

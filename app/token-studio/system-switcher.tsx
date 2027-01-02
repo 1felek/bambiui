@@ -1,30 +1,45 @@
 "use client";
 import { Component, createRef, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { DraftText } from "./controls";
+import { DraftText, KeepFocus, useReady } from "./controls";
 import { ChevronIcon, DeleteIcon, DuplicateIcon, PlusIcon } from "./icons";
-import { addSystem, deleteSystem, duplicateSystem, isStarter, openSystem, renameSystem, useStudio } from "./store";
+import { addSystem, deleteSystem, duplicateSystem, isStarter, openSystem, renameSystem, saveRecovered, unrecoverableNote, useStudio } from "./store";
 import styles from "./studio.module.css";
 
-/** Below the header for as long as work is not saved, also with the menu closed. The box is always there, so its text is announced when it comes, and only then. */
-export function Unsaved() {
-  const { systems, unsaved } = useStudio(), names = systems.filter(({ id }) => unsaved.includes(id)).map(({ name }) => `“${name}”`), one = names.length === 1;
-  return <Warning ids={unsaved}>{names.length > 0 && `${names.length > 2 ? `${names.length} systems` : names.join(" and ")} ${one ? "is" : "are"} not saved: this browser's storage is full or blocked. Export ${one ? "it" : "them"} before you close this tab.`}</Warning>;
+const switcher = () => document.querySelector<HTMLElement>("header button[aria-expanded]");
+const afterSave = (control: Element) => control.closest(`.${styles.recovered}`) && switcher;
+
+/**
+ * Below the header for as long as work is not saved, also with the menu closed. Both boxes are always there, and empty for a moment when the page comes with
+ * something to say, so their text is announced when it comes, and only then. `say` shows a short note.
+ */
+export function Unsaved({ say }: { say: (text: string) => void }) {
+  const { systems, unsaved, recovered } = useStudio(), ready = useReady();
+  const named = (ids: string[]) => {
+    const names = ready ? systems.filter(({ id }) => ids.includes(id)).map(({ name }) => `“${name}”`) : [];
+    return { text: names.length > 2 ? `${names.length} systems` : names.join(" and "), one: names.length === 1 };
+  };
+  const lost = named(unsaved), back = named(recovered);
+  return <Warning ids={ready ? unsaved : []} more={<div className={styles.recovered}>
+    <p role="status">{back.text && `${back.text} ${back.one ? "has" : "have"} recovered work that is not saved yet.`}</p>
+    <KeepFocus next={afterSave}>{back.text && <button type="button" className={styles.btn} onClick={() => { if (saveRecovered()) say("Saved"); }}>Save recovered work</button>}</KeepFocus>
+  </div>}>{lost.text && `${lost.text} ${lost.one ? "is" : "are"} not saved: this browser's storage is full or blocked. Export ${lost.one ? "it" : "them"} before you close this tab.`}</Warning>;
 }
 
 /**
  * On small screens the page scrolls, and the warning may come above what is on screen. That stays where it is then, and a short line says it for a while,
  * clear of the field in use. Screen readers have heard the warning itself, so the line is not for them.
  */
-class Warning extends Component<{ ids: string[]; children: React.ReactNode }, { top: number | null; low?: boolean }> {
+class Warning extends Component<{ ids: string[]; more: React.ReactNode; children: React.ReactNode }, { top: number | null; low?: boolean }> {
   state = { top: null, low: false };
   box = createRef<HTMLDivElement>();
+  end = createRef<HTMLDivElement>();
   timer?: ReturnType<typeof setTimeout>;
-  getSnapshotBeforeUpdate() { return this.box.current!.getBoundingClientRect(); }
-  componentDidUpdate({ ids }: { ids: string[] }, _: unknown, before: DOMRect) {
+  getSnapshotBeforeUpdate() { return { top: this.box.current!.getBoundingClientRect().top, bottom: this.end.current!.getBoundingClientRect().bottom }; }
+  componentDidUpdate({ ids }: { ids: string[] }, _: unknown, before: { top: number; bottom: number }) {
     if (before.top >= 0) return;
     // How far the rest really moved: at its end, a page that gets shorter has already scrolled itself.
-    const moved = this.box.current!.getBoundingClientRect().bottom - before.bottom;
+    const moved = this.end.current!.getBoundingClientRect().bottom - before.bottom;
     if (moved) scrollBy(0, moved);
     if (this.props.ids.every(id => ids.includes(id))) return;
     const field = document.activeElement?.matches("input, select, textarea") && document.activeElement.getBoundingClientRect();
@@ -37,13 +52,14 @@ class Warning extends Component<{ ids: string[]; children: React.ReactNode }, { 
   render() {
     return <>
       <div className={styles.unsaved} role="status" ref={this.box}>{this.props.children}</div>
+      <div ref={this.end}>{this.props.more}</div>
       {this.state.top !== null && this.props.ids.length > 0 && <p className={styles.brief} style={{ top: this.state.top }} data-low={this.state.low || undefined} aria-hidden>Not saved: storage is full or blocked.</p>}
     </>;
   }
 }
 
 export function SystemSwitcher() {
-  const { id, systems, unreadable, unsaved } = useStudio();
+  const { id, systems, unreadable, unrecoverable, unsaved, recovered } = useStudio();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const { name } = systems.find(system => system.id === id)!, starter = isStarter(id);
@@ -96,6 +112,8 @@ export function SystemSwitcher() {
           onClick={() => { if (confirm(`Delete “${name}”? This can't be undone.`)) { deleteSystem(); close(); } }}><DeleteIcon /></button>}
       </div>
       {unreadable > 0 && <p>{unreadable === 1 ? "1 saved system" : `${unreadable} saved systems`} can&apos;t be read. Nothing was deleted.</p>}
+      {unrecoverable > 0 && <p>{unrecoverableNote(unrecoverable)}</p>}
+      {recovered.length > 0 && <p>Recovered, but not saved yet: {systems.filter(system => recovered.includes(system.id)).map(system => system.name).join(", ")}.</p>}
       {unsaved.length > 0 && <p>Not saved: {systems.filter(system => unsaved.includes(system.id)).map(system => system.name).join(", ")}. This browser&apos;s storage is full or blocked.</p>}
     </div>}
   </div>;
