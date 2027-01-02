@@ -140,8 +140,10 @@ const agentWith = (session, project) => {
   const systems = () => evaluate(`Object.fromEntries(Object.entries({ ...localStorage }).filter(([key]) => key.startsWith("bambiui.token-studio.system.v1.")).map(([, text]) => JSON.parse(text)).map(({ name, design }) => [name, design.components.button?.height ?? null]))`);
   const choose = async name => { await click("header button[aria-expanded]"); await press(name, "header"); await wait(`${q("header button[aria-expanded]")}.textContent === ${JSON.stringify(name)}`); };
   let link;
-  /** The agent's question in the open studio. Asked for once: the server waits before it gives its link again. */
-  const ask = async () => { [link] = link ? [link] : /http\S+#agent=\S+/.exec((await call("connect_studio", {})).text); await evaluate(`location.href = ${JSON.stringify(link)}`); await wait(bar); };
+  /** The studio's address with the agent's port and key. Asked for once: the server waits before it gives its link again. */
+  const address = async () => link ??= /http\S+#agent=\S+/.exec((await call("connect_studio", {})).text)[0];
+  /** The agent's question in the open studio. */
+  const ask = async () => { await evaluate(`location.href = ${JSON.stringify(await address())}`); await wait(bar); };
   /** Opens the studio with two systems, uses Beta, and lets the agent in. */
   const connect = async () => {
     for (const name of ["Alpha", "Beta"]) await evaluate(`localStorage.setItem("bambiui.token-studio.system.v1.smoke-${name}", ${JSON.stringify(JSON.stringify({ name, created: 1, design: create(), catalog: list.length }))})`);
@@ -151,7 +153,7 @@ const agentWith = (session, project) => {
     await press("Connect", '[aria-label="AI agent"]');
     await wait(connected);
   };
-  return { call, read, set, systems, choose, ask, connect, connected, stop: () => server.kill() };
+  return { call, read, set, systems, choose, address, ask, connect, connected, stop: () => server.kill() };
 };
 
 try {
@@ -1571,7 +1573,7 @@ try {
 
   /** The studio with its agent, focus, small screens and storage. */
   const studio = async session => {
-    const { send, evaluate, open, wait, origin, click, press, tap, show, shot, frame } = { ...session, ...tools(session) }, agent = agentWith(session, join(downloads, "studio")), { read, set, systems, ask, connect, connected, stop } = agent;
+    const { send, evaluate, open, wait, origin, click, press, tap, show, shot, frame } = { ...session, ...tools(session) }, agent = agentWith(session, join(downloads, "studio")), { read, set, systems, address, ask, connect, connected, stop } = agent;
     try {
       await heldInvalid(session);
       await forced(session);
@@ -1614,6 +1616,37 @@ try {
         await wait(`location.pathname === "/studio" && ${q("header [popovertarget]")}`);
         await frame();
         assert.deepEqual(await evaluate(`[window.same, Boolean(${bar})]`), [true, false], "a link on another page is not for the studio");
+      });
+      await check("agent: after its link, a link of the site and Back show the studio, without the key", async () => {
+        const link = await address(), key = link.split(".").at(-1), bar = q('[aria-label="AI agent"]');
+        const clean = async when => {
+          const [hash, routed, kept] = await evaluate("[location.hash, history.state?.__NA === true, JSON.stringify([history.state, navigation.entries().map(e => e.url)])]");
+          assert.deepEqual([hash, routed, kept.includes(key)], ["", true, false], `${when}: no key in the address or the history, and the state that Next.js goes Back with`);
+        };
+        const leaveAndReturn = async () => {
+          await evaluate("window.same = true");
+          await click('header a[aria-label="bambiui home"]');
+          await wait(`location.pathname === "/" && ${q("h1")}`);
+          await evaluate("history.back()");
+          await wait(`location.pathname === "/studio" && ${q('header [popovertarget="agent-help"]')}`);
+          assert.ok(await evaluate("window.same"), "without loading the page again");
+        };
+        // From another document, so the link loads the page, as when the agent opens it.
+        await send("Page.navigate", { url: "about:blank" });
+        await send("Page.navigate", { url: link });
+        await wait(`document.readyState === "complete" && ${bar}`);
+        await leaveAndReturn();
+        await clean("with the question open");
+        assert.match(await evaluate(`${bar}.textContent`), /Connect only if you asked it to/, "the question stays");
+        await press("Connect", '[aria-label="AI agent"]');
+        await wait(connected);
+        await leaveAndReturn();
+        await wait(connected);
+        await clean("connected");
+        assert.ok(!(await read()).failed, "the agent still reaches the studio");
+        await press("Agent connected", "header");
+        await press("Disconnect", "#agent-help");
+        await wait(q('header [aria-label="Connect agent"]'));
       });
       await open("/studio", q("nav"));
       // Where the keyboard is: the name or the text of the control.
